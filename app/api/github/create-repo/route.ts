@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createALRepo, generateRepoName } from '@/lib/github-service';
+import { auth } from '@/auth';
 
 /**
  * POST /api/github/create-repo
@@ -36,10 +37,21 @@ export async function POST(request: NextRequest) {
     // Generate repository name if not provided
     const finalRepoName = repoName || generateRepoName('AL Extension');
 
-    // Create the repository
-    const result = await createALRepo(finalRepoName, code, description);
+    const session = await auth();
+    if (!session?.accessToken) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: No GitHub Access Token found' },
+        { status: 401 }
+      );
+    }
 
-    return NextResponse.json(result);
+    // Create the repo using the user's token, strictly within the allowed organization
+    const repoUrl = await createALRepo(finalRepoName, code, description, {
+      token: session.accessToken,
+      owner: process.env.GITHUB_ALLOWED_ORG // FORCE creation in this org
+    });
+
+    return NextResponse.json({ success: true, url: repoUrl });
   } catch (error) {
     console.error('Error creating GitHub repository:', error);
 

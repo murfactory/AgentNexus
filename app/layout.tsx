@@ -13,6 +13,8 @@ export const metadata: Metadata = {
   description: "Generate ready-to-deploy AL-Go projects for Business Central extensions through AI-powered conversation.",
 };
 
+import { UserBadge } from "@/components/user-badge";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -23,6 +25,7 @@ export default function RootLayout({
       <body
         className={`${inter.variable} antialiased`}
       >
+        <UserBadge />
         {children}
       </body>
     </html>

@@ -22,9 +22,9 @@ export function HeroSection({ selectedModel, setSelectedModel }: HeroSectionProp
         <span className="text-cyan-400">Instantly.</span> Native AL.
       </h1>
       <p className="text-xl md:text-2xl text-gray-400 font-light max-w-2xl mb-8">
-        Idea → Chat → Ready-to-Deploy AL-Go Project
+        Idea → Chat → Ready-to-Deploy App
       </p>
-      
+
       {/* Model Selector with Glass Effect */}
       <div className="w-full max-w-xs mb-4">
         <Select value={selectedModel} onValueChange={setSelectedModel}>

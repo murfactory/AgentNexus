@@ -81,7 +81,8 @@ function extractResourceName(endpoint: string): string {
 export async function generateCompletion(
   modelId: string,
   messages: AIMessage[],
-  systemPrompt?: string
+  systemPrompt?: string,
+  responseFormat: 'text' | 'json_object' = 'text'
 ) {
   const modelConfig = getAIModel(modelId);
   
@@ -94,6 +95,9 @@ export async function generateCompletion(
     // Import generateText dynamically for Azure
     const { generateText } = await import('ai');
     
+    // For Azure/Vercel AI SDK, we might not have direct JSON mode support in the same way as OpenAI SDK
+    // So we rely on the prompt to enforce JSON if responseFormat is json_object
+    
     const result = await generateText({
       model: modelConfig as any,
       messages: allMessages as any,
@@ -104,13 +108,19 @@ export async function generateCompletion(
     // Use standard OpenAI SDK for Z.ai and OpenAI
     const { client } = modelConfig as { client: OpenAI; modelId: string };
     
-    const response = await client.chat.completions.create({
+    const completionParams: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming = {
       model: modelId,
       messages: allMessages.map(m => ({
         role: m.role,
         content: m.content,
       })),
-    });
+    };
+
+    if (responseFormat === 'json_object') {
+      completionParams.response_format = { type: 'json_object' };
+    }
+
+    const response = await client.chat.completions.create(completionParams);
 
     return response.choices[0]?.message?.content || '';
   }

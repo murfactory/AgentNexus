@@ -1,36 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateCompletion } from '@/lib/ai-service';
-import { getALDeveloperSystemPrompt } from '@/lib/prompts';
+import {
+  getALDeveloperSystemPrompt,
+  getConsultantSystemPrompt,
+  getProposalSystemPrompt
+} from '@/lib/prompts';
 
 /**
  * POST /api/generate
  * 
- * Generates AL code based on the user's prompt and selected AI model.
- * 
- * Request body:
- * {
- *   prompt: string;        // User's description of the extension
- *   model: string;         // Selected AI model (e.g., 'gpt-4o', 'claude-3-5-sonnet', 'azure-openai')
- * }
- * 
- * Response:
- * {
- *   success: boolean;
- *   code: string;         // Generated AL code
- *   error?: string;
- * }
+ * Handles AI interactions for different modes:
+ * 1. 'consultant': Chat with the user to gather requirements.
+ * 2. 'proposal': Generate a structured JSON technical proposal.
+ * 3. 'code': Generate AL code based on the approved proposal.
  */
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { prompt, model } = body;
+    const { messages, mode, model, blueprint } = body;
 
     // Validate request
-    if (!prompt) {
-      return NextResponse.json(
-        { success: false, error: 'Prompt is required' },
-        { status: 400 }
-      );
+    if (!messages || !Array.isArray(messages) || messages.length === 0) {
+      if (mode !== 'code') { // Code mode might rely purely on blueprint
+        return NextResponse.json(
+          { success: false, error: 'Messages array is required' },
+          { status: 400 }
+        );
+      }
     }
 
     if (!model) {
@@ -40,27 +36,55 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Get the AL developer system prompt
-    const systemPrompt = getALDeveloperSystemPrompt();
+    let systemPrompt = '';
+    let responseFormat: 'text' | 'json_object' = 'text';
 
-    // Generate the AL code
-    const code = await generateCompletion(
+    switch (mode) {
+      case 'consultant':
+        systemPrompt = getConsultantSystemPrompt();
+        break;
+
+      case 'proposal':
+        systemPrompt = getProposalSystemPrompt();
+        responseFormat = 'json_object';
+        break;
+
+      case 'code':
+        systemPrompt = getALDeveloperSystemPrompt();
+        // If we have a blueprint, we might want to prepend it to the user's request
+        // or rely on the messages containing the context.
+        // Best approach: If blueprint is provided, instruct AI to use it.
+        if (blueprint) {
+          // We inject the blueprint as a system instruction or user message context
+          // actually, we can just append a specific system instruction about the blueprint
+          systemPrompt += `\n\nActive Blueprint:\n${JSON.stringify(blueprint, null, 2)}`;
+        }
+        break;
+
+      default:
+        // Default to legacy "single prompt code gen" behavior if mode is missing
+        systemPrompt = getALDeveloperSystemPrompt();
+    }
+
+    // Generate the completion
+    const completion = await generateCompletion(
       model,
-      [{ role: 'user', content: prompt }],
-      systemPrompt
+      messages,
+      systemPrompt,
+      responseFormat // backend now supports this
     );
 
     return NextResponse.json({
       success: true,
-      code,
+      data: completion, // 'data' field is more generic than 'code'
     });
   } catch (error) {
-    console.error('Error generating AL code:', error);
+    console.error('Error in generation API:', error);
 
     return NextResponse.json(
       {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to generate AL code',
+        error: error instanceof Error ? error.message : 'Failed to generate response',
       },
       { status: 500 }
     );

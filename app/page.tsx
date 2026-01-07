@@ -35,17 +35,17 @@ export default function Home() {
     <div className="min-h-screen bg-[#0B1120] relative overflow-hidden">
       {/* Universe Particle Background */}
       <UniverseBackground />
-      
+
       {/* Ambient Glow Atmosphere */}
       <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/20 via-blue-500/20 to-purple-500/20 blur-3xl -z-5" />
       <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#0B1120]/80 to-[#0B1120] -z-0" />
-      
+
       <main className="flex flex-col relative z-10">
-        <HeroSection 
-          selectedModel={selectedModel} 
-          setSelectedModel={setSelectedModel} 
+        <HeroSection
+          selectedModel={selectedModel}
+          setSelectedModel={setSelectedModel}
         />
-        <ChatInterface 
+        <ChatInterface
           selectedModel={selectedModel}
           interactionState={interactionState}
           setInteractionState={setInteractionState}

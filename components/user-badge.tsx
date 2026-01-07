@@ -1,15 +1,11 @@
-import { auth, signOut } from "@/auth";
+import { auth } from "@/auth";
 import { UserMenu } from "@/components/user-menu";
+import { handleSignOut } from "@/app/actions";
 
 export async function UserBadge() {
     const session = await auth();
 
     if (!session?.user) return null;
-
-    async function handleSignOut() {
-        "use server"
-        await signOut();
-    }
 
     return (
         <UserMenu

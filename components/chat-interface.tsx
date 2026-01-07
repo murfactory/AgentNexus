@@ -3,11 +3,13 @@
 import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Github, CheckCircle, AlertCircle, Copy, Terminal, Send, Bot, User, ArrowRight, Layers, Settings } from "lucide-react";
 import type { ALObject, InteractionState } from "@/types";
 import { ProposalViewer, ProposalBlueprint } from "@/components/proposal-viewer";
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 interface ChatInterfaceProps {
   selectedModel: string;
@@ -15,6 +17,7 @@ interface ChatInterfaceProps {
   setInteractionState: (state: InteractionState) => void;
   blueprintObjects: ALObject[];
   setBlueprintObjects: (objects: ALObject[]) => void;
+  variant?: 'default' | 'fullscreen';
 }
 
 type Mode = 'consultant' | 'proposal' | 'code';
@@ -25,7 +28,8 @@ export function ChatInterface({
   interactionState,
   setInteractionState,
   blueprintObjects,
-  setBlueprintObjects
+  setBlueprintObjects,
+  variant = 'default'
 }: ChatInterfaceProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -43,6 +47,7 @@ export function ChatInterface({
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -95,12 +100,24 @@ export function ChatInterface({
     }
   }, [repoUrl]);
 
+  // Auto-resize textarea
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (textarea) {
+      // Reset height to auto to correctly calculate scrollHeight for shrinking
+      textarea.style.height = 'auto';
+      // Set new height based on content, capped at 200px
+      textarea.style.height = `${Math.min(textarea.scrollHeight, 200)}px`;
+    }
+  }, [input]);
+
+
   const handleSendMessage = async () => {
     if (!input.trim() || isLoading) return;
 
     const newMessages: Message[] = [...messages, { role: 'user', content: input }];
     setMessages(newMessages);
-    setInput("");
+    setInput(""); // This triggers the useEffect above to reset height!
     setIsLoading(true);
 
     try {
@@ -250,164 +267,277 @@ export function ChatInterface({
     }
   };
 
-  return (
-    <div className="flex flex-col gap-6 max-w-5xl mx-auto w-full relative">
-      {/* Messages Area */}
-      <div className="flex-1 min-h-[400px] max-h-[600px] overflow-y-auto space-y-4 p-4 rounded-2xl bg-slate-900/30 border border-white/10">
-        {messages.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-full text-center text-gray-400 space-y-3">
-            <Bot className="h-12 w-12 text-cyan-400/50" />
-            <p>Hello! I am your Business Central Architect.</p>
-            <p className="text-sm">Describe what you want to build, and I will help you design it.</p>
-          </div>
-        )}
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage();
+    }
+  };
 
-        {messages.map((msg, idx) => (
-          <div key={idx} className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            {msg.role === 'assistant' && (
-              <div className="w-8 h-8 rounded-full bg-cyan-500/10 flex items-center justify-center flex-shrink-0 border border-cyan-500/20">
-                <Bot className="h-4 w-4 text-cyan-400" />
+  // Styles based on variant
+  const containerClasses = variant === 'fullscreen'
+    ? "flex flex-row h-full w-full overflow-hidden" // Split view wrapper
+    : "flex flex-col gap-6 max-w-5xl mx-auto w-full relative";
+
+  const leftPanelClasses = variant === 'fullscreen'
+    ? "flex-1 flex flex-col h-full relative min-w-0" // Chat column (Flexible, ~60%)
+    : "flex-1 flex flex-col";
+
+  const rightPanelClasses = "w-[40%] min-w-[400px] border-l border-white/10 bg-slate-900/30 overflow-y-auto p-6 space-y-6 hide-scrollbar glass-panel flex flex-col"; // Artifact column (Fixed 40%, Flex Col for centering)
+
+  const messageAreaClasses = variant === 'fullscreen'
+    ? "flex-1 overflow-y-auto p-6 pb-40 scrollbar-thin"
+    : "flex-1 min-h-[400px] max-h-[600px] overflow-y-auto space-y-4 p-4 rounded-2xl bg-slate-900/30 border border-white/10 scrollbar-thin";
+
+  const contentWrapperClasses = variant === 'fullscreen'
+    ? "w-full max-w-5xl px-8 mr-auto" // Left aligned, filling space towards right panel
+    : "space-y-4";
+
+  return (
+    <div className={containerClasses}>
+      {/* LEFT PANEL: Chat & Input */}
+      <div className={leftPanelClasses}>
+
+        {/* Messages */}
+        <div className={messageAreaClasses}>
+          <div className={contentWrapperClasses}>
+            {messages.length === 0 && (
+              <div className="flex flex-col items-start justify-center min-h-[50vh] text-left text-gray-400 space-y-4 pl-4">
+                <div className="bg-cyan-500/10 p-4 rounded-2xl border border-cyan-500/20 mb-4">
+                  <Bot className="h-12 w-12 text-cyan-400" />
+                </div>
+                <h2 className="text-3xl font-semibold text-white">Business Central Architect</h2>
+                <p className="text-xl max-w-lg leading-relaxed">Describe what you want to build, and I will help you design the perfect AL solution.</p>
               </div>
             )}
-            <div className={`p-4 rounded-2xl max-w-[80%] ${msg.role === 'user'
-              ? 'bg-blue-600 text-white rounded-tr-none'
-              : 'bg-slate-800 text-gray-200 rounded-tl-none border border-white/5'
-              }`}>
-              {msg.content}
-            </div>
-            {msg.role === 'user' && (
-              <div className="w-8 h-8 rounded-full bg-blue-500/10 flex items-center justify-center flex-shrink-0 border border-blue-500/20">
-                <User className="h-4 w-4 text-blue-400" />
+
+            {messages.map((msg, idx) => (
+              <div key={idx} className={`flex gap-4 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                {msg.role === 'assistant' && (
+                  <div className="w-10 h-10 rounded-xl bg-cyan-500/10 flex items-center justify-center flex-shrink-0 border border-cyan-500/20 mt-1">
+                    <Bot className="h-6 w-6 text-cyan-400" />
+                  </div>
+                )}
+                <div className={`p-6 rounded-3xl max-w-[85%] shadow-sm ${msg.role === 'user'
+                  ? 'bg-blue-600 text-white rounded-tr-sm text-lg shadow-blue-900/20'
+                  : 'bg-slate-800/50 text-gray-100 text-lg border border-white/5 shadow-black/20'
+                  }`}>
+                  {msg.role === 'user' ? (
+                    <div className="whitespace-pre-wrap leading-relaxed">{msg.content}</div>
+                  ) : (
+                    <div className="prose prose-invert prose-lg max-w-none leading-relaxed">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                        {msg.content}
+                      </ReactMarkdown>
+                    </div>
+                  )}
+                </div>
+                {msg.role === 'user' && (
+                  <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center flex-shrink-0 border border-blue-500/20 mt-1">
+                    <User className="h-5 w-5 text-blue-400" />
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {isLoading && (
+              <div className="flex gap-4 justify-start">
+                <div className="w-10 h-10 rounded-xl bg-cyan-500/10 flex items-center justify-center flex-shrink-0 border border-cyan-500/20">
+                  <Loader2 className="h-5 w-5 text-cyan-400 animate-spin" />
+                </div>
+                <div className="flex items-center space-x-2 p-4 bg-slate-800/30 rounded-2xl">
+                  <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                  <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                  <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                </div>
               </div>
             )}
+
+            <div ref={messagesEndRef} />
           </div>
-        ))}
-        {isLoading && (
-          <div className="flex gap-3 justify-start">
-            <div className="w-8 h-8 rounded-full bg-cyan-500/10 flex items-center justify-center flex-shrink-0 border border-cyan-500/20">
-              <Loader2 className="h-4 w-4 text-cyan-400 animate-spin" />
+        </div>
+
+        {/* Floating Input Area (Inside Left Panel) */}
+        {!generatedCode && (
+          <div className={variant === 'fullscreen'
+            ? "absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-[#0B1120] via-[#0B1120] via-90% to-transparent z-20"
+            : "sticky bottom-4 z-10 bg-slate-950/80 backdrop-blur-md p-2 rounded-xl border border-white/10"
+          }>
+            <div className={`${variant === 'fullscreen' ? "w-full max-w-5xl px-8 mr-auto" : ""}`}>
+              <div className={variant === 'fullscreen' ? "relative bg-slate-900 border border-white/10 rounded-2xl shadow-2xl overflow-hidden focus-within:border-cyan-500/50 transition-colors" : "flex gap-2 items-end"}>
+                {variant === 'fullscreen' ? (
+                  <div className="flex flex-col">
+                    <Textarea
+                      ref={textareaRef}
+                      value={input}
+                      onChange={e => setInput(e.target.value)}
+                      placeholder="Type your requirements..."
+                      onKeyDown={handleKeyDown}
+                      rows={1}
+                      className="bg-transparent border-0 focus-visible:ring-0 text-white min-h-[60px] max-h-[250px] resize-none py-5 px-6 pr-16 scrollbar-thin overflow-y-auto text-lg placeholder:text-slate-500"
+                    />
+                    <div className="absolute bottom-3 right-3">
+                      <Button onClick={handleSendMessage} disabled={isLoading || !input.trim()} size="icon" className="h-10 w-10 bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl transition-all shadow-lg hover:shadow-cyan-500/20 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <Send className="h-5 w-5" />
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  /* Default variant input (unchanged logic for compatibility) */
+                  <>
+                    <Textarea
+                      ref={textareaRef}
+                      value={input}
+                      onChange={e => setInput(e.target.value)}
+                      placeholder="Type your requirements..."
+                      onKeyDown={handleKeyDown}
+                      rows={1}
+                      className="bg-transparent border-0 focus-visible:ring-0 text-white min-h-[40px] max-h-[200px] resize-none py-3 overflow-y-auto scrollbar-thin"
+                    />
+                    <Button onClick={handleSendMessage} disabled={isLoading || !input.trim()} size="icon" className="bg-cyan-500 hover:bg-cyan-600 text-white mb-1">
+                      <Send className="h-4 w-4" />
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         )}
-        <div ref={messagesEndRef} />
       </div>
 
-      {/* Input Area (Only if no code generated yet) */}
-      {!generatedCode && (
-        <div className="sticky bottom-4 z-10 bg-slate-950/80 backdrop-blur-md p-2 rounded-xl border border-white/10">
-          <div className="flex gap-2">
-            <Input
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              placeholder="Type your requirements..."
-              onKeyDown={e => e.key === 'Enter' && handleSendMessage()}
-              className="bg-transparent border-0 focus-visible:ring-0 text-white"
-            />
-            <Button onClick={handleSendMessage} disabled={isLoading || !input.trim()} size="icon" className="bg-cyan-500 hover:bg-cyan-600 text-white">
-              <Send className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      )}
+      {/* RIGHT PANEL: Artifacts (Proposals, Code, Status) */}
+      {variant === 'fullscreen' && (proposal || generatedCode || repoUrl || (!proposal && messages.length > 2 && currentMode === 'consultant' && !isLoading)) && (
+        <div className={rightPanelClasses}>
+          {/* Action Buttons (Transition States) - Moved to Center of Panel for readiness */}
+          {!proposal && messages.length > 2 && currentMode === 'consultant' && !isLoading && !generatedCode && (
+            <div className="h-full flex flex-col items-center justify-center p-8 animate-in fade-in zoom-in-95 duration-500">
+              <Card className="bg-gradient-to-br from-purple-900/40 to-indigo-900/40 border-purple-500/30 w-full max-w-md shadow-2xl shadow-purple-900/20 backdrop-blur-xl">
+                <CardContent className="p-8 flex flex-col items-center text-center gap-6">
+                  <div className="w-20 h-20 bg-purple-500/10 rounded-full flex items-center justify-center border border-purple-500/20 relative">
+                    <Layers className="h-10 w-10 text-purple-400" />
+                    <div className="absolute inset-0 rounded-full animate-ping bg-purple-500/5" />
+                  </div>
+                  <div>
+                    <h3 className="text-2xl font-semibold text-white mb-2">Ready to Design</h3>
+                    <p className="text-gray-300 text-lg">I've gathered enough context to propose a solution architecture for you.</p>
+                  </div>
+                  <Button onClick={handleGenerateProposal} size="lg" className="w-full bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-400 hover:to-indigo-500 text-white shadow-lg shadow-purple-500/25 h-12 text-lg font-medium transition-all transform hover:scale-[1.02]">
+                    Create Blueprint
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+          )}
 
-      {/* Action Buttons (Transition States) */}
-      {!proposal && messages.length > 2 && currentMode === 'consultant' && !isLoading && (
-        <div className="flex justify-center">
-          <Button onClick={handleGenerateProposal} className="bg-gradient-to-r from-purple-500 to-indigo-600 text-white shadow-lg shadow-purple-500/20">
-            <Layers className="h-4 w-4 mr-2" />
-            Create Proposal
-          </Button>
-        </div>
-      )}
-
-      {/* Proposal Viewer */}
-      {proposal && (
-        <div className="space-y-4 animate-in fade-in slide-in-from-bottom-5 duration-500">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold text-white">Technical Proposal</h2>
-            {!generatedCode && (
-              <div className="flex gap-2">
-                <Button variant="outline" onClick={() => setProposal(null)} className="border-red-500/30 text-red-400 hover:bg-red-500/10">
-                  Reject / Refine
-                </Button>
-                <Button onClick={handleApproveAndGenerateCode} className="bg-gradient-to-r from-green-500 to-emerald-600 text-white shadow-lg shadow-green-500/20">
-                  <CheckCircle className="h-4 w-4 mr-2" />
-                  Approve & Generate Code
-                </Button>
+          {/* Proposal Viewer */}
+          {proposal && (
+            <div className="space-y-4 animate-in fade-in slide-in-from-right-10 duration-500">
+              <div className="flex items-center justify-between sticky top-0 bg-[#0B1120]/95 backdrop-blur z-10 py-4 border-b border-white/10 mb-2 -mx-2 px-2">
+                <h2 className="text-xl font-semibold text-white flex items-center gap-2">
+                  <Layers className="w-5 h-5 text-purple-400" />
+                  Blueprint
+                </h2>
+                {!generatedCode && (
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => setProposal(null)} className="border-red-500/30 text-red-400 hover:bg-red-500/10">
+                      Discard
+                    </Button>
+                    <Button size="sm" onClick={handleApproveAndGenerateCode} className="bg-green-600 hover:bg-green-700 text-white">
+                      <CheckCircle className="h-4 w-4 mr-2" />
+                      Approve
+                    </Button>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-          <ProposalViewer blueprint={proposal} />
+              <ProposalViewer blueprint={proposal} />
+            </div>
+          )}
+
+          {/* Generated Code & Repo Creation */}
+          {generatedCode && (
+            <Card className="bg-slate-900/50 backdrop-blur-xl border border-white/10 animate-in fade-in slide-in-from-right-10 duration-500">
+              <CardHeader className="border-b border-white/10">
+                <CardTitle className="text-white flex items-center gap-2">
+                  <Terminal className="h-5 w-5 text-green-400" />
+                  Generated AL Code
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="bg-slate-950 p-4 overflow-x-auto max-h-[600px] scrollbar-thin">
+                  <pre className="text-sm text-gray-300 font-mono">{generatedCode}</pre>
+                </div>
+                <div className="p-4 border-t border-white/10 flex justify-end gap-3 flex-wrap">
+                  {!repoUrl ? (
+                    <Button onClick={handleCreateRepo} disabled={isCreatingRepo} className="w-full sm:w-auto bg-white text-black hover:bg-gray-200">
+                      {isCreatingRepo ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Github className="h-4 w-4 mr-2" />}
+                      Create Repo
+                    </Button>
+                  ) : (
+                    <Button onClick={() => window.open(repoUrl, '_blank')} className="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white">
+                      <Github className="h-4 w-4 mr-2" />
+                      Open in GitHub
+                    </Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Build Status Card */}
+          {repoUrl && (
+            <Card className="bg-slate-900/50 backdrop-blur-xl border border-white/10 animate-in fade-in slide-in-from-right-10 duration-700">
+              <CardHeader className="border-b border-white/10">
+                <CardTitle className="text-white flex items-center gap-2">
+                  <Loader2 className={`h-5 w-5 ${buildStatus === 'in_progress' || buildStatus === 'queued' ? 'animate-spin text-blue-400' : 'text-gray-400'}`} />
+                  CI/CD Pipeline
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-6">
+                <div className="flex flex-col gap-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-400">Status</span>
+                    <span className={`px-2 py-1 rounded-full text-xs font-medium uppercase tracking-wider ${buildStatus === 'completed' ? 'bg-green-500/20 text-green-400' :
+                      buildStatus === 'failure' ? 'bg-red-500/20 text-red-400' :
+                        'bg-blue-500/20 text-blue-400'
+                      }`}>
+                      {buildStatus.replace('_', ' ')}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    {/* Mock Progress - could be real */}
+                    <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+                      <div className={`h-full bg-cyan-500 transition-all duration-1000 ${buildStatus === 'completed' ? 'w-full' :
+                        buildStatus === 'in_progress' ? 'w-[60%] animate-pulse' :
+                          'w-[10%]'
+                        }`} />
+                    </div>
+                    <p className="text-xs text-gray-500 text-right">
+                      {buildStatus === 'queued' && "Queued..."}
+                      {buildStatus === 'in_progress' && "Building..."}
+                      {buildStatus === 'completed' && "Ready"}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col gap-2 pt-2">
+                    {downloadUrl && (
+                      <Button onClick={() => window.open(downloadUrl, '_blank')} className="w-full bg-cyan-500 hover:bg-cyan-600 text-white shadow-lg shadow-cyan-500/20">
+                        <ArrowRight className="h-4 w-4 mr-2" />
+                        Download App Check
+                      </Button>
+                    )}
+                    {buildStatus === 'failure' && (
+                      <Button onClick={() => window.open(repoUrl + '/actions', '_blank')} variant="ghost" className="w-full text-red-400 hover:text-red-300 hover:bg-red-500/10">
+                        View Logs
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
-
-      {/* Generated Code & Repo Creation */}
-      {generatedCode && (
-        <Card className="bg-slate-900/50 backdrop-blur-xl border border-white/10 animate-in fade-in slide-in-from-bottom-5 duration-500">
-          <CardHeader className="border-b border-white/10">
-            <CardTitle className="text-white flex items-center gap-2">
-              <Terminal className="h-5 w-5 text-green-400" />
-              Generated AL Code
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            <div className="bg-slate-950 p-4 overflow-x-auto max-h-[500px]">
-              <pre className="text-sm text-gray-300 font-mono">{generatedCode}</pre>
-            </div>
-            <div className="p-4 border-t border-white/10 flex justify-end gap-3">
-              {!repoUrl ? (
-                <Button onClick={handleCreateRepo} disabled={isCreatingRepo} className="bg-white text-black hover:bg-gray-200">
-                  {isCreatingRepo ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Github className="h-4 w-4 mr-2" />}
-                  Create GitHub Repository
-                </Button>
-              ) : (
-                <Button onClick={() => window.open(repoUrl, '_blank')} className="bg-green-600 hover:bg-green-700 text-white">
-                  <Github className="h-4 w-4 mr-2" />
-                  View Repository
-                </Button>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Build Status Card */}
-      {repoUrl && (
-        <Card className="bg-slate-900/50 backdrop-blur-xl border border-white/10 animate-in fade-in slide-in-from-bottom-5 duration-700">
-          <CardHeader className="border-b border-white/10">
-            <CardTitle className="text-white flex items-center gap-2">
-              <Loader2 className={`h-5 w-5 ${buildStatus === 'in_progress' || buildStatus === 'queued' ? 'animate-spin text-blue-400' : 'text-gray-400'}`} />
-              Build Status
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div className="flex flex-col gap-1">
-                <span className="text-lg font-medium text-white capitalize">{buildStatus.replace('_', ' ')}</span>
-                <span className="text-sm text-gray-400">
-                  {buildStatus === 'queued' && "Waiting for GitHub Actions agent..."}
-                  {buildStatus === 'in_progress' && "Compiling and packaging..."}
-                  {buildStatus === 'completed' && "Build finished successfully!"}
-                  {buildStatus === 'failure' && "Build failed. Check repository for logs."}
-                </span>
-              </div>
-
-              {downloadUrl && (
-                <Button onClick={() => window.open(downloadUrl, '_blank')} className="bg-cyan-500 hover:bg-cyan-600 text-white shadow-lg shadow-cyan-500/20">
-                  <ArrowRight className="h-4 w-4 mr-2" />
-                  Download .APP
-                </Button>
-              )}
-              {buildStatus === 'failure' && (
-                <Button onClick={() => window.open(repoUrl + '/actions', '_blank')} variant="outline" className="border-red-500 text-red-500">
-                  View Logs
-                </Button>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
     </div>
   );
 }

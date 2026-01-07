@@ -58,10 +58,10 @@ export function ProposalViewer({ blueprint }: ProposalViewerProps) {
                 </CardHeader>
                 <CardContent>
                     <Tabs defaultValue="tables" className="w-full">
-                        <TabsList className="bg-slate-950/50 border border-white/10">
-                            <TabsTrigger value="tables">Tables</TabsTrigger>
-                            <TabsTrigger value="pages">Pages</TabsTrigger>
-                            <TabsTrigger value="enums">Enums</TabsTrigger>
+                        <TabsList className="bg-slate-950/50 border border-white/10 p-1">
+                            <TabsTrigger value="tables" className="data-[state=active]:bg-cyan-500 data-[state=active]:text-white transition-all">Tables</TabsTrigger>
+                            <TabsTrigger value="pages" className="data-[state=active]:bg-emerald-500 data-[state=active]:text-white transition-all">Pages</TabsTrigger>
+                            <TabsTrigger value="enums" className="data-[state=active]:bg-amber-500 data-[state=active]:text-white transition-all">Enums</TabsTrigger>
                         </TabsList>
 
                         <TabsContent value="tables" className="mt-4 space-y-8">
@@ -70,8 +70,8 @@ export function ProposalViewer({ blueprint }: ProposalViewerProps) {
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-2">
                                             <TableIcon className="h-5 w-5 text-indigo-400" />
-                                            <h3 className="font-semibold text-white">{table.name}</h3>
-                                            <Badge variant="outline" className="border-indigo-400/50 text-indigo-400">{table.id}</Badge>
+                                            <h3 className="font-semibold text-white text-lg">{table.name}</h3>
+                                            <Badge variant="outline" className="border-indigo-400 text-indigo-300 font-mono">{table.id}</Badge>
                                         </div>
                                     </div>
 
@@ -85,16 +85,16 @@ export function ProposalViewer({ blueprint }: ProposalViewerProps) {
                                                 <Table>
                                                     <TableHeader>
                                                         <TableRow className="border-white/5 hover:bg-transparent">
-                                                            <TableHead className="text-xs">Field</TableHead>
-                                                            <TableHead className="text-xs">Type</TableHead>
-                                                            <TableHead className="text-xs">Description</TableHead>
+                                                            <TableHead className="text-xs font-semibold text-gray-400">Field</TableHead>
+                                                            <TableHead className="text-xs font-semibold text-gray-400">Type</TableHead>
+                                                            <TableHead className="text-xs font-semibold text-gray-400">Description</TableHead>
                                                         </TableRow>
                                                     </TableHeader>
                                                     <TableBody>
                                                         {table.fields.map((field) => (
                                                             <TableRow key={field.name} className="border-white/5 hover:bg-white/5">
-                                                                <TableCell className="font-medium text-sm text-cyan-200">{field.name}</TableCell>
-                                                                <TableCell className="text-xs text-yellow-300/80 font-mono">{field.type}</TableCell>
+                                                                <TableCell className="font-semibold text-sm text-cyan-100">{field.name}</TableCell>
+                                                                <TableCell className="text-xs text-amber-300 font-bold font-mono">{field.type}</TableCell>
                                                                 <TableCell className="text-xs text-gray-400">{field.description}</TableCell>
                                                             </TableRow>
                                                         ))}
@@ -115,7 +115,7 @@ export function ProposalViewer({ blueprint }: ProposalViewerProps) {
                                                             <TableHeader>
                                                                 <TableRow className="border-white/5 hover:bg-transparent">
                                                                     {Object.keys(table.mockData[0]).map(key => (
-                                                                        <TableHead key={key} className="text-xs whitespace-nowrap">{key}</TableHead>
+                                                                        <TableHead key={key} className="text-xs whitespace-nowrap text-gray-400">{key}</TableHead>
                                                                     ))}
                                                                 </TableRow>
                                                             </TableHeader>
@@ -143,16 +143,18 @@ export function ProposalViewer({ blueprint }: ProposalViewerProps) {
                         <TabsContent value="pages" className="mt-4">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 {blueprint.pages.map(page => (
-                                    <Card key={page.name} className="bg-slate-950/30 border-white/10">
+                                    <Card key={page.name} className="bg-slate-950/30 border-white/10 hover:border-emerald-500/30 transition-colors">
                                         <CardContent className="p-4 flex items-center justify-between">
                                             <div className="flex item-center gap-3">
-                                                <FileText className="h-5 w-5 text-emerald-400" />
+                                                <div className="p-2 rounded-lg bg-emerald-500/10">
+                                                    <FileText className="h-5 w-5 text-emerald-400" />
+                                                </div>
                                                 <div>
-                                                    <p className="font-medium text-white">{page.name}</p>
-                                                    <p className="text-xs text-gray-400">Source: {page.sourceTable}</p>
+                                                    <p className="font-semibold text-white">{page.name}</p>
+                                                    <p className="text-xs text-gray-400">Source: <span className="text-indigo-300">{page.sourceTable}</span></p>
                                                 </div>
                                             </div>
-                                            <Badge variant="secondary" className="bg-emerald-400/10 text-emerald-400 hover:bg-emerald-400/20">{page.type}</Badge>
+                                            <Badge variant="secondary" className="bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 font-medium">{page.type}</Badge>
                                         </CardContent>
                                     </Card>
                                 ))}

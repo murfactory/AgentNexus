@@ -280,17 +280,17 @@ export function ChatInterface({
     : "flex flex-col gap-6 max-w-5xl mx-auto w-full relative";
 
   const leftPanelClasses = variant === 'fullscreen'
-    ? "flex-1 flex flex-col h-full relative min-w-0" // Chat column (Flexible, ~60%)
+    ? "flex-1 flex flex-col h-full relative min-w-0" // Chat column (Flexible, ~40%)
     : "flex-1 flex flex-col";
 
-  const rightPanelClasses = "w-[40%] min-w-[400px] border-l border-white/10 bg-slate-900/30 overflow-y-auto p-6 space-y-6 hide-scrollbar glass-panel flex flex-col"; // Artifact column (Fixed 40%, Flex Col for centering)
+  const rightPanelClasses = "w-[60%] min-w-[600px] border-l border-white/10 bg-slate-900/30 overflow-y-auto p-8 space-y-6 hide-scrollbar glass-panel flex flex-col"; // Artifact column (Fixed 60%, Flex Col for centering)
 
   const messageAreaClasses = variant === 'fullscreen'
     ? "flex-1 overflow-y-auto p-6 pb-40 scrollbar-thin"
     : "flex-1 min-h-[400px] max-h-[600px] overflow-y-auto space-y-4 p-4 rounded-2xl bg-slate-900/30 border border-white/10 scrollbar-thin";
 
   const contentWrapperClasses = variant === 'fullscreen'
-    ? "w-full max-w-5xl px-8 mr-auto" // Left aligned, filling space towards right panel
+    ? "w-full max-w-none px-12 mr-6 space-y-8" // Fluid width, padding, and increased vertical spacing
     : "space-y-4";
 
   return (
@@ -363,7 +363,7 @@ export function ChatInterface({
             ? "absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-[#0B1120] via-[#0B1120] via-90% to-transparent z-20"
             : "sticky bottom-4 z-10 bg-slate-950/80 backdrop-blur-md p-2 rounded-xl border border-white/10"
           }>
-            <div className={`${variant === 'fullscreen' ? "w-full max-w-5xl px-8 mr-auto" : ""}`}>
+            <div className={`${variant === 'fullscreen' ? "w-full max-w-none px-12 mr-6" : ""}`}>
               <div className={variant === 'fullscreen' ? "relative bg-slate-900 border border-white/10 rounded-2xl shadow-2xl overflow-hidden focus-within:border-cyan-500/50 transition-colors" : "flex gap-2 items-end"}>
                 {variant === 'fullscreen' ? (
                   <div className="flex flex-col">
@@ -406,24 +406,38 @@ export function ChatInterface({
       </div>
 
       {/* RIGHT PANEL: Artifacts (Proposals, Code, Status) */}
-      {variant === 'fullscreen' && (proposal || generatedCode || repoUrl || (!proposal && messages.length > 2 && currentMode === 'consultant' && !isLoading)) && (
+      {variant === 'fullscreen' && (proposal || generatedCode || repoUrl || (!proposal && messages.length > 2 && currentMode === 'consultant')) && (
         <div className={rightPanelClasses}>
-          {/* Action Buttons (Transition States) - Moved to Center of Panel for readiness */}
-          {!proposal && messages.length > 2 && currentMode === 'consultant' && !isLoading && !generatedCode && (
+          {/* Action Buttons (Readiness State) */}
+          {!proposal && messages.length > 2 && currentMode === 'consultant' && !generatedCode && (
             <div className="h-full flex flex-col items-center justify-center p-8 animate-in fade-in zoom-in-95 duration-500">
               <Card className="bg-gradient-to-br from-purple-900/40 to-indigo-900/40 border-purple-500/30 w-full max-w-md shadow-2xl shadow-purple-900/20 backdrop-blur-xl">
                 <CardContent className="p-8 flex flex-col items-center text-center gap-6">
-                  <div className="w-20 h-20 bg-purple-500/10 rounded-full flex items-center justify-center border border-purple-500/20 relative">
-                    <Layers className="h-10 w-10 text-purple-400" />
-                    <div className="absolute inset-0 rounded-full animate-ping bg-purple-500/5" />
-                  </div>
-                  <div>
-                    <h3 className="text-2xl font-semibold text-white mb-2">Ready to Design</h3>
-                    <p className="text-gray-300 text-lg">I've gathered enough context to propose a solution architecture for you.</p>
-                  </div>
-                  <Button onClick={handleGenerateProposal} size="lg" className="w-full bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-400 hover:to-indigo-500 text-white shadow-lg shadow-purple-500/25 h-12 text-lg font-medium transition-all transform hover:scale-[1.02]">
-                    Create Blueprint
-                  </Button>
+                  {isLoading ? (
+                    <>
+                      <div className="w-20 h-20 bg-purple-500/10 rounded-full flex items-center justify-center border border-purple-500/20 relative">
+                        <Loader2 className="h-10 w-10 text-purple-400 animate-spin" />
+                      </div>
+                      <div>
+                        <h3 className="text-2xl font-semibold text-white mb-2">Architecting...</h3>
+                        <p className="text-gray-300 text-lg">Designing your solution blueprint.</p>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="w-20 h-20 bg-purple-500/10 rounded-full flex items-center justify-center border border-purple-500/20 relative">
+                        <Layers className="h-10 w-10 text-purple-400" />
+                        <div className="absolute inset-0 rounded-full animate-ping bg-purple-500/5" />
+                      </div>
+                      <div>
+                        <h3 className="text-2xl font-semibold text-white mb-2">Ready to Design</h3>
+                        <p className="text-gray-300 text-lg">I've gathered enough context to propose a solution architecture for you.</p>
+                      </div>
+                      <Button onClick={handleGenerateProposal} size="lg" className="w-full bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-400 hover:to-indigo-500 text-white shadow-lg shadow-purple-500/25 h-12 text-lg font-medium transition-all transform hover:scale-[1.02]">
+                        Create Blueprint
+                      </Button>
+                    </>
+                  )}
                 </CardContent>
               </Card>
             </div>

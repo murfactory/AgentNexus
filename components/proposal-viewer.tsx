@@ -1,11 +1,21 @@
-"use client";
-
+import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { ScrollArea } from "./ui/scroll-area";
-import { Database, FileText, List, Layers, Table as TableIcon } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Trash2, Edit2, Save } from "lucide-react";
+import {
+    Database, FileText, List, Layers, Table as TableIcon, Plus,
+    Box, Shield, Settings, Code, Workflow, Globe, Image as ImageIcon,
+    ChevronRight, Layout, FileBox, Server
+} from "lucide-react";
+
+// --- Types ---
 
 export interface ProposalField {
     name: string;
@@ -22,10 +32,20 @@ export interface ProposalTable {
     mockData?: Record<string, any>[];
 }
 
+export interface ProposalPageField {
+    name: string;
+    sourceExpression?: string;
+    caption?: string;
+    type: "Field" | "Group" | "Part";
+    subFields?: ProposalPageField[]; // For groups
+}
+
 export interface ProposalPage {
     name: string;
     type: string;
     sourceTable: string;
+    caption?: string;
+    layout?: ProposalPageField[];
 }
 
 export interface ProposalEnum {
@@ -38,7 +58,30 @@ export interface ProposalObject {
     name: string;
     type: string;
     description: string;
-    extends?: string; // For extensions
+    extends?: string;
+}
+
+export interface ProposalDependency {
+    id: string;
+    name: string;
+    publisher: string;
+    version: string;
+}
+
+export interface ProposalManifest {
+    id: string;
+    name: string;
+    publisher: string;
+    version: string;
+    brief?: string;
+    description?: string;
+    privacyStatement?: string;
+    EULA?: string;
+    help?: string;
+    url?: string;
+    contextSensitiveHelpUrl?: string;
+    showMyCode?: boolean;
+    runtime?: string;
 }
 
 export interface ProposalBlueprint {
@@ -49,230 +92,835 @@ export interface ProposalBlueprint {
     enums: ProposalEnum[];
     tableExtensions?: ProposalObject[];
     pageExtensions?: ProposalObject[];
+    enumExtensions?: ProposalObject[];
     codeunits?: ProposalObject[];
+    interfaces?: ProposalObject[];
+    controlAddins?: ProposalObject[];
+    queries?: ProposalObject[];
     reports?: ProposalObject[];
+    reportExtensions?: ProposalObject[];
+    reportLayouts?: ProposalObject[]; // RDLC, Word, Excel
     xmlPorts?: ProposalObject[];
     permissions?: ProposalObject[];
+    permissionSetExtensions?: ProposalObject[];
+    translations?: ProposalObject[]; // .xlf
+    resources?: ProposalObject[]; // Media, Icons
+    dependencies?: ProposalDependency[];
+    appManifest?: ProposalManifest;
+    diagrams?: string[];
 }
 
 interface ProposalViewerProps {
     blueprint: ProposalBlueprint;
+    onUpdate?: (blueprint: ProposalBlueprint) => void;
 }
 
-export function ProposalViewer({ blueprint }: ProposalViewerProps) {
-    const hasTableExts = blueprint.tableExtensions && blueprint.tableExtensions.length > 0;
-    const hasPageExts = blueprint.pageExtensions && blueprint.pageExtensions.length > 0;
-    const hasCodeunits = blueprint.codeunits && blueprint.codeunits.length > 0;
-    const hasReports = blueprint.reports && blueprint.reports.length > 0;
-    const hasXmlPorts = blueprint.xmlPorts && blueprint.xmlPorts.length > 0;
-    const hasPermissions = blueprint.permissions && blueprint.permissions.length > 0;
+// --- Component ---
+
+export function ProposalViewer({ blueprint, onUpdate }: ProposalViewerProps) {
+    const [activeSection, setActiveSection] = useState(blueprint.diagrams?.length ? "overview" : "tables");
+    const [editingObject, setEditingObject] = useState<{ type: keyof ProposalBlueprint | 'field', data: any, index?: number, parentIndex?: number } | null>(null);
+
+    const handleEdit = (type: keyof ProposalBlueprint, data: any, index: number) => {
+        setEditingObject({ type, data: JSON.parse(JSON.stringify(data)), index });
+    };
+
+    const handleSave = (updatedData: any) => {
+        if (!onUpdate || !editingObject) return;
+
+        const type = editingObject.type as keyof ProposalBlueprint;
+        if (Array.isArray(blueprint[type])) {
+            const list = [...(blueprint[type] as any[])];
+            if (editingObject.index !== undefined && editingObject.index >= 0) {
+                list[editingObject.index] = updatedData;
+            }
+            onUpdate({ ...blueprint, [type]: list });
+        }
+        setEditingObject(null);
+    };
+
+    // Helper to add objects safely
+    const addObject = (key: keyof ProposalBlueprint, newItem: any) => {
+        if (!onUpdate) return;
+        const currentList = (blueprint[key] as any[]) || [];
+        onUpdate({ ...blueprint, [key]: [...currentList, newItem] });
+    };
+
+    const handlers = {
+        addTable: () => {
+            if (!onUpdate) return;
+            const newTable: ProposalTable = {
+                id: 50100 + blueprint.tables.length,
+                name: "NewTable",
+                fields: [
+                    { name: "No.", type: "Code[20]", caption: "No.", description: "Primary Key" },
+                    { name: "Description", type: "Text[100]", caption: "Description", description: "Description" }
+                ],
+                keys: ["No."]
+            };
+            onUpdate({ ...blueprint, tables: [...blueprint.tables, newTable] });
+        },
+        addPage: () => addObject('pages', { name: "NewPage", type: "Card", sourceTable: "NewTable" }),
+        addEnum: () => addObject('enums', { name: "NewEnum", values: ["Value1"] }),
+        addCodeunit: () => addObject('codeunits', { id: 0, name: "NewCodeunit", type: "Codeunit", description: "Business Logic" }),
+        addReport: () => addObject('reports', { id: 0, name: "NewReport", type: "Report", description: "Report" }),
+        addXmlPort: () => addObject('xmlPorts', { id: 0, name: "NewXmlPort", type: "XmlPort", description: "XML Import/Export" }),
+        addQuery: () => addObject('queries', { id: 0, name: "NewQuery", type: "Query", description: "Query" }),
+        addInterface: () => addObject('interfaces', { id: 0, name: "NewInterface", type: "Interface", description: "Interface" }),
+        addControlAddin: () => addObject('controlAddins', { id: 0, name: "NewControlAddin", type: "ControlAddin", description: "JavaScript Control" }),
+
+        addTableExt: () => addObject('tableExtensions', { id: 0, name: "NewTableExt", type: "TableExtension", description: "Extends existing table", extends: "Customer" }),
+        addPageExt: () => addObject('pageExtensions', { id: 0, name: "NewPageExt", type: "PageExtension", description: "Extends existing page", extends: "Customer Card" }),
+        addReportExt: () => addObject('reportExtensions', { id: 0, name: "NewReportExt", type: "ReportExtension", description: "Extends report", extends: "Standard Sales - Invoice" }),
+        addEnumExt: () => addObject('enumExtensions', { id: 0, name: "NewEnumExt", type: "EnumExtension", description: "Extends enum", extends: "Sales Line Type" }),
+        addPermSetExt: () => addObject('permissionSetExtensions', { id: 0, name: "NewPermSetExt", type: "PermissionSetExtension", description: "Extends permission set", extends: "D365 BASIC" }),
+
+        addPermSet: () => addObject('permissions', { id: 0, name: "NewPermSet", type: "PermissionSet", description: "Custom Permissions" }),
+        addDependency: () => addObject('dependencies', { id: "", name: "NewDependency", publisher: "Publisher", version: "1.0.0.0" }),
+    };
+
+    const categories = [
+        {
+            title: "Overview",
+            items: [
+                { id: "overview", label: "Architecture", icon: Workflow, count: blueprint.diagrams?.length || 0 },
+            ]
+        },
+        {
+            title: "Core Data",
+            items: [
+                { id: "tables", label: "Tables", icon: TableIcon, count: blueprint.tables?.length || 0 },
+                { id: "enums", label: "Enums", icon: List, count: blueprint.enums?.length || 0 },
+                { id: "queries", label: "Queries", icon: Database, count: blueprint.queries?.length || 0 },
+            ]
+        },
+        {
+            title: "User Interface",
+            items: [
+                { id: "pages", label: "Pages", icon: Layers, count: blueprint.pages?.length || 0 },
+                { id: "reportLayouts", label: "Report Layouts", icon: Layout, count: blueprint.reportLayouts?.length || 0 },
+                { id: "controlAddins", label: "Control Add-ins", icon: Code, count: blueprint.controlAddins?.length || 0 },
+            ]
+        },
+        {
+            title: "Logic & Process",
+            items: [
+                { id: "codeunits", label: "Codeunits", icon: Settings, count: blueprint.codeunits?.length || 0 },
+                { id: "reports", label: "Reports", icon: FileText, count: blueprint.reports?.length || 0 },
+                { id: "xmlports", label: "XMLports", icon: Server, count: blueprint.xmlPorts?.length || 0 },
+                { id: "interfaces", label: "Interfaces", icon: Workflow, count: blueprint.interfaces?.length || 0 },
+            ]
+        },
+        {
+            title: "Extensions",
+            items: [
+                { id: "tableExts", label: "Table Ext.", icon: TableIcon, count: blueprint.tableExtensions?.length || 0 },
+                { id: "pageExts", label: "Page Ext.", icon: Layers, count: blueprint.pageExtensions?.length || 0 },
+                { id: "reportExts", label: "Report Ext.", icon: FileText, count: blueprint.reportExtensions?.length || 0 },
+                { id: "enumExts", label: "Enum Ext.", icon: List, count: blueprint.enumExtensions?.length || 0 },
+                { id: "permSetExts", label: "PermSet Ext.", icon: Shield, count: blueprint.permissionSetExtensions?.length || 0 },
+            ]
+        },
+        {
+            title: "App Configuration",
+            items: [
+                { id: "manifest", label: "App Manifest", icon: FileBox, count: 1 },
+                { id: "permissions", label: "Permissions", icon: Shield, count: blueprint.permissions?.length || 0 },
+                { id: "dependencies", label: "Dependencies", icon: Box, count: blueprint.dependencies?.length || 0 },
+                { id: "resources", label: "Resources", icon: ImageIcon, count: blueprint.resources?.length || 0 },
+                { id: "translations", label: "Translations", icon: Globe, count: blueprint.translations?.length || 0 },
+            ]
+        }
+    ];
 
     return (
-        <div className="space-y-6">
-            <Card className="bg-slate-900/50 backdrop-blur-xl border border-white/10">
-                <CardHeader>
-                    <div className="flex items-center gap-3">
-                        <Layers className="h-8 w-8 text-cyan-400" />
-                        <CardTitle className="text-2xl text-white">{blueprint.title}</CardTitle>
+        <Card className="bg-slate-900/50 backdrop-blur-xl border border-white/10 h-[calc(100vh-140px)] min-h-[600px] flex flex-col overflow-hidden">
+            <CardHeader className="border-b border-white/10 shrink-0 bg-slate-900/80">
+                <div className="flex items-center gap-3">
+                    <div className="p-2 bg-cyan-500/10 rounded-lg">
+                        <Layers className="h-6 w-6 text-cyan-400" />
                     </div>
-                    <CardDescription className="text-lg text-gray-400">{blueprint.description}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Tabs defaultValue="tables" className="w-full">
-                        <TabsList className="bg-slate-950/50 border border-white/10 p-1 flex flex-wrap h-auto gap-1">
-                            <TabsTrigger value="tables" className="data-[state=active]:bg-cyan-500 data-[state=active]:text-white transition-all text-base px-4 py-2">Tables</TabsTrigger>
-                            <TabsTrigger value="pages" className="data-[state=active]:bg-emerald-500 data-[state=active]:text-white transition-all text-base px-4 py-2">Pages</TabsTrigger>
-                            <TabsTrigger value="enums" className="data-[state=active]:bg-amber-500 data-[state=active]:text-white transition-all text-base px-4 py-2">Enums</TabsTrigger>
-                            {hasTableExts && <TabsTrigger value="tableExts" className="data-[state=active]:bg-blue-500 data-[state=active]:text-white transition-all text-base px-4 py-2">Table Ext.</TabsTrigger>}
-                            {hasPageExts && <TabsTrigger value="pageExts" className="data-[state=active]:bg-teal-500 data-[state=active]:text-white transition-all text-base px-4 py-2">Page Ext.</TabsTrigger>}
-                            {hasCodeunits && <TabsTrigger value="codeunits" className="data-[state=active]:bg-violet-500 data-[state=active]:text-white transition-all text-base px-4 py-2">Codeunits</TabsTrigger>}
-                            {hasReports && <TabsTrigger value="reports" className="data-[state=active]:bg-pink-500 data-[state=active]:text-white transition-all text-base px-4 py-2">Reports</TabsTrigger>}
-                            {hasXmlPorts && <TabsTrigger value="xmlports" className="data-[state=active]:bg-orange-500 data-[state=active]:text-white transition-all text-base px-4 py-2">XMLports</TabsTrigger>}
-                            {hasPermissions && <TabsTrigger value="permissions" className="data-[state=active]:bg-red-500 data-[state=active]:text-white transition-all text-base px-4 py-2">Permissions</TabsTrigger>}
-                        </TabsList>
-
-                        <TabsContent value="tables" className="mt-6 space-y-8">
-                            {blueprint.tables.map((table) => (
-                                <div key={table.name} className="space-y-4 rounded-xl border border-white/10 bg-slate-950/30 p-6">
-                                    <div className="flex items-center justify-between">
+                    <div>
+                        <CardTitle className="text-xl text-white">{blueprint.title}</CardTitle>
+                        <CardDescription className="text-gray-400 truncate max-w-md">{blueprint.description}</CardDescription>
+                    </div>
+                </div>
+            </CardHeader>
+            <div className="flex flex-1 overflow-hidden">
+                {/* Sidebar */}
+                <div className="w-64 bg-slate-950/50 border-r border-white/10 flex flex-col overflow-y-auto p-4 space-y-6 shrink-0 scrollbar-thin">
+                    {categories.map((cat) => (
+                        <div key={cat.title}>
+                            <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 px-2">{cat.title}</h4>
+                            <div className="space-y-0.5">
+                                {cat.items.map((item) => (
+                                    <button
+                                        key={item.id}
+                                        onClick={() => setActiveSection(item.id)}
+                                        className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-all duration-200 group ${activeSection === item.id ? 'bg-cyan-500/10 text-cyan-300 shadow-sm shadow-cyan-900/20' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}
+                                    >
                                         <div className="flex items-center gap-3">
-                                            <TableIcon className="h-6 w-6 text-indigo-400" />
-                                            <h3 className="font-semibold text-white text-xl">{table.name}</h3>
-                                            <Badge variant="outline" className="border-indigo-400 text-indigo-300 font-mono text-sm px-2 py-0.5">{table.id}</Badge>
+                                            <item.icon className={`h-4 w-4 ${activeSection === item.id ? 'text-cyan-400' : 'text-gray-500 group-hover:text-gray-300'}`} />
+                                            <span>{item.label}</span>
                                         </div>
-                                    </div>
-
-                                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                                        {/* Schema Definition */}
-                                        <Card className="bg-black/20 border-white/5">
-                                            <CardHeader className="py-4">
-                                                <CardTitle className="text-base font-medium text-gray-300">Schema</CardTitle>
-                                            </CardHeader>
-                                            <CardContent className="p-0">
-                                                <Table>
-                                                    <TableHeader>
-                                                        <TableRow className="border-white/5 hover:bg-transparent">
-                                                            <TableHead className="text-sm font-semibold text-gray-400">Field</TableHead>
-                                                            <TableHead className="text-sm font-semibold text-gray-400">Type</TableHead>
-                                                            <TableHead className="text-sm font-semibold text-gray-400">Description</TableHead>
-                                                        </TableRow>
-                                                    </TableHeader>
-                                                    <TableBody>
-                                                        {table.fields.map((field) => (
-                                                            <TableRow key={field.name} className="border-white/5 hover:bg-white/5">
-                                                                <TableCell className="font-semibold text-base text-cyan-100">{field.name}</TableCell>
-                                                                <TableCell className="text-sm text-amber-300 font-bold font-mono">{field.type}</TableCell>
-                                                                <TableCell className="text-sm text-gray-400">{field.description}</TableCell>
-                                                            </TableRow>
-                                                        ))}
-                                                    </TableBody>
-                                                </Table>
-                                            </CardContent>
-                                        </Card>
-
-                                        {/* Mock Data Preview */}
-                                        {table.mockData && table.mockData.length > 0 && (
-                                            <Card className="bg-black/20 border-white/5">
-                                                <CardHeader className="py-4">
-                                                    <CardTitle className="text-base font-medium text-gray-300">Data Preview</CardTitle>
-                                                </CardHeader>
-                                                <CardContent className="p-0 overflow-hidden">
-                                                    <ScrollArea className="h-[250px] w-full">
-                                                        <Table>
-                                                            <TableHeader>
-                                                                <TableRow className="border-white/5 hover:bg-transparent">
-                                                                    {Object.keys(table.mockData[0]).map(key => (
-                                                                        <TableHead key={key} className="text-sm whitespace-nowrap text-gray-400">{key}</TableHead>
-                                                                    ))}
-                                                                </TableRow>
-                                                            </TableHeader>
-                                                            <TableBody>
-                                                                {table.mockData.map((row, i) => (
-                                                                    <TableRow key={i} className="border-white/5 hover:bg-white/5">
-                                                                        {Object.values(row).map((val: any, j) => (
-                                                                            <TableCell key={j} className="text-sm text-gray-300 whitespace-nowrap">
-                                                                                {String(val)}
-                                                                            </TableCell>
-                                                                        ))}
-                                                                    </TableRow>
-                                                                ))}
-                                                            </TableBody>
-                                                        </Table>
-                                                    </ScrollArea>
-                                                </CardContent>
-                                            </Card>
+                                        {item.count > 0 && item.id !== 'manifest' && (
+                                            <Badge variant="secondary" className={`text-[10px] h-5 px-1.5 ${activeSection === item.id ? 'bg-cyan-500/20 text-cyan-200' : 'bg-white/5 text-gray-500 group-hover:bg-white/10 group-hover:text-gray-300'}`}>{item.count}</Badge>
                                         )}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+
+                {/* Content Area */}
+                <div className="flex-1 overflow-hidden flex flex-col bg-slate-900/20">
+                    <ScrollArea className="flex-1 p-6">
+                        <div className="max-w-5xl mx-auto space-y-6 pb-12">
+                            {/* Overview */}
+                            {activeSection === 'overview' && (
+                                <div className="space-y-6">
+                                    <SectionHeader title="Solution Architecture" />
+                                    {blueprint.diagrams?.map((diagram, idx) => (
+                                        <Card key={idx} className="bg-white/5 border-white/10 p-6 overflow-hidden">
+                                            <MermaidRenderer chart={diagram} />
+                                        </Card>
+                                    ))}
+                                    {(!blueprint.diagrams || blueprint.diagrams.length === 0) && (
+                                        <div className="p-8 text-center text-gray-500 border border-dashed border-white/10 rounded-xl">
+                                            No diagrams available.
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Tables */}
+                            {/* Tables */}
+                            {activeSection === 'tables' && (
+                                <div className="space-y-6">
+                                    <SectionHeader title="Tables" onAdd={handlers.addTable} />
+                                    {blueprint.tables.map((table, idx) => (
+                                        <TableRenderer key={idx} table={table} onEdit={() => handleEdit('tables', table, idx)} />
+                                    ))}
+                                    {(!blueprint.tables || blueprint.tables.length === 0) && (
+                                        <div className="p-8 text-center text-gray-500 border border-dashed border-white/10 rounded-xl">
+                                            No tables defined.
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Enums */}
+                            {activeSection === 'enums' && (
+                                <div className="space-y-6">
+                                    <SectionHeader title="Enums" onAdd={handlers.addEnum} />
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                        {blueprint.enums.map((en, idx) => (
+                                            <EnumRenderer key={idx} en={en} />
+                                        ))}
+                                    </div>
+                                    {(!blueprint.enums || blueprint.enums.length === 0) && (
+                                        <div className="p-8 text-center text-gray-500 border border-dashed border-white/10 rounded-xl">
+                                            No enums defined.
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Queries */}
+                            {activeSection === 'queries' && (
+                                <GenericSection title="Queries" objects={blueprint.queries} onAdd={handlers.addQuery} onEdit={(obj: any, idx: number) => handleEdit('queries', obj, idx)} icon={Database} />
+                            )}
+
+                            {/* Pages */}
+                            {activeSection === 'pages' && (
+                                <div className="space-y-6">
+                                    <SectionHeader title="Pages" onAdd={handlers.addPage} />
+                                    <div className="grid grid-cols-1 gap-6">
+                                        {blueprint.pages.map((page, idx) => (
+                                            <PageRenderer key={idx} page={page} onEdit={() => handleEdit('pages', page, idx)} />
+                                        ))}
                                     </div>
                                 </div>
-                            ))}
-                        </TabsContent>
+                            )}
 
-                        <TabsContent value="pages" className="mt-6">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                {blueprint.pages.map(page => (
-                                    <Card key={page.name} className="bg-slate-950/30 border-white/10 hover:border-emerald-500/30 transition-colors">
-                                        <CardContent className="p-6 flex items-center justify-between">
-                                            <div className="flex item-center gap-4">
-                                                <div className="p-3 rounded-xl bg-emerald-500/10">
-                                                    <FileText className="h-6 w-6 text-emerald-400" />
-                                                </div>
-                                                <div>
-                                                    <p className="font-semibold text-white text-lg">{page.name}</p>
-                                                    <p className="text-sm text-gray-400">Source: <span className="text-indigo-300">{page.sourceTable}</span></p>
-                                                </div>
-                                            </div>
-                                            <Badge variant="secondary" className="bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 font-medium text-sm px-3 py-1">{page.type}</Badge>
-                                        </CardContent>
-                                    </Card>
-                                ))}
-                            </div>
-                        </TabsContent>
+                            {/* Report Layouts */}
+                            {activeSection === 'reportLayouts' && (
+                                <GenericSection title="Report Layouts" objects={blueprint.reportLayouts} onAdd={() => addObject('reportLayouts', { name: "NewLayout", type: "RDLC", description: "Layout" })} onEdit={(obj: any, idx: number) => handleEdit('reportLayouts', obj, idx)} icon={Layout} />
+                            )}
 
-                        <TabsContent value="enums" className="mt-6">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                {blueprint.enums.map(en => (
-                                    <Card key={en.name} className="bg-slate-950/30 border-white/10">
-                                        <CardHeader className="py-4">
-                                            <div className="flex items-center gap-3">
-                                                <List className="h-6 w-6 text-amber-400" />
-                                                <CardTitle className="text-lg text-white">{en.name}</CardTitle>
-                                            </div>
-                                        </CardHeader>
-                                        <CardContent className="p-6 pt-0">
-                                            <div className="flex flex-wrap gap-2">
-                                                {en.values.map(val => (
-                                                    <Badge key={val} variant="outline" className="border-white/10 text-gray-300 text-sm px-3 py-1">{val}</Badge>
-                                                ))}
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                ))}
-                            </div>
-                        </TabsContent>
+                            {/* Control Add-ins */}
+                            {activeSection === 'controlAddins' && (
+                                <GenericSection title="Control Add-ins" objects={blueprint.controlAddins} onAdd={handlers.addControlAddin} onEdit={(obj: any, idx: number) => handleEdit('controlAddins', obj, idx)} icon={Code} />
+                            )}
 
-                        {/* Generic renderers for new types */}
-                        {hasTableExts && (
-                            <TabsContent value="tableExts" className="mt-6">
-                                <GenericObjectList objects={blueprint.tableExtensions!} icon={<Database className="h-6 w-6 text-blue-400" />} colorClass="text-blue-400" bgClass="bg-blue-500/10" badgeClass="bg-blue-500/20 text-blue-300" />
-                            </TabsContent>
-                        )}
-                        {hasPageExts && (
-                            <TabsContent value="pageExts" className="mt-6">
-                                <GenericObjectList objects={blueprint.pageExtensions!} icon={<FileText className="h-6 w-6 text-teal-400" />} colorClass="text-teal-400" bgClass="bg-teal-500/10" badgeClass="bg-teal-500/20 text-teal-300" />
-                            </TabsContent>
-                        )}
-                        {hasCodeunits && (
-                            <TabsContent value="codeunits" className="mt-6">
-                                <GenericObjectList objects={blueprint.codeunits!} icon={<Settings className="h-6 w-6 text-violet-400" />} colorClass="text-violet-400" bgClass="bg-violet-500/10" badgeClass="bg-violet-500/20 text-violet-300" />
-                            </TabsContent>
-                        )}
-                        {hasReports && (
-                            <TabsContent value="reports" className="mt-6">
-                                <GenericObjectList objects={blueprint.reports!} icon={<FileText className="h-6 w-6 text-pink-400" />} colorClass="text-pink-400" bgClass="bg-pink-500/10" badgeClass="bg-pink-500/20 text-pink-300" />
-                            </TabsContent>
-                        )}
-                        {hasXmlPorts && (
-                            <TabsContent value="xmlports" className="mt-6">
-                                <GenericObjectList objects={blueprint.xmlPorts!} icon={<Database className="h-6 w-6 text-orange-400" />} colorClass="text-orange-400" bgClass="bg-orange-500/10" badgeClass="bg-orange-500/20 text-orange-300" />
-                            </TabsContent>
-                        )}
-                        {hasPermissions && (
-                            <TabsContent value="permissions" className="mt-6">
-                                <GenericObjectList objects={blueprint.permissions!} icon={<Settings className="h-6 w-6 text-red-400" />} colorClass="text-red-400" bgClass="bg-red-500/10" badgeClass="bg-red-500/20 text-red-300" />
-                            </TabsContent>
-                        )}
-                    </Tabs>
-                </CardContent>
-            </Card>
+                            {/* Codeunits */}
+                            {activeSection === 'codeunits' && (
+                                <GenericSection title="Codeunits" objects={blueprint.codeunits} onAdd={handlers.addCodeunit} onEdit={(obj: any, idx: number) => handleEdit('codeunits', obj, idx)} icon={Settings} />
+                            )}
+
+                            {/* Reports */}
+                            {activeSection === 'reports' && (
+                                <GenericSection title="Reports" objects={blueprint.reports} onAdd={handlers.addReport} onEdit={(obj: any, idx: number) => handleEdit('reports', obj, idx)} icon={FileText} />
+                            )}
+
+                            {/* XMLPorts */}
+                            {activeSection === 'xmlports' && (
+                                <GenericSection title="XMLPorts" objects={blueprint.xmlPorts} onAdd={handlers.addXmlPort} onEdit={(obj: any, idx: number) => handleEdit('xmlPorts', obj, idx)} icon={Server} />
+                            )}
+
+                            {/* Interfaces */}
+                            {activeSection === 'interfaces' && (
+                                <GenericSection title="Interfaces" objects={blueprint.interfaces} onAdd={handlers.addInterface} onEdit={(obj: any, idx: number) => handleEdit('interfaces', obj, idx)} icon={Workflow} />
+                            )}
+
+                            {/* Extensions */}
+                            {activeSection === 'tableExts' && (
+                                <GenericSection title="Table Extensions" objects={blueprint.tableExtensions} onAdd={handlers.addTableExt} onEdit={(obj: any, idx: number) => handleEdit('tableExtensions', obj, idx)} icon={TableIcon} />
+                            )}
+                            {activeSection === 'pageExts' && (
+                                <GenericSection title="Page Extensions" objects={blueprint.pageExtensions} onAdd={handlers.addPageExt} onEdit={(obj: any, idx: number) => handleEdit('pageExtensions', obj, idx)} icon={Layers} />
+                            )}
+                            {activeSection === 'reportExts' && (
+                                <GenericSection title="Report Extensions" objects={blueprint.reportExtensions} onAdd={handlers.addReportExt} onEdit={(obj: any, idx: number) => handleEdit('reportExtensions', obj, idx)} icon={FileText} />
+                            )}
+                            {activeSection === 'enumExts' && (
+                                <GenericSection title="Enum Extensions" objects={blueprint.enumExtensions} onAdd={handlers.addEnumExt} onEdit={(obj: any, idx: number) => handleEdit('enumExtensions', obj, idx)} icon={List} />
+                            )}
+                            {activeSection === 'permSetExts' && (
+                                <GenericSection title="Permission Set Extensions" objects={blueprint.permissionSetExtensions} onAdd={handlers.addPermSetExt} onEdit={(obj: any, idx: number) => handleEdit('permissionSetExtensions', obj, idx)} icon={Shield} />
+                            )}
+
+                            {/* App Config */}
+                            {activeSection === 'manifest' && (
+                                <ManifestRenderer manifest={blueprint.appManifest} />
+                            )}
+                            {activeSection === 'permissions' && (
+                                <GenericSection title="Permission Sets" objects={blueprint.permissions} onAdd={handlers.addPermSet} onEdit={(obj: any, idx: number) => handleEdit('permissions', obj, idx)} icon={Shield} />
+                            )}
+                            {activeSection === 'dependencies' && (
+                                <GenericSection title="Dependencies" objects={blueprint.dependencies as any[]} onAdd={handlers.addDependency} onEdit={(obj: any, idx: number) => handleEdit('dependencies', obj, idx)} icon={Box} />
+                            )}
+                            {activeSection === 'resources' && (
+                                <GenericSection title="Resources" objects={blueprint.resources} onAdd={() => addObject('resources', { name: "NewResource", type: "Media", description: "Resource file" })} onEdit={(obj: any, idx: number) => handleEdit('resources', obj, idx)} icon={ImageIcon} />
+                            )}
+                            {activeSection === 'translations' && (
+                                <GenericSection title="Translations" objects={blueprint.translations} onAdd={() => addObject('translations', { name: "NewTranslation", type: "XLIFF", description: "Translation file" })} onEdit={(obj: any, idx: number) => handleEdit('translations', obj, idx)} icon={Globe} />
+                            )}
+
+
+
+                            {/* Generic Lists */}
+                            {activeSection === 'queries' && <GenericSection title="Queries" objects={blueprint.queries} onAdd={handlers.addQuery} onEdit={(o: any, i: number) => handleEdit('queries', o, i)} icon={Database} />}
+
+                            {activeSection === 'reportLayouts' && <GenericSection title="Report Layouts" objects={blueprint.reportLayouts} onEdit={(o: any, i: number) => handleEdit('reportLayouts', o, i)} icon={Layout} />}
+                            {activeSection === 'controlAddins' && <GenericSection title="Control Add-ins" objects={blueprint.controlAddins} onAdd={handlers.addControlAddin} onEdit={(o: any, i: number) => handleEdit('controlAddins', o, i)} icon={Code} />}
+
+                            {activeSection === 'codeunits' && <GenericSection title="Codeunits" objects={blueprint.codeunits} onAdd={handlers.addCodeunit} onEdit={(o: any, i: number) => handleEdit('codeunits', o, i)} icon={Settings} />}
+                            {activeSection === 'reports' && <GenericSection title="Reports" objects={blueprint.reports} onAdd={handlers.addReport} onEdit={(o: any, i: number) => handleEdit('reports', o, i)} icon={FileText} />}
+                            {activeSection === 'xmlports' && <GenericSection title="XMLports" objects={blueprint.xmlPorts} onAdd={handlers.addXmlPort} onEdit={(o: any, i: number) => handleEdit('xmlPorts', o, i)} icon={Server} />}
+                            {activeSection === 'interfaces' && <GenericSection title="Interfaces" objects={blueprint.interfaces} onAdd={handlers.addInterface} onEdit={(o: any, i: number) => handleEdit('interfaces', o, i)} icon={Workflow} />}
+
+                            {/* Extensions */}
+                            {activeSection === 'tableExts' && <GenericSection title="Table Extensions" objects={blueprint.tableExtensions} onAdd={handlers.addTableExt} onEdit={(o: any, i: number) => handleEdit('tableExtensions', o, i)} icon={TableIcon} />}
+                            {activeSection === 'pageExts' && <GenericSection title="Page Extensions" objects={blueprint.pageExtensions} onAdd={handlers.addPageExt} onEdit={(o: any, i: number) => handleEdit('pageExtensions', o, i)} icon={Layers} />}
+                            {activeSection === 'reportExts' && <GenericSection title="Report Extensions" objects={blueprint.reportExtensions} onAdd={handlers.addReportExt} onEdit={(o: any, i: number) => handleEdit('reportExtensions', o, i)} icon={FileText} />}
+                            {activeSection === 'enumExts' && <GenericSection title="Enum Extensions" objects={blueprint.enumExtensions} onAdd={handlers.addEnumExt} onEdit={(o: any, i: number) => handleEdit('enumExtensions', o, i)} icon={List} />}
+                            {activeSection === 'permSetExts' && <GenericSection title="Permission Set Extensions" objects={blueprint.permissionSetExtensions} onAdd={handlers.addPermSetExt} onEdit={(o: any, i: number) => handleEdit('permissionSetExtensions', o, i)} icon={Shield} />}
+
+                            {/* Config */}
+                            {activeSection === 'manifest' && <ManifestRenderer manifest={blueprint.appManifest} />}
+                            {activeSection === 'permissions' && <GenericSection title="Permission Sets" objects={blueprint.permissions} onAdd={handlers.addPermSet} onEdit={(o: any, i: number) => handleEdit('permissions', o, i)} icon={Shield} />}
+                            {activeSection === 'dependencies' && <GenericSection title="Dependencies" objects={blueprint.dependencies as any} onAdd={handlers.addDependency} onEdit={(o: any, i: number) => handleEdit('dependencies', o, i)} icon={Box} />}
+                            {/* Resources & Translations usually not edited here but logical to keep consistent */}
+                            {activeSection === 'resources' && <GenericSection title="Resources" objects={blueprint.resources} icon={ImageIcon} />}
+                            {activeSection === 'translations' && <GenericSection title="Translations" objects={blueprint.translations} icon={Globe} />}
+                        </div>
+                    </ScrollArea>
+                </div>
+            </div>
+            {
+                editingObject && (
+                    <ObjectEditDialog
+                        open={!!editingObject}
+                        onOpenChange={(open: boolean) => !open && setEditingObject(null)}
+                        object={editingObject.data}
+                        type={editingObject.type as string}
+                        onSave={handleSave}
+                    />
+                )
+            }
+        </Card >
+    );
+}
+
+// --- Sub-components ---
+
+function SectionHeader({ title, onAdd }: { title: string, onAdd?: () => void }) {
+    return (
+        <div className="flex items-center justify-between border-b border-white/10 pb-4">
+            <h3 className="text-xl font-semibold text-white">{title}</h3>
+            {onAdd && (
+                <Button onClick={onAdd} size="sm" className="bg-cyan-600 hover:bg-cyan-700 text-white gap-2 shadow-lg shadow-cyan-900/20">
+                    <Plus className="h-4 w-4" /> Add
+                </Button>
+            )}
         </div>
     );
 }
 
-
-function GenericObjectList({ objects, icon, colorClass, bgClass, badgeClass }: { objects: ProposalObject[], icon: React.ReactNode, colorClass: string, bgClass: string, badgeClass: string }) {
+function GenericSection({ title, objects, onAdd, onEdit, icon: Icon }: any) {
     return (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {objects.map(obj => (
-                <Card key={obj.name} className="bg-slate-950/30 border-white/10 hover:border-white/20 transition-colors">
-                    <CardContent className="p-6 flex items-center justify-between">
-                        <div className="flex item-center gap-4">
-                            <div className={`p-3 rounded-xl ${bgClass}`}>
-                                {icon}
+        <div className="space-y-6">
+            <SectionHeader title={title} onAdd={onAdd} />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {(objects || []).map((obj: any, i: number) => (
+                    <Card key={i} className="bg-slate-950/30 border-white/10 p-4 flex items-center justify-between gap-4 hover:border-white/20 transition-all group">
+                        <div className="flex items-center gap-4">
+                            <div className="p-2.5 rounded-lg bg-slate-900 border border-white/5">
+                                <Icon className="h-5 w-5 text-gray-400" />
                             </div>
                             <div>
-                                <p className="font-semibold text-white text-xl">{obj.name}</p>
-                                <div className="flex flex-col">
-                                    <p className="text-base text-gray-400">{obj.description}</p>
-                                    {obj.extends && <p className="text-base text-gray-500 mt-1">Extends: <span className={colorClass}>{obj.extends}</span></p>}
+                                <p className="font-semibold text-white">{obj.name}</p>
+                                <div className="flex flex-col text-sm">
+                                    {obj.description && <span className="text-gray-500">{obj.description}</span>}
+                                    {obj.publisher && <span className="text-gray-500">By {obj.publisher} (v{obj.version})</span>}
+                                    {obj.extends && <span className="text-gray-500">Extends: <span className="text-cyan-400">{obj.extends}</span></span>}
                                 </div>
                             </div>
                         </div>
-                        <Badge variant="secondary" className={`${badgeClass} font-medium text-base px-3 py-1`}>{obj.id}</Badge>
-                    </CardContent>
-                </Card>
-            ))}
+                        <div className="flex items-center gap-2">
+                            {obj.id && <Badge variant="secondary" className="bg-slate-800 text-gray-400 font-mono text-xs">{obj.id}</Badge>}
+                            {onEdit && (
+                                <Button size="icon" variant="ghost" className="h-8 w-8 text-gray-500 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => onEdit(obj, i)}>
+                                    <Edit2 className="h-4 w-4" />
+                                </Button>
+                            )}
+                        </div>
+                    </Card>
+                ))}
+                {(!objects || objects.length === 0) && (
+                    <div className="col-span-full py-12 text-center text-gray-600 border-2 border-dashed border-white/5 rounded-xl flex flex-col items-center justify-center gap-2">
+                        <div className="p-3 bg-white/5 rounded-full mb-2">
+                            <Icon className="h-6 w-6 text-gray-500" />
+                        </div>
+                        <p>No {title.toLowerCase()} defined.</p>
+                    </div>
+                )}
+            </div>
         </div>
     );
 }
 
-import { Settings } from "lucide-react"; // Import missing icon
+function TableRenderer({ table, onEdit }: { table: ProposalTable, onEdit?: () => void }) {
+    return (
+        <div className="space-y-4 rounded-xl border border-white/10 bg-slate-950/30 p-6 group">
+            <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                    <TableIcon className="h-6 w-6 text-indigo-400" />
+                    <h3 className="font-semibold text-white text-xl">{table.name}</h3>
+                    <Badge variant="outline" className="border-indigo-400 text-indigo-300 font-mono text-sm px-2 py-0.5">{table.id}</Badge>
+                </div>
+                {onEdit && (
+                    <Button size="sm" variant="outline" onClick={onEdit} className="border-white/10 hover:bg-white/5 text-gray-400 hover:text-white gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Edit2 className="h-3 w-3" /> Edit
+                    </Button>
+                )}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <Card className="bg-black/20 border-white/5">
+                    <CardHeader className="py-4">
+                        <CardTitle className="text-base font-medium text-gray-300">Schema</CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-0">
+                        <Table>
+                            <TableHeader>
+                                <TableRow className="border-white/5 hover:bg-transparent">
+                                    <TableHead className="text-xs font-semibold text-gray-500 uppercase">Field</TableHead>
+                                    <TableHead className="text-xs font-semibold text-gray-500 uppercase">Type</TableHead>
+                                    <TableHead className="text-xs font-semibold text-gray-500 uppercase">Desc</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {table.fields.map((field) => (
+                                    <TableRow key={field.name} className="border-white/5 hover:bg-white/5">
+                                        <TableCell className="font-semibold text-sm text-cyan-100 py-2">{field.name}</TableCell>
+                                        <TableCell className="text-xs text-amber-300 font-bold font-mono py-2">{field.type}</TableCell>
+                                        <TableCell className="text-xs text-gray-400 py-2">{field.description}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                </Card>
+
+                {table.mockData && table.mockData.length > 0 && (
+                    <Card className="bg-black/20 border-white/5">
+                        <CardHeader className="py-4">
+                            <CardTitle className="text-base font-medium text-gray-300">Data Preview</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0 overflow-hidden">
+                            <ScrollArea className="h-[250px] w-full" type="always">
+                                <div className="min-w-[800px]">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow className="border-white/5 hover:bg-transparent">
+                                                {Object.keys(table.mockData[0]).map(key => (
+                                                    <TableHead key={key} className="text-xs whitespace-nowrap text-gray-500">{key}</TableHead>
+                                                ))}
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {table.mockData.map((row, i) => (
+                                                <TableRow key={i} className="border-white/5 hover:bg-white/5">
+                                                    {Object.values(row).map((val: any, j) => (
+                                                        <TableCell key={j} className="text-xs text-gray-300 whitespace-nowrap py-2">
+                                                            {String(val)}
+                                                        </TableCell>
+                                                    ))}
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            </ScrollArea>
+                        </CardContent>
+                    </Card>
+                )}
+            </div>
+        </div>
+    );
+}
+
+function PageRenderer({ page, onEdit }: { page: ProposalPage, onEdit?: () => void }) {
+    return (
+        <Card className="bg-slate-950/30 border-white/10 hover:border-emerald-500/30 transition-colors group">
+            <CardContent className="p-6 flex items-center justify-between">
+                <div className="flex item-center gap-4">
+                    <div className="p-3 rounded-xl bg-emerald-500/10">
+                        <Layers className="h-6 w-6 text-emerald-400" />
+                    </div>
+                    <div>
+                        <p className="font-semibold text-white text-lg">{page.name}</p>
+                        <p className="text-sm text-gray-400">Source: <span className="text-indigo-300">{page.sourceTable}</span></p>
+                        {page.layout && <p className="text-xs text-gray-500 mt-1">{page.layout.length} controls defined</p>}
+                    </div>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Badge variant="secondary" className="bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 font-medium text-sm px-3 py-1">{page.type}</Badge>
+                    {onEdit && (
+                        <Button size="icon" variant="ghost" className="h-8 w-8 text-gray-500 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity" onClick={onEdit}>
+                            <Edit2 className="h-4 w-4" />
+                        </Button>
+                    )}
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
+function EnumRenderer({ en }: { en: ProposalEnum }) {
+    return (
+        <Card className="bg-slate-950/30 border-white/10">
+            <CardHeader className="py-4 border-b border-white/5">
+                <div className="flex items-center gap-3">
+                    <List className="h-5 w-5 text-amber-400" />
+                    <CardTitle className="text-base text-white">{en.name}</CardTitle>
+                </div>
+            </CardHeader>
+            <CardContent className="p-4">
+                <div className="flex flex-wrap gap-2">
+                    {en.values.map(val => (
+                        <Badge key={val} variant="outline" className="border-white/10 text-gray-300 text-xs px-2 py-1 bg-black/20">{val}</Badge>
+                    ))}
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
+function ManifestRenderer({ manifest }: { manifest?: ProposalManifest }) {
+    if (!manifest) return (
+        <div className="p-8 text-center text-gray-500 border border-dashed border-white/10 rounded-xl">
+            No app.json manifest defined yet.
+        </div>
+    );
+
+    return (
+        <div className="space-y-6">
+            <SectionHeader title="App Configuration" />
+            <Card className="bg-slate-950/30 border-white/10 p-6">
+                <div className="grid grid-cols-2 gap-y-6 gap-x-12">
+                    <div>
+                        <span className="text-xs text-gray-500 uppercase tracking-wider block mb-1">App Name</span>
+                        <span className="text-lg font-semibold text-white">{manifest.name}</span>
+                    </div>
+                    <div>
+                        <span className="text-xs text-gray-500 uppercase tracking-wider block mb-1">Publisher</span>
+                        <span className="text-base text-cyan-400">{manifest.publisher}</span>
+                    </div>
+                    <div>
+                        <span className="text-xs text-gray-500 uppercase tracking-wider block mb-1">Version</span>
+                        <span className="text-base font-mono text-amber-300">{manifest.version}</span>
+                    </div>
+                    <div>
+                        <span className="text-xs text-gray-500 uppercase tracking-wider block mb-1">ID</span>
+                        <span className="text-xs font-mono text-gray-400">{manifest.id}</span>
+                    </div>
+
+                    {manifest.description && (
+                        <div className="col-span-2 mt-4 pt-4 border-t border-white/5">
+                            <span className="text-xs text-gray-500 uppercase tracking-wider block mb-1">Description</span>
+                            <p className="text-gray-300 text-sm leading-relaxed">{manifest.description}</p>
+                        </div>
+                    )}
+                </div>
+            </Card>
+        </div>
+    )
+}
+
+function MermaidRenderer({ chart }: { chart: string }) {
+    const ref = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        // Load Mermaid via CDN if not present
+        if (!window.mermaid) {
+            const script = document.createElement('script');
+            script.src = "https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js";
+            script.onload = () => {
+                window.mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+                renderChart();
+            };
+            document.body.appendChild(script);
+        } else {
+            renderChart();
+        }
+
+        async function renderChart() {
+            if (ref.current && window.mermaid) {
+                try {
+                    const id = `mermaid-${Math.random().toString(36).substr(2, 9)}`;
+                    const { svg } = await window.mermaid.render(id, chart);
+                    if (ref.current) ref.current.innerHTML = svg;
+                } catch (error) {
+                    console.error("Mermaid render error:", error);
+                    if (ref.current) ref.current.innerHTML = `<pre class="text-red-400 text-xs p-2 overflow-auto">${error}</pre><pre class="text-gray-500 text-xs p-2 mt-2 overflow-auto">${chart}</pre>`;
+                }
+            }
+        }
+    }, [chart]);
+
+    return <div ref={ref} className="w-full flex justify-center py-4" />;
+}
+
+declare global {
+    interface Window {
+        mermaid: any;
+    }
+    interface Window {
+        mermaid: any;
+    }
+}
+
+function ObjectEditDialog({ open, onOpenChange, object, type, onSave }: any) {
+    const [data, setData] = useState(object);
+
+    useEffect(() => {
+        setData(object);
+    }, [object]);
+
+    const handleChange = (field: string, value: any) => {
+        setData((prev: any) => ({ ...prev, [field]: value }));
+    };
+
+    // Table Fields Handling
+    const updateField = (idx: number, field: string, value: any) => {
+        const newFields = [...(data.fields || [])];
+        newFields[idx] = { ...newFields[idx], [field]: value };
+        setData({ ...data, fields: newFields });
+    };
+
+    const addField = () => {
+        setData({ ...data, fields: [...(data.fields || []), { name: "NewField", type: "Text[50]", caption: "New Field", description: "" }] });
+    };
+
+    const removeField = (idx: number) => {
+        const newFields = [...(data.fields || [])];
+        newFields.splice(idx, 1);
+        setData({ ...data, fields: newFields });
+    };
+
+    // Page Layout Handling
+    const updateControl = (idx: number, field: string, value: any) => {
+        const newLayout = [...(data.layout || [])];
+        newLayout[idx] = { ...newLayout[idx], [field]: value };
+        setData({ ...data, layout: newLayout });
+    };
+
+    const addControl = () => {
+        setData({ ...data, layout: [...(data.layout || []), { name: "Control1", type: "Field", sourceExpression: "Name", caption: "Name" }] });
+    };
+
+    const removeControl = (idx: number) => {
+        const newLayout = [...(data.layout || [])];
+        newLayout.splice(idx, 1);
+        setData({ ...data, layout: newLayout });
+    };
+
+    // Page Layout Handling (Simplified for now - flattened list or just fields)
+    // For now we treat 'layout' as 'fields' if it exists, or handle pages specifically
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="bg-slate-900 border-white/10 text-white max-w-4xl max-h-[85vh] overflow-hidden flex flex-col">
+                <DialogHeader>
+                    <DialogTitle>Edit {type}</DialogTitle>
+                    <DialogDescription>Make changes to the object properties.</DialogDescription>
+                </DialogHeader>
+
+                <ScrollArea className="flex-1 pr-4 -mr-4">
+                    <div className="grid gap-4 py-4">
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label>ID</Label>
+                                <Input value={data.id || ''} onChange={(e) => handleChange('id', parseInt(e.target.value) || 0)} className="bg-slate-950 border-white/10" />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Name</Label>
+                                <Input value={data.name || ''} onChange={(e) => handleChange('name', e.target.value)} className="bg-slate-950 border-white/10" />
+                            </div>
+                        </div>
+
+                        {/* Table Specifics */}
+                        {type === 'tables' && (
+                            <div className="space-y-4 mt-4">
+                                <div className="flex items-center justify-between">
+                                    <Label>Fields</Label>
+                                    <Button size="sm" variant="outline" onClick={addField}><Plus className="h-4 w-4 mr-2" /> Add Field</Button>
+                                </div>
+                                <div className="border border-white/10 rounded-lg">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow className="border-white/10 hover:bg-transparent">
+                                                <TableHead>Name</TableHead>
+                                                <TableHead>Type</TableHead>
+                                                <TableHead>Caption</TableHead>
+                                                <TableHead className="w-[50px]"></TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {data.fields?.map((field: any, i: number) => (
+                                                <TableRow key={i} className="border-white/10 hover:bg-white/5">
+                                                    <TableCell><Input value={field.name} onChange={(e) => updateField(i, 'name', e.target.value)} className="h-8 bg-slate-950/50" /></TableCell>
+                                                    <TableCell><Input value={field.type} onChange={(e) => updateField(i, 'type', e.target.value)} className="h-8 bg-slate-950/50" /></TableCell>
+                                                    <TableCell><Input value={field.caption} onChange={(e) => updateField(i, 'caption', e.target.value)} className="h-8 bg-slate-950/50" /></TableCell>
+                                                    <TableCell>
+                                                        <Button size="icon" variant="ghost" className="h-8 w-8 text-red-400 hover:text-red-300" onClick={() => removeField(i)}>
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </Button>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Page Specifics */}
+                        {type === 'pages' && (
+                            <div className="space-y-4">
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <Label>Source Table</Label>
+                                        <Input value={data.sourceTable || ''} onChange={(e) => handleChange('sourceTable', e.target.value)} className="bg-slate-950 border-white/10" />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Page Type</Label>
+                                        <Select value={data.type} onValueChange={(val) => handleChange('type', val)}>
+                                            <SelectTrigger className="bg-slate-950 border-white/10">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="Card">Card</SelectItem>
+                                                <SelectItem value="List">List</SelectItem>
+                                                <SelectItem value="ListPart">ListPart</SelectItem>
+                                                <SelectItem value="FactBox">FactBox</SelectItem>
+                                                <SelectItem value="RoleCenter">RoleCenter</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-4 mt-4">
+                                    <div className="flex items-center justify-between">
+                                        <Label>Layout (Controls)</Label>
+                                        <Button size="sm" variant="outline" onClick={addControl}><Plus className="h-4 w-4 mr-2" /> Add Control</Button>
+                                    </div>
+                                    <div className="border border-white/10 rounded-lg overflow-hidden">
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow className="border-white/10 hover:bg-transparent bg-white/5">
+                                                    <TableHead className="w-[100px]">Type</TableHead>
+                                                    <TableHead>Control Name</TableHead>
+                                                    <TableHead>Source Expression</TableHead>
+                                                    <TableHead>Caption</TableHead>
+                                                    <TableHead className="w-[50px]"></TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {data.layout?.map((ctx: any, i: number) => (
+                                                    <TableRow key={i} className="border-white/5 hover:bg-white/5">
+                                                        <TableCell>
+                                                            <select
+                                                                className="h-8 w-full bg-slate-950/50 border border-white/10 rounded-md text-xs px-2"
+                                                                value={ctx.type}
+                                                                onChange={(e) => updateControl(i, 'type', e.target.value)}
+                                                            >
+                                                                <option value="Field">Field</option>
+                                                                <option value="Group">Group</option>
+                                                                <option value="Part">Part</option>
+                                                            </select>
+                                                        </TableCell>
+                                                        <TableCell><Input value={ctx.name} onChange={(e) => updateControl(i, 'name', e.target.value)} className="h-8 bg-slate-950/50" /></TableCell>
+                                                        <TableCell><Input value={ctx.sourceExpression} onChange={(e) => updateControl(i, 'sourceExpression', e.target.value)} className="h-8 bg-slate-950/50" /></TableCell>
+                                                        <TableCell><Input value={ctx.caption} onChange={(e) => updateControl(i, 'caption', e.target.value)} className="h-8 bg-slate-950/50" /></TableCell>
+                                                        <TableCell>
+                                                            <Button size="icon" variant="ghost" className="h-8 w-8 text-red-400 hover:text-red-300" onClick={() => removeControl(i)}>
+                                                                <Trash2 className="h-4 w-4" />
+                                                            </Button>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ))}
+                                                {(!data.layout || data.layout.length === 0) && (
+                                                    <TableRow>
+                                                        <TableCell colSpan={5} className="text-center text-gray-500 py-4">
+                                                            No controls defined.
+                                                        </TableCell>
+                                                    </TableRow>
+                                                )}
+                                            </TableBody>
+                                        </Table>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Generic Description */}
+                        <div className="space-y-2">
+                            <Label>Description</Label>
+                            <Input value={data.description || ''} onChange={(e) => handleChange('description', e.target.value)} className="bg-slate-950 border-white/10" />
+                        </div>
+                    </div>
+                </ScrollArea>
+
+                <DialogFooter className="border-t border-white/10 pt-4 mt-4">
+                    <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+                    <Button onClick={() => onSave(data)} className="bg-cyan-600 hover:bg-cyan-700 text-white">Save Changes</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}

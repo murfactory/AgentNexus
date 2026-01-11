@@ -13,6 +13,8 @@ export default function ChatPage() {
     const [blueprintObjects, setBlueprintObjects] = useState<ALObject[]>([]);
     const [sidebarOpen, setSidebarOpen] = useState(true);
 
+    const [projectTitle, setProjectTitle] = useState("Untitled App");
+
     return (
         <div className="flex min-h-screen w-full bg-[#0B1120] text-gray-100 font-sans">
             {/* Sidebar - Collapsible */}
@@ -23,7 +25,7 @@ export default function ChatPage() {
                     <div className="w-8 h-8 rounded-lg bg-cyan-500/20 flex items-center justify-center text-cyan-400">
                         <Bot className="w-5 h-5" />
                     </div>
-                    <span className="font-semibold text-lg tracking-tight">AL Architect</span>
+                    <span className="font-semibold text-lg tracking-tight">RSM BC App Factory</span>
                 </div>
 
                 <div className="p-3">
@@ -56,7 +58,7 @@ export default function ChatPage() {
             {/* Main Content */}
             <div className="flex-1 flex flex-col relative h-full">
                 {/* Top Navigation / Mobile Toggle */}
-                <div className="h-14 border-b border-white/5 flex items-center px-4 justify-between bg-[#0B1120]/95 backdrop-blur z-20">
+                <div className="h-14 border-b border-white/5 flex items-center px-4 justify-between bg-[#0B1120]/95 backdrop-blur z-30 sticky top-0">
                     <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(!sidebarOpen)} className="text-gray-400 hover:text-white">
                         <Menu className="w-5 h-5" />
                     </Button>
@@ -64,7 +66,8 @@ export default function ChatPage() {
                         <span className="text-gray-400 text-sm">Project:</span>
                         <input
                             type="text"
-                            defaultValue="Untitled App"
+                            value={projectTitle}
+                            onChange={(e) => setProjectTitle(e.target.value)}
                             className="bg-transparent text-cyan-400 font-medium focus:outline-none focus:ring-1 focus:ring-cyan-500/50 rounded px-2 py-0.5 w-48 hover:bg-white/5 transition-colors"
                         />
                     </div>
@@ -80,6 +83,8 @@ export default function ChatPage() {
                         blueprintObjects={blueprintObjects}
                         setBlueprintObjects={setBlueprintObjects}
                         variant="fullscreen"
+                        projectTitle={projectTitle}
+                        setProjectTitle={setProjectTitle}
                     />
                 </div>
             </div>

@@ -46,12 +46,19 @@ export async function POST(request: NextRequest) {
     }
 
     // Create the repo using the user's token, strictly within the allowed organization
-    const repoUrl = await createALRepo(finalRepoName, code, description, {
+    const result = await createALRepo(finalRepoName, code, description, {
       token: session.accessToken,
       owner: process.env.GITHUB_ALLOWED_ORG // FORCE creation in this org
     });
 
-    return NextResponse.json({ success: true, url: repoUrl });
+    if (!result.success) {
+      return NextResponse.json(
+        { success: false, error: result.error },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({ success: true, url: result.url });
   } catch (error) {
     console.error('Error creating GitHub repository:', error);
 

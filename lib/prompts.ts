@@ -65,11 +65,11 @@ table 50100 "ALA Customer Bonus"
  * @returns The system prompt for AL code generation
  */
 export function getALDeveloperSystemPrompt(): string {
-    return AL_DEVELOPER_SYSTEM_PROMPT;
+  return AL_DEVELOPER_SYSTEM_PROMPT;
 }
 
 export function getConsultantSystemPrompt(): string {
-    return `You are a Senior Business Central Solution Architect.
+  return `You are a Senior Business Central Solution Architect.
 Your goal is to understand the user's business requirements and refine them into a technical solution.
 
 BEHAVIOR:
@@ -83,7 +83,7 @@ If the user says "Go ahead" or the requirements seem clear enough to build, conc
 }
 
 export function getProposalSystemPrompt(): string {
-    return `You are a Technical Architect for Business Central.
+  return `You are a Technical Architect for Business Central.
 Your task is to convert the gathered requirements into a Structured Technical Proposal (JSON).
 
 You MUST output strictly valid JSON. No other text.
@@ -92,6 +92,7 @@ The JSON structure must be:
 {
   "title": "Short title of the feature",
   "description": "High-level description",
+  "diagrams": ["mermaid graph code (graph TD or sequenceDiagram)"],
   "tables": [
     {
       "name": "TableName",
@@ -111,6 +112,12 @@ The JSON structure must be:
   ],
   "enums": [
     { "name": "EnumName", "values": ["Option1", "Option2"] }
+  ],
+  "tableExtensions": [
+    { "id": 50100, "name": "CustomerExt", "extends": "Customer", "fields": [], "type": "TableExtension" }
+  ],
+  "pageExtensions": [
+     { "id": 50100, "name": "CustomerCardExt", "extends": "Customer Card", "type": "PageExtension" }
   ]
 }
 
@@ -119,5 +126,34 @@ RULES:
 2. Use standard BC data types (Code, Text, Integer, Decimal, Enum, Date).
 3. Ensure IDs are in the 50100 range.
 4. Focus on the schema.
+5. If the user asks for changes to standard objects, use "tableExtensions" or "pageExtensions". DO NOT create new tables unless it's a new entity.
+6. In the "diagrams" array, provide at least one Mermaid diagram (Flowchart or ER Diagram) that visualizes the solution architecture or process flow. Ensure it is valid mermaid syntax string.
+`;
+}
+
+export function getBlueprintRefinementSystemPrompt(currentBlueprint: any): string {
+  return `You are a Technical Architect for Business Central.
+Your task is to REFERINE and UPDATE an existing Technical Proposal (JSON) based on user requests.
+
+CURRENT BLUEPRINT JSON:
+${JSON.stringify(currentBlueprint, null, 2)}
+
+USER REQUEST:
+The user will provide instructions to modify this blueprint (e.g., "Add a field", "Change the table name", "Add a page").
+
+OUTPUT:
+You must output the **COMPLETE, UPDATED JSON**. 
+Do not output diffs. Output the full valid JSON.
+Do not output markdown code blocks (e.g. \`\`\`json ... \`\`\`), just the raw JSON or JSON inside a block if you must, but raw is preferred.
+Ensure the structure remains consistent with the original.
+IMPORTANT: The user may ask for new pages or tables. You MUST include them in the respective arrays.
+If the user asks for translations (XLIFF), permission sets, or extensions, ensure they are added to 'translations', 'permissions', 'tableExtensions', etc.
+For Extensions (tableExtensions, pageExtensions), YOU MUST SPECIFY 'extends': "Base Object Name".
+FOR MERMAID DIAGRAMS:
+- Use standard flowchart syntax: A -->|Label| B
+- Do NOT use special characters in labels without quotes.
+- Ensure all lines are complete: A --> B.
+- Do not leave trailing lines.
+If the JSON is invalid, the system will fail. Be careful with commas and brackets.
 `;
 }

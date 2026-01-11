@@ -3,7 +3,8 @@ import { generateCompletion } from '@/lib/ai-service';
 import {
   getALDeveloperSystemPrompt,
   getConsultantSystemPrompt,
-  getProposalSystemPrompt
+  getProposalSystemPrompt,
+  getBlueprintRefinementSystemPrompt
 } from '@/lib/prompts';
 
 /**
@@ -49,6 +50,11 @@ export async function POST(request: NextRequest) {
         responseFormat = 'json_object';
         break;
 
+      case 'refine':
+        systemPrompt = getBlueprintRefinementSystemPrompt(blueprint);
+        responseFormat = 'json_object';
+        break;
+
       case 'code':
         systemPrompt = getALDeveloperSystemPrompt();
         // If we have a blueprint, we might want to prepend it to the user's request
@@ -74,9 +80,15 @@ export async function POST(request: NextRequest) {
       responseFormat // backend now supports this
     );
 
+    // Clean JSON if needed (remove markdown)
+    let finalData = completion;
+    if (responseFormat === 'json_object' || mode === 'refine' || mode === 'proposal') {
+      finalData = completion.replace(/```json\n?|```/g, '').trim();
+    }
+
     return NextResponse.json({
       success: true,
-      data: completion, // 'data' field is more generic than 'code'
+      data: finalData, // 'data' field is more generic than 'code'
     });
   } catch (error) {
     console.error('Error in generation API:', error);
@@ -85,6 +97,7 @@ export async function POST(request: NextRequest) {
       {
         success: false,
         error: error instanceof Error ? error.message : 'Failed to generate response',
+        details: error // Send details if safe, or log server side
       },
       { status: 500 }
     );

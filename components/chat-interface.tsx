@@ -5,9 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Github, CheckCircle, AlertCircle, Copy, Terminal, Send, Bot, User, ArrowRight, Layers, Settings } from "lucide-react";
+import { Loader2, Github, CheckCircle, AlertCircle, Copy, Terminal, Send, Bot, User, ArrowRight, Layers, Settings, X, Edit2 } from "lucide-react";
 import type { ALObject, InteractionState } from "@/types";
 import { ProposalViewer, ProposalBlueprint } from "@/components/proposal-viewer";
+import { BlueprintEditor } from "@/components/blueprint-editor";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -18,6 +19,8 @@ interface ChatInterfaceProps {
   blueprintObjects: ALObject[];
   setBlueprintObjects: (objects: ALObject[]) => void;
   variant?: 'default' | 'fullscreen';
+  projectTitle?: string;
+  setProjectTitle?: (title: string) => void;
 }
 
 type Mode = 'consultant' | 'proposal' | 'code';
@@ -29,7 +32,9 @@ export function ChatInterface({
   setInteractionState,
   blueprintObjects,
   setBlueprintObjects,
-  variant = 'default'
+  variant = 'default',
+  projectTitle,
+  setProjectTitle
 }: ChatInterfaceProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -39,7 +44,11 @@ export function ChatInterface({
   const [generatedCode, setGeneratedCode] = useState("");
   const [repoUrl, setRepoUrl] = useState("");
   const [isCreatingRepo, setIsCreatingRepo] = useState(false);
+  const [isDeploying, setIsDeploying] = useState(false); // Alias for repo creation visual state if needed
+  const [isGeneratingCode, setIsGeneratingCode] = useState(false);
+
   const [copied, setCopied] = useState(false);
+  const [showBlueprintEditor, setShowBlueprintEditor] = useState(false);
 
   // Build Status State
   const [buildStatus, setBuildStatus] = useState<'idle' | 'queued' | 'in_progress' | 'completed' | 'failure'>('idle');
@@ -47,11 +56,27 @@ export function ChatInterface({
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const proposalRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    // Scroll to bottom on new messages unless viewing proposal
+    if (!proposal) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, proposal]);
+
+  const scrollToProposal = () => {
+    if (proposalRef.current) {
+      proposalRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  const scrollToChat = () => {
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  };
 
   // Clean up polling on unmount
   useEffect(() => {
@@ -100,6 +125,26 @@ export function ChatInterface({
     }
   }, [repoUrl]);
 
+  const [loadingMessage, setLoadingMessage] = useState("Processing...");
+
+  useEffect(() => {
+    if (!isLoading && !isGeneratingCode) return;
+
+    const messages = isLoading
+      ? ["AI is cooking...", "Structuring your ideas...", "Connecting the dots...", "Brewing some logic...", "Asking the rubber duck..."]
+      : ["Forging AL Tables...", "Polishing Pages...", "Compiling genius...", "Finalizing the Blueprint...", "Adding magic dust..."];
+
+    let i = 0;
+    setLoadingMessage(messages[0]);
+
+    const interval = setInterval(() => {
+      i = (i + 1) % messages.length;
+      setLoadingMessage(messages[i]);
+    }, 2000); // Change message every 2s
+
+    return () => clearInterval(interval);
+  }, [isLoading, isGeneratingCode]);
+
   // Auto-resize textarea
   useEffect(() => {
     const textarea = textareaRef.current;
@@ -138,31 +183,42 @@ export function ChatInterface({
       const data = await response.json();
 
       if (data.success) {
-        if (currentMode === 'proposal') {
-          // Parse JSON proposal
-          try {
-            const parsedProposal = JSON.parse(data.data);
-            setProposal(parsedProposal);
-            // Add a system message indicating proposal is ready
-            setMessages([...newMessages, { role: 'assistant', content: "I've created a technical proposal based on our discussion. Please review it above." }]);
-          } catch (e) {
-            console.error("Failed to parse proposal JSON", e);
-            setMessages([...newMessages, { role: 'assistant', content: "Error creating proposal. The AI returned invalid JSON." }]);
-          }
-        } else if (currentMode === 'code') {
-          setGeneratedCode(data.data);
-          setInteractionState('blueprint'); // Update global state
-          setMessages([...newMessages, { role: 'assistant', content: "I have generated the AL code. You can verify it below and deploy to GitHub." }]);
-        } else {
-          // Consultant mode
-          const aiResponse = data.data;
-          setMessages([...newMessages, { role: 'assistant', content: aiResponse }]);
+        if (data.data) {
+          if (currentMode === 'proposal') {
+            try {
+              const proposalData = JSON.parse(data.data);
+              setProposal(proposalData);
+              setShowBlueprintEditor(true); // Auto-open editor
+              setMessages(prev => [...prev.slice(0, -1), {
+                role: 'assistant',
+                content: "I've created a technical proposal based on our discussion. I've opened the Blueprint Editor for you to review and refine it."
+              }]);
 
-          // Check if AI signals readiness for proposal
-          if (aiResponse.includes('[PROPOSAL_READY]')) {
-            // Automatically switch to proposal mode logic could trigger here or user manually clicks
-            // For now, let's keep it manual or add a button to "Create Proposal"
+              // Also update project title if available
+              if (proposalData.title && setProjectTitle) {
+                setProjectTitle(proposalData.title);
+              }
+            } catch (e) {
+              console.error("Failed to parse proposal JSON", e);
+              setMessages(prev => [...prev.slice(0, -1), { role: 'assistant', content: "I generated the proposal, but there was an error displaying it. Please try again." }]);
+            }
+          } else if (currentMode === 'code') {
+            setGeneratedCode(data.data);
+            setInteractionState('blueprint'); // Update global state
+            setMessages([...newMessages, { role: 'assistant', content: "I have generated the AL code. You can verify it below and deploy to GitHub." }]);
+          } else {
+            // Consultant mode
+            const aiResponse = data.data;
+            setMessages([...newMessages, { role: 'assistant', content: aiResponse }]);
+
+            // Check if AI signals readiness for proposal
+            if (aiResponse.includes('[PROPOSAL_READY]')) {
+              // Automatically switch to proposal mode logic could trigger here or user manually clicks
+              // For now, let's keep it manual or add a button to "Create Proposal"
+            }
           }
+        } else {
+          setMessages([...newMessages, { role: 'assistant', content: `Error: No data returned from AI.` }]);
         }
       } else {
         setMessages([...newMessages, { role: 'assistant', content: `Error: ${data.error}` }]);
@@ -198,6 +254,13 @@ export function ChatInterface({
       if (data.success) {
         const parsedProposal = JSON.parse(data.data);
         setProposal(parsedProposal);
+        setShowBlueprintEditor(true); // Auto-open editor
+
+        // Auto-name project if currently untitled
+        if (projectTitle === "Untitled App" && parsedProposal.title && setProjectTitle) {
+          setProjectTitle(parsedProposal.title);
+        }
+
         setMessages(prev => [...prev, { role: 'assistant', content: "Here is the technical proposal." }]);
       }
     } catch (e) {
@@ -208,6 +271,7 @@ export function ChatInterface({
   };
 
   const handleApproveAndGenerateCode = async () => {
+    scrollToChat();
     setCurrentMode('code');
     setIsLoading(true);
 
@@ -283,7 +347,7 @@ export function ChatInterface({
     ? "flex-1 flex flex-col h-full relative min-w-0" // Chat column (Flexible, ~40%)
     : "flex-1 flex flex-col";
 
-  const rightPanelClasses = "w-[60%] min-w-[600px] border-l border-white/10 bg-slate-900/30 overflow-y-auto p-8 space-y-6 hide-scrollbar glass-panel flex flex-col"; // Artifact column (Fixed 60%, Flex Col for centering)
+  const rightPanelClasses = "w-[60%] min-w-[600px] border-l border-white/10 bg-slate-900/30 p-8 space-y-6 hide-scrollbar glass-panel flex flex-col overflow-hidden relative"; // Artifact column (Fixed 60%, Flex Col, Standard Top Anchor)
 
   const messageAreaClasses = variant === 'fullscreen'
     ? "flex-1 overflow-y-auto p-6 pb-40 scrollbar-thin"
@@ -302,11 +366,11 @@ export function ChatInterface({
         <div className={messageAreaClasses}>
           <div className={contentWrapperClasses}>
             {messages.length === 0 && (
-              <div className="flex flex-col items-start justify-center min-h-[50vh] text-left text-gray-400 space-y-4 pl-4">
+              <div className="flex flex-col items-center justify-center min-h-[50vh] text-center text-gray-400 space-y-4 mx-auto">
                 <div className="bg-cyan-500/10 p-4 rounded-2xl border border-cyan-500/20 mb-4">
                   <Bot className="h-12 w-12 text-cyan-400" />
                 </div>
-                <h2 className="text-3xl font-semibold text-white">Business Central Architect</h2>
+                <h2 className="text-3xl font-semibold text-white">RSM BC App Factory</h2>
                 <p className="text-xl max-w-lg leading-relaxed">Describe what you want to build, and I will help you design the perfect AL solution.</p>
               </div>
             )}
@@ -329,6 +393,13 @@ export function ChatInterface({
                       <ReactMarkdown remarkPlugins={[remarkGfm]}>
                         {msg.content}
                       </ReactMarkdown>
+                      {msg.role === 'assistant' && msg.content.includes("technical proposal") && proposal && (
+                        <div className="mt-4">
+                          <Button onClick={scrollToProposal} variant="outline" size="sm" className="gap-2 border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10 hover:text-cyan-300">
+                            <ArrowRight className="h-4 w-4" /> View Proposal
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -341,14 +412,13 @@ export function ChatInterface({
             ))}
 
             {isLoading && (
-              <div className="flex gap-4 justify-start">
+              <div className="flex gap-4 justify-start animate-in fade-in slide-in-from-bottom-2 duration-500">
                 <div className="w-10 h-10 rounded-xl bg-cyan-500/10 flex items-center justify-center flex-shrink-0 border border-cyan-500/20">
-                  <Loader2 className="h-5 w-5 text-cyan-400 animate-spin" />
+                  <Bot className="h-6 w-6 text-cyan-400" />
                 </div>
-                <div className="flex items-center space-x-2 p-4 bg-slate-800/30 rounded-2xl">
-                  <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                  <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                  <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                <div className="bg-slate-800/50 text-cyan-100/80 text-lg border border-cyan-500/20 shadow-black/20 p-6 rounded-3xl rounded-tl-sm flex items-center gap-3">
+                  <Loader2 className="h-5 w-5 animate-spin text-cyan-400" />
+                  <span className="animate-pulse">{loadingMessage}</span>
                 </div>
               </div>
             )}
@@ -364,6 +434,27 @@ export function ChatInterface({
             : "sticky bottom-4 z-10 bg-slate-950/80 backdrop-blur-md p-2 rounded-xl border border-white/10"
           }>
             <div className={`${variant === 'fullscreen' ? "w-full max-w-none px-12 mr-6" : ""}`}>
+              {/* Full Screen Blueprint Editor Overlay */}
+              {showBlueprintEditor && proposal && (
+                <BlueprintEditor
+                  blueprint={proposal}
+                  onUpdate={(updated) => setProposal(updated)}
+                  onClose={() => setShowBlueprintEditor(false)}
+                  onApprove={() => {
+                    setShowBlueprintEditor(false);
+                    setCurrentMode('code');
+                    setMessages(prev => [...prev, { role: 'user', content: "The proposal looks good. Please generate the AL code." }]);
+                    // We don't auto-send here to give user a chance to confirm, or we could.
+                    // For now, let's just switch mode and maybe add a system message.
+                    setTimeout(scrollToChat, 500);
+                  }}
+                />
+              )}
+
+              {/* Existing Proposal Overlay (Hidden if Editor is open, or used as fallback) */}
+              {!showBlueprintEditor && (
+                <div className={`fixed inset-y-0 right-0 w-1/2 bg-slate-900 border-l border-white/10 transform transition-transform duration-300 ease-in-out z-30 ${proposal ? 'translate-x-0' : 'translate-x-full'}`}></div>
+              )}
               <div className={variant === 'fullscreen' ? "relative bg-slate-900 border border-white/10 rounded-2xl shadow-2xl overflow-hidden focus-within:border-cyan-500/50 transition-colors" : "flex gap-2 items-end"}>
                 {variant === 'fullscreen' ? (
                   <div className="flex flex-col">
@@ -374,7 +465,7 @@ export function ChatInterface({
                       placeholder="Type your requirements..."
                       onKeyDown={handleKeyDown}
                       rows={1}
-                      className="bg-transparent border-0 focus-visible:ring-0 text-white min-h-[60px] max-h-[250px] resize-none py-5 px-6 pr-16 scrollbar-thin overflow-y-auto text-lg placeholder:text-slate-500"
+                      className="bg-transparent border-0 focus-visible:ring-0 text-white min-h-[60px] max-h-[250px] resize-none py-5 px-6 pr-16 scrollbar-thin overflow-y-auto !text-xl md:!text-xl placeholder:!text-xl placeholder:text-slate-500"
                     />
                     <div className="absolute bottom-3 right-3">
                       <Button onClick={handleSendMessage} disabled={isLoading || !input.trim()} size="icon" className="h-10 w-10 bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl transition-all shadow-lg hover:shadow-cyan-500/20 disabled:opacity-50 disabled:cursor-not-allowed">
@@ -444,8 +535,8 @@ export function ChatInterface({
           )}
 
           {/* Proposal Viewer */}
-          {proposal && (
-            <div className="space-y-4 animate-in fade-in slide-in-from-right-10 duration-500">
+          {proposal && !showBlueprintEditor && (
+            <div ref={proposalRef} className="space-y-4 animate-in fade-in slide-in-from-right-10 duration-500">
               <div className="flex items-center justify-between sticky top-0 bg-[#0B1120]/95 backdrop-blur z-10 py-4 border-b border-white/10 mb-2 -mx-2 px-2">
                 <h2 className="text-xl font-semibold text-white flex items-center gap-2">
                   <Layers className="w-5 h-5 text-purple-400" />
@@ -453,9 +544,14 @@ export function ChatInterface({
                 </h2>
                 {!generatedCode && (
                   <div className="flex gap-2">
-                    <Button variant="outline" size="sm" onClick={() => setProposal(null)} className="border-red-500/30 text-red-400 hover:bg-red-500/10">
-                      Discard
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button variant="ghost" size="sm" onClick={() => setShowBlueprintEditor(true)} className="text-cyan-400 hover:text-cyan-300 hover:bg-cyan-400/10">
+                        <Layers className="h-4 w-4 mr-2" /> Open Editor
+                      </Button>
+                      <Button variant="ghost" size="icon" onClick={() => setProposal(null)}>
+                        <X className="h-5 w-5" />
+                      </Button>
+                    </div>
                     <Button size="sm" onClick={handleApproveAndGenerateCode} className="bg-green-600 hover:bg-green-700 text-white">
                       <CheckCircle className="h-4 w-4 mr-2" />
                       Approve
@@ -463,7 +559,7 @@ export function ChatInterface({
                   </div>
                 )}
               </div>
-              <ProposalViewer blueprint={proposal} />
+              <ProposalViewer blueprint={proposal} onUpdate={setProposal} />
             </div>
           )}
 

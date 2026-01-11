@@ -252,19 +252,29 @@ export function ChatInterface({
       });
       const data = await response.json();
       if (data.success) {
-        const parsedProposal = JSON.parse(data.data);
-        setProposal(parsedProposal);
-        setShowBlueprintEditor(true); // Auto-open editor
+        try {
+          console.log("Raw Proposal Data:", data.data); // Debug logging
+          const parsedProposal = JSON.parse(data.data);
+          setProposal(parsedProposal);
+          setShowBlueprintEditor(true); // Auto-open editor
 
-        // Auto-name project if currently untitled
-        if (projectTitle === "Untitled App" && parsedProposal.title && setProjectTitle) {
-          setProjectTitle(parsedProposal.title);
+          // Auto-name project if currently untitled
+          if (projectTitle === "Untitled App" && parsedProposal.title && setProjectTitle) {
+            setProjectTitle(parsedProposal.title);
+          }
+
+          setMessages(prev => [...prev, { role: 'assistant', content: "Here is the technical proposal." }]);
+        } catch (parseError) {
+          console.error("Failed to parse proposal JSON:", data.data, parseError);
+          setMessages(prev => [...prev, { role: 'assistant', content: "I generated a proposal, but it seems to have some formatting issues. Please try again." }]);
         }
-
-        setMessages(prev => [...prev, { role: 'assistant', content: "Here is the technical proposal." }]);
+      } else {
+        console.error("API returned error:", data.error);
+        setMessages(prev => [...prev, { role: 'assistant', content: `Error: ${data.error || "Failed to generate proposal."}` }]);
       }
     } catch (e) {
-      console.error(e);
+      console.error("Network or parsing error:", e);
+      setMessages(prev => [...prev, { role: 'assistant', content: "A network error occurred while generating the proposal." }]);
     } finally {
       setIsLoading(false);
     }
@@ -444,10 +454,9 @@ export function ChatInterface({
                     setShowBlueprintEditor(false);
                     setCurrentMode('code');
                     setMessages(prev => [...prev, { role: 'user', content: "The proposal looks good. Please generate the AL code." }]);
-                    // We don't auto-send here to give user a chance to confirm, or we could.
-                    // For now, let's just switch mode and maybe add a system message.
                     setTimeout(scrollToChat, 500);
                   }}
+                  model={selectedModel}
                 />
               )}
 

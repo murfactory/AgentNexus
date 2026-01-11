@@ -83,7 +83,14 @@ export async function POST(request: NextRequest) {
     // Clean JSON if needed (remove markdown)
     let finalData = completion;
     if (responseFormat === 'json_object' || mode === 'refine' || mode === 'proposal') {
-      finalData = completion.replace(/```json\n?|```/g, '').trim();
+      // More robust regex to match content inside ```json ... ``` or just ``` ... ```
+      const match = completion.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
+      if (match) {
+        finalData = match[1].trim();
+      } else {
+        // If no code blocks, assume the whole text might be JSON (or try to parse it later)
+        finalData = completion.replace(/```json|```/g, '').trim();
+      }
     }
 
     return NextResponse.json({

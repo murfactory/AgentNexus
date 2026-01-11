@@ -11,6 +11,7 @@ interface BlueprintEditorProps {
     onUpdate: (blueprint: ProposalBlueprint) => void;
     onApprove: () => void;
     onClose: () => void;
+    model: string;
 }
 
 interface Message {
@@ -18,7 +19,7 @@ interface Message {
     content: string;
 }
 
-export function BlueprintEditor({ blueprint, onUpdate, onApprove, onClose }: BlueprintEditorProps) {
+export function BlueprintEditor({ blueprint, onUpdate, onApprove, onClose, model }: BlueprintEditorProps) {
     const [messages, setMessages] = useState<Message[]>([
         { role: 'assistant', content: "I am ready to refine the blueprint. What would you like to change?" }
     ]);
@@ -47,7 +48,7 @@ export function BlueprintEditor({ blueprint, onUpdate, onApprove, onClose }: Blu
                 body: JSON.stringify({
                     messages: [...messages, userMsg],
                     mode: 'refine',
-                    model: 'gpt-4o', // or azure-gpt-4
+                    model: model,
                     blueprint: blueprint
                 })
             });

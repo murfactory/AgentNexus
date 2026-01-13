@@ -51,6 +51,10 @@ export function UserMenu({ user, onSignOut }: UserMenuProps) {
                     <span className="text-[10px] text-gray-400 leading-none mt-1">
                         {user.email}
                     </span>
+                    <div className="flex items-center gap-1.5 mt-1">
+                        <div className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse"></div>
+                        <span className="text-[10px] text-green-400 font-medium">Azure Connected</span>
+                    </div>
                 </div>
             </button>
 

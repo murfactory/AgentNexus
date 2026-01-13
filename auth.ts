@@ -1,6 +1,7 @@
 
 import NextAuth from "next-auth"
 import GitHub from "next-auth/providers/github"
+import MicrosoftEntraID from "next-auth/providers/microsoft-entra-id"
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
     providers: [
@@ -20,6 +21,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 ? `${process.env.AUTH_GITHUB_ENTERPRISE_URL.replace(/\/$/, "")}/api/v3/user`
                 : undefined,
         }),
+        MicrosoftEntraID({
+            clientId: process.env.AUTH_MICROSOFT_ENTRA_ID_ID,
+            clientSecret: process.env.AUTH_MICROSOFT_ENTRA_ID_SECRET,
+            issuer: `https://login.microsoftonline.com/${process.env.AUTH_MICROSOFT_ENTRA_ID_TENANT_ID}/v2.0`,
+            authorization: {
+                params: {
+                    scope: "openid profile email offline_access 499b84ac-1321-427f-aa17-267ca6975798/.default" // ADO Scope
+                    // scope: "openid profile email offline_access"
+                }
+            }
+        })
     ],
     callbacks: {
         async signIn({ account, profile }) {

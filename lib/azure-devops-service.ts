@@ -26,6 +26,15 @@ export interface ADOWorkItem {
     }[];
 }
 
+export interface ADONode {
+    id: number;
+    name: string;
+    path: string; // e.g., \Project\Area\Node
+    structureType: "area" | "iteration";
+    hasChildren: boolean;
+    children?: ADONode[];
+}
+
 export class AzureDevOpsService {
     private accessToken: string;
     private organization: string;
@@ -154,7 +163,9 @@ export class AzureDevOpsService {
     }
 
     async addUserToGroup(userDescriptor: string, groupDescriptor: string) {
-        const url = `https://vssps.dev.azure.com/${this.organization}/_apis/graph/memberships/${groupDescriptor}/${userDescriptor}?api-version=${ADO_API_VERSION}-preview.1`;
+        // Correct URL structure: memberships/{subjectDescriptor}/{containerDescriptor}
+        // Subject = User, Container = Group
+        const url = `https://vssps.dev.azure.com/${this.organization}/_apis/graph/memberships/${userDescriptor}/${groupDescriptor}?api-version=${ADO_API_VERSION}-preview.1`;
          const headers = {
             "Authorization": `Bearer ${this.accessToken}`,
             "Content-Type": "application/json"
@@ -162,7 +173,10 @@ export class AzureDevOpsService {
         
         // method: PUT to add membership
         const res = await fetch(url, { method: "PUT", headers });
-        if (!res.ok) throw new Error("Failed to add user to group");
+        if (!res.ok) {
+            const errorText = await res.text();
+            throw new Error(`Failed to add user to group: ${res.status} ${errorText}`);
+        }
         return res.json();
     }
 
@@ -194,17 +208,19 @@ export class AzureDevOpsService {
                  
                  console.log(`[Attempt ${i+1}] Project Groups Found:`, groupsData.value?.map((g: any) => g.displayName));
 
-                 contributorsGroup = groupsData.value.find((g: any) => 
-                    g.displayName === `${projectName} Team` ||
-                    g.displayName.endsWith("Contributors") || 
-                    g.displayName.endsWith("Mitwirkende") ||
-                    // Strict "Contributors" might be too strict, some projects have "Project Valid Users" etc.
-                    // But we want the default team.
-                    (g.displayName.includes("Team") && g.displayName.includes(projectName))
-                );
+                 // Strict requirement: User wants to add to "[ProjectName] Team" (Default Team)
+                 contributorsGroup = groupsData.value.find((g: any) => g.displayName === `${projectName} Team`);
+                 
+                 // Fallback only if strictly necessary or if we want to support "Contributors" as backup
+                 if (!contributorsGroup) {
+                     contributorsGroup = groupsData.value.find((g: any) => 
+                        g.displayName.endsWith("Contributors") || 
+                        g.displayName.endsWith("Mitwirkende")
+                    );
+                 }
                 
-                if (contributorsGroup) break;
-                await new Promise(r => setTimeout(r, 1000)); // Wait 1s
+                 if (contributorsGroup) break;
+                 await new Promise(r => setTimeout(r, 1000)); // Wait 1s
              }
 
              if (!contributorsGroup) {
@@ -315,8 +331,8 @@ export class AzureDevOpsService {
     }
 
     async getQueries(projectName: string): Promise<any[]> {
-        // Fetch Shared Queries
-        const url = `_apis/wit/queries/Shared%20Queries?api-version=${ADO_API_VERSION}&$depth=2&OData-Expand-Levels=2`;
+        // Fetch Shared Queries with WIQL expansion
+        const url = `_apis/wit/queries/Shared%20Queries?api-version=${ADO_API_VERSION}&$depth=2&$expand=wiql`;
         
         try {
              // We need to encode project name
@@ -329,7 +345,7 @@ export class AzureDevOpsService {
     }
 
     async createQuery(projectId: string, parentPath: string, name: string, wiql: string, isFolder: boolean = false): Promise<any> {
-        const url = `${encodeURIComponent(projectId)}/_apis/wit/queries/${parentPath}?api-version=${ADO_API_VERSION}`;
+        const url = `${encodeURIComponent(projectId)}/_apis/wit/queries/${encodeURIComponent(parentPath)}?api-version=${ADO_API_VERSION}`;
         
         const body = {
             name: name,
@@ -351,5 +367,81 @@ export class AzureDevOpsService {
         }
 
         return res;
+    }
+    async getClassificationNodes(projectName: string, type: "area" | "iteration", depth: number = 2): Promise<ADONode[]> {
+        const url = `${encodeURIComponent(projectName)}/_apis/wit/classificationnodes/${type}?$depth=${depth}&api-version=${ADO_API_VERSION}`;
+        try {
+            const data = await this.fetch(url);
+            return data.value ? [data] : (data.children || [data]);
+        } catch (e) {
+            console.warn(`Failed to fetch ${type} nodes for ${projectName}`, e);
+            return [];
+        }
+    }
+
+    async createClassificationNode(projectName: string, type: "area" | "iteration", parentPath: string, name: string): Promise<ADONode | null> {
+        let urlPath = type === "area" ? "Areas" : "Iterations";
+        
+        // Handle logic where parentPath might be "ProjectName" (root) or "ProjectName\Child".
+        // The API endpoint is already scoped to project, so providing nothing goes to root.
+        // Providing "NodeName" goes to "Root\NodeName".
+        
+        // If parent path is strictly the project name, we treat it as root -> essentially no extra path component needed for POST to ".../classificationnodes/Iterations"
+        // But if parent path has components, we need to append them.
+        
+        // Strip the ProjectName from the start of parentPath if it exists to get relative path
+        const relativeParent = parentPath.replace(new RegExp(`^${projectName}`), "").replace(/^[\\\/]+/, "");
+        
+        if (relativeParent) {
+             urlPath += "/" + relativeParent;
+        }
+
+        const url = `${encodeURIComponent(projectName)}/_apis/wit/classificationnodes/${urlPath}?api-version=${ADO_API_VERSION}`;
+        
+        try {
+            const res = await this.fetch(url, {
+                method: "POST",
+                body: JSON.stringify({ name: name })
+            });
+            return res;
+        } catch (e: any) {
+            if (e.message && e.message.includes("409")) {
+                // Node likely exists
+                return null;
+            }
+            console.error(`Failed to create ${type} node ${name} at ${parentPath}`, e);
+            return null;
+        }
+    }
+
+    async syncProjectStructures(sourceProject: string, targetProject: string) {
+        console.log(`Syncing structures from ${sourceProject} to ${targetProject}`);
+        
+        const syncTree = async (nodes: ADONode[], type: "area" | "iteration", targetParentPath: string) => {
+            for (const node of nodes) {
+                // Skip creating the root node itself, as it exists by default (Project Name)
+                if (node.name === sourceProject) {
+                    if (node.children) await syncTree(node.children, type, targetProject);
+                    continue;
+                }
+                
+                const nodeName = node.name;
+                // Create this node in target
+                await this.createClassificationNode(targetProject, type, targetParentPath, nodeName);
+                
+                // Recurse: The parent for children is now the node we just processed (or created)
+                // New logic parent path: if targetParentPath was "TargetProject", new is "TargetProject/NodeName"
+                // But wait, createClassificationNode expects parent path relative logic.
+                // It's safer to pass the accumulated path.
+                const nextParent = `${targetParentPath}/${nodeName}`;
+                
+                if (node.children) {
+                    await syncTree(node.children, type, nextParent);
+                }
+            }
+        };
+
+        const sourceIterations = await this.getClassificationNodes(sourceProject, "iteration", 5);
+        await syncTree(sourceIterations, "iteration", targetProject);
     }
 }

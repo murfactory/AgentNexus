@@ -14,6 +14,9 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WorkItemTree } from "./work-item-tree";
 import { QueryTree, ADOQueryItem } from "./query-tree";
+import { UserSelector } from "@/components/user-selector";
+
+import { Notification as StatusNotification } from "@/components/ui/notification";
 
 interface Project {
     id: string;
@@ -48,6 +51,7 @@ export function DevOpsDashboard() {
     const [isCopying, setIsCopying] = useState(false);
     const [authError, setAuthError] = useState(false);
     const [copyResult, setCopyResult] = useState<{ count: number, projectName: string } | null>(null);
+    const [notification, setNotification] = useState<{message: string, type: 'success' | 'error'} | null>(null);
 
     // Fetch projects and processes on load
     useEffect(() => {
@@ -121,10 +125,12 @@ export function DevOpsDashboard() {
                 // Default select all queries
                 const allPaths = getAllQueryPaths(queriesData);
                 setSelectedQueryPaths(allPaths);
+                setNotification({ message: "Operation completed successfully!", type: "success" });
             }
             
-        } catch (e) {
+        } catch (e: any) {
             console.error(e);
+            setNotification({ message: e.message || "An error occurred", type: "error" });
         } finally {
             setIsLoading(false);
         }
@@ -140,6 +146,103 @@ export function DevOpsDashboard() {
             }
         });
         return paths;
+    };
+
+    // Helper for WIQL replacement
+    const getWiqlWithReplacement = (wiql: string, sourceName: string, targetName: string) => {
+        if (!wiql) return wiql;
+        const sourceRegex = new RegExp(sourceName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+        return wiql.replace(sourceRegex, targetName);
+    };
+
+    // Handlers for granular actions
+    const handleAddUsers = async () => {
+        if (!targetProject || selectedUsers.length === 0) return;
+        setIsCopying(true);
+        try {
+             // Find project name from ID
+             const project = projects.find(p => p.id === targetProject);
+             if (!project) throw new Error("Target Project not found");
+
+             const res = await fetch("/api/devops/users", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    projectName: project.name,
+                    userDescriptors: selectedUsers
+                })
+            });
+            
+            if (!res.ok) {
+                const data = await res.json();
+                throw new Error(data.error || "Failed to submit request");
+            }
+
+            setNotification({ message: "Users added successfully!", type: "success" });
+            setSelectedUsers([]);
+        } catch (e: any) {
+            console.error(e);
+            setNotification({ message: `Failed to add users: ${e.message}`, type: "error" });
+        } finally {
+            setIsCopying(false);
+        }
+    };
+
+    const handleCopyQueries = async () => {
+        if (!targetProject || selectedQueryPaths.length === 0) return;
+        setIsCopying(true);
+        try {
+             // Helper specific to this action scope
+             const sourceProj = projects.find(p => p.id === sourceProject);
+             const targetProj = projects.find(p => p.id === targetProject);
+             
+             const flattenQueries = (list: ADOQueryItem[]): any[] => {
+                 let res: any[] = [];
+                 // Find source project name to replace (from context or query API?)
+                 // We have `projects` list and `targetProject` ID. We need source project name.
+                 
+                 for(const q of list) {
+                     if (selectedQueryPaths.includes(q.path)) {
+                        let newWiql = q.wiql;
+                        if (sourceProj && targetProj && newWiql) {
+                             newWiql = getWiqlWithReplacement(newWiql, sourceProj.name, targetProj.name);
+                        }
+
+                        res.push({
+                            name: q.name,
+                            wiql: newWiql,
+                            path: q.path.replace("Shared Queries", "").replace(/^\//, ""), 
+                            isFolder: q.isFolder
+                        });
+                     }
+                     if(q.children) res = [...res, ...flattenQueries(q.children)];
+                 }
+                 return res;
+             };
+             
+             const queriesToCreate = flattenQueries(queries);
+             const res = await fetch("/api/devops/queries", {
+                 method: "POST",
+                 headers: { "Content-Type": "application/json" },
+                 body: JSON.stringify({
+                     targetProjectId: targetProject,
+                     queries: queriesToCreate
+                 })
+             });
+             
+             if (!res.ok) {
+                 const data = await res.json();
+                 throw new Error(data.error || "Failed to submit request");
+             }
+
+             setNotification({ message: "Queries copied successfully!", type: "success" });
+             setSelectedQueryPaths([]); 
+        } catch (e: any) {
+            console.error(e);
+            setNotification({ message: `Failed to copy queries: ${e.message}`, type: "error" });
+        } finally {
+            setIsCopying(false);
+        }
     };
 
     const handleCopy = async () => {
@@ -190,53 +293,65 @@ export function DevOpsDashboard() {
                     });
                 }
                 
-                // Clone Queries if selected
-                if (selectedQueryPaths.length > 0) {
-             const flattenQueries = (list: ADOQueryItem[]): any[] => {
-                 let res: any[] = [];
-                 for(const q of list) {
-                     if (selectedQueryPaths.includes(q.path)) {
-                        res.push({
-                            name: q.name,
-                            wiql: q.wiql,
-                            path: q.path.replace("Shared Queries", "").replace(/^\//, ""), // Remove root folder prefix for relative creation
-                            isFolder: q.isFolder
-                        });
-                     }
-                     if(q.children) res = [...res, ...flattenQueries(q.children)];
-                 }
-                 return res;
-             };
-             
-             const queriesToCreate = flattenQueries(queries);
-             
-             if (queriesToCreate.length > 0) {
-                 await fetch("/api/devops/queries", {
-                     method: "POST",
-                     headers: { "Content-Type": "application/json" },
-                     body: JSON.stringify({
-                         targetProjectId: finalTargetId,
-                         queries: queriesToCreate
-                     })
-                 });
-             }
-        }
-            }
-
             // Step 2: Clone Items
             const itemsToCopy = workItems.filter(i => selectedItems.includes(i.id));
+            const sourceProj = projects.find(p => p.id === sourceProject);
+            const targetProj = targetMode === "new" 
+                ? { name: newProjectName } // Optimistic
+                : projects.find(p => p.id === targetProject);
+
             const res = await fetch("/api/devops/workitems", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     sourceItems: itemsToCopy,
-                    targetProjectId: finalTargetId
+                    targetProjectId: finalTargetId,
+                    sourceProjectName: sourceProj?.name,
+                    targetProjectName: targetProj?.name
                 })
             });
             const result = await res.json();
+            
             if (result.success) {
                 const targetName = targetMode === "new" ? newProjectName : projects.find(p => p.id === finalTargetId)?.name || "Target";
                 setCopyResult({ count: result.count || result.results?.length || 0, projectName: targetName });
+
+                 // Step 3: Clone Queries (After project structure sync from work items)
+                 if (targetMode === "new" && selectedQueryPaths.length > 0) {
+                    const flattenQueries = (list: ADOQueryItem[]): any[] => {
+                        let res: any[] = [];
+                        for(const q of list) {
+                            if (selectedQueryPaths.includes(q.path)) {
+                               let newWiql = q.wiql;
+                               if (sourceProj && newProjectName && newWiql) {
+                                   newWiql = getWiqlWithReplacement(newWiql, sourceProj.name, newProjectName);
+                               }
+                               res.push({
+                                   name: q.name,
+                                   wiql: newWiql,
+                                   path: q.path.replace("Shared Queries", "").replace(/^\//, ""), 
+                                   isFolder: q.isFolder
+                               });
+                            }
+                            if(q.children) res = [...res, ...flattenQueries(q.children)];
+                        }
+                        return res;
+                    };
+   
+                    const queriesToCreate = flattenQueries(queries);
+                    
+                    if (queriesToCreate.length > 0) {
+                        await fetch("/api/devops/queries", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                targetProjectId: finalTargetId, // Use finalTargetId (newProject.id)
+                                queries: queriesToCreate
+                            })
+                        });
+                    }
+                     }
+               }
             }
         } catch (e) {
             console.error(e);
@@ -363,91 +478,11 @@ export function DevOpsDashboard() {
                             </div>
                             <div className="space-y-2">
                                 <Label className="text-slate-300">Team Members (Optional)</Label>
-                                <div className="border border-slate-600 rounded-md bg-slate-800/50 overflow-hidden">
-                                     <div 
-                                        className="p-3 bg-slate-800 hover:bg-slate-700/50 cursor-pointer flex justify-between items-center transition-colors select-none"
-                                        onClick={() => setIsUserListOpen(!isUserListOpen)}
-                                     >
-                                        <div className="flex items-center gap-2 text-sm text-slate-200">
-                                            <Users className="h-4 w-4 text-cyan-400" />
-                                            <span>
-                                                {selectedUsers.length === 0 ? "Select Team Members..." : `${selectedUsers.length} Users Selected`}
-                                            </span>
-                                        </div>
-                                        {isUserListOpen ? <ChevronUp className="h-4 w-4 text-slate-400"/> : <ChevronDown className="h-4 w-4 text-slate-400"/>}
-                                     </div>
-                                    
-                                    {isUserListOpen && (
-                                        <>
-                                            <div className="p-2 border-y border-slate-700 bg-slate-900/50">
-                                                <div className="relative">
-                                                    <Search className="absolute left-2 top-2.5 h-4 w-4 text-slate-500" />
-                                                    <Input
-                                                        autoFocus
-                                                        placeholder="Search users..."
-                                                        className="pl-8 bg-slate-800 border-slate-700 text-slate-100 h-9 focus:border-cyan-500 transition-colors"
-                                                        onChange={(e) => setSearchQuery(e.target.value)}
-                                                        value={searchQuery}
-                                                    />
-                                                </div>
-                                            </div>
-                                            <ScrollArea className="h-[200px] p-1 bg-slate-900/20">
-                                                <div className="space-y-1 p-1">
-                                                    {users
-                                                        .filter(u => u.displayName.toLowerCase().includes(searchQuery.toLowerCase()) || u.mailAddress?.toLowerCase().includes(searchQuery.toLowerCase()))
-                                                        .map(u => (
-                                                        <div 
-                                                            key={u.descriptor} 
-                                                            className={`
-                                                                flex items-center gap-3 p-2 rounded cursor-pointer transition-colors
-                                                                ${selectedUsers.includes(u.descriptor) ? 'bg-cyan-900/30 border border-cyan-800/50' : 'hover:bg-white/5 border border-transparent'}
-                                                            `}
-                                                            onClick={() => {
-                                                                if(selectedUsers.includes(u.descriptor)) {
-                                                                    setSelectedUsers(selectedUsers.filter(d => d !== u.descriptor));
-                                                                } else {
-                                                                    setSelectedUsers([...selectedUsers, u.descriptor]);
-                                                                    setSearchQuery(""); // Clear search on selection
-                                                                }
-                                                            }}
-                                                        >
-                                                            <Checkbox 
-                                                                checked={selectedUsers.includes(u.descriptor)}
-                                                                onCheckedChange={(c) => {
-                                                                    if(c===true) {
-                                                                        setSelectedUsers([...selectedUsers, u.descriptor]);
-                                                                        setSearchQuery(""); 
-                                                                    } else {
-                                                                        setSelectedUsers(selectedUsers.filter(d => d !== u.descriptor));
-                                                                    }
-                                                                }}
-                                                                className="border-slate-500 data-[state=checked]:bg-cyan-600 data-[state=checked]:border-cyan-600"
-                                                            />
-                                                            <div className="flex flex-col">
-                                                                <span className="text-sm text-slate-200 font-medium">{u.displayName}</span>
-                                                                {u.mailAddress && <span className="text-xs text-slate-500">{u.mailAddress}</span>}
-                                                            </div>
-                                                        </div>
-                                                    ))}
-                                                    {users.length === 0 && <div className="p-4 text-center text-sm text-slate-500">No users loaded.</div>}
-                                                    {users.length > 0 && users.filter(u => u.displayName.toLowerCase().includes(searchQuery.toLowerCase())).length === 0 && (
-                                                        <div className="p-4 text-center text-sm text-slate-500">No matching users found.</div>
-                                                    )}
-                                                </div>
-                                            </ScrollArea>
-                                            <div className="p-2 border-t border-slate-700 bg-slate-900/50 text-center">
-                                                <Button 
-                                                    size="sm" 
-                                                    variant="ghost" 
-                                                    className="w-full h-8 text-xs text-slate-400 hover:text-white"
-                                                    onClick={() => setIsUserListOpen(false)}
-                                                >
-                                                    Close List
-                                                </Button>
-                                            </div>
-                                        </>
-                                    )}
-                                </div>
+                                <UserSelector 
+                                    users={users} 
+                                    selectedDescriptors={selectedUsers} 
+                                    onSelectionChange={setSelectedUsers} 
+                                />
                             </div>
                         </TabsContent>
                         <TabsContent value="existing" className="space-y-4 mt-4 p-4 border border-slate-700 rounded-md bg-slate-800/50">
@@ -462,6 +497,55 @@ export function DevOpsDashboard() {
                                     </SelectContent>
                                 </Select>
                             </div>
+                            
+                            {/* Granular Actions for Existing Projects */}
+                            {targetProject && (
+                                <div className="space-y-6 pt-4 border-t border-slate-700">
+                                    {/* User Management Section */}
+                                    <div className="space-y-2">
+                                         <Label className="text-slate-300 flex items-center justify-between">
+                                            <span>Target Team Members</span>
+                                            <Button 
+                                                size="sm" 
+                                                className="bg-cyan-600 hover:bg-cyan-700 h-7 text-xs" 
+                                                onClick={handleAddUsers}
+                                                disabled={isCopying || selectedUsers.length === 0}
+                                            >
+                                                Add Selected Users Now
+                                            </Button>
+                                         </Label>
+                                         <UserSelector 
+                                            users={users} 
+                                            selectedDescriptors={selectedUsers} 
+                                            onSelectionChange={setSelectedUsers} 
+                                         />
+                                    </div>
+
+                                    {/* Queries Section for Granular Action */}
+                                    {queries.length > 0 && (
+                                        <div className="space-y-2">
+                                             <Label className="text-slate-300 flex items-center justify-between">
+                                                <span>Queries to Copy</span>
+                                                <Button 
+                                                    size="sm" 
+                                                    className="bg-purple-600 hover:bg-purple-700 h-7 text-xs" 
+                                                    onClick={handleCopyQueries}
+                                                    disabled={isCopying || selectedQueryPaths.length === 0}
+                                                >
+                                                    Copy Selected Queries Now
+                                                </Button>
+                                             </Label>
+                                             <div className="border border-slate-700 rounded-md p-2 bg-slate-900/40">
+                                                 <QueryTree 
+                                                    queries={queries}
+                                                    selectedPaths={selectedQueryPaths}
+                                                    onSelectionChange={setSelectedQueryPaths}
+                                                 />
+                                             </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </TabsContent>
                     </Tabs>
                 </div>
@@ -510,7 +594,7 @@ export function DevOpsDashboard() {
                         </div>
 
                          {/* Queries Section */}
-                         {queries.length > 0 && (
+                         {queries.length > 0 && targetMode !== "existing" && (
                             <div className="space-y-2 mt-6">
                                 <div className="flex items-center justify-between mb-2">
                                      <h4 className="text-sm font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-2">
@@ -530,6 +614,13 @@ export function DevOpsDashboard() {
                             </div>
                          )}
                     </div>
+                )}
+                {notification && (
+                    <StatusNotification 
+                        message={notification.message} 
+                        type={notification.type} 
+                        onClose={() => setNotification(null)} 
+                    />
                 )}
             </CardContent>
             <CardFooter className="justify-end border-t border-white/10 pt-4 sticky bottom-0 bg-slate-900 z-10 gap-2">
@@ -559,7 +650,7 @@ export function DevOpsDashboard() {
                     className="bg-cyan-600 hover:bg-cyan-700 text-white w-full md:w-auto"
                 >
                     {isCopying ? <Loader2 className="h-4 w-4 animate-spin mr-2"/> : <ArrowRight className="h-4 w-4 mr-2"/>}
-                    {targetMode === "new" ? "Create Project" + (selectedItems.length > 0 ? " & Clone Items" : "") : "Clone Items to Project"}
+                    {targetMode === "new" ? "Create Project" + (selectedItems.length > 0 ? " & Clone Items" : "") : "Clone Work Items"}
                 </Button>
             </CardFooter>
         </Card>

@@ -44,21 +44,28 @@ export async function POST(req: Request) {
         let count = 0;
         // Simple flat creation for now, ignoring deep folder structure recreation if complex
         // Or expecting simple list.
-        for (const q of queries) {
-             // Query Path must likely include "Shared Queries" if we want it there.
-             // However, the API endpoint `_apis/wit/queries/{parent}` takes the ID or Path of the parent.
-             // If we want to create in "Shared Queries", passing "Shared Queries" as path works.
-             // But if we want to create folders, we need to be careful.
-             // For V1, let's keep it flat in "Shared Queries".
-             
-             // Check if folders need to be created? 
-             // Simplification: Put everything in "Shared Queries".
-             await service.createQuery(targetProjectId, "Shared Queries", q.name, q.wiql, q.isFolder);
-             count++;
+        // Create queries in parallel with a limit (e.g., 5 concurrent requests)
+        const BATCH_SIZE = 5;
+        for (let i = 0; i < queries.length; i += BATCH_SIZE) {
+            const batch = queries.slice(i, i + BATCH_SIZE);
+            const batchResults = await Promise.allSettled(batch.map(async (q: any) => {
+                 return service.createQuery(targetProjectId, "Shared Queries", q.name, q.wiql, q.isFolder);
+            }));
+            
+            batchResults.forEach((result, index) => {
+                if (result.status === "fulfilled") {
+                    count++;
+                } else {
+                    console.error(`Failed to create query ${batch[index].name}:`, result.reason);
+                }
+            });
+            
+            // Small delay to be gentle on the API
+            await new Promise(resolve => setTimeout(resolve, 500));
         }
         return NextResponse.json({ success: true, count });
     } catch (e) {
          console.error("Failed to create queries:", e);
-        return NextResponse.json({ error: "Failed to create queries" }, { status: 500 });
+        return NextResponse.json({ error: e instanceof Error ? e.message : "Failed to create queries" }, { status: 500 });
     }
 }

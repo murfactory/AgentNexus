@@ -38,6 +38,6 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: true });
     } catch (error) {
         console.error("Failed to add users:", error);
-        return NextResponse.json({ error: "Failed to add users" }, { status: 500 });
+        return NextResponse.json({ error: error instanceof Error ? error.message : "Failed to add users" }, { status: 500 });
     }
 }

@@ -61,6 +61,12 @@ export class AzureDevOpsService {
             const text = await res.text();
             throw new Error(`ADO API Error ${res.status}: ${text}`);
         }
+        
+        // Handle 204 No Content
+        if (res.status === 204) {
+            return null;
+        }
+        
         return res.json();
     }
 
@@ -331,16 +337,62 @@ export class AzureDevOpsService {
     }
 
     async getQueries(projectName: string): Promise<any[]> {
-        // Fetch Shared Queries with WIQL expansion
-        const url = `_apis/wit/queries/Shared%20Queries?api-version=${ADO_API_VERSION}&$depth=2&$expand=wiql`;
+        // fetch with valid depth=2 first
+        const depth = 2;
+        const url = `_apis/wit/queries/Shared%20Queries?api-version=${ADO_API_VERSION}&$depth=${depth}&$expand=wiql`;
         
         try {
              // We need to encode project name
+             console.log(`[getQueries] Fetching root queries for ${projectName}`);
              const data = await this.fetch(`${encodeURIComponent(projectName)}/${url}`);
-             return data.children || [data];
+             
+             let rootChildren = data.children || [];
+             if (!Array.isArray(rootChildren)) rootChildren = [];
+
+             // Recursive expansion for deep folders
+             // We start processing from the top. The API gives us 2 levels (0, 1, 2).
+             // Leaf nodes at level 2 (relative to fetch) might have children not included.
+             await this.expandQueryFolders(projectName, rootChildren);
+
+             return rootChildren;
         } catch (e) {
             console.error("Failed to fetch queries", e);
             return [];
+        }
+    }
+
+    // Helper to recursively ensure folders are expanded
+    private async expandQueryFolders(projectName: string, nodes: any[]) {
+        for (const node of nodes) {
+            // If it is a folder and has children flag, but children array implies it might be truncated (or we want to be sure)
+            // Actually, if depth=2, we get Root -> Level1 -> Level2.
+            // Level2 nodes usually lack children in the response if they are folders.
+            
+            if (node.isFolder && node.hasChildren) {
+                // If children are missing, we MUST fetch this folder
+                if (!node.children) {
+                    await this.fetchFolderChildren(projectName, node);
+                } 
+                
+                // If we successfully got children (or already had them), recurse into them
+                if (node.children && node.children.length > 0) {
+                    await this.expandQueryFolders(projectName, node.children);
+                }
+            }
+        }
+    }
+
+    private async fetchFolderChildren(projectName: string, node: any) {
+        try {
+            // Fetch this specific folder with depth 2
+            const url = `${encodeURIComponent(projectName)}/_apis/wit/queries/${node.id}?api-version=${ADO_API_VERSION}&$depth=2&$expand=wiql`;
+            const folderData = await this.fetch(url);
+            
+            if (folderData && folderData.children) {
+                node.children = folderData.children;
+            }
+        } catch (e) {
+            console.warn(`Failed to expand folder ${node.name}`, e);
         }
     }
 
@@ -368,14 +420,35 @@ export class AzureDevOpsService {
 
         return res;
     }
-    async getClassificationNodes(projectName: string, type: "area" | "iteration", depth: number = 2): Promise<ADONode[]> {
-        const url = `${encodeURIComponent(projectName)}/_apis/wit/classificationnodes/${type}?$depth=${depth}&api-version=${ADO_API_VERSION}`;
+
+    async deleteQuery(projectId: string, queryIdOrPath: string): Promise<boolean> {
+        // DELETE https://dev.azure.com/{organization}/{project}/_apis/wit/queries/{query}?api-version=...
+        const url = `${encodeURIComponent(projectId)}/_apis/wit/queries/${encodeURIComponent(queryIdOrPath)}?api-version=${ADO_API_VERSION}`;
         try {
+            await this.fetch(url, { method: "DELETE" });
+            return true;
+        } catch (e: any) {
+            console.error(`Failed to delete query ${queryIdOrPath}:`, e.message);
+            return false;
+        }
+    }
+    async getClassificationNodes(projectName: string, type: "area" | "iteration", depth: number = 2): Promise<ADONode[]> {
+        const structureGroup = type === "area" ? "Areas" : "Iterations";
+        const url = `${encodeURIComponent(projectName)}/_apis/wit/classificationnodes/${structureGroup}?$depth=${depth}&api-version=${ADO_API_VERSION}`;
+        
+        try {
+            console.log(`[getClassificationNodes] Fetching ${url}`);
             const data = await this.fetch(url);
-            return data.value ? [data] : (data.children || [data]);
-        } catch (e) {
-            console.warn(`Failed to fetch ${type} nodes for ${projectName}`, e);
-            return [];
+            
+            // The API at .../classificationnodes/Iterations returns the ROOT node json object.
+            // It does NOT return a { value: [] } wrapper like work items.
+            // So we wrap the single root node in an array.
+            return [data];
+        } catch (e: any) {
+             console.error(`[getClassificationNodes] Failed to fetch ${type} nodes for ${projectName}: ${e.message}`);
+             // If we fail, returning empty array is safer than crashing, but the sync will do nothing.
+             // We need to know WHY it failed.
+             return [];
         }
     }
 
@@ -414,25 +487,86 @@ export class AzureDevOpsService {
         }
     }
 
-    async syncProjectStructures(sourceProject: string, targetProject: string) {
-        console.log(`Syncing structures from ${sourceProject} to ${targetProject}`);
+    async deleteClassificationNode(projectName: string, type: "area" | "iteration", name: string): Promise<boolean> {
+        const structureGroup = type === "area" ? "Areas" : "Iterations";
+        // To delete a root child (e.g. "Iteration 1"), we need its generic path or specific URL.
+        const url = `${encodeURIComponent(projectName)}/_apis/wit/classificationnodes/${structureGroup}/${encodeURIComponent(name)}?api-version=${ADO_API_VERSION}`;
         
+        try {
+            console.log(`[deleteClassificationNode] Deleting ${name} at ${url}`);
+            await this.fetch(url, { method: "DELETE" });
+            return true;
+        } catch (e: any) {
+            console.warn(`Failed to delete node ${name}: ${e.message}`);
+            return false;
+        }
+    }
+
+    async syncProjectStructures(sourceProject: string, targetProject: string): Promise<string[]> {
+        const logs: string[] = [];
+        const log = (msg: string, data?: any) => {
+            console.log(`[syncProjectStructures] ${msg}`, data || "");
+            logs.push(`${msg} ${data ? JSON.stringify(data).substring(0, 100) + "..." : ""}`);
+        };
+
+        log(`Syncing from '${sourceProject}' to '${targetProject}'`);
+        
+        // 1. Cleanup Default Iterations in Target
+        try {
+            log(`Fetching existing iterations in ${targetProject} for cleanup...`);
+            const targetNodes = await this.getClassificationNodes(targetProject, "iteration", 1);
+            
+            if (targetNodes.length === 0) {
+                 log(`WARNING: Could not fetch target nodes. Check if project '${targetProject}' exists and you have permissions.`);
+            } else {
+                log(`Fetched target nodes: ${targetNodes.length} roots.`);
+                if(targetNodes.length > 0) log(`Root node name: ${targetNodes[0].name}, Children: ${targetNodes[0].children?.length}`);
+
+                if (targetNodes.length > 0 && targetNodes[0].children) {
+                    for (const child of targetNodes[0].children) {
+                        log(`Checking existing node: ${child.name}`);
+                        if (/^Iteration \d+$/i.test(child.name)) {
+                            log(`Deleting default node: ${child.name}`);
+                            const success = await this.deleteClassificationNode(targetProject, "iteration", child.name);
+                            log(`Delete ${child.name}: ${success ? "SUCCESS" : "FAILED"}`);
+                        }
+                    }
+                } else {
+                    log(`No children found to clean up in target root '${targetNodes[0]?.name}'.`);
+                }
+            }
+        } catch (error) {
+            console.error("[syncProjectStructures] Error during cleanup phase:", error);
+            log(`Error during cleanup: ${error}`);
+        }
+
+        // 2. Sync from Source
         const syncTree = async (nodes: ADONode[], type: "area" | "iteration", targetParentPath: string) => {
+            if (!nodes) return;
             for (const node of nodes) {
-                // Skip creating the root node itself, as it exists by default (Project Name)
+                log(`Processing node: ${node.name} (Source Root: ${sourceProject})`);
+                
+                // Skip creating the root node itself
                 if (node.name === sourceProject) {
-                    if (node.children) await syncTree(node.children, type, targetProject);
+                    log(`Skipping root node ${node.name}, recursing...`);
+                    if (node.children) await syncTree(node.children, type, targetProject); // TargetParentPath stays targetProject for children of root?
+                    // NOTE: If root is "SourceProject", children should go to "TargetProject/Child". 
                     continue;
                 }
                 
                 const nodeName = node.name;
-                // Create this node in target
-                await this.createClassificationNode(targetProject, type, targetParentPath, nodeName);
+                log(`Creating node: ${nodeName} at ${targetParentPath}`);
                 
-                // Recurse: The parent for children is now the node we just processed (or created)
-                // New logic parent path: if targetParentPath was "TargetProject", new is "TargetProject/NodeName"
-                // But wait, createClassificationNode expects parent path relative logic.
-                // It's safer to pass the accumulated path.
+                // Create this node in target
+                const created = await this.createClassificationNode(targetProject, type, targetParentPath, nodeName);
+                
+                if (created) {
+                    log(`Created ${nodeName} successfully.`);
+                } else {
+                    log(`Failed to create ${nodeName} (might exist).`);
+                }
+                
+                // If creation failed (maybe exists), we still proceed to children using the path we Intended.
                 const nextParent = `${targetParentPath}/${nodeName}`;
                 
                 if (node.children) {
@@ -441,7 +575,25 @@ export class AzureDevOpsService {
             }
         };
 
-        const sourceIterations = await this.getClassificationNodes(sourceProject, "iteration", 5);
-        await syncTree(sourceIterations, "iteration", targetProject);
+        try {
+            log(`Fetching source iterations from '${sourceProject}'...`);
+            const sourceIterations = await this.getClassificationNodes(sourceProject, "iteration", 10);
+            
+            if (sourceIterations.length === 0) {
+                log(`ERROR: Could not fetch source nodes from '${sourceProject}'. Check permissions or project name.`);
+                return logs;
+            }
+
+            log(`Fetched source nodes: ${sourceIterations.length}`);
+            if(sourceIterations.length > 0) log(`Source Root: ${sourceIterations[0].name}, Children: ${sourceIterations[0].children?.length}`);
+
+            await syncTree(sourceIterations, "iteration", targetProject);
+            log("Sync completed.");
+        } catch (e) {
+            console.error("[syncProjectStructures] Error during sync phase:", e);
+            log(`Error during sync: ${e}`);
+            throw e;
+        }
+        return logs;
     }
 }

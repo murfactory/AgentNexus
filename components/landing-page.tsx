@@ -1,54 +1,148 @@
 "use client";
 
 import { useState } from "react";
-import { HeroSection } from "@/components/hero-section";
 import { UniverseBackground } from "@/components/universe-background";
-
+import Link from "next/link";
 
 export function LandingPage() {
-    const [selectedModel, setSelectedModel] = useState("glm-4.7");
-
     return (
-        <div className="min-h-screen bg-[#0B1120] relative overflow-hidden">
-            {/* Universe Particle Background */}
+        <div className="min-h-screen bg-[#0B1120] relative overflow-hidden selection:bg-cyan-500/30">
+            
+            {/* Optimized Universe */}
             <UniverseBackground />
 
-            {/* Ambient Glow Atmosphere */}
-            <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/20 via-blue-500/20 to-purple-500/20 blur-3xl -z-5" />
-            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#0B1120]/80 to-[#0B1120] -z-0" />
+            {/* Main Content */}
+            <main className="flex flex-col relative z-20 flex-1 items-center justify-center h-full pt-20 px-4">
+                
+                {/* Header Section */}
+                <div className="text-center mb-16 space-y-4 relative">
+                    {/* Sharp Glow behind text - reduced blur for cleaner look */}
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-cyan-900/20 rounded-full blur-[80px] -z-10" />
+                    
+                    <h1 className="text-5xl md:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-600 animate-in fade-in slide-in-from-bottom-5 duration-700 pb-2">
+                        RSM Solution Nexus
+                    </h1>
+                    <p className="text-slate-200 text-xl max-w-2xl mx-auto animate-in fade-in slide-in-from-bottom-8 duration-700 delay-100 font-light tracking-wide">
+                        The Operating System for Digital Solutions. <span className="text-slate-400 font-normal">Orchestrating Code, DevOps, and Intelligence.</span>
+                    </p>
+                </div>
 
-            {/* Note: UserBadge is rendered by the parent Server Component */}
+                {/* Cards Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full max-w-7xl px-4">
+                    
+                    <SpotlightCard 
+                        href="/chat"
+                        title="AL-App Factory"
+                        icon="🏭"
+                        description="AI-powered implementation of Business Central Apps. Create proposals and buildable code instantly."
+                        cta="Enter Factory"
+                        color="cyan"
+                    />
 
-            <main className="flex flex-col relative z-10 flex-1 items-center justify-center h-full pt-20">
-                <HeroSection
-                    selectedModel={selectedModel}
-                    setSelectedModel={setSelectedModel}
-                />
+                    <SpotlightCard 
+                        href="/devops"
+                        title="DevOps & Project"
+                        icon="🚀"
+                        description="Manage lifecycle, clone project templates, sync iterations, and orchestrate work items."
+                        cta="Manage Projects"
+                        color="blue"
+                    />
 
-                <div className="mt-16 grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-4xl px-4 animate-in fade-in slide-in-from-bottom-10 duration-1000 delay-300">
-                    {/* Card 1: App Builder */}
-                    <a href="/chat" className="group relative overflow-hidden rounded-2xl bg-white/5 border border-white/10 p-8 hover:bg-white/10 transition-all duration-300 hover:scale-[1.02] hover:border-cyan-500/50">
-                        <div className="absolute inset-0 bg-gradient-to-br from-cyan-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                        <h3 className="text-2xl font-semibold text-white mb-2 group-hover:text-cyan-400 transition-colors">App Builder</h3>
-                        <p className="text-slate-400 mb-6">Chat with AI to design and build Business Central extensions instantly.</p>
-                        <span className="inline-flex items-center text-cyan-400 font-medium group-hover:translate-x-1 transition-transform">
-                            Start Building &rarr;
-                        </span>
-                    </a>
+                    <SpotlightCard 
+                        href="/knowledge"
+                        title="Knowledge Base"
+                        icon="📚"
+                        description="Make our AI Agents smarter. Upload PDFs to the central Azure AI knowledge store."
+                        cta="Manage Knowledge"
+                        color="orange"
+                    />
 
-                    {/* Card 2: DevOps Manager */}
-                    <a href="/devops" className="group relative overflow-hidden rounded-2xl bg-white/5 border border-white/10 p-8 hover:bg-white/10 transition-all duration-300 hover:scale-[1.02] hover:border-blue-500/50">
-                         <div className="absolute inset-0 bg-gradient-to-br from-blue-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                        <h3 className="text-2xl font-semibold text-white mb-2 group-hover:text-blue-400 transition-colors">DevOps Manager</h3>
-                        <p className="text-slate-400 mb-6">Clone project templates, work items, and manage lifecycle.</p>
-                         <span className="inline-flex items-center text-blue-400 font-medium group-hover:translate-x-1 transition-transform">
-                            Manage Projects &rarr;
-                        </span>
-                    </a>
+                    <SpotlightCard 
+                        href="/agents"
+                        title="Agent Squad"
+                        icon="🧠"
+                        description="Major Pain & The Squad. Orchestrating specialized agents for complex estimations."
+                        cta="Open Command Center"
+                        color="purple"
+                    />
+                    
                 </div>
                 
-                <p className="mt-12 text-slate-500 text-sm">GitHub Enterprise Integration Active • v0.1.0</p>
+                <p className="mt-20 text-slate-500 text-sm font-mono animate-in fade-in duration-1000">RSM Solution Nexus v1.3 • Digital Solutions</p>
             </main>
         </div>
     );
 }
+
+// Optimized Card with Rotating Border Effect
+import { forwardRef } from "react";
+
+const SpotlightCard = forwardRef(({ href, title, icon, description, cta, color, disabled, onClick, ...props }: any, ref) => {
+    const Component = disabled ? 'div' : (href ? Link : 'button'); 
+    
+    // Map colors to gradient stops
+    const gradients: any = {
+        cyan: "from-cyan-500 via-blue-500 to-cyan-500",
+        blue: "from-blue-500 via-cyan-500 to-blue-500",
+        purple: "from-purple-500 via-pink-500 to-purple-500",
+        orange: "from-orange-500 via-red-500 to-orange-500"
+    };
+
+    const textColors: any = {
+        cyan: "group-hover:text-cyan-300 text-cyan-400",
+        blue: "group-hover:text-blue-300 text-blue-400",
+        purple: "group-hover:text-purple-300 text-purple-400",
+        orange: "group-hover:text-orange-300 text-orange-400"
+    };
+
+    const gradient = gradients[color] || gradients.cyan;
+    const textColor = textColors[color] || textColors.cyan;
+
+    return (
+        <Component 
+            ref={ref}
+            href={disabled ? undefined : href}
+            onClick={disabled ? undefined : onClick}
+            className={`
+                group relative h-80 w-full rounded-xl overflow-hidden
+                text-left block   /* Reset text alignment for buttons */
+                ${disabled ? 'cursor-not-allowed opacity-60 grayscale' : 'cursor-pointer'}
+            `}
+            {...props}
+        >
+            {/* 1. Rotating Gradient Background (The Border) */}
+            <div className={`
+                absolute inset-[-50%] bg-[conic-gradient(var(--tw-gradient-stops))] ${gradient}
+                opacity-0 group-hover:opacity-100 transition-opacity duration-500
+                animate-[spin_4s_linear_infinite]
+            `} />
+            
+            {/* 2. Static Border Fallback (for non-hover state) - Optional, or just dark border */}
+            <div className="absolute inset-[1px] rounded-xl bg-slate-800/50 z-0" />
+
+            {/* 3. Inner Content Container (The "Card") */}
+            <div className="absolute inset-[1px] rounded-[11px] bg-[#0F1629] p-8 flex flex-col h-[calc(100%-2px)] z-10 transition-colors group-hover:bg-[#111827]">
+                
+                 {/* Icon */}
+                <div className={`mb-6 rounded-lg bg-slate-900 w-12 h-12 flex items-center justify-center border border-slate-700/50 group-hover:border-white/10 transition-colors duration-300`}>
+                        <span className="text-2xl">{icon}</span>
+                </div>
+                
+                {/* Content */}
+                <h3 className="text-2xl font-bold text-white mb-3 tracking-tight">
+                    {title}
+                </h3>
+                
+                <p className="text-slate-300 mb-auto leading-relaxed text-sm font-medium">
+                    {description}
+                </p>
+                
+                {/* CTA */}
+                <span className={`inline-flex items-center font-bold mt-6 text-sm tracking-wide ${textColor} transition-transform group-hover:translate-x-1`}>
+                    {cta} {disabled ? '' : '→'}
+                </span>
+            </div>
+        </Component>
+    );
+});
+SpotlightCard.displayName = "SpotlightCard";

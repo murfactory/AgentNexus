@@ -14,14 +14,15 @@ export function UniverseBackground() {
     background: {
       color: "transparent",
     },
-    fpsLimit: 120,
+    fpsLimit: 60, // Reduced from 120 for performance
     fullScreen: {
       enable: false,
     },
+    detectRetina: true,
     interactivity: {
       events: {
         onHover: {
-          enable: false,
+          enable: false, // user wanted fast interaction, let's disable particle mouse interaction
         },
         onClick: {
           enable: false,
@@ -34,16 +35,16 @@ export function UniverseBackground() {
       },
       links: {
         color: "#00bcd4",
-        distance: 150,
+        distance: 120, // Reduced distance
         enable: true,
-        opacity: 0.4,
+        opacity: 0.2, // Reduced opacity
         width: 1,
       },
       move: {
         direction: "none",
         enable: true,
         random: false,
-        speed: 0.5,
+        speed: 0.3, // Slower movement for "misty" feel, less CPU
         straight: false,
       },
       number: {
@@ -51,16 +52,16 @@ export function UniverseBackground() {
           enable: true,
           area: 800,
         },
-        value: 60,
+        value: 30, // Halved from 60
       },
       opacity: {
-        value: 0.8,
+        value: 0.5,
       },
       shape: {
         type: "circle",
       },
       size: {
-        value: { min: 1, max: 3 },
+        value: { min: 1, max: 2 }, // Smaller particles
       },
     },
   }), []);

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useCallback, memo } from "react";
 import { ADOWorkItem } from "@/lib/azure-devops-service";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChevronRight, ChevronDown } from "lucide-react";
@@ -69,64 +69,20 @@ export function WorkItemTree({ items, selectedIds, onSelectionChange }: WorkItem
         
         onSelectionChange(Array.from(newSet));
     };
-
-    // 3. Recursive Component
-    const TreeNodeRow = ({ node, level }: { node: TreeNode, level: number }) => {
-        const [expanded, setExpanded] = useState(true);
-        const hasChildren = node.children.length > 0;
+    
+    // 3. Recursive Toggle Handler
+    const handleToggle = useCallback((node: TreeNode, checked: boolean) => {
+        const newSet = new Set(selectedIds);
         
-        const isSelected = selectedIds.includes(node.item.id);
-
-        const handleCheck = (checked: boolean) => {
-            const newSet = new Set(selectedIds);
-            
-            // Helper to process node and children recursively
-            const processNode = (n: TreeNode, c: boolean) => {
-                if (c) newSet.add(n.item.id);
-                else newSet.delete(n.item.id);
-                n.children.forEach(child => processNode(child, c));
-            };
-            
-            processNode(node, checked);
-            onSelectionChange(Array.from(newSet));
+        const processNode = (n: TreeNode, c: boolean) => {
+            if (c) newSet.add(n.item.id);
+            else newSet.delete(n.item.id);
+            n.children.forEach(child => processNode(child, c));
         };
-
-        return (
-            <div className="select-none">
-                <div 
-                    className={`flex items-center gap-3 py-2 px-3 hover:bg-white/5 rounded ${isSelected ? 'bg-cyan-950/30' : ''}`}
-                    style={{ marginLeft: `${level * 24}px` }}
-                >
-                     <div className="flex items-center" style={{ width: "24px" }}>
-                        {hasChildren && (
-                            <button onClick={() => setExpanded(!expanded)} className="text-slate-500 hover:text-white">
-                                {expanded ? <ChevronDown className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
-                            </button>
-                        )}
-                     </div>
-                    
-                    <Checkbox 
-                        checked={isSelected}
-                        onCheckedChange={(c) => handleCheck(c === true)}
-                        className="h-6 w-6 border-slate-500 data-[state=checked]:bg-cyan-600 data-[state=checked]:border-cyan-600"
-                    />
-                    
-                    <TypeIcon type={node.item.fields["System.WorkItemType"]} size={20} />
-                    
-                    <span className={`text-base font-medium ${isSelected ? 'text-slate-100' : 'text-slate-400'}`}>
-                        {node.item.fields["System.Title"]}
-                    </span>
-                    
-                    <Badge variant="outline" className="text-sm font-normal text-slate-500 border-slate-700 ml-auto mr-2 px-2 py-0.5">
-                         {node.item.fields["System.State"]}
-                    </Badge>
-                </div>
-                {expanded && node.children.map(child => (
-                    <TreeNodeRow key={child.item.id} node={child} level={level + 1} />
-                ))}
-            </div>
-        );
-    };
+        
+        processNode(node, checked);
+        onSelectionChange(Array.from(newSet));
+    }, [selectedIds, onSelectionChange]);
 
     return (
         <div className="space-y-4">
@@ -158,13 +114,79 @@ export function WorkItemTree({ items, selectedIds, onSelectionChange }: WorkItem
             {/* Tree */}
             <div className="border border-slate-700 rounded-md bg-slate-800/20 p-2 min-h-[300px]">
                 {tree.map(node => (
-                    <TreeNodeRow key={node.item.id} node={node} level={0} />
+                    <TreeNodeRow 
+                        key={node.item.id} 
+                        node={node} 
+                        level={0} 
+                        selectedIds={selectedIds}
+                        onToggle={handleToggle}
+                    />
                 ))}
                 {items.length === 0 && <div className="text-center text-slate-500 mt-10">No items to display</div>}
             </div>
         </div>
     );
 }
+
+// Extracted Component with Memo
+const TreeNodeRow = memo(function TreeNodeRow({ 
+    node, 
+    level, 
+    selectedIds,
+    onToggle
+}: { 
+    node: TreeNode, 
+    level: number, 
+    selectedIds: number[],
+    onToggle: (node: TreeNode, checked: boolean) => void
+}) {
+    const [expanded, setExpanded] = useState(true);
+    const hasChildren = node.children.length > 0;
+    
+    const isSelected = selectedIds.includes(node.item.id);
+
+    return (
+        <div className="select-none">
+            <div 
+                className={`flex items-center gap-3 py-2 px-3 hover:bg-white/5 rounded ${isSelected ? 'bg-cyan-950/30' : ''}`}
+                style={{ marginLeft: `${level * 24}px` }}
+            >
+                 <div className="flex items-center" style={{ width: "24px" }}>
+                    {hasChildren && (
+                        <button onClick={() => setExpanded(!expanded)} className="text-slate-500 hover:text-white">
+                            {expanded ? <ChevronDown className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
+                        </button>
+                    )}
+                 </div>
+                
+                <Checkbox 
+                    checked={isSelected}
+                    onCheckedChange={(c) => onToggle(node, c === true)}
+                    className="h-6 w-6 border-slate-500 data-[state=checked]:bg-cyan-600 data-[state=checked]:border-cyan-600"
+                />
+                
+                <TypeIcon type={node.item.fields["System.WorkItemType"]} size={20} />
+                
+                <span className={`text-base font-medium ${isSelected ? 'text-slate-100' : 'text-slate-400'}`}>
+                    {node.item.fields["System.Title"]}
+                </span>
+                
+                <Badge variant="outline" className="text-sm font-normal text-slate-500 border-slate-700 ml-auto mr-2 px-2 py-0.5">
+                     {node.item.fields["System.State"]}
+                </Badge>
+            </div>
+            {expanded && node.children.map(child => (
+                <TreeNodeRow 
+                    key={child.item.id} 
+                    node={child} 
+                    level={level + 1} 
+                    selectedIds={selectedIds}
+                    onToggle={onToggle}
+                />
+            ))}
+        </div>
+    );
+});
 
 function TypeIcon({ type, size = 16 }: { type: string, size?: number }) {
     // Icons based on user screenshot and standard ADO types
@@ -183,14 +205,6 @@ function TypeIcon({ type, size = 16 }: { type: string, size?: number }) {
     };
     
     const colorClass = classMap[type] || "text-slate-500";
-    
-    // Lucide Icons don't perfectly match embedded emojis, so we use Lucide components if possible or emojis if requested.
-    // The previous implementation used Emojis which are easy but might look "cheap".
-    // User liked "Design Aesthetics". Let's use Lucide icons.
-    
-    // However, I need to pass the component type out or render it here.
-    // I can't easily dynamic import icons by string name in this setup without a big switch or map.
-    // I will use a simple switch.
     
     return (
          <span className={colorClass} title={type}>

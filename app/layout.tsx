@@ -10,8 +10,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "AL-Architect - Build Business Central Apps Instantly",
-  description: "Generate ready-to-deploy AL-Go projects for Business Central extensions through AI-powered conversation.",
+  title: "RSM Solution Nexus - Digital Solutions OS",
+  description: "The central operating system for AI-driven Business Central development, DevOps management, and Agent orchestration.",
 };
 
 export default function RootLayout({

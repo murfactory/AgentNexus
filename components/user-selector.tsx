@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, memo, useMemo, useCallback } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -19,18 +19,24 @@ interface UserSelectorProps {
     onSelectionChange: (descriptors: string[]) => void;
 }
 
-export function UserSelector({ users, selectedDescriptors, onSelectionChange }: UserSelectorProps) {
+export const UserSelector = memo(function UserSelector({ users, selectedDescriptors, onSelectionChange }: UserSelectorProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
 
-    const toggleSelection = (descriptor: string) => {
+    const toggleSelection = useCallback((descriptor: string) => {
         if (selectedDescriptors.includes(descriptor)) {
             onSelectionChange(selectedDescriptors.filter(d => d !== descriptor));
         } else {
             onSelectionChange([...selectedDescriptors, descriptor]);
             setSearchQuery(""); // Optional: clear search on select
         }
-    };
+    }, [selectedDescriptors, onSelectionChange]);
+    
+    const filteredUsers = useMemo(() => {
+        if (!searchQuery) return users;
+        const q = searchQuery.toLowerCase();
+        return users.filter(u => u.displayName.toLowerCase().includes(q) || u.mailAddress?.toLowerCase().includes(q));
+    }, [users, searchQuery]);
 
     return (
         <div className="border border-slate-600 rounded-md bg-slate-800/50 overflow-hidden">
@@ -63,9 +69,7 @@ export function UserSelector({ users, selectedDescriptors, onSelectionChange }: 
                     </div>
                     <ScrollArea className="h-[200px] p-1 bg-slate-900/20">
                         <div className="space-y-1 p-1">
-                            {users
-                                .filter(u => u.displayName.toLowerCase().includes(searchQuery.toLowerCase()) || u.mailAddress?.toLowerCase().includes(searchQuery.toLowerCase()))
-                                .map(u => (
+                            {filteredUsers.map(u => (
                                 <div 
                                     key={u.descriptor} 
                                     className={`
@@ -86,7 +90,7 @@ export function UserSelector({ users, selectedDescriptors, onSelectionChange }: 
                                 </div>
                             ))}
                             {users.length === 0 && <div className="p-4 text-center text-sm text-slate-500">No users loaded.</div>}
-                            {users.length > 0 && users.filter(u => u.displayName.toLowerCase().includes(searchQuery.toLowerCase())).length === 0 && (
+                            {users.length > 0 && filteredUsers.length === 0 && (
                                 <div className="p-4 text-center text-sm text-slate-500">No matching users found.</div>
                             )}
                         </div>
@@ -105,4 +109,4 @@ export function UserSelector({ users, selectedDescriptors, onSelectionChange }: 
             )}
         </div>
     );
-}
+});

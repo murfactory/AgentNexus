@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Upload, FileText, Trash2, Loader2, CheckCircle, XCircle, RefreshCw, Server, Search, MessageSquare, Send, Bot } from "lucide-react";
+import { Upload, FileText, Trash2, Loader2, CheckCircle, XCircle, RefreshCw, Server, Search, MessageSquare, Send, Bot, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 
 export default function KnowledgeBasePage() {
@@ -178,20 +178,21 @@ export default function KnowledgeBasePage() {
             <div className="max-w-5xl mx-auto space-y-8">
                 
                 {/* Header */}
-                <div className="flex items-center justify-between">
+                {/* Header */}
+                <div className="flex items-center gap-6 border-b border-slate-800/50 pb-6">
+                    <Link href="/">
+                        <Button variant="outline" size="icon" className="border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 h-10 w-10">
+                            <ArrowLeft className="w-5 h-5" />
+                        </Button>
+                    </Link>
                     <div>
                         <h1 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-orange-400 to-red-500">
                             Knowledge Base Manager
                         </h1>
-                        <p className="text-slate-400 mt-2">
+                        <p className="text-slate-400 mt-1">
                             Manage PDFs and documentation for the Azure AI Search Index.
                         </p>
                     </div>
-                    <Link href="/">
-                        <Button variant="outline" className="border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700">
-                            Back to Dashboard
-                        </Button>
-                    </Link>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8">

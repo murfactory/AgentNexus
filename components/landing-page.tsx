@@ -58,11 +58,11 @@ export function LandingPage() {
                     />
 
                     <SpotlightCard 
-                        disabled
-                        title="Agent Orchestrator"
+                        href="/agents"
+                        title="Agent Squad"
                         icon="🧠"
                         description="Major Pain & The Squad. Orchestrating specialized agents for complex estimations."
-                        cta="Coming Soon"
+                        cta="Open Command Center"
                         color="purple"
                     />
                     

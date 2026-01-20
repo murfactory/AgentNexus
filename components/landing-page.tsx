@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { UniverseBackground } from "@/components/universe-background";
 import Link from "next/link";
+import { Settings } from "lucide-react";
 
 export function LandingPage() {
     return (
@@ -15,7 +16,16 @@ export function LandingPage() {
             <main className="flex flex-col relative z-20 flex-1 items-center justify-center h-full pt-20 px-4">
                 
                 {/* Header Section */}
-                <div className="text-center mb-16 space-y-4 relative">
+                <div className="absolute top-6 right-6 z-50">
+                    <Link href="/settings">
+                        <button className="flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900/50 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 hover:border-slate-500 transition-all text-sm font-medium backdrop-blur-sm">
+                            <Settings className="w-4 h-4" />
+                            <span>Configure System</span>
+                        </button>
+                    </Link>
+                </div>
+
+                <div className="text-center mb-16 space-y-4 relative pt-10">
                     {/* Sharp Glow behind text - reduced blur for cleaner look */}
                     <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-cyan-900/20 rounded-full blur-[80px] -z-10" />
                     

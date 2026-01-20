@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChatInterface } from "@/components/chat-interface";
 import { Button } from "@/components/ui/button";
-import { Bot, Plus, MessageSquare, Menu, Settings } from "lucide-react";
+import { Bot, Plus, MessageSquare, Menu, Settings, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import type { ALObject, InteractionState } from "@/types";
 
@@ -21,11 +21,13 @@ export default function ChatPage() {
             <div
                 className={`${sidebarOpen ? 'w-64' : 'w-0'} bg-slate-900/50 border-r border-white/10 transition-all duration-300 flex flex-col overflow-hidden sticky top-0 h-screen`}
             >
-                <div className="p-4 border-b border-white/10 flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-cyan-500/20 flex items-center justify-center text-cyan-400">
-                        <Bot className="w-5 h-5" />
-                    </div>
-                    <span className="font-semibold text-lg tracking-tight">RSM BC App Factory</span>
+                <div className="p-4 border-b border-white/10 flex items-center gap-3">
+                    <Link href="/">
+                        <Button variant="ghost" size="icon" className="-ml-2 text-slate-400 hover:text-white" title="Back to Home">
+                            <ArrowLeft className="w-5 h-5" />
+                        </Button>
+                    </Link>
+                    <span className="font-semibold text-lg tracking-tight">App Factory</span>
                 </div>
 
                 <div className="p-3">
@@ -46,32 +48,34 @@ export default function ChatPage() {
                         <span>Warehouse Mgt.</span>
                     </Button>
                 </div>
-
-                <div className="p-4 border-t border-white/10">
-                    <Link href="/" className="flex items-center gap-2 text-sm text-gray-400 hover:text-white transition-colors">
-                        <Settings className="w-4 h-4" />
-                        Back to Home
-                    </Link>
-                </div>
             </div>
 
             {/* Main Content */}
             <div className="flex-1 flex flex-col relative h-full">
                 {/* Top Navigation / Mobile Toggle */}
                 <div className="h-14 border-b border-white/5 flex items-center px-4 justify-between bg-[#0B1120]/95 backdrop-blur z-30 sticky top-0">
-                    <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(!sidebarOpen)} className="text-gray-400 hover:text-white">
-                        <Menu className="w-5 h-5" />
-                    </Button>
-                    <div className="flex items-center gap-2">
-                        <span className="text-gray-400 text-sm">Project:</span>
-                        <input
-                            type="text"
-                            value={projectTitle}
-                            onChange={(e) => setProjectTitle(e.target.value)}
-                            className="bg-transparent text-cyan-400 font-medium focus:outline-none focus:ring-1 focus:ring-cyan-500/50 rounded px-2 py-0.5 w-48 hover:bg-white/5 transition-colors"
-                        />
+                    <div className="flex items-center gap-4">
+                        <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(!sidebarOpen)} className="text-gray-400 hover:text-white">
+                            <Menu className="w-5 h-5" />
+                        </Button>
+                        <div className="flex items-center gap-2">
+                            <span className="text-gray-400 text-sm">Project:</span>
+                            <input
+                                type="text"
+                                value={projectTitle}
+                                onChange={(e) => setProjectTitle(e.target.value)}
+                                className="bg-transparent text-cyan-400 font-medium focus:outline-none focus:ring-1 focus:ring-cyan-500/50 rounded px-2 py-0.5 w-48 hover:bg-white/5 transition-colors"
+                            />
+                        </div>
                     </div>
-                    <div className="w-8" /> {/* Spacer for balance */}
+                    
+                    {/* Top Right Configure Button */}
+                    <Link href="/settings?from=/chat">
+                        <button className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/50 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 hover:border-slate-500 transition-all text-xs font-medium backdrop-blur-sm">
+                            <Settings className="w-3.5 h-3.5" />
+                            <span>Configure System</span>
+                        </button>
+                    </Link>
                 </div>
 
                 {/* Chat Area - Full Height & Centered Content */}

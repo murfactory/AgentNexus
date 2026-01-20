@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { ArrowLeft, Plus, Trash2, Send, Settings, ClipboardList } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Send, Settings, ClipboardList, Bot } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -397,9 +397,15 @@ export default function AgentsPage() {
                         </div>
                     </ScrollArea>
 
-                    <div className="flex items-center gap-2 pl-4 border-l border-slate-800">
-                        <Button variant="ghost" size="icon" onClick={() => setShowSettings(true)} className="hover:bg-slate-800 text-slate-400 hover:text-white">
-                            <Settings className="w-5 h-5" />
+                    <div className="flex items-center gap-3 pl-4 border-l border-slate-800 ml-4">
+                         <Link href="/settings?from=/agents">
+                            <button className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/50 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 hover:border-slate-500 transition-all text-xs font-medium backdrop-blur-sm">
+                                <Settings className="w-3.5 h-3.5" />
+                                <span>Configure System</span>
+                            </button>
+                        </Link>
+                        <Button variant="ghost" size="icon" onClick={() => setShowSettings(true)} className="hover:bg-slate-800 text-slate-400 hover:text-white" title="Agent Config">
+                            <Bot className="w-5 h-5" />
                         </Button>
                     </div>
                 </div>

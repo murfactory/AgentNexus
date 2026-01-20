@@ -29,6 +29,10 @@ export async function POST(req: NextRequest) {
         const lastUserMessage = messages[messages.length - 1].content;
 
         // 1. Initialize Clients
+        // FIX: Temporarily unset OPENAI_BASE_URL to prevent the "mutually exclusive" error
+        const tempBaseUrl = process.env.OPENAI_BASE_URL;
+        delete process.env.OPENAI_BASE_URL;
+
         const openai = new AzureOpenAI({
             apiKey: AZURE_OPENAI_KEY,
             endpoint: AZURE_OPENAI_ENDPOINT,
@@ -40,6 +44,8 @@ export async function POST(req: NextRequest) {
             endpoint: AZURE_OPENAI_ENDPOINT,
             apiVersion: API_VERSION
         });
+
+        if (tempBaseUrl) process.env.OPENAI_BASE_URL = tempBaseUrl;
 
         const searchClient = new SearchClient(
             SEARCH_ENDPOINT,
@@ -92,6 +98,8 @@ export async function POST(req: NextRequest) {
         `;
 
         // 5. Stream Response
+        const reasoningEffort = process.env.AZURE_OPENAI_REASONING_EFFORT as "low" | "medium" | "high" | undefined;
+        
         const stream = await chatClient.chat.completions.create({
             model: CHAT_DEPLOYMENT,
             messages: [
@@ -99,6 +107,8 @@ export async function POST(req: NextRequest) {
                 ...messages
             ],
             stream: true,
+            // @ts-ignore - reasoning_effort is not yet in the Azure OpenAI Node SDK types but is supported by the API
+            ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {})
         });
 
         // Create a ReadableStream from the OpenAI stream

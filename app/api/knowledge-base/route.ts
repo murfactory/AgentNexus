@@ -1,122 +1,35 @@
 import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/auth";
 import { 
     SearchClient, 
-    SearchIndexClient, 
-    AzureKeyCredential,
-    SearchIndex
+    AzureKeyCredential
 } from "@azure/search-documents";
-import { AzureOpenAI } from "openai";
-import { v4 as uuidv4 } from "uuid";
+import AdmZip from "adm-zip";
+import { indexFile, ensureIndexExists } from "./service";
 
-// Force Node.js runtime for pdf-parse (which depends on fs)
 export const runtime = "nodejs";
 
-// moved pdf-parse require to POST to avoid load issues
-
-// --- CONFIGURATION ---
 const SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT!;
 const SEARCH_KEY = process.env.AZURE_SEARCH_KEY!;
 const INDEX_NAME = process.env.AZURE_SEARCH_INDEX || "bc-expert-index";
+const VALID_EXTENSIONS = [".al", ".md", ".txt", ".json", ".xml", ".ts", ".js", ".html", ".css", ".yaml", ".yml"];
 
-const AZURE_OPENAI_ENDPOINT = process.env.AZURE_OPENAI_ENDPOINT!;
-const AZURE_OPENAI_KEY = process.env.AZURE_OPENAI_KEY!;
-const EMBEDDING_DEPLOYMENT = process.env.AZURE_OPENAI_EMBEDDING_DEPLOYMENT || "text-embedding-3-large";
-const API_VERSION = process.env.AZURE_OPENAI_API_VERSION || "2023-05-15"; 
-
-if (!SEARCH_ENDPOINT || !SEARCH_KEY || !AZURE_OPENAI_ENDPOINT || !AZURE_OPENAI_KEY) {
-    console.error("Missing Environment Variables for Azure Services");
-} 
-
-// Helper: Chunk text
-function chunkText(text: string, chunkSize = 1000, overlap = 200) {
-    const chunks = [];
-    let start = 0;
-    while (start < text.length) {
-        const end = Math.min(start + chunkSize, text.length);
-        chunks.push(text.slice(start, end));
-        start += chunkSize - overlap;
-    }
-    return chunks;
-}
-
-// Ensure Index Exists with Correct Schema
-async function ensureIndexExists(sendLog: (msg: string) => void) {
-    try {
-        const indexClient = new SearchIndexClient(SEARCH_ENDPOINT, new AzureKeyCredential(SEARCH_KEY));
-        
-// (Simplified: We just call createOrUpdateIndex below)
-
-        const indexDefinition: SearchIndex = {
-            name: INDEX_NAME,
-            fields: [
-                { name: "id", type: "Edm.String", key: true, filterable: true },
-                { name: "content", type: "Edm.String", searchable: true },
-                { 
-                    name: "content_vector", 
-                    type: "Collection(Edm.Single)", 
-                    searchable: true, 
-                    vectorSearchDimensions: 3072, 
-                    vectorSearchProfileName: "my-vector-profile"
-                },
-                { name: "metadata_source", type: "Edm.String", filterable: true, facetable: true },
-                { name: "metadata_object", type: "Edm.String", filterable: true },
-                { name: "metadata_type", type: "Edm.String", filterable: true }
-            ],
-            vectorSearch: {
-                algorithms: [
-                    { name: "my-hnsw-algo", kind: "hnsw" }
-                ],
-                profiles: [
-                    { 
-                        name: "my-vector-profile", 
-                        algorithmConfigurationName: "my-hnsw-algo" 
-                    }
-                ]
-            },
-            semanticSearch: {
-                configurations: [
-                    {
-                        name: "default",
-                        prioritizedFields: {
-                            titleField: { name: "metadata_source" },
-                            contentFields: [{ name: "content" }]
-                        }
-                    }
-                ]
-            }
-        };
-
-        // Use createOrUpdateIndex to ensure schema updates (like adding semantic config) are applied
-        await indexClient.createOrUpdateIndex(indexDefinition);
-        sendLog(`Index '${INDEX_NAME}' check/update complete.`);
-        
-    } catch (e: any) {
-        console.error("Index check failed:", e);
-        // Don't throw, just log warning, as the index might already exist and work partially
-        sendLog(`Warning: Index update failed (might be in use): ${e.message}`);
-    }
-}
+// --- DELETE / GET (Existing Logic) ---
 
 export async function DELETE(req: NextRequest) {
     try {
         const url = new URL(req.url);
         const filename = url.searchParams.get("filename");
         
-        if (!filename) {
-            return NextResponse.json({ error: "Filename required" }, { status: 400 });
-        }
+        if (!filename) return NextResponse.json({ error: "Filename required" }, { status: 400 });
 
-        const searchClient = new SearchClient(
-            SEARCH_ENDPOINT,
-            INDEX_NAME,
-            new AzureKeyCredential(SEARCH_KEY)
-        );
+        const searchClient = new SearchClient(SEARCH_ENDPOINT, INDEX_NAME, new AzureKeyCredential(SEARCH_KEY));
+        const odataFilter = `metadata_source eq '${filename}'`; 
 
-        // 1. Find all chunks belonging to this file
         const searchResults = await searchClient.search("*", {
-            filter: `metadata_source eq '${filename}'`,
+            filter: odataFilter,
             select: ["id"],
-            top: 1000 // Handle pagination if >1000 chunks likely
+            top: 1000 
         });
 
         const documentsToDelete = [];
@@ -124,16 +37,11 @@ export async function DELETE(req: NextRequest) {
             documentsToDelete.push({ id: (result.document as any).id });
         }
 
-        if (documentsToDelete.length === 0) {
-            return NextResponse.json({ message: "No documents found to delete." }, { status: 404 });
+        if (documentsToDelete.length > 0) {
+            await searchClient.deleteDocuments(documentsToDelete);
         }
 
-        // 2. Delete them
-        await searchClient.deleteDocuments(documentsToDelete);
-
-        return NextResponse.json({ 
-            message: `Successfully deleted ${documentsToDelete.length} chunks for file '${filename}'.` 
-        });
+        return NextResponse.json({ message: `Deleted ${documentsToDelete.length} chunks.` });
 
     } catch (error: any) {
         console.error("Delete error:", error);
@@ -143,16 +51,9 @@ export async function DELETE(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
     try {
-        const searchClient = new SearchClient(
-            SEARCH_ENDPOINT,
-            INDEX_NAME,
-            new AzureKeyCredential(SEARCH_KEY)
-        );
-
-        // Use facets to get unique filenames (metadata_source)
-        // requesting count:1000 to get up to 1000 unique files
+        const searchClient = new SearchClient(SEARCH_ENDPOINT, INDEX_NAME, new AzureKeyCredential(SEARCH_KEY));
         const searchResults = await searchClient.search("*", {
-            facets: ["metadata_source,count:1000"],
+            facets: ["metadata_source,count:5000"],
             top: 0 
         });
 
@@ -162,105 +63,183 @@ export async function GET(req: NextRequest) {
         })) || [];
 
         return NextResponse.json({ files });
-
     } catch (error: any) {
-        // If index doesn't exist yet, return empty list
-        if (error.statusCode === 404) {
-             return NextResponse.json({ files: [] });
-        }
-        console.error("List files error:", error);
+        if (error.statusCode === 404) return NextResponse.json({ files: [] });
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 }
 
+// --- MAIN POST HANDLER ---
+
 export async function POST(req: NextRequest) {
-    // Lazy load pdf-parse
-    const pdf = require("pdf-parse");
-    
     const encoder = new TextEncoder();
     
-    // Create a streaming response
     const stream = new ReadableStream({
         async start(controller) {
             const sendLog = (msg: string, status: "processing" | "success" | "error" = "processing") => {
                 const data = JSON.stringify({ log: msg, status });
-                controller.enqueue(encoder.encode(`data: ${data}\n\n`));
+                try {
+                    controller.enqueue(encoder.encode(`data: ${data}\n\n`));
+                } catch (e) {
+                    console.error("Controller enqueue failed", e);
+                }
             };
 
             try {
-                sendLog("Initializing processing...");
+                // 0. ENV CHECK
+                const missingVars = [];
+                if (!process.env.AZURE_SEARCH_ENDPOINT) missingVars.push("AZURE_SEARCH_ENDPOINT");
+                if (!process.env.AZURE_SEARCH_KEY) missingVars.push("AZURE_SEARCH_KEY");
+                if (!process.env.AZURE_OPENAI_ENDPOINT) missingVars.push("AZURE_OPENAI_ENDPOINT");
+                if (!process.env.AZURE_OPENAI_KEY) missingVars.push("AZURE_OPENAI_KEY");
 
-                // Check/Create Index FIRST
-                await ensureIndexExists((msg) => sendLog(msg));
-
-                const formData = await req.formData();
-                const file = formData.get("file") as File;
-
-                if (!file) {
-                    throw new Error("No file uploaded");
+                if (missingVars.length > 0) {
+                    throw new Error(`Missing Environment Configuration: ${missingVars.join(", ")}`);
                 }
 
-                // 1. Read PDF
-                sendLog(`Reading PDF: ${file.name}...`);
-                const arrayBuffer = await file.arrayBuffer();
-                const buffer = Buffer.from(arrayBuffer);
+                sendLog(`Environment Check Passed. OPENAI_BASE_URL is ${process.env.OPENAI_BASE_URL ? 'SET (Might cause conflict)' : 'NOT SET'}.`);
+                sendLog("Initializing processing...");
                 
-                const pdfData = await pdf(buffer);
-                const fullText = pdfData.text;
-                sendLog(`PDF extracted. Valid text length: ${fullText.length} chars.`);
+                // Safe PDF require
+                let pdfParse;
+                try {
+                    pdfParse = require("pdf-parse");
+                } catch (e) {
+                    console.warn("PDF Parse library not found/loaded", e);
+                }
 
-                // 2. Chunking
-                const chunks = chunkText(fullText);
-                sendLog(`Created ${chunks.length} text chunks.`);
+                await ensureIndexExists(sendLog);
 
-                // 3. Setup Clients
-                const openai = new AzureOpenAI({
-                    apiKey: AZURE_OPENAI_KEY,
-                    endpoint: AZURE_OPENAI_ENDPOINT,
-                    apiVersion: API_VERSION
-                });
-
-                const searchClient = new SearchClient(
-                    SEARCH_ENDPOINT,
-                    INDEX_NAME,
-                    new AzureKeyCredential(SEARCH_KEY)
-                );
-
-                // 4. Processing & Uploading
-                let documentsToUpload: any[] = [];
+                const formData = await req.formData();
+                const file = formData.get("file") as File | null;
+                const githubUrl = formData.get("githubUrl") as string | null;
+                const useSemanticAnalysis = formData.get("useSemanticAnalysis") === "true";
                 
-                for (let i = 0; i < chunks.length; i++) {
-                    const chunk = chunks[i].replace(/\n/g, " ");
+                // Get Session for Auth
+                const session = await auth();
+
+                let filesToProcess: { name: string, content: Buffer | string, type: string }[] = [];
+
+                // 1. INPUT HANDLING
+                if (githubUrl) {
+                    sendLog(`Fetching GitHub Repo: ${githubUrl}...`);
+                    const cleanUrl = githubUrl.replace(/\/$/, "");
+                    const parts = cleanUrl.split("/");
+                    const owner = parts[3];
+                    const repo = parts[4];
+                    const branch = cleanUrl.includes("/tree/") ? cleanUrl.split("/tree/")[1] : "main";
                     
-                    try {
-                        // Generate Embedding
-                        const embeddingResponse = await openai.embeddings.create({
-                            model: EMBEDDING_DEPLOYMENT,
-                            input: chunk
-                        });
-                        
-                        const vector = embeddingResponse.data[0].embedding;
-
-                        documentsToUpload.push({
-                            id: uuidv4(),
-                            content: chunk,
-                            content_vector: vector,
-                            metadata_source: file.name,
-                            metadata_object: "Documentation",
-                            metadata_type: "PDF-Text"
-                        });
-
-                        // Batch Upload (every 10 or last one)
-                        if (documentsToUpload.length >= 5 || i === chunks.length - 1) {
-                            sendLog(`Indexing batch ${(i + 1) / 5} ...`); // Approximate progress log
-                            await searchClient.uploadDocuments(documentsToUpload);
-                            documentsToUpload = []; // Reset batch
+                    // Determine API Base URL
+                    let apiBase = "https://api.github.com";
+                    
+                    // Priority 1: Check Explicit Enterprise Config from Settings/Env
+                    if (process.env.AUTH_GITHUB_ENTERPRISE_URL) {
+                        // If the input URL matches the configured enterprise domain
+                        // OR if we just want to force it (heuristic: input URL maps to enterprise)
+                        if (cleanUrl.includes(process.env.AUTH_GITHUB_ENTERPRISE_URL) || !cleanUrl.includes("github.com")) {
+                             const entUrl = new URL(process.env.AUTH_GITHUB_ENTERPRISE_URL);
+                             apiBase = `${entUrl.protocol}//${entUrl.hostname}/api/v3`;
+                             sendLog(`Using Enterprise Server (Configured): ${apiBase}`);
                         }
-
-                    } catch (err: any) {
-                        sendLog(`Error processing chunk ${i}: ${err.message}`, "error");
-                        console.error(err);
+                    } else if (!cleanUrl.includes("github.com")) {
+                        // Fallback: Heuristic extraction
+                        const urlObj = new URL(cleanUrl);
+                        apiBase = `${urlObj.protocol}//${urlObj.hostname}/api/v3`;
+                        sendLog(`Detected Enterprise Server (Heuristic): ${apiBase}`);
                     }
+
+                    const zipUrl = `${apiBase}/repos/${owner}/${repo}/zipball/${branch}`;
+                    sendLog(`Downloading zip from: ${zipUrl}`);
+
+                    const headers: any = { "User-Agent": "AL-Architect-Bot" };
+                    
+                    // AUTH STRATEGY: Session > PAT (Env)
+                    if (session?.accessToken) {
+                        headers["Authorization"] = `Bearer ${session.accessToken}`;
+                        sendLog("Using Active User Session (GitHub Login).");
+                    } else if (process.env.GITHUB_TOKEN) {
+                        headers["Authorization"] = `Bearer ${process.env.GITHUB_TOKEN}`;
+                        sendLog("Using Configured PAT (Settings).");
+                    } else {
+                        sendLog("Warning: No Auth Token found (Neither Session nor PAT). Private repos will fail.");
+                    }
+
+                    const resp = await fetch(zipUrl, { headers });
+
+                    if (!resp.ok) {
+                         if (resp.status === 401) throw new Error("GitHub Authentication Failed (401). Check your Token.");
+                         if (resp.status === 404) throw new Error("Repository not found (404). Check URL or Token permissions.");
+                         throw new Error(`Failed to download repo: ${resp.status} ${resp.statusText}`);
+                    }
+                    
+                    const arrayBuffer = await resp.arrayBuffer();
+                    const zip = new AdmZip(Buffer.from(arrayBuffer));
+                    const zipEntries = zip.getEntries();
+                    
+                    sendLog(`Extracted ${zipEntries.length} entries.`);
+
+                    for (const entry of zipEntries) {
+                        if (entry.isDirectory) continue;
+                        if (entry.entryName.includes("/.git/") || entry.entryName.includes("node_modules")) continue;
+                        
+                        const isValid = VALID_EXTENSIONS.some(ext => entry.entryName.toLowerCase().endsWith(ext));
+                        if (isValid) {
+                            filesToProcess.push({
+                                name: `${repo}/${entry.entryName}`,
+                                content: entry.getData().toString("utf8"),
+                                type: "code"
+                            });
+                        }
+                    }
+
+                } else if (file) {
+                    const buffer = Buffer.from(await file.arrayBuffer());
+                    
+                    if (file.name.endsWith(".zip")) {
+                         sendLog(`Extracting ZIP: ${file.name}...`);
+                         const zip = new AdmZip(buffer);
+                         const entries = zip.getEntries();
+                         for (const entry of entries) {
+                            if (entry.isDirectory) continue;
+                            const isValid = VALID_EXTENSIONS.some(ext => entry.entryName.toLowerCase().endsWith(ext));
+                            if (isValid) {
+                                filesToProcess.push({
+                                    name: `${file.name}/${entry.entryName}`,
+                                    content: entry.getData().toString("utf8"),
+                                    type: "code" // Treat as code/text
+                                });
+                            }
+                         }
+                    } else if (file.name.endsWith(".pdf")) {
+                        if (!pdfParse) throw new Error("PDF processing library not available.");
+                        sendLog(`Parsing PDF: ${file.name}...`);
+                        const pdfData = await pdfParse(buffer);
+                        filesToProcess.push({
+                             name: file.name,
+                             content: pdfData.text,
+                             type: "pdf"
+                        });
+                    } else {
+                        filesToProcess.push({
+                            name: file.name,
+                            content: buffer.toString("utf8"),
+                            type: "code"
+                        });
+                    }
+                } else {
+                    throw new Error("No file or GitHub URL provided");
+                }
+
+                sendLog(`Queued ${filesToProcess.length} files for processing.`);
+
+                // 2. PROCESSING LOOP
+                let totalFiles = filesToProcess.length;
+
+                for (let i = 0; i < totalFiles; i++) {
+                    const f = filesToProcess[i];
+                    sendLog(`Processing [${i+1}/${totalFiles}]: ${f.name} ...`);
+                    
+                    await indexFile(f, useSemanticAnalysis, sendLog);
                 }
 
                 sendLog("Successfully indexed all documents!", "success");

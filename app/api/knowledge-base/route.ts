@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/auth";
+import { auth } from "@/auth"; // Verified correct import path
 import { 
     SearchClient, 
+    SearchIndexClient,
     AzureKeyCredential
 } from "@azure/search-documents";
 import AdmZip from "adm-zip";
-import { indexFile, ensureIndexExists } from "./service";
+import { indexFile, ensureIndexExists, indexContent } from "./service";
+import { getUsage } from "@/lib/cost/quota-manager";
+import pLimit from "p-limit";
+import busboy from "busboy";
+import { Readable } from "stream";
 
 export const runtime = "nodejs";
 
@@ -23,14 +28,39 @@ export async function DELETE(req: NextRequest) {
         
         if (!filename) return NextResponse.json({ error: "Filename required" }, { status: 400 });
 
-        const searchClient = new SearchClient(SEARCH_ENDPOINT, INDEX_NAME, new AzureKeyCredential(SEARCH_KEY));
-        const odataFilter = `metadata_source eq '${filename}'`; 
+        const indexName = url.searchParams.get("indexName") || INDEX_NAME;
+        
+        if (!filename) return NextResponse.json({ error: "Filename required" }, { status: 400 });
 
-        const searchResults = await searchClient.search("*", {
-            filter: odataFilter,
-            select: ["id"],
-            top: 1000 
-        });
+        const searchClient = new SearchClient(SEARCH_ENDPOINT, indexName, new AzureKeyCredential(SEARCH_KEY));
+        
+        let odataFilter = `metadata_source eq '${filename}'`; 
+        // If it looks like a ZIP archive (container), delete everything starting with it
+        if (filename.toLowerCase().endsWith(".zip")) {
+            odataFilter = `metadata_source eq '${filename}' or search.ismatch('${filename}/*', 'metadata_source')`;
+            // Actually, simplest prefix match for OData in Azure Search:
+            // "metadata_source eq 'foo.zip' or (metadata_source ge 'foo.zip/' and metadata_source lt 'foo.zip0')" 
+            // Better: use direct search with simple query if filter is hard, but deleteDocuments takes IDs.
+            // Let's use wildcard search to find IDs first.
+        }
+        
+        // Revised Approach: Use Search to find IDs
+        let searchResults;
+        if (filename.toLowerCase().endsWith(".zip")) {
+             // Prefix search for ZIP contents
+             searchResults = await searchClient.search("*", {
+                filter: `metadata_source eq '${filename}' or search.ismatch('${filename}/*')`,
+                select: ["id"],
+                top: 5000
+            });
+        } else {
+            // Exact match
+            searchResults = await searchClient.search("*", {
+                filter: `metadata_source eq '${filename}'`,
+                select: ["id"],
+                top: 1000
+            });
+        }
 
         const documentsToDelete = [];
         for await (const result of searchResults.results) {
@@ -51,7 +81,43 @@ export async function DELETE(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
     try {
-        const searchClient = new SearchClient(SEARCH_ENDPOINT, INDEX_NAME, new AzureKeyCredential(SEARCH_KEY));
+        const url = new URL(req.url);
+        const mode = url.searchParams.get("mode") || "files";
+        
+        // MODE: INDICES (List all indices)
+        if (mode === "indices") {
+            const indexClient = new SearchIndexClient(SEARCH_ENDPOINT, new AzureKeyCredential(SEARCH_KEY));
+            const indices = [];
+            
+            for await (const index of indexClient.listIndexes()) {
+                // Get Stats for each index
+                let docCount = 0;
+                try {
+                    const stats = await indexClient.getIndexStatistics(index.name);
+                    docCount = stats.documentCount;
+                } catch (e) { console.warn(`Failed to get stats for ${index.name}`, e); }
+
+                indices.push({
+                    name: index.name,
+                    documentCount: docCount,
+                    // We can't easily get vector count without a complex query, 
+                    // so we'll stick to doc count for now or assume 1 chunk ~ 1 vector
+                    isDefault: index.name === INDEX_NAME
+                });
+            }
+            return NextResponse.json({ indices });
+        }
+
+        // MODE: USAGE (Get Cost Stats)
+        if (mode === "usage") {
+            const usage = await getUsage();
+            return NextResponse.json(usage);
+        }
+
+        // MODE: FILES (List files in specific index)
+        const targetIndex = url.searchParams.get("indexName") || INDEX_NAME;
+        const searchClient = new SearchClient(SEARCH_ENDPOINT, targetIndex, new AzureKeyCredential(SEARCH_KEY));
+        
         const searchResults = await searchClient.search("*", {
             facets: ["metadata_source,count:5000"],
             top: 0 
@@ -73,7 +139,61 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
     const encoder = new TextEncoder();
-    
+
+    // 1. Parse Body (FormData or JSON)
+    let formData: any = {}; // Use simple object for busboy results
+    let jsonBody: any = null;
+    let isMultipart = false;
+
+    try {
+        const contentType = req.headers.get("content-type") || "";
+        if (contentType.includes("application/json")) {
+            jsonBody = await req.json();
+        } else if (contentType.includes("multipart/form-data")) {
+            isMultipart = true;
+            
+            // 1. Read entire body into memory (Avoids Stream race conditions)
+            let buffer: Buffer;
+            try {
+                const ab = await req.arrayBuffer();
+                buffer = Buffer.from(ab);
+                console.log(`[DEBUG] Received Upload: ${buffer.length} bytes`);
+            } catch (e: any) {
+                console.error("[DEBUG] Network Upload Failed:", e);
+                throw new Error("Network Upload Interrupted");
+            }
+
+            // 2. Parse with Busboy
+            const bb = busboy({ headers: { "content-type": contentType } });
+            
+            await new Promise((resolve, reject) => {
+                bb.on("file", (name: string, file: any, info: any) => {
+                    const chunks: any[] = [];
+                    file.on("data", (data: any) => chunks.push(data));
+                    file.on("end", () => {
+                        const fileBuffer = Buffer.concat(chunks);
+                        formData[name] = {
+                            name: info.filename,
+                            arrayBuffer: async () => fileBuffer,
+                            size: fileBuffer.length
+                        };
+                    });
+                });
+                bb.on("field", (name: string, val: string) => {
+                    formData[name] = val;
+                });
+                bb.on("close", resolve);
+                bb.on("error", reject);
+                
+                // Write the buffer to busboy
+                bb.end(buffer);
+            });
+        }
+    } catch (e: any) {
+        console.error("Body Parse Error:", e);
+        return NextResponse.json({ error: `Failed to parse body: ${e.message}` }, { status: 400 });
+    }
+
     const stream = new ReadableStream({
         async start(controller) {
             const sendLog = (msg: string, status: "processing" | "success" | "error" = "processing") => {
@@ -97,8 +217,8 @@ export async function POST(req: NextRequest) {
                     throw new Error(`Missing Environment Configuration: ${missingVars.join(", ")}`);
                 }
 
-                sendLog(`Environment Check Passed. OPENAI_BASE_URL is ${process.env.OPENAI_BASE_URL ? 'SET (Might cause conflict)' : 'NOT SET'}.`);
-                sendLog("Initializing processing...");
+                sendLog(`Environment Check Passed.`);
+                sendLog("Initializing Enterprise Ingestion Engine...");
                 
                 // Safe PDF require
                 let pdfParse;
@@ -108,146 +228,133 @@ export async function POST(req: NextRequest) {
                     console.warn("PDF Parse library not found/loaded", e);
                 }
 
-                await ensureIndexExists(sendLog);
+                // --- 1. EXTRACT DATA ---
+                let file: File | null = null;
+                let githubUrl: string | null = null;
+                let useSemanticAnalysis = false;
+                let targetIndex = INDEX_NAME;
+                let action = "";
 
-                const formData = await req.formData();
-                const file = formData.get("file") as File | null;
-                const githubUrl = formData.get("githubUrl") as string | null;
-                const useSemanticAnalysis = formData.get("useSemanticAnalysis") === "true";
-                
-                // Get Session for Auth
-                const session = await auth();
+                if (isMultipart) {
+                    file = formData["file"] as File;
+                    githubUrl = formData["githubUrl"] as string;
+                    useSemanticAnalysis = formData["useSemanticAnalysis"] === "true";
+                    targetIndex = formData["targetIndex"] as string || INDEX_NAME;
+                    action = formData["action"] as string;
+                } else if (jsonBody) {
+                    githubUrl = jsonBody.githubUrl;
+                    useSemanticAnalysis = jsonBody.useSemanticAnalysis;
+                    targetIndex = jsonBody.targetIndex || INDEX_NAME;
+                    action = jsonBody.action;
+                }
 
-                let filesToProcess: { name: string, content: Buffer | string, type: string }[] = [];
+                // --- 1.1 ACTION: EXPLICIT CREATE ---
+                if (action === "create_index") {
+                     sendLog(`Initializing Index '${targetIndex}'...`);
+                     sendLog(`Applying Schema: AL-Architect V2 (Vectors + Metadata)...`);
+                     await ensureIndexExists(sendLog, targetIndex);
+                     sendLog(`Index '${targetIndex}' is ready.`, "success");
+                     controller.close();
+                     return;
+                }
 
-                // 1. INPUT HANDLING
-                if (githubUrl) {
+                if (!file && !githubUrl) {
+                    throw new Error("No File or GitHub URL provided.");
+                }
+
+                // --- 2. PROCESSING ---
+                if (file) {
+                    sendLog(`Starting Ingestion of ${file.name} to index: ${targetIndex}...`);
+                    await indexFile(file, useSemanticAnalysis, sendLog, targetIndex);
+                    sendLog("Ingestion Complete.", "success");
+                } 
+                else if (githubUrl) {
                     sendLog(`Fetching GitHub Repo: ${githubUrl}...`);
+                    // Clean URL
                     const cleanUrl = githubUrl.replace(/\/$/, "");
                     const parts = cleanUrl.split("/");
+                    if (parts.length < 5) throw new Error("Invalid GitHub URL");
                     const owner = parts[3];
                     const repo = parts[4];
                     const branch = cleanUrl.includes("/tree/") ? cleanUrl.split("/tree/")[1] : "main";
                     
-                    // Determine API Base URL
                     let apiBase = "https://api.github.com";
-                    
-                    // Priority 1: Check Explicit Enterprise Config from Settings/Env
-                    if (process.env.AUTH_GITHUB_ENTERPRISE_URL) {
-                        // If the input URL matches the configured enterprise domain
-                        // OR if we just want to force it (heuristic: input URL maps to enterprise)
-                        if (cleanUrl.includes(process.env.AUTH_GITHUB_ENTERPRISE_URL) || !cleanUrl.includes("github.com")) {
-                             const entUrl = new URL(process.env.AUTH_GITHUB_ENTERPRISE_URL);
-                             apiBase = `${entUrl.protocol}//${entUrl.hostname}/api/v3`;
-                             sendLog(`Using Enterprise Server (Configured): ${apiBase}`);
-                        }
-                    } else if (!cleanUrl.includes("github.com")) {
-                        // Fallback: Heuristic extraction
-                        const urlObj = new URL(cleanUrl);
-                        apiBase = `${urlObj.protocol}//${urlObj.hostname}/api/v3`;
-                        sendLog(`Detected Enterprise Server (Heuristic): ${apiBase}`);
+                    let webBaseUrl = `https://github.com/${owner}/${repo}/blob/${branch}`;
+
+                    // Enterprise Logic (Basic)
+                    if (process.env.AUTH_GITHUB_ENTERPRISE_URL && !cleanUrl.includes("github.com")) {
+                        apiBase = `${process.env.AUTH_GITHUB_ENTERPRISE_URL}/api/v3`;
+                        webBaseUrl = cleanUrl; // Simplified
                     }
 
                     const zipUrl = `${apiBase}/repos/${owner}/${repo}/zipball/${branch}`;
-                    sendLog(`Downloading zip from: ${zipUrl}`);
-
+                    
+                    // Auth Headers
                     const headers: any = { "User-Agent": "AL-Architect-Bot" };
+
+                    // 1. Try Session Token (User Context)
+                    try {
+                        const session = await auth();
+                        if (session?.accessToken) {
+                            headers["Authorization"] = `Bearer ${session.accessToken}`;
+                        }
+                    } catch (e) { console.warn("Session Auth check failed", e); } 
                     
-                    // AUTH STRATEGY: Session > PAT (Env)
-                    if (session?.accessToken) {
-                        headers["Authorization"] = `Bearer ${session.accessToken}`;
-                        sendLog("Using Active User Session (GitHub Login).");
-                    } else if (process.env.GITHUB_TOKEN) {
-                        headers["Authorization"] = `Bearer ${process.env.GITHUB_TOKEN}`;
-                        sendLog("Using Configured PAT (Settings).");
-                    } else {
-                        sendLog("Warning: No Auth Token found (Neither Session nor PAT). Private repos will fail.");
+                    // 2. Fallback to Server Environment Token
+                    if (!headers["Authorization"] && process.env.GITHUB_TOKEN) {
+                         headers["Authorization"] = `Bearer ${process.env.GITHUB_TOKEN}`;
+                    }
+                    // 3. GHE Fallback check
+                    else if (zipUrl.includes(".ghe.com") || (process.env.AUTH_GITHUB_ENTERPRISE_URL && zipUrl.startsWith(process.env.AUTH_GITHUB_ENTERPRISE_URL))) {
+                         throw new Error("GitHub Enterprise (GHE) requires 'GITHUB_TOKEN' in .env or a valid User Session.");
                     }
 
+                    sendLog(`Downloading ZIP from ${zipUrl}...`);
                     const resp = await fetch(zipUrl, { headers });
+                    if (!resp.ok) throw new Error(`GitHub Download Failed: ${resp.statusText}`);
 
-                    if (!resp.ok) {
-                         if (resp.status === 401) throw new Error("GitHub Authentication Failed (401). Check your Token.");
-                         if (resp.status === 404) throw new Error("Repository not found (404). Check URL or Token permissions.");
-                         throw new Error(`Failed to download repo: ${resp.status} ${resp.statusText}`);
-                    }
-                    
                     const arrayBuffer = await resp.arrayBuffer();
                     const zip = new AdmZip(Buffer.from(arrayBuffer));
                     const zipEntries = zip.getEntries();
-                    
-                    sendLog(`Extracted ${zipEntries.length} entries.`);
 
-                    for (const entry of zipEntries) {
-                        if (entry.isDirectory) continue;
-                        if (entry.entryName.includes("/.git/") || entry.entryName.includes("node_modules")) continue;
-                        
-                        const isValid = VALID_EXTENSIONS.some(ext => entry.entryName.toLowerCase().endsWith(ext));
-                        if (isValid) {
-                            filesToProcess.push({
-                                name: `${repo}/${entry.entryName}`,
-                                content: entry.getData().toString("utf8"),
-                                type: "code"
-                            });
-                        }
-                    }
-
-                } else if (file) {
-                    const buffer = Buffer.from(await file.arrayBuffer());
+                    sendLog(`Extracted ${zipEntries.length} items. Indexing to ${targetIndex}...`);
                     
-                    if (file.name.endsWith(".zip")) {
-                         sendLog(`Extracting ZIP: ${file.name}...`);
-                         const zip = new AdmZip(buffer);
-                         const entries = zip.getEntries();
-                         for (const entry of entries) {
-                            if (entry.isDirectory) continue;
-                            const isValid = VALID_EXTENSIONS.some(ext => entry.entryName.toLowerCase().endsWith(ext));
-                            if (isValid) {
-                                filesToProcess.push({
-                                    name: `${file.name}/${entry.entryName}`,
-                                    content: entry.getData().toString("utf8"),
-                                    type: "code" // Treat as code/text
-                                });
-                            }
-                         }
-                    } else if (file.name.endsWith(".pdf")) {
-                        if (!pdfParse) throw new Error("PDF processing library not available.");
-                        sendLog(`Parsing PDF: ${file.name}...`);
-                        const pdfData = await pdfParse(buffer);
-                        filesToProcess.push({
-                             name: file.name,
-                             content: pdfData.text,
-                             type: "pdf"
+                    // Initialize Client for this batch
+                    const searchClient = new SearchClient(SEARCH_ENDPOINT, targetIndex, new AzureKeyCredential(SEARCH_KEY));
+                    
+                    // Ensure Index Exists (if not created by direct file upload yet)
+                    await ensureIndexExists(sendLog, targetIndex);
+
+                    let count = 0;
+                    const limit = pLimit(5); // Concurrency Limit: 5 files at a time
+            
+                    const tasks = zipEntries.map(entry => {
+                        if (entry.isDirectory) return null;
+                        const ext = "." + entry.name.split('.').pop()?.toLowerCase();
+                        if (!VALID_EXTENSIONS.includes(ext)) return null;
+
+                        return limit(async () => {
+                            const relativePath = entry.entryName.substring(entry.entryName.indexOf("/") + 1);
+                            const content = entry.getData().toString("utf-8");
+
+                            await indexContent({
+                                name: relativePath,
+                                content: content,
+                                type: ext.substring(1),
+                                repoUrl: `${webBaseUrl}/${relativePath}#L`
+                            }, useSemanticAnalysis, sendLog, searchClient);
+                            count++;
                         });
-                    } else {
-                        filesToProcess.push({
-                            name: file.name,
-                            content: buffer.toString("utf8"),
-                            type: "code"
-                        });
-                    }
-                } else {
-                    throw new Error("No file or GitHub URL provided");
+                    }).filter(t => t !== null);
+
+                    await Promise.all(tasks);
+                    sendLog(`Successfully indexed ${count} files from GitHub.`, "success");
                 }
 
-                sendLog(`Queued ${filesToProcess.length} files for processing.`);
-
-                // 2. PROCESSING LOOP
-                let totalFiles = filesToProcess.length;
-
-                for (let i = 0; i < totalFiles; i++) {
-                    const f = filesToProcess[i];
-                    sendLog(`Processing [${i+1}/${totalFiles}]: ${f.name} ...`);
-                    
-                    await indexFile(f, useSemanticAnalysis, sendLog);
-                }
-
-                sendLog("Successfully indexed all documents!", "success");
                 controller.close();
 
-            } catch (error: any) {
-                console.error("Upload error:", error);
-                sendLog(`Critical Error: ${error.message}`, "error");
+            } catch (e: any) {
+                sendLog(`Fatal Error: ${e.message}`, "error");
                 controller.close();
             }
         }
@@ -257,7 +364,7 @@ export async function POST(req: NextRequest) {
         headers: {
             "Content-Type": "text/event-stream",
             "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-        },
+            "Connection": "keep-alive"
+        }
     });
 }

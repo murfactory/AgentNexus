@@ -6,6 +6,7 @@ interface ALChunk {
     signature?: string;
     lineStart?: number;
     lineEnd?: number;
+    isLarge?: boolean;
 }
 
 // Regex Patterns
@@ -18,7 +19,8 @@ export function parseALFile(content: string, filename: string): {
     objectHeader: string;
     globalVars: string;
     chunks: ALChunk[];
-    objectInfo?: { type: string, id: number, name: string }
+    objectInfo?: { type: string, id: number, name: string },
+    flowFields: { id: number, name: string, formula: string }[]
 } {
     const lines = content.split('\n');
     let objectHeader = "";
@@ -78,7 +80,8 @@ export function parseALFile(content: string, filename: string): {
                     type: 'procedure_logic',
                     signature: methodSignature,
                     lineStart: currentStartLine,
-                    lineEnd: i // current line is start of NEW method
+                    lineEnd: i, 
+                    isLarge: (i - currentStartLine) > 200 // > 200 Lines triggers Summarization
                 });
             }
             // Start new chunk
@@ -104,7 +107,38 @@ export function parseALFile(content: string, filename: string): {
             type: 'procedure_logic',
             signature: methodSignature,
             lineStart: currentStartLine,
-            lineEnd: lines.length
+            lineEnd: lines.length,
+            isLarge: (lines.length - currentStartLine) > 200
+        });
+    }
+
+    // 4. Extract FlowFields (Metadata)
+    // We look for 'field(ID; Name; Type)' followed by 'FieldClass = FlowField' and 'CalcFormula = ...'
+    // This is a bit complex for Regex, but we can try a multi-line match within the 'fields' block.
+    
+    interface FlowField {
+        id: number;
+        name: string;
+        formula: string;
+    }
+    const flowFields: FlowField[] = [];
+
+    // Simple robust scan: Look for lines with 'CalcFormula'
+    // Then backtrack to find the field definition? Or just forward scan?
+    // Let's use a specialized regex for field properties.
+    
+    // Regex to capture: field(1; "Balance Due"; Decimal) ... CalcFormula = Sum("Cust. Ledger Entry"."Remaining Amount" ...)
+    const FLOWFIELD_REGEX = /field\(\s*(\d+)\s*;\s*"?([^";]+)"?\s*;.*?\)\s*{[^}]*?FieldClass\s*=\s*FlowField[^}]*?CalcFormula\s*=\s*([^}]+)/gis;
+    
+    // Scan global vars/fields part (everything before first procedure)
+    const metadataSection = content.split(/procedure|trigger/i)[0]; 
+    
+    const matches = metadataSection.matchAll(FLOWFIELD_REGEX);
+    for (const match of matches) {
+        flowFields.push({
+            id: parseInt(match[1]),
+            name: match[2],
+            formula: match[3].trim().replace(/;\s*$/, '') // Remove trailing semicolon
         });
     }
 
@@ -112,7 +146,8 @@ export function parseALFile(content: string, filename: string): {
         objectHeader,
         globalVars,
         chunks,
-        objectInfo
+        objectInfo,
+        flowFields // Return extracted FlowFields
     };
 }
 

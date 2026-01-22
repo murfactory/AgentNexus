@@ -11,6 +11,10 @@ import { parseALFile, enrichChunk } from "@/lib/ingestion/al-parser";
 import { parseAppJson } from "@/lib/ingestion/app-parser";
 import { scrubPII } from "@/lib/ingestion/file-processor";
 import { checkQuota, trackUsage } from "@/lib/cost/quota-manager";
+import yauzl from "yauzl";
+import fs from "fs";
+
+// ... (existing imports)
 import pLimit from "p-limit";
 
 // Configuration
@@ -346,16 +350,102 @@ export async function indexContent(
         await uploadInBatches(searchClient, chunksToUpload, 100, sendLog);
     }
 }
+async function indexZipFromDisk(filePath: string, originalFilename: string, useDeepAnalysis: boolean, sendLog: (msg: string) => void, searchClient: SearchClient<any>) {
+    return new Promise<void>((resolve, reject) => {
+        yauzl.open(filePath, { lazyEntries: true }, (err, zipfile) => {
+            if (err) return reject(err);
+            
+            sendLog(`Opened ZIP stream for ${originalFilename}. Entry count: ${zipfile.entryCount}`);
+            
+            // Generate tasks (We process sequentially or with limited concurrency to save RAM)
+            // Actually, yauzl is sequential by nature of the stream unless we buffer. 
+            // We will read one entry, process it, then read next.
+            
+            zipfile.readEntry();
+            
+            zipfile.on("entry", (entry) => {
+                if (/\/$/.test(entry.fileName)) {
+                    // Directory
+                    zipfile.readEntry();
+                } else {
+                    const ext = "." + entry.fileName.split('.').pop()?.toLowerCase();
+                    if (!VALID_EXTENSIONS.includes(ext)) {
+                        zipfile.readEntry();
+                        return;
+                    }
+
+                    // Open Stream for this entry
+                    zipfile.openReadStream(entry, async (err, readStream) => {
+                        if (err) return reject(err);
+                        
+                        // We still need to read the entry content into memory to index it, 
+                        // BUT we only hold ONE file's content in memory at a time, not the whole ZIP.
+                        const chunks: any[] = [];
+                        readStream.on("data", (chunk) => chunks.push(chunk));
+                        readStream.on("end", async () => {
+                             const contentBuffer = Buffer.concat(chunks);
+                             const content = contentBuffer.toString("utf-8");
+                             
+                             const validEntryName = entry.fileName.startsWith("/") ? entry.fileName.substring(1) : entry.fileName;
+                             const namespacedName = `${originalFilename}/${validEntryName}`;
+                             
+                             try {
+                                 await indexContent({
+                                    name: namespacedName,
+                                    content: content,
+                                    type: ext!.substring(1),
+                                    repoUrl: undefined
+                                 }, useDeepAnalysis, sendLog, searchClient);
+                             } catch (e) {
+                                 console.error(`Failed to index ${entry.fileName}`, e);
+                                 sendLog(`Error indexing ${entry.fileName}: ${e}`);
+                             }
+                             
+                             // Next
+                             zipfile.readEntry();
+                        });
+                    });
+                }
+            });
+            
+            zipfile.on("end", () => {
+                resolve();
+            });
+            
+            zipfile.on("error", (err) => reject(err));
+        });
+    });
+}
 
 // Core Indexing Function (V2 Pipeline)
-export async function indexFile(file: File, useDeepAnalysis: boolean = false, sendLog: (msg: string) => void, indexName: string = INDEX_NAME) {
+export async function indexFile(file: File | { name: string, path: string }, useDeepAnalysis: boolean = false, sendLog: (msg: string) => void, indexName: string = INDEX_NAME) {
     sendLog(`Processing ${file.name} for index '${indexName}'...`);
 
     // 1. Ensure Index Exists (Idempotent)
     await ensureIndexExists(sendLog, indexName);
-
-    const buffer = Buffer.from(await file.arrayBuffer());
     const searchClient = new SearchClient(SEARCH_ENDPOINT, indexName, new AzureKeyCredential(SEARCH_KEY));
+
+    // CHECK IF FILE PATH (Stream-to-Disk Mode)
+    if ("path" in file) {
+        if (file.name.toLowerCase().endsWith(".zip")) {
+            await indexZipFromDisk(file.path, file.name, useDeepAnalysis, sendLog, searchClient);
+            return;
+        } else {
+            // Single file from disk
+            const buffer = await fs.promises.readFile(file.path);
+             const virtualFile = {
+                name: file.name,
+                content: buffer,
+                type: file.name.split('.').pop() || 'unknown',
+                repoUrl: undefined 
+            };
+            await indexContent(virtualFile, useDeepAnalysis, sendLog, searchClient);
+            return;
+        }
+    }
+
+    // ORIGINAL MODE (InMemory File Object)
+    const buffer = Buffer.from(await (file as File).arrayBuffer());
 
     if (file.name.endsWith(".zip")) {
         // Unzip and process

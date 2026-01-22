@@ -141,57 +141,69 @@ export async function POST(req: NextRequest) {
     const encoder = new TextEncoder();
 
     // 1. Parse Body (FormData or JSON)
-    let formData: any = {}; // Use simple object for busboy results
+    let formData: any = {}; 
     let jsonBody: any = null;
     let isMultipart = false;
 
+    // --- STREAM TO DISK APPROACH (For Large Files) ---
+    const fs = require("fs"); 
+    const os = require("os");
+    const path = require("path");
+    const tempDir = os.tmpdir();
+    const tempFilePath = path.join(tempDir, `upload_${Date.now()}.tmp`);
+
+    // Variables for downstream logic
+    let file: File | { name: string, path: string } | null = null;
+    let githubUrl: string | null = null;
+    let useSemanticAnalysis = false;
+    let targetIndex = INDEX_NAME;
+    let action = "";
+
     try {
         const contentType = req.headers.get("content-type") || "";
+        console.log(`[DEBUG] Content-Type: ${contentType}`);
+
         if (contentType.includes("application/json")) {
             jsonBody = await req.json();
+            action = jsonBody.action;
+            githubUrl = jsonBody.githubUrl;
+            useSemanticAnalysis = jsonBody.useSemanticAnalysis;
+            targetIndex = jsonBody.targetIndex || INDEX_NAME;
+
         } else if (contentType.includes("multipart/form-data")) {
             isMultipart = true;
             
-            // 1. Read entire body into memory (Avoids Stream race conditions)
-            let buffer: Buffer;
-            try {
-                const ab = await req.arrayBuffer();
-                buffer = Buffer.from(ab);
-                console.log(`[DEBUG] Received Upload: ${buffer.length} bytes`);
-            } catch (e: any) {
-                console.error("[DEBUG] Network Upload Failed:", e);
-                throw new Error("Network Upload Interrupted");
+            // Native Next.js FormData Parsing
+            const formDataMap = await req.formData();
+            
+            const fileEntry = formDataMap.get("file");
+            if (fileEntry && fileEntry instanceof File) {
+                 console.log(`[DEBUG] Received File: ${fileEntry.name} (${fileEntry.size} bytes)`);
+                 
+                 // Stream/Write to Disk
+                 const buffer = Buffer.from(await fileEntry.arrayBuffer());
+                 fs.writeFileSync(tempFilePath, buffer);
+                 console.log(`[DEBUG] Saved to disk: ${tempFilePath}`);
+
+                 formData["filePath"] = tempFilePath;
+                 formData["filename"] = fileEntry.name;
+                 
+                  file = {
+                    name: fileEntry.name,
+                    path: tempFilePath
+                 };
             }
 
-            // 2. Parse with Busboy
-            const bb = busboy({ headers: { "content-type": contentType } });
-            
-            await new Promise((resolve, reject) => {
-                bb.on("file", (name: string, file: any, info: any) => {
-                    const chunks: any[] = [];
-                    file.on("data", (data: any) => chunks.push(data));
-                    file.on("end", () => {
-                        const fileBuffer = Buffer.concat(chunks);
-                        formData[name] = {
-                            name: info.filename,
-                            arrayBuffer: async () => fileBuffer,
-                            size: fileBuffer.length
-                        };
-                    });
-                });
-                bb.on("field", (name: string, val: string) => {
-                    formData[name] = val;
-                });
-                bb.on("close", resolve);
-                bb.on("error", reject);
-                
-                // Write the buffer to busboy
-                bb.end(buffer);
-            });
+            githubUrl = formDataMap.get("githubUrl") as string;
+            useSemanticAnalysis = formDataMap.get("useSemanticAnalysis") === "true";
+            targetIndex = (formDataMap.get("targetIndex") as string) || INDEX_NAME;
+            action = formDataMap.get("action") as string;
         }
     } catch (e: any) {
-        console.error("Body Parse Error:", e);
-        return NextResponse.json({ error: `Failed to parse body: ${e.message}` }, { status: 400 });
+        console.error("Upload Parsing Error:", e);
+         // Clean up temp file
+        try { if (fs.existsSync(tempFilePath)) fs.unlinkSync(tempFilePath); } catch {}
+        return NextResponse.json({ error: `Upload Failed: ${e.message}` }, { status: 400 });
     }
 
     const stream = new ReadableStream({
@@ -236,7 +248,17 @@ export async function POST(req: NextRequest) {
                 let action = "";
 
                 if (isMultipart) {
-                    file = formData["file"] as File;
+                    // Start: Modified to use filePath
+                    if (formData["filePath"]) {
+                        file = {
+                            name: formData["filename"],
+                            path: formData["filePath"] 
+                        } as any;
+                    } else {
+                        file = formData["file"] as File;
+                    }
+                    // End: Modified
+                    
                     githubUrl = formData["githubUrl"] as string;
                     useSemanticAnalysis = formData["useSemanticAnalysis"] === "true";
                     targetIndex = formData["targetIndex"] as string || INDEX_NAME;
@@ -266,6 +288,12 @@ export async function POST(req: NextRequest) {
                 if (file) {
                     sendLog(`Starting Ingestion of ${file.name} to index: ${targetIndex}...`);
                     await indexFile(file, useSemanticAnalysis, sendLog, targetIndex);
+                    
+                    // Cleanup Temp File
+                    if ((file as any).path) {
+                        try { require("fs").unlinkSync((file as any).path); } catch (e) { console.warn("Temp cleanup failed", e); }
+                    }
+                    
                     sendLog("Ingestion Complete.", "success");
                 } 
                 else if (githubUrl) {

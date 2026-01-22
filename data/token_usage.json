@@ -1,9 +1,9 @@
 {
-  "date": "2026-01-20",
-  "totalTokens": 64127,
+  "date": "2026-01-21",
+  "totalTokens": 560360,
   "breakdown": {
-    "text-embedding-3-large": 57173,
-    "gpt-4o-intent": 118,
-    "gpt-5.2-chat": 6836
+    "text-embedding-3-large": 498010,
+    "gpt-4o-intent": 843,
+    "gpt-5.2-chat": 61507
   }
 }

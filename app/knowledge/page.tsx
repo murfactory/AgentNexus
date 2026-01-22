@@ -5,6 +5,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -38,6 +39,14 @@ export default function KnowledgeBasePage() {
     // Dialog State
     const [fileToDelete, setFileToDelete] = useState<string | null>(null);
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+    
+    // Logs Auto-scroll
+    const logsEndRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (logsEndRef.current) {
+            logsEndRef.current.scrollIntoView({ behavior: "smooth" });
+        }
+    }, [logs]);
 
     // Cost UI State
     const [dailyCost, setDailyCost] = useState<{totalTokens: number, date: string} | null>(null);
@@ -693,6 +702,7 @@ export default function KnowledgeBasePage() {
                                                     </div>
                                                 ))}
                                                 {logs.length === 0 && <span className="text-slate-600 italic pl-3">Ready for input...</span>}
+                                                <div ref={logsEndRef} />
                                             </div>
                                         </ScrollArea>
                                     </div>
@@ -769,9 +779,9 @@ export default function KnowledgeBasePage() {
                                     <div 
                                         ref={scrollRef}
                                         onScroll={handleScroll}
-                                        className="flex-1 overflow-y-auto p-6 pb-32 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent custom-scroll-area"
+                                        className="flex-1 overflow-y-auto p-6 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent custom-scroll-area"
                                     >
-                                        <div className="space-y-8 w-full max-w-[95%] mx-auto">
+                                        <div className="space-y-8 w-full max-w-[95%] mx-auto pb-4">
                                             {messages.length === 0 && (
                                                 <div className="flex flex-col items-center justify-center py-24 text-center opacity-0 animate-in fade-in duration-700 slide-in-from-bottom-4">
                                                     <div className="w-20 h-20 rounded-2xl bg-slate-900/50 flex items-center justify-center mb-6 shadow-xl border border-slate-800">
@@ -907,13 +917,11 @@ export default function KnowledgeBasePage() {
                                                     </div>
                                                 </div>
                                             )}
-                                            
-                                            {/* Scroll Anchor - Removed as we use container ref now */}
                                         </div>
                                     </div>
                                     
-                                    {/* Floating Input Area */}
-                                    <div className="absolute bottom-0 left-0 right-0 p-6 bg-slate-950/80 backdrop-blur-xl border-t border-slate-800/50 z-20">
+                                    {/* Input Area - Now Relative/Sticky */}
+                                    <div className="w-full p-6 bg-slate-950/80 backdrop-blur-xl border-t border-slate-800/50 z-20 flex-none">
                                         <div className="flex justify-center mb-2">
                                             <div className="flex items-center gap-2 bg-slate-900/80 px-3 py-1 rounded-full border border-slate-800 transition-all hover:border-slate-700">
                                                 <Switch 
@@ -929,13 +937,24 @@ export default function KnowledgeBasePage() {
                                             </div>
                                         </div>
 
-                                        <form onSubmit={handleUserSubmit} className="flex gap-4 w-full max-w-[95%] mx-auto relative group">
+                                        <form onSubmit={handleUserSubmit} className="flex gap-4 w-full max-w-[95%] mx-auto relative group items-end">
                                             <div className="relative flex-1">
-                                                <Input 
+                                                <Textarea 
                                                     value={question}
-                                                    onChange={(e) => setQuestion(e.target.value)}
+                                                    onChange={(e) => {
+                                                        setQuestion(e.target.value);
+                                                        // Auto-grow hack if resizing not built-in or for smooth native feel
+                                                        e.target.style.height = 'auto';
+                                                        e.target.style.height = `${Math.min(e.target.scrollHeight, 200)}px`;
+                                                    }}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Enter' && !e.shiftKey) {
+                                                            e.preventDefault();
+                                                            handleUserSubmit(e);
+                                                        }
+                                                    }}
                                                     placeholder={useDeepAnalysis ? "Ask complex architectural questions (Agent Active)..." : "Ask about your Business Central code..."}
-                                                    className={`w-full pl-5 pr-4 py-6 bg-slate-900/90 border-slate-700/50 rounded-xl text-slate-100 placeholder:text-slate-400 focus:ring-4 focus:bg-slate-950 transition-all shadow-inner text-md ${
+                                                    className={`w-full pl-5 pr-4 py-3 bg-slate-900/90 border-slate-700/50 rounded-xl text-slate-100 placeholder:text-slate-400 focus:ring-4 focus:bg-slate-950 transition-all shadow-inner text-md min-h-[56px] resize-none ${
                                                         useDeepAnalysis ? "focus:border-purple-500/50 focus:ring-purple-500/10" : "focus:border-emerald-500/50 focus:ring-emerald-500/10"
                                                     }`}
                                                     disabled={isChatting}
@@ -944,7 +963,7 @@ export default function KnowledgeBasePage() {
                                             <Button 
                                                 type="submit" 
                                                 disabled={!question.trim() || isChatting}
-                                                className={`h-auto w-14 rounded-xl shadow-lg transition-all duration-300 ${
+                                                className={`h-12 w-14 rounded-xl shadow-lg transition-all duration-300 flex-shrink-0 ${
                                                     question.trim() 
                                                     ? (useDeepAnalysis ? 'bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400' : 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400') + ' text-white scale-100'
                                                     : 'bg-slate-800 text-slate-500 scale-95 opacity-50'
@@ -954,7 +973,7 @@ export default function KnowledgeBasePage() {
                                             </Button>
                                         </form>
                                         <div className="text-center mt-3">
-                                             <span className="text-[10px] text-slate-600 font-mono tracking-widest uppercase opacity-50">Press Enter to Send</span>
+                                             <span className="text-[10px] text-slate-600 font-mono tracking-widest uppercase opacity-50">Press Enter to Send, Shift+Enter for newline</span>
                                         </div>
                                     </div>
                                 </TabsContent>

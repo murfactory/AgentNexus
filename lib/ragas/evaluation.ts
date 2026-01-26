@@ -18,7 +18,12 @@ export interface RagInteraction {
     feedback?: "thumbs_up" | "thumbs_down";
 }
 
-const LOG_FILE_PATH = path.join(process.cwd(), "rag_eval_logs.jsonl");
+const LOG_FILE_PATH = path.join(process.cwd(), ".next", "rag_eval_logs.jsonl");
+
+// Ensure .next directory exists (it should, but safety first)
+if (!fs.existsSync(path.join(process.cwd(), ".next"))) {
+    try { fs.mkdirSync(path.join(process.cwd(), ".next")); } catch (e) {}
+}
 
 /**
  * Logs a RAG interaction for evaluation.

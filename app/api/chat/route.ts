@@ -30,7 +30,7 @@ export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
     try {
-        const { messages, deepResearch } = await req.json();
+        const { messages, deepResearch, sourceFilter, thinkingLevel = "medium" } = await req.json();
         const lastUserMessage = messages[messages.length - 1].content;
         const interactionId = uuidv4();
 
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
         intent = classification.intent;
         if (classification.isDeepResearchNeeded) isDeepResearchNeeded = true;
 
-        console.log(`[Agent] Intent: ${intent}, DeepResearch: ${isDeepResearchNeeded}`);
+        console.log(`[Agent] Intent: ${intent}, DeepResearch: ${isDeepResearchNeeded}, ThinkingLevel: ${thinkingLevel}, SourceFilter: ${sourceFilter || 'all'}`);
 
         // 3. Retrieval Strategy based on Intent
         const embeddingResponse = await openai.embeddings.create({
@@ -86,20 +86,117 @@ export async function POST(req: NextRequest) {
 
         // 3. RETRIEVAL (Agentic V2: Federated)
         const indicesToSearch = [KNOWN_INDICES.CORE, KNOWN_INDICES.PARTNER, KNOWN_INDICES.CUSTOMER];
+        // Build filter based on settings
+        let filter = isDeepResearchNeeded ? undefined : "metadata_type eq 'procedure_logic' or metadata_type eq 'flowfield_logic' or metadata_type eq 'documentation_text' or metadata_type eq 'full_file' or metadata_type eq 'table_fields'";
+        
+        // Add source filter if specified
+        if (sourceFilter) {
+            const sourceCondition = `metadata_source eq '${sourceFilter}' or search.ismatch('${sourceFilter}/*', 'metadata_source')`;
+            filter = filter ? `(${filter}) and (${sourceCondition})` : sourceCondition;
+        }
+
         const searchOptions = {
-            filter: isDeepResearchNeeded ? undefined : "metadata_type eq 'procedure_logic' or metadata_type eq 'flowfield_logic' or metadata_type eq 'documentation_text'",
+            filter,
             select: ["content", "metadata_source", "metadata_object", "metadata_type", "metadata_repo_url", "metadata_line_start", "metadata_line_end"],
-            top: isDeepResearchNeeded ? 5 : 3 // Per index
+            top: thinkingLevel === "high" ? 8 : (thinkingLevel === "low" ? 2 : 4) // Adjust retrieval count by thinking level
         };
 
         const searchResultsArray = await indexManager.federatedSearch(lastUserMessage, indicesToSearch, searchOptions);
         
+        // --- SMART RETRIEVAL ENHANCEMENT (Agentic Query Expansion) ---
+        // The user expects the bot to map "Setup Table" -> "Setup.Table.al" smarty.
+        // We use the LLM to extract precise technical terms to search for in metadata.
+        if (isDeepResearchNeeded || (searchResultsArray.length < 3)) {
+             console.log("[Chat] Performing Smart Object Detection...");
+             
+             try {
+                 // 1. Ask LLM for targeted search terms
+                 const extraction = await chatClient.chat.completions.create({
+                     model: CHAT_DEPLOYMENT, 
+                     messages: [
+                         { role: "system", content: "You are a specialized search optimizer for Dynamics 365 Business Central (AL). Analyze the user's query and generate a list of likely technical object names, file names, and English translations for German concepts. \n\nGoal: Map vague or German functional terms to concrete AL object names.\n\nExample:\nUser: 'Was steht in der Verkaufseinrichtung?'\nOutput: [\"Sales & Receivables Setup\", \"SalesSetup.Table.al\", \"SalesSetup.Page.al\", \"Verkaufseinrichtung\"]\n\nUser: 'Tabellenerweiterung für Debitoren'\nOutput: [\"Customer\", \"Customer.TableExt.al\", \"TableExtension\", \"Debitor\"]\n\nReturn ONLY a JSON array of strings." },
+                         { role: "user", content: lastUserMessage }
+                     ],
+                     temperature: 0.2
+                 });
+                 
+                 const termsContent = extraction.choices[0].message.content || "[]";
+                 // Robust JSON parsing (handle potential markdown ticks)
+                 const cleanJson = termsContent.replace(/```json/g, '').replace(/```/g, '').trim();
+                 const terms = JSON.parse(cleanJson);
+
+                 if (Array.isArray(terms) && terms.length > 0) {
+                     console.log(`[Chat] Smart Terms: ${terms.join(', ')}`);
+                     for (const term of terms) {
+                         // Search explicitly in metadata fields (often keyword based)
+                         // We use simple search query to leverage Azure Search tokenizer on these fields
+                         const smartResults = await searchClient.search(term, {
+                             searchFields: ["metadata_object", "metadata_source"], 
+                             select: ["content", "metadata_source", "metadata_object", "metadata_type", "metadata_repo_url", "metadata_line_start", "metadata_line_end"],
+                             top: 3
+                         });
+                         
+                         let addedCount = 0;
+                         for await (const result of smartResults.results) {
+                             // Avoid duplicates based on source path
+                             if (!searchResultsArray.find((r: any) => (r.document as any).metadata_source === (result.document as any).metadata_source)) {
+                                 searchResultsArray.push({ document: result.document, score: (result.score || 1.0) * 1.5 }); // Boost score
+                                 addedCount++;
+                             }
+                         }
+                         if (addedCount > 0) console.log(`[Chat] Added ${addedCount} results for term '${term}'`);
+                     }
+                }
+             } catch (e) {
+                 console.warn("[Chat] Smart retrieval failed", e);
+             }
+        }
+        
         let resultsArray = searchResultsArray; 
+        let fallbackUsed = "";
 
         console.log(`[Chat] Retrieved ${resultsArray.length} results from federated search.`);
 
+        // FALLBACK: If 0 results, try filename-based search
+        if (resultsArray.length === 0) {
+            console.log(`[Chat] No semantic results. Trying filename fallback...`);
+            
+            // Extract potential filenames from query
+            const filenamePatterns = lastUserMessage.match(/[\w-]+\.(al|table|page|codeunit|report|query|enum)/gi) || [];
+            const projectPatterns = lastUserMessage.match(/[\w-]+\.(zip|main)/gi) || [];
+            const allPatterns = [...filenamePatterns, ...projectPatterns];
+            
+            if (allPatterns.length > 0) {
+                for (const pattern of allPatterns) {
+                    try {
+                        const cleanPattern = pattern.replace(/\./g, '');
+                        const filenameResults = await searchClient.search("*", {
+                            filter: `search.ismatch('*${cleanPattern}*', 'metadata_source')`,
+                            select: ["content", "metadata_source", "metadata_object", "metadata_type"],
+                            top: 10
+                        });
+                        for await (const result of filenameResults.results) {
+                            resultsArray.push(result);
+                        }
+                    } catch (e) { console.warn(`Filename search failed for ${pattern}`, e); }
+                }
+                if (resultsArray.length > 0) {
+                    fallbackUsed = `Filename search: ${allPatterns.join(', ')}`;
+                }
+            }
+        }
+        
+        // Get available sources if still no results
+        let availableSources: string[] = [];
+        if (resultsArray.length === 0) {
+            try {
+                const sourceResults = await searchClient.search("*", { facets: ["metadata_source,count:50"], top: 0 });
+                availableSources = sourceResults.facets?.metadata_source?.map(f => f.value as string) || [];
+            } catch (e) { console.warn("Failed to get sources", e); }
+        }
+
         // 4. Recursive Retrieval (Graph Step)
-        if (isDeepResearchNeeded) {
+        if (isDeepResearchNeeded && resultsArray.length > 0) {
              resultsArray = await recursiveRetrieval(
                  resultsArray, 
                  searchClient, 
@@ -124,21 +221,30 @@ export async function POST(req: NextRequest) {
             context += `${citation}\n${doc.content}\n\n`;
             sources.add(citation); 
         }
+        
+        // Add available sources if no results found
+        if (resultsArray.length === 0 && availableSources.length > 0) {
+            context = `⚠️ NO MATCHING CONTENT FOUND FOR THIS QUERY.\n\nAvailable indexed sources (${availableSources.length} files):\n${availableSources.slice(0, 25).map(s => `- ${s}`).join('\n')}${availableSources.length > 25 ? `\n... and ${availableSources.length - 25} more files` : ''}`;
+        }
 
-        // 6. System Prompt Construction
+        // 6. System Prompt Construction (IMPROVED)
         const systemPrompt = `You are a Principal AI Architect for Business Central (AL).
         Current Mode: ${intent === 'technical_code' ? 'Code Expert' : 'Solutions Architect'}
         Deep Research: ${isDeepResearchNeeded ? 'ON' : 'OFF'}
+        ${fallbackUsed ? `Search Method: ${fallbackUsed}` : ''}
+        Results Found: ${resultsArray.length}
 
         CONTEXT:
         ${context}
 
-        INSTRUCTIONS:
-        - Answer the user's question using the provided context.
-        - If "Deep Research" is ON, explain the *business logic* and data flow found in the context (Codeunits/Pages logic).
-        - If writing code, use AL syntax best practices.
-        - Cite sources explicitly: [Source: Filename.al].
-        - If the context is missing, admit it.
+        CRITICAL INSTRUCTIONS:
+        1. Answer using ONLY the provided context - do NOT make up code.
+        2. NEVER say "I don't have access" or "I cannot access files" - instead say "This file/content was NOT FOUND in the indexed knowledge base."
+        3. If asked for a specific file and it's in context, show the EXACT code from context.
+        4. If no results found, show the user the list of available sources and ask them to specify which file they need.
+        5. Cite sources explicitly: [Source: Filename.al]
+        6. If "Deep Research" is ON, explain business logic and data flow.
+        7. Only generate NEW code if user explicitly asks for generation/creation.
         `;
 
         // 7. Stream Response & Log

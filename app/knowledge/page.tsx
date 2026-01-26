@@ -67,6 +67,8 @@ export default function KnowledgeBasePage() {
     const [messages, setMessages] = useState<{role: 'user'|'assistant', content: string, interactionId?: string, feedback?: 'thumbs_up'|'thumbs_down'}[]>([]);
     const [isChatting, setIsChatting] = useState(false);
     const [question, setQuestion] = useState("");
+    const [sourceFilter, setSourceFilter] = useState<string>("all");
+    const [thinkingLevel, setThinkingLevel] = useState<"low" | "medium" | "high">("medium");
     
     // Auto-scroll State
     const [tab, setTab] = useState("upload");
@@ -385,7 +387,9 @@ export default function KnowledgeBasePage() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ 
                     messages: [...messages, { role: "user", content: userMsg }],
-                    deepResearch: useDeepAnalysis
+                    deepResearch: useDeepAnalysis,
+                    sourceFilter: sourceFilter !== "all" ? sourceFilter : undefined,
+                    thinkingLevel: thinkingLevel
                 })
             });
 
@@ -458,7 +462,7 @@ export default function KnowledgeBasePage() {
                     
                     {/* Status Card - Hide in Chat Mode for space */}
                     <div className={`${tab === 'chat' ? 'hidden' : 'block md:col-span-1'}`}>
-                        <Card className="bg-slate-900/50 border-slate-800 h-fit">
+                        <Card className="bg-slate-900 border-slate-800 h-fit">
                             <CardHeader>
                                 <CardTitle className="text-lg flex items-center gap-2 text-white">
                                     <Server className="w-5 h-5 text-cyan-500" />
@@ -475,7 +479,7 @@ export default function KnowledgeBasePage() {
                                     <div className="text-center py-8 text-slate-500 italic text-sm">No indices found.</div>
                                 ) : (
                                     availableIndices.map(idx => (
-                                        <div key={idx.name} className={`flex justify-between items-center p-3 rounded-lg border transition-all ${idx.name === exploreIndex ? 'bg-slate-900 border-cyan-500/50 shadow-lg shadow-cyan-900/10' : 'bg-slate-950/50 border-slate-800/60 hover:border-cyan-500/30'}`}>
+                                        <div key={idx.name} className={`flex justify-between items-center p-3 rounded-lg border transition-all ${idx.name === exploreIndex ? 'bg-slate-900 border-cyan-500/50 shadow-lg shadow-cyan-900/10' : 'bg-slate-950 border-slate-800/60 hover:border-cyan-500/30'}`}>
                                             <div className="flex flex-col">
                                                 <span className={`text-sm font-bold flex items-center gap-2 ${idx.name === exploreIndex ? 'text-cyan-400' : 'text-slate-300'}`}>
                                                     <div className={`w-1.5 h-1.5 rounded-full ${idx.name === exploreIndex ? 'bg-cyan-500 shadow-[0_0_8px_rgba(6,182,212,0.5)] animate-pulse' : 'bg-slate-600'}`}></div>
@@ -498,7 +502,7 @@ export default function KnowledgeBasePage() {
                     </div>
 
                     {/* Main Content Area */}
-                    <Card className={`bg-slate-900/80 border-slate-800 backdrop-blur-sm transition-all duration-500 ${tab === 'chat' ? 'col-span-1 shadow-2xl' : 'md:col-span-2'}`}>
+                    <Card className={`bg-slate-900 border-slate-800 backdrop-blur-sm transition-all duration-500 ${tab === 'chat' ? 'col-span-1 shadow-2xl' : 'md:col-span-2'}`}>
                         <Tabs value={tab} onValueChange={setTab} className="w-full">
                             <CardHeader className="border-b border-slate-800 pb-0 pt-6 px-6">
                                 <TabsList className="bg-slate-950 w-full justify-start h-14 p-1 border border-slate-800">
@@ -530,7 +534,7 @@ export default function KnowledgeBasePage() {
                                     
                                     <div className="grid grid-cols-2 gap-4">
                                         {/* Drag Drop Area */}
-                                        <div className={`col-span-2 border border-dashed rounded-xl p-8 text-center bg-slate-900/50 backdrop-blur-sm transition-all cursor-pointer group hover:shadow-2xl ${file ? 'border-orange-500/50 bg-orange-950/20' : 'border-slate-700 hover:border-slate-500 hover:bg-slate-900/80'}`}>
+                                        <div className={`col-span-2 border border-dashed rounded-xl p-8 text-center bg-slate-900 backdrop-blur-sm transition-all cursor-pointer group hover:shadow-2xl ${file ? 'border-orange-500/50 bg-orange-950/20' : 'border-slate-700 hover:border-slate-500 hover:bg-slate-900'}`}>
                                             <Input 
                                                 type="file" 
                                                 accept=".pdf,.zip,.al,.txt,.md,.json,.xml,.csv"
@@ -554,7 +558,7 @@ export default function KnowledgeBasePage() {
                                         </div>
 
                                         {/* GitHub Import */}
-                                        <div className="col-span-2 md:col-span-2 bg-slate-900/50 border border-slate-800 rounded-xl p-4 flex items-center gap-4 hover:border-slate-600 transition-colors group">
+                                        <div className="col-span-2 md:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center gap-4 hover:border-slate-600 transition-colors group">
                                             <div className="p-3 bg-slate-950 rounded-lg border border-slate-800 group-hover:border-slate-600 transition-colors">
                                                 <Github className="w-6 h-6 text-white" />
                                             </div>
@@ -573,7 +577,7 @@ export default function KnowledgeBasePage() {
                                         </div>
 
                                         {/* Target Index Selector */}
-                                        <div className="col-span-2 bg-slate-900/50 border border-slate-800 rounded-xl p-4 flex items-center justify-between hover:border-slate-600 transition-colors group">
+                                        <div className="col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center justify-between hover:border-slate-600 transition-colors group">
                                             <div className="flex items-center gap-4">
                                                 <div className="p-3 bg-slate-950 rounded-lg border border-slate-800 group-hover:border-slate-600 transition-colors">
                                                     <Server className="w-6 h-6 text-cyan-500" />
@@ -636,7 +640,7 @@ export default function KnowledgeBasePage() {
                                         </div>
 
                                         {/* AI Settings */}
-                                        <div className="col-span-2 bg-slate-900/50 border border-slate-800 rounded-xl p-4 flex items-center justify-between hover:border-slate-600 transition-colors">
+                                        <div className="col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center justify-between hover:border-slate-600 transition-colors">
                                             <div className="flex items-center gap-3">
                                                 <div className={`p-2 rounded-lg transition-colors ${useDeepAnalysis ? 'bg-purple-500/20 text-purple-400' : 'bg-slate-950 text-slate-500 border border-slate-800'}`}>
                                                     <BrainCircuit className="w-5 h-5" />
@@ -922,17 +926,47 @@ export default function KnowledgeBasePage() {
                                     
                                     {/* Input Area - Now Relative/Sticky */}
                                     <div className="w-full p-6 bg-slate-950/80 backdrop-blur-xl border-t border-slate-800/50 z-20 flex-none">
-                                        <div className="flex justify-center mb-2">
+                                        <div className="flex justify-center mb-2 gap-4 flex-wrap">
+                                            {/* Source Filter Dropdown */}
+                                            <div className="flex items-center gap-2 bg-slate-900/80 px-3 py-1 rounded-full border border-slate-800 transition-all hover:border-slate-700">
+                                                <Label className="text-xs text-slate-400 font-medium">Source:</Label>
+                                                <select 
+                                                    value={sourceFilter}
+                                                    onChange={(e) => setSourceFilter(e.target.value)}
+                                                    className="bg-transparent text-xs text-emerald-400 font-mono border-0 focus:ring-0 cursor-pointer"
+                                                >
+                                                    <option value="all" className="bg-slate-900">All Files</option>
+                                                    {existingFiles.map(f => (
+                                                        <option key={f.name} value={f.name} className="bg-slate-900">{f.name.length > 30 ? f.name.substring(0, 30) + '...' : f.name}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+
+                                            {/* Thinking Level Dropdown */}
+                                            <div className="flex items-center gap-2 bg-slate-900/80 px-3 py-1 rounded-full border border-slate-800 transition-all hover:border-slate-700">
+                                                <Label className="text-xs text-slate-400 font-medium">Thinking:</Label>
+                                                <select 
+                                                    value={thinkingLevel}
+                                                    onChange={(e) => setThinkingLevel(e.target.value as "low" | "medium" | "high")}
+                                                    className="bg-transparent text-xs text-purple-400 font-mono border-0 focus:ring-0 cursor-pointer"
+                                                >
+                                                    <option value="low" className="bg-slate-900">⚡ Quick</option>
+                                                    <option value="medium" className="bg-slate-900">🧠 Standard</option>
+                                                    <option value="high" className="bg-slate-900">🔬 Deep</option>
+                                                </select>
+                                            </div>
+
+                                            {/* Deep Research Toggle */}
                                             <div className="flex items-center gap-2 bg-slate-900/80 px-3 py-1 rounded-full border border-slate-800 transition-all hover:border-slate-700">
                                                 <Switch 
                                                     id="deep-research-mode"
-                                                    checked={useDeepAnalysis} // Reuse state, or separate it? Let's reuse for simplicity or create new.
+                                                    checked={useDeepAnalysis}
                                                     onCheckedChange={setUseDeepAnalysis}
                                                     className="scale-75"
                                                 />
                                                 <Label htmlFor="deep-research-mode" className="text-xs text-slate-400 font-medium cursor-pointer flex items-center gap-1">
                                                     <BrainCircuit className="w-3 h-3 text-purple-400" />
-                                                    Deep Research Mode
+                                                    Deep Research
                                                 </Label>
                                             </div>
                                         </div>

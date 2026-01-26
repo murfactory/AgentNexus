@@ -17,7 +17,7 @@ export const runtime = "nodejs";
 const SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT!;
 const SEARCH_KEY = process.env.AZURE_SEARCH_KEY!;
 const INDEX_NAME = process.env.AZURE_SEARCH_INDEX || "bc-expert-index";
-const VALID_EXTENSIONS = [".al", ".md", ".txt", ".json", ".xml", ".ts", ".js", ".html", ".css", ".yaml", ".yml"];
+const VALID_EXTENSIONS = [".al", ".md", ".txt", ".json", ".xml", ".ts", ".js", ".html", ".css", ".yaml", ".yml", ".pdf"];
 
 // --- DELETE / GET (Existing Logic) ---
 
@@ -46,36 +46,60 @@ export async function DELETE(req: NextRequest) {
         
         // Revised Approach: Use Search to find IDs
         let searchResults;
+        const allIds: string[] = [];
+        
         if (filename.toLowerCase().endsWith(".zip")) {
              // Prefix search for ZIP contents
-             searchResults = await searchClient.search("*", {
-                filter: `metadata_source eq '${filename}' or search.ismatch('${filename}/*')`,
+             // Using Range Filter (ge/lt) which is universally supported for strings
+             // Prefix: filename + "/"
+             // Upper Bound: filename + "0" (since '/' is ascii 47, '0' is ascii 48)
+             const prefix = filename + "/";
+             const upperBound = filename + "0";
+             
+             let hasMore = true;
+             while (hasMore) {
+                 const results = await searchClient.search("*", {
+                    filter: `metadata_source eq '${filename}' or (metadata_source ge '${prefix}' and metadata_source lt '${upperBound}')`,
+                    select: ["id"],
+                    top: 1000 
+                });
+                
+                let count = 0;
+                for await (const result of results.results) {
+                    allIds.push((result.document as any).id);
+                    count++;
+                }
+                
+                if (count < 1000) hasMore = false;
+                if (allIds.length > 50000) hasMore = false; // Increased safety limits
+             }
+        } else {
+            // Exact match
+            const results = await searchClient.search("*", {
+                filter: `metadata_source eq '${filename}'`,
                 select: ["id"],
                 top: 5000
             });
-        } else {
-            // Exact match
-            searchResults = await searchClient.search("*", {
-                filter: `metadata_source eq '${filename}'`,
-                select: ["id"],
-                top: 1000
-            });
+            for await (const result of results.results) {
+                allIds.push((result.document as any).id);
+            }
         }
 
-        const documentsToDelete = [];
-        for await (const result of searchResults.results) {
-            documentsToDelete.push({ id: (result.document as any).id });
-        }
+        const documentsToDelete = allIds.map(id => ({ id }));
 
         if (documentsToDelete.length > 0) {
-            await searchClient.deleteDocuments(documentsToDelete);
+            // Delete in batches of 1000
+            for (let i = 0; i < documentsToDelete.length; i += 1000) {
+                 await searchClient.deleteDocuments(documentsToDelete.slice(i, i + 1000));
+            }
         }
 
         return NextResponse.json({ message: `Deleted ${documentsToDelete.length} chunks.` });
 
     } catch (error: any) {
-        console.error("Delete error:", error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        console.error("Delete error details:", JSON.stringify(error, null, 2));
+        console.error("Delete error stack:", error.stack);
+        return NextResponse.json({ error: `Delete failed: ${error.message}` }, { status: 500 });
     }
 }
 
@@ -241,7 +265,7 @@ export async function POST(req: NextRequest) {
                 }
 
                 // --- 1. EXTRACT DATA ---
-                let file: File | null = null;
+                let file: File | { name: string, path: string } | null = null;
                 let githubUrl: string | null = null;
                 let useSemanticAnalysis = false;
                 let targetIndex = INDEX_NAME;

@@ -9,8 +9,8 @@ export function LandingPage() {
     return (
         <div className="min-h-screen bg-[#0B1120] relative overflow-hidden selection:bg-cyan-500/30">
             
-            {/* Optimized Universe */}
-            <UniverseBackground />
+            {/* Optimized Universe - REMOVED per user request */}
+            {/* <UniverseBackground /> */}
 
             {/* Main Content */}
             <main className="flex flex-col relative z-20 flex-1 items-center justify-center h-full pt-20 px-4">

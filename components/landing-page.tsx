@@ -59,6 +59,15 @@ export function LandingPage() {
                     />
 
                     <SpotlightCard 
+                        href="/factory"
+                        title="Agent Factory"
+                        icon="🧩"
+                        description="Visual Workflow Builder. Design autonomous agent flows with Drag & Drop."
+                        cta="Open Builder"
+                        color="emerald"
+                    />
+
+                    <SpotlightCard 
                         href="/knowledge"
                         title="Knowledge Base"
                         icon="📚"
@@ -95,14 +104,16 @@ const SpotlightCard = forwardRef(({ href, title, icon, description, cta, color, 
         cyan: "from-cyan-500 via-blue-500 to-cyan-500",
         blue: "from-blue-500 via-cyan-500 to-blue-500",
         purple: "from-purple-500 via-pink-500 to-purple-500",
-        orange: "from-orange-500 via-red-500 to-orange-500"
+        orange: "from-orange-500 via-red-500 to-orange-500",
+        emerald: "from-emerald-500 via-green-500 to-emerald-500"
     };
 
     const textColors: any = {
         cyan: "group-hover:text-cyan-300 text-cyan-400",
         blue: "group-hover:text-blue-300 text-blue-400",
         purple: "group-hover:text-purple-300 text-purple-400",
-        orange: "group-hover:text-orange-300 text-orange-400"
+        orange: "group-hover:text-orange-300 text-orange-400",
+        emerald: "group-hover:text-emerald-300 text-emerald-400"
     };
 
     const gradient = gradients[color] || gradients.cyan;

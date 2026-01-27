@@ -12,6 +12,7 @@ interface BlueprintEditorProps {
     onApprove: () => void;
     onClose: () => void;
     model: string;
+    onDevelop?: (options: { modelId: string; context: string[]; skills: string[]; template?: string }) => void;
 }
 
 interface Message {
@@ -19,7 +20,7 @@ interface Message {
     content: string;
 }
 
-export function BlueprintEditor({ blueprint, onUpdate, onApprove, onClose, model }: BlueprintEditorProps) {
+export function BlueprintEditor({ blueprint, onUpdate, onApprove, onClose, model, onDevelop }: BlueprintEditorProps) {
     const [messages, setMessages] = useState<Message[]>([
         { role: 'assistant', content: "I am ready to refine the blueprint. What would you like to change?" }
     ]);
@@ -156,7 +157,7 @@ export function BlueprintEditor({ blueprint, onUpdate, onApprove, onClose, model
 
                 {/* Main Content (No Padding to allow Viewer to control scroll) */}
                 <div className="flex-1 overflow-hidden relative">
-                    <ProposalViewer blueprint={blueprint} onUpdate={onUpdate} />
+                    <ProposalViewer blueprint={blueprint} onUpdate={onUpdate} onDevelop={onDevelop} />
                 </div>
             </div>
         </div>

@@ -12,7 +12,7 @@ import { Trash2, Edit2, Save } from "lucide-react";
 import {
     Database, FileText, List, Layers, Table as TableIcon, Plus,
     Box, Shield, Settings, Code, Workflow, Globe, Image as ImageIcon,
-    ChevronRight, Layout, FileBox, Server
+    ChevronRight, Layout, FileBox, Server, Terminal,
 } from "lucide-react";
 
 // --- Types ---
@@ -115,14 +115,24 @@ export interface ProposalBlueprint {
 
 interface ProposalViewerProps {
     blueprint: ProposalBlueprint;
+
     onUpdate?: (blueprint: ProposalBlueprint) => void;
+    onDevelop?: (options: { modelId: string; context: string[]; skills: string[]; template?: string }) => void;
 }
 
 // --- Component ---
 
-export function ProposalViewer({ blueprint, onUpdate }: ProposalViewerProps) {
+export function ProposalViewer({ blueprint, onUpdate, onDevelop }: ProposalViewerProps) {
+
     const [activeSection, setActiveSection] = useState(blueprint.diagrams?.length ? "overview" : "tables");
     const [editingObject, setEditingObject] = useState<{ type: keyof ProposalBlueprint | 'field', data: any, index?: number, parentIndex?: number } | null>(null);
+    
+    // Development Configuration State
+    const [selectedModel, setSelectedModel] = useState("gpt-4o");
+    const [devContext, setDevContext] = useState("");
+    const [devSkills, setDevSkills] = useState("AL Coding, Architecture, Unit Testing");
+    const [devTemplate, setDevTemplate] = useState("Start-Digital-Solutions/AL-Go-App-Template");
+    const [showDevConfig, setShowDevConfig] = useState(false);
 
     const handleEdit = (type: keyof ProposalBlueprint, data: any, index: number) => {
         setEditingObject({ type, data: JSON.parse(JSON.stringify(data)), index });
@@ -239,14 +249,94 @@ export function ProposalViewer({ blueprint, onUpdate }: ProposalViewerProps) {
     return (
         <Card className="bg-slate-900/50 backdrop-blur-xl border border-white/10 h-[calc(100vh-140px)] min-h-[600px] flex flex-col overflow-hidden">
             <CardHeader className="border-b border-white/10 shrink-0 bg-slate-900/80">
-                <div className="flex items-center gap-3">
-                    <div className="p-2 bg-cyan-500/10 rounded-lg">
-                        <Layers className="h-6 w-6 text-cyan-400" />
+                <div className="flex flex-col gap-4">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2 bg-cyan-500/10 rounded-lg">
+                            <Layers className="h-6 w-6 text-cyan-400" />
+                        </div>
+                        <div>
+                            <CardTitle className="text-xl text-white">{blueprint.title}</CardTitle>
+                            <CardDescription className="text-gray-400 truncate max-w-md">{blueprint.description}</CardDescription>
+                        </div>
+                        <div className="flex-1" />
+                        {/* Development Controls */}
+                        <div className="flex items-center gap-2">
+                            <Button 
+                                variant="outline" 
+                                size="sm" 
+                                onClick={() => setShowDevConfig(!showDevConfig)}
+                                className={`border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10 ${showDevConfig ? 'bg-cyan-500/10' : ''}`}
+                            >
+                                <Settings className="w-4 h-4 mr-2" />
+                                Config
+                            </Button>
+                            <Button 
+                                size="sm" 
+                                onClick={() => onUpdate && onDevelop && onDevelop({ 
+                                    modelId: selectedModel, 
+                                    context: devContext ? devContext.split('\n') : [], 
+                                    skills: devSkills ? devSkills.split(',').map(s => s.trim()) : [],
+                                    template: devTemplate 
+                                })}
+                                className="bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-900/20"
+                            >
+                                <Terminal className="w-4 h-4 mr-2" />
+                                Develop App
+                            </Button>
+                        </div>
                     </div>
-                    <div>
-                        <CardTitle className="text-xl text-white">{blueprint.title}</CardTitle>
-                        <CardDescription className="text-gray-400 truncate max-w-md">{blueprint.description}</CardDescription>
-                    </div>
+
+                    {/* Development Configuration Panel */}
+                    {showDevConfig && (
+                        <div className="p-4 bg-slate-950/50 rounded-lg border border-cyan-500/20 space-y-4 animate-in slide-in-from-top-2">
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label className="text-xs text-cyan-400 uppercase tracking-wider font-semibold">AI Model</Label>
+                                    <Select value={selectedModel} onValueChange={setSelectedModel}>
+                                        <SelectTrigger className="bg-slate-900 border-slate-700">
+                                            <SelectValue placeholder="Select Model" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="gpt-4o">GPT-4o (Azure)</SelectItem>
+                                            <SelectItem value="claude-3-5-sonnet">Claude 3.5 Sonnet</SelectItem>
+                                            <SelectItem value="glm-4">Z.ai GLM-4</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <p className="text-[10px] text-gray-500">Select the intelligence engine for code generation.</p>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="text-xs text-cyan-400 uppercase tracking-wider font-semibold">Context & Rules</Label>
+                                    <Input 
+                                        className="bg-slate-900 border-slate-700" 
+                                        placeholder="e.g. 'Always use check-then-act pattern', 'Project: Retail'"
+                                        value={devContext}
+                                        onChange={(e) => setDevContext(e.target.value)}
+                                    />
+                                    <p className="text-[10px] text-gray-500">Add specific instructions or rules for the AI.</p>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="text-xs text-cyan-400 uppercase tracking-wider font-semibold">Agent Skills</Label>
+                                    <Input 
+                                        className="bg-slate-900 border-slate-700 font-mono text-xs" 
+                                        placeholder="Comma-separated skills (e.g. CI/CD, Testing)"
+                                        value={devSkills}
+                                        onChange={(e) => setDevSkills(e.target.value)}
+                                    />
+                                    <p className="text-[10px] text-gray-500">Inject additional capabilities into the coding agent.</p>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="text-xs text-cyan-400 uppercase tracking-wider font-semibold">GHE Template</Label>
+                                    <Input 
+                                        className="bg-slate-900 border-slate-700 font-mono text-xs" 
+                                        placeholder="org/repo-name"
+                                        value={devTemplate}
+                                        onChange={(e) => setDevTemplate(e.target.value)}
+                                    />
+                                    <p className="text-[10px] text-gray-500">Base repository from your Enterprise.</p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </CardHeader>
             <div className="flex flex-1 overflow-hidden">

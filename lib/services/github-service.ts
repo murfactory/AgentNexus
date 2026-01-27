@@ -2,12 +2,19 @@ import { Octokit } from "@octokit/rest";
 
 // Initialize Octokit with token from environment
 const getOctokit = () => {
-  const token = process.env.GITHUB_TOKEN;
-  if (!token) {
-    console.warn("GITHUB_TOKEN is not set. GitHub features will be disabled.");
-    return null;
-  }
-  return new Octokit({ auth: token });
+    const token = process.env.GITHUB_TOKEN;
+    if (!token) {
+        console.warn("GITHUB_TOKEN is not set. GitHub features will be disabled.");
+        return null;
+    }
+
+    const options: any = { auth: token };
+    const enterpriseUrl = process.env.AUTH_GITHUB_ENTERPRISE_URL;
+    if (enterpriseUrl) {
+        options.baseUrl = `${enterpriseUrl.replace(/\/$/, "")}/api/v3`;
+    }
+
+    return new Octokit(options);
 };
 
 interface FileToPush {
@@ -24,19 +31,31 @@ export class GitHubService {
 
     /**
      * Creates a new repository in the specified organization (or user account if org is null)
+     * Supports creating from a template if specified.
      */
-    async createRepository(name: string, description: string, org?: string) {
+    async createRepository(name: string, description: string, org?: string, template?: { owner: string, repo: string }) {
         if (!this.octokit) throw new Error("GitHub Token not configured");
 
         try {
             let response;
-            if (org) {
+
+            if (template) {
+                // Create from template
+                response = await this.octokit.repos.createUsingTemplate({
+                    template_owner: template.owner,
+                    template_repo: template.repo,
+                    name,
+                    description,
+                    owner: org || undefined, // org if provided, otherwise authenticated user
+                    private: true,
+                });
+            } else if (org) {
                  response = await this.octokit.repos.createInOrg({
                     org,
                     name,
                     description,
-                    private: true, // Default to private
-                    auto_init: true, // Create Initial Commit with README
+                    private: true, 
+                    auto_init: true,
                  });
             } else {
                 response = await this.octokit.repos.createForAuthenticatedUser({

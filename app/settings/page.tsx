@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { Loader2, Save, ArrowLeft, Eye, EyeOff, HelpCircle, ExternalLink } from "lucide-react";
+import { Loader2, Save, ArrowLeft, Eye, EyeOff, HelpCircle, ExternalLink, Upload } from "lucide-react";
 import Link from "next/link";
 import {
   Tooltip,
@@ -86,6 +86,57 @@ export default function SettingsPage() {
                             <p className="text-slate-400 mt-1">Manage API Keys, Endpoints, and Integrations.</p>
                         </div>
                     </div>
+
+                {/* App Factory Configuration (Agent) */}
+                <Card className="bg-slate-900/50 border-slate-800">
+                    <CardHeader>
+                        <CardTitle className="text-cyan-400">App Factory Configuration</CardTitle>
+                        <CardDescription>
+                            Configure the AI Agent for AL development. These are the default settings for every new chat session.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                        <SettingSelect 
+                            label="Default AI Model"
+                            confKey="AGENT_DEFAULT_MODEL"
+                            options={[
+                                { value: "gpt-4o", label: "GPT-4o (Azure)" },
+                                { value: "gpt-5.2-preview", label: "GPT-5.2 Preview (Azure)" },
+                                { value: "claude-3-5-sonnet", label: "Claude 3.5 Sonnet (AWS/Azure)" },
+                                { value: "claude-opus-4.5", label: "Claude Opus 4.5 (Azure)" },
+                                { value: "claude-sonnet-4.5", label: "Claude Sonnet 4.5 (Azure)" },
+                                { value: "glm-4", label: "Z.ai GLM-4" },
+                            ]}
+                            description="The default intelligence engine used for coding."
+                            tooltip="Some models like GPT-5.2 or Opus 4.5 require specific Azure deployments."
+                            settings={settings} handleChange={handleChange}
+                        />
+                        <SettingInput 
+                            label="Default Template Repo"
+                            confKey="AGENT_DEFAULT_TEMPLATE"
+                            placeholder="org/repo-template"
+                            description="The GitHub template repository used when creating new apps."
+                            tooltip="e.g. 'Start-Digital-Solutions/AL-Go-App-Template'"
+                            settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
+                        />
+                        <SettingTextAreaWithFile 
+                            label="Default Context Rules"
+                            confKey="AGENT_DEFAULT_CONTEXT"
+                            placeholder="e.g. 'Always use the check-then-act pattern. Prefix all variables with l...'"
+                            description="Global instructions injected into the AI context."
+                            tooltip="Upload a markdown file to append large rule sets."
+                            settings={settings} handleChange={handleChange}
+                        />
+                         <SettingTextAreaWithFile 
+                            label="Default Agent Skills"
+                            confKey="AGENT_DEFAULT_SKILLS"
+                            placeholder="CI/CD, Testing, Report Layouts"
+                            description="Comma-separated list of capabilities or detailed skill instructions."
+                            tooltip="Upload file to provide complex skill definitions."
+                            settings={settings} handleChange={handleChange}
+                        />
+                    </CardContent>
+                </Card>
 
                 {/* App Factory (Z.ai / GLM Models) */}
                 <Card className="bg-slate-900/50 border-slate-800">
@@ -379,6 +430,68 @@ function SettingSelect({ label, confKey, options, description, tooltip, settings
                         <option key={opt.value} value={opt.value}>{opt.label}</option>
                     ))}
                 </select>
+            </div>
+        </div>
+    );
+}
+
+function SettingTextAreaWithFile({ label, confKey, placeholder, description, tooltip, settings, handleChange }: any) {
+    const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            const content = event.target?.result as string;
+            const currentVal = settings[confKey] || "";
+            // Append with separator
+            const newVal = currentVal + `\n\n--- [File: ${file.name}] ---\n${content}\n------------------------\n`;
+            handleChange(confKey, newVal);
+        };
+        reader.readAsText(file);
+    };
+
+    return (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start border-b border-slate-800/50 pb-6 last:border-0">
+             <div>
+                <div className="flex items-center gap-2 mb-1">
+                    <Label className="text-base font-semibold text-slate-200">{label}</Label>
+                    {tooltip && (
+                        <Tooltip delayDuration={0}>
+                            <TooltipTrigger asChild>
+                                <div className="cursor-help text-slate-500 hover:text-slate-300 transition-colors">
+                                    <HelpCircle className="w-4 h-4" />
+                                </div>
+                            </TooltipTrigger>
+                            <TooltipContent className="bg-slate-800 border-slate-700 text-slate-200 max-w-sm">
+                                <p>{tooltip}</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    )}
+                </div>
+                <p className="text-sm text-slate-400">{description}</p>
+                <p className="text-xs font-mono text-slate-500 mt-2 select-all">{confKey}</p>
+                <div className="mt-4">
+                     <Label htmlFor={`file-${confKey}`} className="cursor-pointer inline-flex items-center gap-2 px-3 py-2 rounded-md bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 transition-colors border border-slate-700">
+                        <Upload className="w-3 h-3" />
+                        Append File Content (MD/Text)
+                        <Input 
+                            id={`file-${confKey}`} 
+                            type="file" 
+                            className="hidden" 
+                            accept=".md,.txt,.json,.al,.xml"
+                            onChange={handleFileUpload}
+                        />
+                    </Label>
+                </div>
+            </div>
+            <div>
+                 <textarea 
+                    value={settings[confKey] || ""}
+                    onChange={e => handleChange(confKey, e.target.value)}
+                    placeholder={placeholder}
+                    className="w-full h-64 px-3 py-2 rounded-md bg-slate-900 border border-slate-700 text-slate-100 focus:border-cyan-500 focus:outline-none font-mono text-xs scrollbar-thin scrollbar-thumb-slate-700"
+                />
             </div>
         </div>
     );

@@ -14,6 +14,8 @@ import {
     Box, Shield, Settings, Code, Workflow, Globe, Image as ImageIcon,
     ChevronRight, Layout, FileBox, Server, Terminal,
 } from "lucide-react";
+import { useAgentConfig } from "@/lib/context/agent-config-context";
+import { AgentConfigDialog } from "@/components/agent-config-dialog";
 
 // --- Types ---
 
@@ -117,21 +119,17 @@ interface ProposalViewerProps {
     blueprint: ProposalBlueprint;
 
     onUpdate?: (blueprint: ProposalBlueprint) => void;
-    onDevelop?: (options: { modelId: string; context: string[]; skills: string[]; template?: string }) => void;
+    onDevelop?: () => void;
+    onGenerateSpec?: () => void;
+    onReject?: () => void;
 }
 
 // --- Component ---
 
-export function ProposalViewer({ blueprint, onUpdate, onDevelop }: ProposalViewerProps) {
-
+export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec, onReject }: ProposalViewerProps) {
+    const { config } = useAgentConfig();
     const [activeSection, setActiveSection] = useState(blueprint.diagrams?.length ? "overview" : "tables");
     const [editingObject, setEditingObject] = useState<{ type: keyof ProposalBlueprint | 'field', data: any, index?: number, parentIndex?: number } | null>(null);
-    
-    // Development Configuration State
-    const [selectedModel, setSelectedModel] = useState("gpt-4o");
-    const [devContext, setDevContext] = useState("");
-    const [devSkills, setDevSkills] = useState("AL Coding, Architecture, Unit Testing");
-    const [devTemplate, setDevTemplate] = useState("Start-Digital-Solutions/AL-Go-App-Template");
     const [showDevConfig, setShowDevConfig] = useState(false);
 
     const handleEdit = (type: keyof ProposalBlueprint, data: any, index: number) => {
@@ -272,12 +270,7 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop }: ProposalViewe
                             </Button>
                             <Button 
                                 size="sm" 
-                                onClick={() => onUpdate && onDevelop && onDevelop({ 
-                                    modelId: selectedModel, 
-                                    context: devContext ? devContext.split('\n') : [], 
-                                    skills: devSkills ? devSkills.split(',').map(s => s.trim()) : [],
-                                    template: devTemplate 
-                                })}
+                                onClick={() => onDevelop && onDevelop()}
                                 className="bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-900/20"
                             >
                                 <Terminal className="w-4 h-4 mr-2" />
@@ -286,53 +279,31 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop }: ProposalViewe
                         </div>
                     </div>
 
-                    {/* Development Configuration Panel */}
+                    {/* Development Configuration Panel (Global View) */}
                     {showDevConfig && (
-                        <div className="p-4 bg-slate-950/50 rounded-lg border border-cyan-500/20 space-y-4 animate-in slide-in-from-top-2">
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <Label className="text-xs text-cyan-400 uppercase tracking-wider font-semibold">AI Model</Label>
-                                    <Select value={selectedModel} onValueChange={setSelectedModel}>
-                                        <SelectTrigger className="bg-slate-900 border-slate-700">
-                                            <SelectValue placeholder="Select Model" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="gpt-4o">GPT-4o (Azure)</SelectItem>
-                                            <SelectItem value="claude-3-5-sonnet">Claude 3.5 Sonnet</SelectItem>
-                                            <SelectItem value="glm-4">Z.ai GLM-4</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    <p className="text-[10px] text-gray-500">Select the intelligence engine for code generation.</p>
+                        <div className="p-4 bg-slate-950 rounded-xl border border-white/20 space-y-4 animate-in slide-in-from-top-2 shadow-2xl shadow-black/50 relative z-50">
+                            <div className="flex items-center justify-between border-b border-white/10 pb-2 mb-2">
+                                <h4 className="text-xs font-semibold text-cyan-400 uppercase tracking-wider">Active Agent Configuration</h4>
+                                <AgentConfigDialog 
+                                    trigger={
+                                        <Button size="sm" variant="ghost" className="h-6 text-[10px] text-cyan-400 hover:text-cyan-300 hover:bg-cyan-900/20">
+                                            <Edit2 className="w-3 h-3 mr-1" /> Edit Global Config
+                                        </Button>
+                                    }
+                                />
+                            </div>
+                            <div className="grid grid-cols-2 gap-4 text-xs font-mono text-slate-400">
+                                <div>
+                                    <span className="block text-slate-500 mb-1">Model</span>
+                                    <span className="text-white">{config.model}</span>
                                 </div>
-                                <div className="space-y-2">
-                                    <Label className="text-xs text-cyan-400 uppercase tracking-wider font-semibold">Context & Rules</Label>
-                                    <Input 
-                                        className="bg-slate-900 border-slate-700" 
-                                        placeholder="e.g. 'Always use check-then-act pattern', 'Project: Retail'"
-                                        value={devContext}
-                                        onChange={(e) => setDevContext(e.target.value)}
-                                    />
-                                    <p className="text-[10px] text-gray-500">Add specific instructions or rules for the AI.</p>
+                                <div>
+                                    <span className="block text-slate-500 mb-1">Template</span>
+                                    <span className="text-white">{config.template || "(None)"}</span>
                                 </div>
-                                <div className="space-y-2">
-                                    <Label className="text-xs text-cyan-400 uppercase tracking-wider font-semibold">Agent Skills</Label>
-                                    <Input 
-                                        className="bg-slate-900 border-slate-700 font-mono text-xs" 
-                                        placeholder="Comma-separated skills (e.g. CI/CD, Testing)"
-                                        value={devSkills}
-                                        onChange={(e) => setDevSkills(e.target.value)}
-                                    />
-                                    <p className="text-[10px] text-gray-500">Inject additional capabilities into the coding agent.</p>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label className="text-xs text-cyan-400 uppercase tracking-wider font-semibold">GHE Template</Label>
-                                    <Input 
-                                        className="bg-slate-900 border-slate-700 font-mono text-xs" 
-                                        placeholder="org/repo-name"
-                                        value={devTemplate}
-                                        onChange={(e) => setDevTemplate(e.target.value)}
-                                    />
-                                    <p className="text-[10px] text-gray-500">Base repository from your Enterprise.</p>
+                                <div className="col-span-2">
+                                    <span className="block text-slate-500 mb-1">Context</span>
+                                    <div className="truncate text-white bg-slate-900/50 p-1 rounded">{config.context || "(Empty)"}</div>
                                 </div>
                             </div>
                         </div>
@@ -787,15 +758,24 @@ function MermaidRenderer({ chart }: { chart: string }) {
             renderChart();
         }
 
-        async function renderChart() {
+                async function renderChart() {
             if (ref.current && window.mermaid) {
+                // Heuristic sanitizer to fix common AI formatting issues (e.g. unquoted labels with special chars)
+                const sanitizeChart = (c: string) => {
+                    return c
+                        .replace(/([a-zA-Z0-9_]+)\[(?!"|')(.*?)\]/g, '$1["$2"]') // Quote unquoted [] labels
+                        .replace(/([a-zA-Z0-9_]+)\((?!"|')(.*?)\)/g, '$1("$2")'); // Quote unquoted () labels
+                };
+
                 try {
+                    const cleanChart = sanitizeChart(chart);
                     const id = `mermaid-${Math.random().toString(36).substr(2, 9)}`;
-                    const { svg } = await window.mermaid.render(id, chart);
+                    const { svg } = await window.mermaid.render(id, cleanChart);
                     if (ref.current) ref.current.innerHTML = svg;
                 } catch (error) {
                     console.error("Mermaid render error:", error);
-                    if (ref.current) ref.current.innerHTML = `<pre class="text-red-400 text-xs p-2 overflow-auto">${error}</pre><pre class="text-gray-500 text-xs p-2 mt-2 overflow-auto">${chart}</pre>`;
+                    // Fallback to raw text if render fails
+                    if (ref.current) ref.current.innerHTML = `<pre class="text-red-400 text-xs p-2 overflow-auto font-mono bg-black/50">${error}</pre><pre class="text-gray-500 text-[10px] p-2 mt-2 overflow-auto font-mono bg-black/50">${chart}</pre>`;
                 }
             }
         }

@@ -12,6 +12,8 @@ import { BlueprintEditor } from "@/components/blueprint-editor";
 import { ALGenerator } from "@/lib/al-generator";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { useAgentConfig } from "@/lib/context/agent-config-context";
+import { AgentConfigDialog } from "@/components/agent-config-dialog";
 
 interface ChatInterfaceProps {
   selectedModel: string;
@@ -37,6 +39,7 @@ export function ChatInterface({
   projectTitle,
   setProjectTitle
 }: ChatInterfaceProps) {
+  const { config } = useAgentConfig();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -321,7 +324,7 @@ export function ChatInterface({
   };
 
 
-  const handleDevelopApp = async (options: { modelId: string, context: string[], skills: string[], template?: string }) => {
+  const handleDevelopApp = async () => {
     setShowBlueprintEditor(false);
     scrollToChat();
     setTerminalLogs([]);
@@ -329,7 +332,7 @@ export function ChatInterface({
     setRepoUrl("");
     setBuildStatus('idle');
 
-    setMessages(prev => [...prev, { role: 'assistant', content: "Starting AL App Development..." }]);
+    setMessages(prev => [...prev, { role: 'assistant', content: `Starting AL App Development using model ${config.model}...` }]);
 
     try {
         const response = await fetch('/api/factory/create-app', {
@@ -337,10 +340,10 @@ export function ChatInterface({
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 blueprint: proposal,
-                modelId: options.modelId,
-                context: options.context,
-                skills: options.skills,
-                template: options.template
+                modelId: config.model,
+                context: [config.context], // Ensure array
+                skills: [config.skills], // Ensure array
+                template: config.template
             })
         });
 
@@ -474,6 +477,15 @@ export function ChatInterface({
                 </div>
                 <h2 className="text-3xl font-semibold text-white">RSM BC App Factory</h2>
                 <p className="text-xl max-w-lg leading-relaxed">Describe what you want to build, and I will help you design the perfect AL solution.</p>
+                <div className="pt-4">
+                    <AgentConfigDialog 
+                        trigger={
+                            <Button variant="outline" className="border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10 gap-2">
+                                <Settings className="w-4 h-4" /> Configure Agent (Model & Skills)
+                            </Button>
+                        } 
+                    />
+                </div>
               </div>
             )}
 
@@ -637,7 +649,7 @@ export function ChatInterface({
           )}
 
           {/* Proposal Viewer */}
-          {proposal && !showBlueprintEditor && (
+          {proposal && !showBlueprintEditor && !showTerminal && (
             <div ref={proposalRef} className="space-y-4 animate-in fade-in slide-in-from-right-10 duration-500">
               <div className="flex items-center justify-between sticky top-0 bg-[#0B1120]/95 backdrop-blur z-10 py-4 border-b border-white/10 mb-2 -mx-2 px-2">
                 <h2 className="text-xl font-semibold text-white flex items-center gap-2">
@@ -664,11 +676,14 @@ export function ChatInterface({
           {/* Terminal Output */}
           {showTerminal && (
             <Card className="bg-slate-950 border border-slate-800 animate-in fade-in slide-in-from-right-10 duration-500 shadow-2xl">
-                <CardHeader className="bg-slate-900/50 border-b border-white/5 py-3">
+                <CardHeader className="bg-slate-900/50 border-b border-white/5 py-3 flex flex-row items-center justify-between">
                     <CardTitle className="text-white text-sm font-mono flex items-center gap-2">
                         <Terminal className="h-4 w-4 text-green-400" />
                         Ai_Dev_Agent.exe
                     </CardTitle>
+                    <Button variant="ghost" size="sm" onClick={() => setShowTerminal(false)} className="h-6 w-6 p-0 text-slate-500 hover:text-white">
+                        <X className="h-4 w-4" />
+                    </Button>
                 </CardHeader>
                 <CardContent className="p-0">
                     <div 
@@ -697,11 +712,14 @@ export function ChatInterface({
           {/* Generated Code & Repo Creation */}
           {generatedCode && (
             <Card className="bg-slate-900/50 backdrop-blur-xl border border-white/10 animate-in fade-in slide-in-from-right-10 duration-500">
-              <CardHeader className="border-b border-white/10">
+              <CardHeader className="border-b border-white/10 flex flex-row items-center justify-between">
                 <CardTitle className="text-white flex items-center gap-2">
                   <Terminal className="h-5 w-5 text-green-400" />
                   Generated AL Code
                 </CardTitle>
+                <Button variant="ghost" size="sm" onClick={() => { setShowTerminal(false); setGeneratedCode(""); }} className="h-8 w-8 text-gray-400 hover:text-white">
+                    <X className="h-4 w-4" />
+                </Button>
               </CardHeader>
               <CardContent className="p-0">
                 <div className="bg-slate-950 p-4 overflow-x-auto max-h-[600px] scrollbar-thin">

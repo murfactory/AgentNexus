@@ -15,6 +15,9 @@ export function WorkflowList({ onSelectWorkflow }: { onSelectWorkflow: (id: stri
         <div className="p-8 max-w-7xl mx-auto w-full">
             <div className="flex justify-between items-center mb-8">
                 <div>
+                    <a href="/" className="text-slate-400 hover:text-white flex items-center gap-2 mb-4 text-sm">
+                        ← Back to Main Menu
+                    </a>
                     <h1 className="text-3xl font-bold text-white mb-2">My Workflows</h1>
                     <p className="text-slate-400">Manage and orchestrate your autonomous agents.</p>
                 </div>

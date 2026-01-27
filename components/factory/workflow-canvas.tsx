@@ -38,7 +38,10 @@ const nodeTypes = {
     ms_teams: ActionNode,
     ms_sharepoint: ActionNode,
     ms_planner: ActionNode,
-    response: ActionNode
+    response: ActionNode,
+    ms_code: ActionNode,
+    split_in_batches: ActionNode,
+    binary_to_json: ActionNode
 };
 
 export function WorkflowCanvas({ onNodeSelect, onNodeDoubleClick }: { onNodeSelect: (node: any) => void, onNodeDoubleClick?: (node: any) => void }) {
@@ -81,7 +84,7 @@ export function WorkflowCanvas({ onNodeSelect, onNodeDoubleClick }: { onNodeSele
                 id: getId(),
                 type,
                 position,
-                data: { ...data, label: `${type} node` }, // Defaults
+                data: { label: `${type} node`, ...data }, // Allow data properties (like label) to override defaults
             };
 
             setNodes((nds) => nds.concat(newNode));

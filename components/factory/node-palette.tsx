@@ -51,7 +51,7 @@ export function NodePalette() {
                         </div>
                         <div 
                             className="bg-amber-900/20 hover:bg-amber-900/40 p-2 rounded cursor-move border border-amber-600/50 flex items-center gap-2 text-xs"
-                            onDragStart={(event) => onDragStart(event, 'trigger', { triggerType: 'ms_outlook_mail', label: 'New Email' })}
+                            onDragStart={(event) => onDragStart(event, 'trigger', { triggerType: 'ms_outlook_trigger', label: 'New Email' })}
                             draggable
                         >
                             <span>📧</span> Mail
@@ -79,7 +79,7 @@ export function NodePalette() {
                         </div>
                         <div 
                             className="bg-amber-900/20 hover:bg-amber-900/40 p-2 rounded cursor-move border border-amber-600/50 flex items-center gap-2 text-xs"
-                            onDragStart={(event) => onDragStart(event, 'trigger', { triggerType: 'ms_teams_message', label: 'Teams Msg' })}
+                            onDragStart={(event) => onDragStart(event, 'trigger', { triggerType: 'ms_teams_trigger', label: 'Teams Msg' })}
                             draggable
                         >
                             <span>🟣</span> Teams Msg
@@ -186,7 +186,28 @@ export function NodePalette() {
 
             <div>
                  <h3 className="text-sm font-semibold text-slate-400 mb-2 mt-4 uppercase tracking-wider">Logic</h3>
-                 <div className="space-y-2">
+                <div className="space-y-2">
+                    <div 
+                        className="bg-amber-900/20 hover:bg-amber-900/40 p-2 rounded cursor-move border border-amber-600/50 flex items-center gap-2 text-xs"
+                        onDragStart={(event) => onDragStart(event, 'ms_code', { label: 'Code' })}
+                        draggable
+                    >
+                        <span>💻</span> Code
+                    </div>
+                    <div 
+                        className="bg-rose-900/20 hover:bg-rose-900/40 p-2 rounded cursor-move border border-rose-500/50 flex items-center gap-2 text-xs"
+                        onDragStart={(event) => onDragStart(event, 'split_in_batches', { label: 'Split Batches' })}
+                        draggable
+                    >
+                        <span>✂️</span> Split In Batches
+                    </div>
+                     <div 
+                        className="bg-indigo-900/20 hover:bg-indigo-900/40 p-2 rounded cursor-move border border-indigo-500/50 flex items-center gap-2 text-xs"
+                        onDragStart={(event) => onDragStart(event, 'binary_to_json', { label: 'Binary -> JSON' })}
+                        draggable
+                    >
+                        <span>📄</span> Binary to JSON
+                    </div>
                     <div 
                         className="bg-rose-900/20 hover:bg-rose-900/40 p-2 rounded cursor-move border border-rose-500/50 flex items-center gap-2 text-xs"
                         onDragStart={(event) => onDragStart(event, 'logic_router', { label: 'Router' })}

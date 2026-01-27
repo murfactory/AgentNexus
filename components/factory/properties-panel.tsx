@@ -1,8 +1,18 @@
 "use client";
 
-import React from 'react';
+import React, { useState } from 'react';
+import { NODE_REGISTRY, NodeDefinition, NodeInput, COMMON_SETTINGS } from '@/lib/node-registry';
 
-export function PropertiesPanel({ selectedNode }: { selectedNode: any }) {
+export function PropertiesPanel({ 
+    selectedNode, 
+    onNodeChange,
+    activeTab = 'parameters'
+}: { 
+    selectedNode: any, 
+    onNodeChange?: (key: string, value: any) => void,
+    activeTab?: 'parameters' | 'settings'
+}) {
+
     if (!selectedNode) {
         return (
             <div className="text-slate-500 text-sm text-center mt-10">
@@ -11,120 +21,119 @@ export function PropertiesPanel({ selectedNode }: { selectedNode: any }) {
         );
     }
 
-    const renderMsDevOpsConfig = () => (
-        <div className="space-y-3 border-t border-slate-800 pt-3">
-            <h4 className="text-sm font-bold text-blue-400">Azure DevOps Config</h4>
-            <div>
-                 <label className="block text-xs font-medium text-slate-400 mb-1">Action</label>
-                 <select className="w-full bg-slate-800 border border-slate-700 rounded p-2 text-sm text-slate-200">
-                    <option value="create_work_item">Create Work Item</option>
-                    <option value="query_work_items">Query Work Items</option>
-                    <option value="update_work_item">Update Work Item</option>
-                 </select>
-            </div>
-             <div>
-                 <label className="block text-xs font-medium text-slate-400 mb-1">Work Item Type</label>
-                 <select className="w-full bg-slate-800 border border-slate-700 rounded p-2 text-sm text-slate-200">
-                    <option value="Bug">Bug</option>
-                    <option value="User Story">User Story</option>
-                    <option value="Task">Task</option>
-                 </select>
-            </div>
-            <div>
-                 <label className="block text-xs font-medium text-slate-400 mb-1">Title Template</label>
-                 <input type="text" className="w-full bg-slate-800 border border-slate-700 rounded p-2 text-sm text-slate-200" placeholder="Bug: {{trigger.body.error}}" />
-            </div>
-        </div>
-    );
+    const handleChange = (key: string, value: any) => {
+        if (onNodeChange) {
+            onNodeChange(key, value);
+        }
+    };
 
-    const renderMsBcConfig = () => (
-        <div className="space-y-3 border-t border-slate-800 pt-3">
-            <h4 className="text-sm font-bold text-blue-400">Business Central Config</h4>
-             <div>
-                 <label className="block text-xs font-medium text-slate-400 mb-1">Action</label>
-                 <select className="w-full bg-slate-800 border border-slate-700 rounded p-2 text-sm text-slate-200">
-                    <option value="create_record">Create Record</option>
-                    <option value="get_record">Get Record</option>
-                    <option value="update_record">Update Record</option>
-                 </select>
-            </div>
-             <div>
-                 <label className="block text-xs font-medium text-slate-400 mb-1">Entity (API)</label>
-                 <input type="text" className="w-full bg-slate-800 border border-slate-700 rounded p-2 text-sm text-slate-200" placeholder="customers" />
-            </div>
-            <div>
-                 <label className="block text-xs font-medium text-slate-400 mb-1">Data (JSON)</label>
-                 <textarea className="w-full bg-slate-800 border border-slate-700 rounded p-2 text-sm text-slate-200 h-24 font-mono" placeholder='{ "displayName": "{{trigger.body.name}}" }' />
-            </div>
-        </div>
-    );
+    const nodeType = selectedNode.data?.actionType || selectedNode.data?.triggerType || selectedNode.type; 
+    const definition = NODE_REGISTRY[nodeType];
 
-    const renderLogicRouterConfig = () => (
-         <div className="space-y-3 border-t border-slate-800 pt-3">
-            <h4 className="text-sm font-bold text-rose-400">Logic Config</h4>
-             <div>
-                 <label className="block text-xs font-medium text-slate-400 mb-1">Condition (JS)</label>
-                 <textarea className="w-full bg-slate-800 border border-slate-700 rounded p-2 text-sm text-slate-200 h-24 font-mono" placeholder="trigger.body.amount > 1000" />
-            </div>
-        </div>
-    );
+    // Combine registry inputs with common settings
+    const allInputs: NodeInput[] = definition 
+        ? [...definition.inputs, ...COMMON_SETTINGS] 
+        : [];
+
+    const visibleInputs = allInputs.filter(input => (input.tab || 'parameters') === activeTab);
+
+    const renderInput = (input: NodeInput) => {
+        const value = selectedNode.data?.[input.name] ?? input.defaultValue ?? '';
+        
+        const commonClasses = "w-full bg-slate-800 border border-slate-700 rounded p-2 text-sm text-slate-200 focus:outline-none focus:border-blue-500 mb-1";
+
+        switch (input.type) {
+            case 'boolean':
+                return (
+                    <div className="flex items-center gap-2 mb-2">
+                        <input 
+                            type="checkbox" 
+                            className="w-4 h-4 rounded border-slate-700 bg-slate-800"
+                            checked={!!value}
+                            onChange={(e) => handleChange(input.name, e.target.checked)}
+                        />
+                        <span className="text-xs text-slate-300">{input.description || input.label}</span>
+                    </div>
+                );
+            case 'number':
+                return (
+                    <input 
+                        type="number" 
+                        className={commonClasses}
+                        value={value}
+                        onChange={(e) => handleChange(input.name, e.target.value)}
+                    />
+                );
+            case 'select':
+                return (
+                    <select 
+                        className={commonClasses}
+                        value={value}
+                        onChange={(e) => handleChange(input.name, e.target.value)}
+                    >
+                        {input.options?.map(opt => (
+                            <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                    </select>
+                );
+            case 'json':
+                return (
+                    <textarea 
+                        className={`${commonClasses} font-mono h-24`}
+                        placeholder={input.placeholder}
+                        value={typeof value === 'object' ? JSON.stringify(value, null, 2) : value}
+                        onChange={(e) => handleChange(input.name, e.target.value)}
+                    />
+                );
+            case 'string':
+            case 'credential':
+            default:
+                return (
+                    <input 
+                        type="text" 
+                        className={commonClasses}
+                        placeholder={input.placeholder}
+                        value={value}
+                        onChange={(e) => handleChange(input.name, e.target.value)}
+                    />
+                );
+        }
+    };
 
     return (
         <div className="space-y-4">
-            <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">ID</label>
-                <div className="text-sm font-mono bg-slate-800 p-2 rounded text-slate-300">
-                    {selectedNode.id}
-                </div>
-            </div>
-
-            <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">Type</label>
-                <div className="text-sm font-medium text-slate-200 capitalize">
-                    {selectedNode.type}
-                </div>
-            </div>
-
-            <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1">Label</label>
-                <input 
-                    type="text" 
-                    className="w-full bg-slate-800 border border-slate-700 rounded p-2 text-sm text-slate-200 focus:outline-none focus:border-blue-500"
-                    defaultValue={selectedNode.data?.label || ''}
-                />
-            </div>
-
-            {selectedNode.type === 'agent' && (
-                <div>
-                     <label className="block text-xs font-medium text-slate-400 mb-1">System Prompt</label>
-                     <textarea 
-                        className="w-full bg-slate-800 border border-slate-700 rounded p-2 text-sm text-slate-200 h-32 focus:outline-none focus:border-blue-500 font-mono"
-                        placeholder="You are an AI assistant..."
-                        defaultValue={selectedNode.data?.systemPrompt || ''}
-                     />
-                </div>
-            )}
-
-            {selectedNode.data?.actionType === 'logic_app' && (
-                <div className="border border-emerald-500/30 rounded p-3 bg-emerald-900/10">
-                    <h4 className="text-sm font-bold text-emerald-400 mb-2 flex items-center gap-2">
-                        <span>⚡</span> Logic App Config
-                    </h4>
-                    <div className="mb-3">
-                        <label className="block text-xs font-medium text-slate-400 mb-1">Workflow Trigger Name</label>
+            <div className="space-y-4 py-2">
+                {activeTab === 'parameters' && (
+                    <div>
+                        <label className="block text-xs font-medium text-slate-400 mb-1">User Label</label>
                         <input 
                             type="text" 
-                            className="w-full bg-slate-800 border border-slate-700 rounded p-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500"
-                            placeholder="e.g. create_jira_ticket"
-                            defaultValue={selectedNode.data?.workflowName || ''}
+                            className="w-full bg-slate-800 border border-slate-700 rounded p-2 text-sm text-slate-200 focus:outline-none focus:border-blue-500"
+                            value={selectedNode.data?.label || ''}
+                            onChange={(e) => handleChange('label', e.target.value)}
                         />
                     </div>
-                </div>
-            )}
+                )}
 
-            {selectedNode.type === 'ms_devops' && renderMsDevOpsConfig()}
-            {selectedNode.type === 'ms_business_central' && renderMsBcConfig()}
-            {selectedNode.type === 'logic_router' && renderLogicRouterConfig()}
+                {definition ? (
+                     <div className="space-y-4">
+                        {visibleInputs.map(input => (
+                            <div key={input.name}>
+                                <label className="block text-xs font-medium text-slate-400 mb-1">
+                                    {input.label} {input.required && <span className="text-rose-500">*</span>}
+                                </label>
+                                {renderInput(input)}
+                                {input.description && input.type !== 'boolean' && (
+                                    <p className="text-[10px] text-slate-500 mt-1">{input.description}</p>
+                                )}
+                            </div>
+                        ))}
+                     </div>
+                ) : (
+                    /* Fallback for Agents/Logic not in Registry yet */
+                    <div className="text-xs text-slate-500 italic">Advanced config not available for this node type yet.</div>
+                )}
+            </div>
         </div>
     );
 }

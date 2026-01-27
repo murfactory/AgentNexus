@@ -3,19 +3,29 @@
 import { useState } from "react";
 import { UniverseBackground } from "@/components/universe-background";
 import Link from "next/link";
+import { Settings } from "lucide-react";
 
 export function LandingPage() {
     return (
         <div className="min-h-screen bg-[#0B1120] relative overflow-hidden selection:bg-cyan-500/30">
             
-            {/* Optimized Universe */}
-            <UniverseBackground />
+            {/* Optimized Universe - REMOVED per user request */}
+            {/* <UniverseBackground /> */}
 
             {/* Main Content */}
             <main className="flex flex-col relative z-20 flex-1 items-center justify-center h-full pt-20 px-4">
                 
                 {/* Header Section */}
-                <div className="text-center mb-16 space-y-4 relative">
+                <div className="absolute top-6 right-6 z-50">
+                    <Link href="/settings">
+                        <button className="flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900/50 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 hover:border-slate-500 transition-all text-sm font-medium backdrop-blur-sm">
+                            <Settings className="w-4 h-4" />
+                            <span>Configure System</span>
+                        </button>
+                    </Link>
+                </div>
+
+                <div className="text-center mb-16 space-y-4 relative pt-10">
                     {/* Sharp Glow behind text - reduced blur for cleaner look */}
                     <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-cyan-900/20 rounded-full blur-[80px] -z-10" />
                     
@@ -46,6 +56,15 @@ export function LandingPage() {
                         description="Manage lifecycle, clone project templates, sync iterations, and orchestrate work items."
                         cta="Manage Projects"
                         color="blue"
+                    />
+
+                    <SpotlightCard 
+                        href="/factory"
+                        title="Agent Factory"
+                        icon="🧩"
+                        description="Visual Workflow Builder. Design autonomous agent flows with Drag & Drop."
+                        cta="Open Builder"
+                        color="emerald"
                     />
 
                     <SpotlightCard 
@@ -85,14 +104,16 @@ const SpotlightCard = forwardRef(({ href, title, icon, description, cta, color, 
         cyan: "from-cyan-500 via-blue-500 to-cyan-500",
         blue: "from-blue-500 via-cyan-500 to-blue-500",
         purple: "from-purple-500 via-pink-500 to-purple-500",
-        orange: "from-orange-500 via-red-500 to-orange-500"
+        orange: "from-orange-500 via-red-500 to-orange-500",
+        emerald: "from-emerald-500 via-green-500 to-emerald-500"
     };
 
     const textColors: any = {
         cyan: "group-hover:text-cyan-300 text-cyan-400",
         blue: "group-hover:text-blue-300 text-blue-400",
         purple: "group-hover:text-purple-300 text-purple-400",
-        orange: "group-hover:text-orange-300 text-orange-400"
+        orange: "group-hover:text-orange-300 text-orange-400",
+        emerald: "group-hover:text-emerald-300 text-emerald-400"
     };
 
     const gradient = gradients[color] || gradients.cyan;

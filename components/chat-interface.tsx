@@ -9,8 +9,11 @@ import { Loader2, Github, CheckCircle, AlertCircle, Copy, Terminal, Send, Bot, U
 import type { ALObject, InteractionState } from "@/types";
 import { ProposalViewer, ProposalBlueprint } from "@/components/proposal-viewer";
 import { BlueprintEditor } from "@/components/blueprint-editor";
+import { ALGenerator } from "@/lib/al-generator";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { useAgentConfig } from "@/lib/context/agent-config-context";
+import { AgentConfigDialog } from "@/components/agent-config-dialog";
 
 interface ChatInterfaceProps {
   selectedModel: string;
@@ -36,6 +39,7 @@ export function ChatInterface({
   projectTitle,
   setProjectTitle
 }: ChatInterfaceProps) {
+  const { config } = useAgentConfig();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -45,7 +49,9 @@ export function ChatInterface({
   const [repoUrl, setRepoUrl] = useState("");
   const [isCreatingRepo, setIsCreatingRepo] = useState(false);
   const [isDeploying, setIsDeploying] = useState(false); // Alias for repo creation visual state if needed
-  const [isGeneratingCode, setIsGeneratingCode] = useState(false);
+
+  const [terminalLogs, setTerminalLogs] = useState<{type: string, message: string}[]>([]);
+  const [showTerminal, setShowTerminal] = useState(false);
 
   const [copied, setCopied] = useState(false);
   const [showBlueprintEditor, setShowBlueprintEditor] = useState(false);
@@ -55,9 +61,17 @@ export function ChatInterface({
   const [downloadUrl, setDownloadUrl] = useState("");
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
 
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const proposalRef = useRef<HTMLDivElement>(null);
+  const terminalRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (showTerminal && terminalRef.current) {
+        terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
+    }
+  }, [terminalLogs, showTerminal]);
 
   useEffect(() => {
     // Scroll to bottom on new messages unless viewing proposal
@@ -128,7 +142,7 @@ export function ChatInterface({
   const [loadingMessage, setLoadingMessage] = useState("Processing...");
 
   useEffect(() => {
-    if (!isLoading && !isGeneratingCode) return;
+    if (!isLoading) return;
 
     const messages = isLoading
       ? ["AI is cooking...", "Structuring your ideas...", "Connecting the dots...", "Brewing some logic...", "Asking the rubber duck..."]
@@ -143,7 +157,7 @@ export function ChatInterface({
     }, 2000); // Change message every 2s
 
     return () => clearInterval(interval);
-  }, [isLoading, isGeneratingCode]);
+  }, [isLoading]);
 
   // Auto-resize textarea
   useEffect(() => {
@@ -309,6 +323,87 @@ export function ChatInterface({
     }
   };
 
+
+  const handleDevelopApp = async () => {
+    setShowBlueprintEditor(false);
+    scrollToChat();
+    setTerminalLogs([]);
+    setShowTerminal(true);
+    setRepoUrl("");
+    setBuildStatus('idle');
+
+    setMessages(prev => [...prev, { role: 'assistant', content: `Starting AL App Development using model ${config.model}...` }]);
+
+    try {
+        const response = await fetch('/api/factory/create-app', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                blueprint: proposal,
+                modelId: config.model,
+                context: [config.context], // Ensure array
+                skills: [config.skills], // Ensure array
+                template: config.template
+            })
+        });
+
+        if (!response.body) throw new Error("No response body");
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            const chunk = decoder.decode(value);
+            const lines = chunk.split('\n\n');
+            
+            for (const line of lines) {
+                if (line.startsWith('data: ')) {
+                    try {
+                        const data = JSON.parse(line.substring(6));
+                        setTerminalLogs(prev => [...prev, { type: data.type, message: data.message }]);
+                        
+                        if (data.type === 'done' && data.repoUrl) {
+                            setRepoUrl(data.repoUrl);
+                            setMessages(prev => [...prev, { role: 'assistant', content: `Development complete! Repository created: ${data.repoName}` }]);
+                        }
+                    } catch (e) {
+                         // ignore parse error for partial lines
+                    }
+                }
+            }
+        }
+
+    } catch (e: any) {
+        setTerminalLogs(prev => [...prev, { type: 'error', message: e.message }]);
+        setMessages(prev => [...prev, { role: 'assistant', content: `Error during development: ${e.message}` }]);
+    }
+  };
+
+  const handleAcceptProposal = () => {
+    if (!proposal) return;
+    
+    // 1. Generate Markdown Spec
+    const specMd = ALGenerator.generateSpec(proposal);
+    
+    // 2. Add to chat history
+    setMessages(prev => [...prev, 
+        { role: 'assistant', content: "Great! I've generated the detailed implementation specification based on your acceptance:" },
+        { role: 'assistant', content: specMd },
+        { role: 'assistant', content: "You can now proceed to the development phase. Click 'Start Coding' in the Proposal Preview to begin." }
+    ]);
+    
+    // 3. Optional: Trigger a specific state if needed
+    scrollToChat();
+  };
+
+  const handleRejectProposal = () => {
+    setProposal(null);
+    setMessages(prev => [...prev, { role: 'assistant', content: "I've closed the proposal. Let me know if you'd like to adjust the requirements or start over." }]);
+  };
+
   const handleCreateRepo = async () => {
     if (!generatedCode) return;
     setIsCreatingRepo(true);
@@ -382,6 +477,15 @@ export function ChatInterface({
                 </div>
                 <h2 className="text-3xl font-semibold text-white">RSM BC App Factory</h2>
                 <p className="text-xl max-w-lg leading-relaxed">Describe what you want to build, and I will help you design the perfect AL solution.</p>
+                <div className="pt-4">
+                    <AgentConfigDialog 
+                        trigger={
+                            <Button variant="outline" className="border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10 gap-2">
+                                <Settings className="w-4 h-4" /> Configure Agent (Model & Skills)
+                            </Button>
+                        } 
+                    />
+                </div>
               </div>
             )}
 
@@ -457,6 +561,7 @@ export function ChatInterface({
                     setTimeout(scrollToChat, 500);
                   }}
                   model={selectedModel}
+                  onDevelop={handleDevelopApp}
                 />
               )}
 
@@ -544,7 +649,7 @@ export function ChatInterface({
           )}
 
           {/* Proposal Viewer */}
-          {proposal && !showBlueprintEditor && (
+          {proposal && !showBlueprintEditor && !showTerminal && (
             <div ref={proposalRef} className="space-y-4 animate-in fade-in slide-in-from-right-10 duration-500">
               <div className="flex items-center justify-between sticky top-0 bg-[#0B1120]/95 backdrop-blur z-10 py-4 border-b border-white/10 mb-2 -mx-2 px-2">
                 <h2 className="text-xl font-semibold text-white flex items-center gap-2">
@@ -553,33 +658,68 @@ export function ChatInterface({
                 </h2>
                 {!generatedCode && (
                   <div className="flex gap-2">
-                    <div className="flex items-center gap-2">
-                      <Button variant="ghost" size="sm" onClick={() => setShowBlueprintEditor(true)} className="text-cyan-400 hover:text-cyan-300 hover:bg-cyan-400/10">
-                        <Layers className="h-4 w-4 mr-2" /> Open Editor
-                      </Button>
-                      <Button variant="ghost" size="icon" onClick={() => setProposal(null)}>
-                        <X className="h-5 w-5" />
-                      </Button>
-                    </div>
-                    <Button size="sm" onClick={handleApproveAndGenerateCode} className="bg-green-600 hover:bg-green-700 text-white">
-                      <CheckCircle className="h-4 w-4 mr-2" />
-                      Approve
-                    </Button>
+                        <Button variant="outline" size="sm" onClick={handleRejectProposal} className="border-red-500/30 text-red-400 hover:bg-red-500/10">
+                          <X className="h-4 w-4 mr-2" />
+                          Reject
+                        </Button>
+                        <Button size="sm" onClick={handleAcceptProposal} className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-900/20">
+                          <CheckCircle className="h-4 w-4 mr-2" />
+                          Accept & Generate Spec
+                        </Button>
                   </div>
                 )}
               </div>
-              <ProposalViewer blueprint={proposal} onUpdate={setProposal} />
+              <ProposalViewer blueprint={proposal} onUpdate={setProposal} onDevelop={handleDevelopApp} />
             </div>
+          )}
+
+          {/* Terminal Output */}
+          {showTerminal && (
+            <Card className="bg-slate-950 border border-slate-800 animate-in fade-in slide-in-from-right-10 duration-500 shadow-2xl">
+                <CardHeader className="bg-slate-900/50 border-b border-white/5 py-3 flex flex-row items-center justify-between">
+                    <CardTitle className="text-white text-sm font-mono flex items-center gap-2">
+                        <Terminal className="h-4 w-4 text-green-400" />
+                        Ai_Dev_Agent.exe
+                    </CardTitle>
+                    <Button variant="ghost" size="sm" onClick={() => setShowTerminal(false)} className="h-6 w-6 p-0 text-slate-500 hover:text-white">
+                        <X className="h-4 w-4" />
+                    </Button>
+                </CardHeader>
+                <CardContent className="p-0">
+                    <div 
+                        ref={terminalRef}
+                        className="h-[300px] overflow-y-auto p-4 font-mono text-xs space-y-1 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent"
+                    >
+                        {terminalLogs.map((log, i) => (
+                            <div key={i} className={`
+                                ${log.type === 'error' ? 'text-red-400' : 
+                                  log.type === 'success' ? 'text-green-400' : 
+                                  log.type === 'warning' ? 'text-yellow-400' : 
+                                  log.type === 'file' ? 'text-cyan-400 pl-4' : 
+                                  'text-slate-300'}
+                            `}>
+                                <span className="text-slate-600 mr-2">[{new Date().toLocaleTimeString()}]</span>
+                                {log.type === 'file' && '> '}
+                                {log.message}
+                            </div>
+                        ))}
+                         {terminalLogs.length === 0 && <span className="text-slate-600 animate-pulse">Initializing...</span>}
+                    </div>
+                </CardContent>
+            </Card>
           )}
 
           {/* Generated Code & Repo Creation */}
           {generatedCode && (
             <Card className="bg-slate-900/50 backdrop-blur-xl border border-white/10 animate-in fade-in slide-in-from-right-10 duration-500">
-              <CardHeader className="border-b border-white/10">
+              <CardHeader className="border-b border-white/10 flex flex-row items-center justify-between">
                 <CardTitle className="text-white flex items-center gap-2">
                   <Terminal className="h-5 w-5 text-green-400" />
                   Generated AL Code
                 </CardTitle>
+                <Button variant="ghost" size="sm" onClick={() => { setShowTerminal(false); setGeneratedCode(""); }} className="h-8 w-8 text-gray-400 hover:text-white">
+                    <X className="h-4 w-4" />
+                </Button>
               </CardHeader>
               <CardContent className="p-0">
                 <div className="bg-slate-950 p-4 overflow-x-auto max-h-[600px] scrollbar-thin">

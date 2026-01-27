@@ -1,73 +1,33 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { createALRepo, generateRepoName } from '@/lib/github-service';
-import { auth } from '@/auth';
+import { NextRequest, NextResponse } from "next/server";
+import { githubService } from "@/lib/services/github-service";
 
-/**
- * POST /api/github/create-repo
- * 
- * Creates a GitHub repository with the generated AL code.
- * 
- * Request body:
- * {
- *   code: string;          // Generated AL code
- *   repoName?: string;     // Optional custom repository name
- *   description?: string;  // Optional repository description
- * }
- * 
- * Response:
- * {
- *   success: boolean;
- *   url?: string;         // Repository URL
- *   error?: string;
- * }
- */
-export async function POST(request: NextRequest) {
-  try {
-    const body = await request.json();
-    const { code, repoName, description } = body;
+export async function POST(req: NextRequest) {
+    try {
+        const { name, description, organization, files } = await req.json();
 
-    // Validate request
-    if (!code) {
-      return NextResponse.json(
-        { success: false, error: 'AL code is required' },
-        { status: 400 }
-      );
+        if (!name) {
+            return NextResponse.json({ error: "Repository name is required" }, { status: 400 });
+        }
+
+        // 1. Create Repository
+        // Note: Uses GITHUB_TOKEN from env (Service Account) for consistent Agent permissions
+        const repo = await githubService.createRepository(name, description || "Created by AgentNexus", organization);
+
+        // 2. Push Initial Files (if provided)
+        if (files && Array.isArray(files) && files.length > 0) {
+            await githubService.pushFiles(repo.owner.login, repo.name, files, "Scaffolded by AgentNexus 🤖");
+        }
+
+        return NextResponse.json({ 
+            success: true, 
+            repoUrl: repo.html_url,
+            cloneUrl: repo.clone_url,
+            owner: repo.owner.login,
+            name: repo.name
+        });
+
+    } catch (e: any) {
+        console.error("GitHub API Error", e);
+        return NextResponse.json({ error: e.message }, { status: 500 });
     }
-
-    // Generate repository name if not provided
-    const finalRepoName = repoName || generateRepoName('AL Extension');
-
-    const session = await auth();
-    if (!session?.accessToken) {
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized: No GitHub Access Token found' },
-        { status: 401 }
-      );
-    }
-
-    // Create the repo using the user's token, strictly within the allowed organization
-    const result = await createALRepo(finalRepoName, code, description, {
-      token: session.accessToken,
-      owner: process.env.GITHUB_ALLOWED_ORG // FORCE creation in this org
-    });
-
-    if (!result.success) {
-      return NextResponse.json(
-        { success: false, error: result.error },
-        { status: 500 }
-      );
-    }
-
-    return NextResponse.json({ success: true, url: result.url });
-  } catch (error) {
-    console.error('Error creating GitHub repository:', error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to create repository',
-      },
-      { status: 500 }
-    );
-  }
 }

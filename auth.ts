@@ -75,16 +75,25 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             }
             return true;
         },
-        async jwt({ token, account }) {
+        async jwt({ token, account, profile }) {
             if (account) {
                 token.accessToken = account.access_token
+            }
+            if (profile) {
+                // RBAC Logic: Simple mapping for demo
+                // In production, sync with Azure AD Groups (Graph API)
+                const email = profile.email || "";
+                const isAdmin = email.includes("admin") || email === "admin@agentnexus.com"; // Mock
+                token.role = isAdmin ? "admin" : "developer"; 
             }
             return token
         },
         async session({ session, token }) {
             if (session.user) {
-                // @ts-ignore // We will fix types in next step or use module augmentation
+                // @ts-ignore
                 session.accessToken = token.accessToken as string
+                // @ts-ignore
+                session.user.role = token.role || "viewer"
             }
             return session
         },

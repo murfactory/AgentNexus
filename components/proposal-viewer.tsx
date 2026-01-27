@@ -12,8 +12,10 @@ import { Trash2, Edit2, Save } from "lucide-react";
 import {
     Database, FileText, List, Layers, Table as TableIcon, Plus,
     Box, Shield, Settings, Code, Workflow, Globe, Image as ImageIcon,
-    ChevronRight, Layout, FileBox, Server
+    ChevronRight, Layout, FileBox, Server, Terminal,
 } from "lucide-react";
+import { useAgentConfig } from "@/lib/context/agent-config-context";
+import { AgentConfigDialog } from "@/components/agent-config-dialog";
 
 // --- Types ---
 
@@ -115,14 +117,20 @@ export interface ProposalBlueprint {
 
 interface ProposalViewerProps {
     blueprint: ProposalBlueprint;
+
     onUpdate?: (blueprint: ProposalBlueprint) => void;
+    onDevelop?: () => void;
+    onGenerateSpec?: () => void;
+    onReject?: () => void;
 }
 
 // --- Component ---
 
-export function ProposalViewer({ blueprint, onUpdate }: ProposalViewerProps) {
+export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec, onReject }: ProposalViewerProps) {
+    const { config } = useAgentConfig();
     const [activeSection, setActiveSection] = useState(blueprint.diagrams?.length ? "overview" : "tables");
     const [editingObject, setEditingObject] = useState<{ type: keyof ProposalBlueprint | 'field', data: any, index?: number, parentIndex?: number } | null>(null);
+    const [showDevConfig, setShowDevConfig] = useState(false);
 
     const handleEdit = (type: keyof ProposalBlueprint, data: any, index: number) => {
         setEditingObject({ type, data: JSON.parse(JSON.stringify(data)), index });
@@ -239,14 +247,67 @@ export function ProposalViewer({ blueprint, onUpdate }: ProposalViewerProps) {
     return (
         <Card className="bg-slate-900/50 backdrop-blur-xl border border-white/10 h-[calc(100vh-140px)] min-h-[600px] flex flex-col overflow-hidden">
             <CardHeader className="border-b border-white/10 shrink-0 bg-slate-900/80">
-                <div className="flex items-center gap-3">
-                    <div className="p-2 bg-cyan-500/10 rounded-lg">
-                        <Layers className="h-6 w-6 text-cyan-400" />
+                <div className="flex flex-col gap-4">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2 bg-cyan-500/10 rounded-lg">
+                            <Layers className="h-6 w-6 text-cyan-400" />
+                        </div>
+                        <div>
+                            <CardTitle className="text-xl text-white">{blueprint.title}</CardTitle>
+                            <CardDescription className="text-gray-400 truncate max-w-md">{blueprint.description}</CardDescription>
+                        </div>
+                        <div className="flex-1" />
+                        {/* Development Controls */}
+                        <div className="flex items-center gap-2">
+                            <Button 
+                                variant="outline" 
+                                size="sm" 
+                                onClick={() => setShowDevConfig(!showDevConfig)}
+                                className={`border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10 ${showDevConfig ? 'bg-cyan-500/10' : ''}`}
+                            >
+                                <Settings className="w-4 h-4 mr-2" />
+                                Config
+                            </Button>
+                            <Button 
+                                size="sm" 
+                                onClick={() => onDevelop && onDevelop()}
+                                className="bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-900/20"
+                            >
+                                <Terminal className="w-4 h-4 mr-2" />
+                                Develop App
+                            </Button>
+                        </div>
                     </div>
-                    <div>
-                        <CardTitle className="text-xl text-white">{blueprint.title}</CardTitle>
-                        <CardDescription className="text-gray-400 truncate max-w-md">{blueprint.description}</CardDescription>
-                    </div>
+
+                    {/* Development Configuration Panel (Global View) */}
+                    {showDevConfig && (
+                        <div className="p-4 bg-slate-950 rounded-xl border border-white/20 space-y-4 animate-in slide-in-from-top-2 shadow-2xl shadow-black/50 relative z-50">
+                            <div className="flex items-center justify-between border-b border-white/10 pb-2 mb-2">
+                                <h4 className="text-xs font-semibold text-cyan-400 uppercase tracking-wider">Active Agent Configuration</h4>
+                                <AgentConfigDialog 
+                                    trigger={
+                                        <Button size="sm" variant="ghost" className="h-6 text-[10px] text-cyan-400 hover:text-cyan-300 hover:bg-cyan-900/20">
+                                            <Edit2 className="w-3 h-3 mr-1" /> Edit Global Config
+                                        </Button>
+                                    }
+                                />
+                            </div>
+                            <div className="grid grid-cols-2 gap-4 text-xs font-mono text-slate-400">
+                                <div>
+                                    <span className="block text-slate-500 mb-1">Model</span>
+                                    <span className="text-white">{config.model}</span>
+                                </div>
+                                <div>
+                                    <span className="block text-slate-500 mb-1">Template</span>
+                                    <span className="text-white">{config.template || "(None)"}</span>
+                                </div>
+                                <div className="col-span-2">
+                                    <span className="block text-slate-500 mb-1">Context</span>
+                                    <div className="truncate text-white bg-slate-900/50 p-1 rounded">{config.context || "(Empty)"}</div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </CardHeader>
             <div className="flex flex-1 overflow-hidden">
@@ -697,15 +758,24 @@ function MermaidRenderer({ chart }: { chart: string }) {
             renderChart();
         }
 
-        async function renderChart() {
+                async function renderChart() {
             if (ref.current && window.mermaid) {
+                // Heuristic sanitizer to fix common AI formatting issues (e.g. unquoted labels with special chars)
+                const sanitizeChart = (c: string) => {
+                    return c
+                        .replace(/([a-zA-Z0-9_]+)\[(?!"|')(.*?)\]/g, '$1["$2"]') // Quote unquoted [] labels
+                        .replace(/([a-zA-Z0-9_]+)\((?!"|')(.*?)\)/g, '$1("$2")'); // Quote unquoted () labels
+                };
+
                 try {
+                    const cleanChart = sanitizeChart(chart);
                     const id = `mermaid-${Math.random().toString(36).substr(2, 9)}`;
-                    const { svg } = await window.mermaid.render(id, chart);
+                    const { svg } = await window.mermaid.render(id, cleanChart);
                     if (ref.current) ref.current.innerHTML = svg;
                 } catch (error) {
                     console.error("Mermaid render error:", error);
-                    if (ref.current) ref.current.innerHTML = `<pre class="text-red-400 text-xs p-2 overflow-auto">${error}</pre><pre class="text-gray-500 text-xs p-2 mt-2 overflow-auto">${chart}</pre>`;
+                    // Fallback to raw text if render fails
+                    if (ref.current) ref.current.innerHTML = `<pre class="text-red-400 text-xs p-2 overflow-auto font-mono bg-black/50">${error}</pre><pre class="text-gray-500 text-[10px] p-2 mt-2 overflow-auto font-mono bg-black/50">${chart}</pre>`;
                 }
             }
         }

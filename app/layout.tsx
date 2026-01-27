@@ -14,6 +14,8 @@ export const metadata: Metadata = {
   description: "The central operating system for AI-driven Business Central development, DevOps management, and Agent orchestration.",
 };
 
+import { AgentConfigProvider } from "@/lib/context/agent-config-context";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -25,7 +27,9 @@ export default function RootLayout({
         className={`${inter.variable} antialiased`}
       >
         <SessionProvider>
-          {children}
+            <AgentConfigProvider>
+                {children}
+            </AgentConfigProvider>
         </SessionProvider>
       </body>
     </html>

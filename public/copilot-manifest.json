@@ -1,0 +1,53 @@
+{
+    "$schema": "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.1/schema.json",
+    "schema_version": "v2.1",
+    "namespace": "agentnexus",
+    "name_for_human": "AgentNexus",
+    "description_for_human": "Orchestrate AL Business Central development with AI agents.",
+    "description_for_model": "Plugin for AgentNexus. Use it to create Business Central apps, query documentation, check build status, and manage DevOps items. Use 'Create App' to scaffold new projects.",
+    "contact_email": "support@agentnexus.com",
+    "legal_info_url": "https://agentnexus.com/legal",
+    "logo_url": "https://agentnexus.com/logo.png",
+    "functions": [
+      {
+        "name": "create_bc_app",
+        "description": "Scaffolds a new Business Central application with provided name and publisher.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "appName": {
+              "type": "string",
+              "description": "Name of the App"
+            },
+            "publisher": {
+              "type": "string",
+              "description": "Publisher Name"
+            }
+          },
+          "required": ["appName", "publisher"]
+        }
+      },
+      {
+        "name": "get_project_status",
+        "description": "Returns the current status of the AL project (builds, tickets).",
+        "parameters": {
+          "type": "object",
+          "properties": {
+             "repoName": { "type": "string" }
+          }
+        }
+      }
+    ],
+    "runtimes": [
+        {
+            "type": "OpenApi",
+            "auth": {
+                "type": "None"
+            },
+            "spec": {
+                "url": "https://bc-app-creator.azurewebsites.net/api/copilot/openapi.yaml"
+            },
+            "run_for_functions": ["create_bc_app", "get_project_status"]
+        }
+    ]
+}

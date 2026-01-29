@@ -40,7 +40,19 @@ export function getAIModel(modelId: string) {
     return azure.chat(process.env.AZURE_OPENAI_DEPLOYMENT || 'gpt-4o');
   } else {
     // Configure standard OpenAI provider (pointing to Z.ai or OpenAI)
-    const baseURL = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
+    let baseURL = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
+    
+    // Auto-correct old Z.ai baseURLs if they are known to 404
+    if (baseURL.includes('api.z.ai/v1')) {
+        console.warn('Auto-correcting Z.ai base URL from /v1 to /api/coding/paas/v4/');
+        baseURL = baseURL.replace('api.z.ai/v1', 'api.z.ai/api/coding/paas/v4/');
+    }
+
+    // Ensure Z.ai URLs always end with a slash for the OpenAI SDK
+    if (baseURL.includes('api.z.ai') && !baseURL.endsWith('/')) {
+        baseURL += '/';
+    }
+    
     const apiKey = process.env.OPENAI_API_KEY || '';
     
     // Create OpenAI client with custom base URL
@@ -90,13 +102,17 @@ export async function generateCompletion(
     ? [{ role: 'system', content: systemPrompt }, ...messages]
     : messages;
 
+  // Standardize model name for Z.ai if it's a placeholder or unknown
+  let activeModel = modelId;
+  if (!modelId.includes('azure') && !modelId.includes('gpt') && !modelId.includes('claude') && !modelId.includes('glm')) {
+      console.warn(`Unexpected model ID: ${modelId}. Defaulting to glm-4.7 for Z.ai.`);
+      activeModel = 'glm-4.7';
+  }
+
   // Check if it's Azure model
   if (modelId.includes('azure')) {
     // Import generateText dynamically for Azure
     const { generateText } = await import('ai');
-    
-    // For Azure/Vercel AI SDK, we might not have direct JSON mode support in the same way as OpenAI SDK
-    // So we rely on the prompt to enforce JSON if responseFormat is json_object
     
     const result = await generateText({
       model: modelConfig as any,
@@ -109,7 +125,7 @@ export async function generateCompletion(
     const { client } = modelConfig as { client: OpenAI; modelId: string };
     
     const completionParams: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming = {
-      model: modelId,
+      model: activeModel,
       messages: allMessages.map(m => ({
         role: m.role,
         content: m.content,
@@ -132,9 +148,10 @@ export async function generateCompletion(
  */
 export function getAvailableModels() {
   return [
-    { value: 'glm-4.7', label: 'GLM-4.7 (via Z.ai)' },
-    { value: 'gpt-4o', label: 'GPT-4o (via Z.ai)' },
-    { value: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (via Z.ai)' },
-    { value: 'azure-openai', label: 'Azure OpenAI (Production)' },
+    { value: 'glm-4.7', label: 'GLM-4.7 (Z.ai - Fast)' },
+    { value: 'gpt-4o', label: 'GPT-4o (Azure/Z.ai)' },
+    { value: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Z.ai)' },
+    { value: 'claude-sonnet-4.5', label: 'Claude Sonnet 4.5 (Z.ai)' },
+    { value: 'azure-openai', label: 'Azure OpenAI (Enterprise)' },
   ];
 }

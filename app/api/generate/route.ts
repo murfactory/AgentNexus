@@ -95,16 +95,20 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: finalData, // 'data' field is more generic than 'code'
+      data: finalData,
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error in generation API:', error);
+    
+    // Help identify 404s from upstream
+    const errorMessage = error.message || 'Failed to generate response';
+    const errorDetails = error.response?.data || error.stack || 'No further details';
 
     return NextResponse.json(
       {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to generate response',
-        details: error // Send details if safe, or log server side
+        error: errorMessage,
+        details: errorDetails
       },
       { status: 500 }
     );

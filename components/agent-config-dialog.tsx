@@ -59,12 +59,11 @@ export function AgentConfigDialog({ trigger }: { trigger?: React.ReactNode }) {
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent className="bg-slate-900 border-white/10 text-white">
-                                    <SelectItem value="gpt-4o">GPT-4o (Azure)</SelectItem>
-                                    <SelectItem value="gpt-5.2-preview">GPT-5.2 Preview (Azure)</SelectItem>
-                                    <SelectItem value="claude-3-5-sonnet">Claude 3.5 Sonnet (AWS/Azure)</SelectItem>
-                                    <SelectItem value="claude-opus-4.5">Claude Opus 4.5 (Azure)</SelectItem>
-                                    <SelectItem value="claude-sonnet-4.5">Claude Sonnet 4.5 (Azure)</SelectItem>
-                                    <SelectItem value="glm-4">Z.ai GLM-4</SelectItem>
+                                    <SelectItem value="glm-4.7">GLM-4.7 (Z.ai - Fast)</SelectItem>
+                                    <SelectItem value="gpt-4o">GPT-4o (Azure/Z.ai)</SelectItem>
+                                    <SelectItem value="claude-3-5-sonnet">Claude 3.5 Sonnet (Z.ai)</SelectItem>
+                                    <SelectItem value="claude-sonnet-4.5">Claude Sonnet 4.5 (Z.ai)</SelectItem>
+                                    <SelectItem value="azure-openai">Azure OpenAI (Enterprise)</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>

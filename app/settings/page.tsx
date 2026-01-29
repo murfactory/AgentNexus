@@ -87,136 +87,75 @@ export default function SettingsPage() {
                         </div>
                     </div>
 
-                {/* App Factory Configuration (Agent) */}
+                {/* MASTER CONFIGURATION CARD */}
                 <Card className="bg-slate-900/50 border-slate-800">
                     <CardHeader>
-                        <CardTitle className="text-cyan-400">App Factory Configuration</CardTitle>
+                        <CardTitle className="text-2xl text-cyan-400">App Factory & AI Setup</CardTitle>
                         <CardDescription>
-                            Configure the AI Agent for AL development. These are the default settings for every new chat session.
+                            Master configuration for the AI Agent, including Intelligence (Azure OpenAI), Knowledge (Search), and Behavior Rules.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-6">
-                        <SettingSelect 
-                            label="Default AI Model"
-                            confKey="AGENT_DEFAULT_MODEL"
-                            options={[
-                                { value: "gpt-4o", label: "GPT-4o (Azure)" },
-                                { value: "gpt-5.2-preview", label: "GPT-5.2 Preview (Azure)" },
-                                { value: "claude-3-5-sonnet", label: "Claude 3.5 Sonnet (AWS/Azure)" },
-                                { value: "claude-opus-4.5", label: "Claude Opus 4.5 (Azure)" },
-                                { value: "claude-sonnet-4.5", label: "Claude Sonnet 4.5 (Azure)" },
-                                { value: "glm-4", label: "Z.ai GLM-4" },
-                            ]}
-                            description="The default intelligence engine used for coding."
-                            tooltip="Some models like GPT-5.2 or Opus 4.5 require specific Azure deployments."
-                            settings={settings} handleChange={handleChange}
-                        />
-                        <SettingInput 
-                            label="Default Template Repo"
-                            confKey="AGENT_DEFAULT_TEMPLATE"
-                            placeholder="org/repo-template"
-                            description="The GitHub template repository used when creating new apps."
-                            tooltip="e.g. 'Start-Digital-Solutions/AL-Go-App-Template'"
-                            settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
-                        />
-                        <SettingTextAreaWithFile 
-                            label="Default Context Rules"
-                            confKey="AGENT_DEFAULT_CONTEXT"
-                            placeholder="e.g. 'Always use the check-then-act pattern. Prefix all variables with l...'"
-                            description="Global instructions injected into the AI context."
-                            tooltip="Upload a markdown file to append large rule sets."
-                            settings={settings} handleChange={handleChange}
-                        />
-                         <SettingTextAreaWithFile 
-                            label="Default Agent Skills"
-                            confKey="AGENT_DEFAULT_SKILLS"
-                            placeholder="CI/CD, Testing, Report Layouts"
-                            description="Comma-separated list of capabilities or detailed skill instructions."
-                            tooltip="Upload file to provide complex skill definitions."
-                            settings={settings} handleChange={handleChange}
-                        />
-                    </CardContent>
-                </Card>
+                    <CardContent className="space-y-12">
+                        
+                        {/* 1. AGENT BEHAVIOR */}
+                        <div className="space-y-6">
+                            <div className="border-b border-slate-800 pb-2 mb-4">
+                                <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+                                    <span className="text-cyan-500">1.</span> Agent Behavior
+                                </h3>
+                                <p className="text-sm text-slate-400">Default models and instructions for new sessions.</p>
+                            </div>
 
-                {/* App Factory (Z.ai / GLM Models) */}
-                <Card className="bg-slate-900/50 border-slate-800">
-                    <CardHeader>
-                        <CardTitle className="text-purple-400">App Factory Models (Z.ai / GLM)</CardTitle>
-                        <CardDescription>
-                            Configuration for external OpenAI-compatible models (like Z.ai / ZhipuAI) used in the App Factory for specialized coding tasks (GLM-4).
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                         <SettingInput 
-                            label="API Base URL"
-                            confKey="OPENAI_BASE_URL"
-                            placeholder="https://open.bigmodel.cn/api/paas/v4/"
-                            description="The Base URL for the OpenAI-compatible provider."
-                            tooltip="For Z.ai, usually 'https://open.bigmodel.cn/api/paas/v4/'"
-                            link="https://open.bigmodel.cn/dev/api#sdk_install"
-                            settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
-                        />
-                        <SettingInput 
-                            label="API Key"
-                            confKey="OPENAI_API_KEY"
-                            type="password"
-                            description="The API Key for the external provider."
-                            tooltip="Your Z.ai / ZhipuAI API Key."
-                            link="https://open.bigmodel.cn/usercenter/apikeys"
-                            settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
-                        />
-                    </CardContent>
-                </Card>
-
-                {/* Azure AI Search (Knowledge Base Core) */}
-                <Card className="bg-slate-900/50 border-slate-800">
-                    {/* ... existing content ... */}
-
-                        <CardHeader>
-                            <CardTitle className="text-cyan-400">Azure AI Search (Knowledge Base)</CardTitle>
-                            <CardDescription>
-                                The "Brain" of the application. This service stores vector embeddings of your documents and code, enabling the AI to find relevant information ("RAG").
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-6">
-                            <SettingInput 
-                                label="Search Endpoint"
-                                confKey="AZURE_SEARCH_ENDPOINT"
-                                placeholder="https://<service-name>.search.windows.net"
-                                description="The URL of your Azure AI Search service resource."
-                                tooltip="Found in Azure Portal > Search Service > Overview > Url"
-                                link="https://portal.azure.com/#browse/Microsoft.Search%2FsearchServices"
-                                settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
+                            <SettingSelect 
+                                label="Default AI Model"
+                                confKey="AGENT_DEFAULT_MODEL"
+                                options={[
+                                    { value: "gpt-4o", label: "GPT-4o (Azure)" },
+                                    { value: "gpt-5.2-preview", label: "GPT-5.2 Preview (Azure)" },
+                                    { value: "claude-3-5-sonnet", label: "Claude 3.5 Sonnet (AWS/Azure)" },
+                                    { value: "claude-opus-4.5", label: "Claude Opus 4.5 (Azure)" },
+                                    { value: "claude-sonnet-4.5", label: "Claude Sonnet 4.5 (Azure)" },
+                                    { value: "glm-4", label: "Z.ai GLM-4" },
+                                ]}
+                                description="The default intelligence engine used for coding."
+                                tooltip="Some models like GPT-5.2 or Opus 4.5 require specific Azure deployments."
+                                settings={settings} handleChange={handleChange}
                             />
                             <SettingInput 
-                                label="Admin Key"
-                                confKey="AZURE_SEARCH_KEY"
-                                type="password"
-                                description="The Admin Key allowing full access to manage indexes."
-                                tooltip="Found in Azure Portal > Search Service > Settings > Keys"
-                                link="https://portal.azure.com/#browse/Microsoft.Search%2FsearchServices"
+                                label="Default Template Repo"
+                                confKey="AGENT_DEFAULT_TEMPLATE"
+                                placeholder="org/repo-template"
+                                description="The GitHub template repository used when creating new apps."
+                                tooltip="e.g. 'Start-Digital-Solutions/AL-Go-App-Template'"
                                 settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
                             />
-                            <SettingInput 
-                                label="Index Name"
-                                confKey="AZURE_SEARCH_INDEX"
-                                placeholder="bc-expert-index"
-                                description="The name of the index container."
-                                tooltip="Arbitrary name, e.g. 'bc-expert-index'. Created automatically if missing."
-                                settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
+                            <SettingTextAreaWithFile 
+                                label="Default Context Rules"
+                                confKey="AGENT_DEFAULT_CONTEXT"
+                                placeholder="e.g. 'Always use the check-then-act pattern. Prefix all variables with l...'"
+                                description="Global instructions injected into the AI context."
+                                tooltip="Upload a markdown file to append large rule sets."
+                                settings={settings} handleChange={handleChange}
                             />
-                        </CardContent>
-                    </Card>
+                             <SettingTextAreaWithFile 
+                                label="Default Agent Skills"
+                                confKey="AGENT_DEFAULT_SKILLS"
+                                placeholder="CI/CD, Testing, Report Layouts"
+                                description="Comma-separated list of capabilities or detailed skill instructions."
+                                tooltip="Upload file to provide complex skill definitions."
+                                settings={settings} handleChange={handleChange}
+                            />
+                        </div>
 
-                    {/* Azure OpenAI (The Intelligence) */}
-                    <Card className="bg-slate-900/50 border-slate-800">
-                        <CardHeader>
-                            <CardTitle className="text-green-400">Azure OpenAI (Intelligence)</CardTitle>
-                            <CardDescription>
-                                These settings connect the application to the LLMs (Chat Models) and Embedding Models (Text-to-Vector).
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-6">
+                        {/* 2. AZURE OPENAI (INTELLIGENCE) */}
+                        <div className="space-y-6">
+                            <div className="border-b border-slate-800 pb-2 mb-4">
+                                <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+                                    <span className="text-green-500">2.</span> Azure OpenAI (The Brain)
+                                </h3>
+                                <p className="text-sm text-slate-400">Connection to LLMs and Embedding models.</p>
+                            </div>
+
                              <SettingInput 
                                 label="OpenAI Endpoint"
                                 confKey="AZURE_OPENAI_ENDPOINT"
@@ -274,8 +213,76 @@ export default function SettingsPage() {
                                 link="https://oai.azure.com/portal/deployments"
                                 settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
                             />
-                        </CardContent>
-                    </Card>
+                        </div>
+
+                        {/* 3. AZURE AI SEARCH (KNOWLEDGE) */}
+                        <div className="space-y-6">
+                            <div className="border-b border-slate-800 pb-2 mb-4">
+                                <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+                                    <span className="text-blue-500">3.</span> Azure AI Search (The Memory)
+                                </h3>
+                                <p className="text-sm text-slate-400">Vector database for RAG (Retrieval Augmented Generation).</p>
+                            </div>
+
+                            <SettingInput 
+                                label="Search Endpoint"
+                                confKey="AZURE_SEARCH_ENDPOINT"
+                                placeholder="https://<service-name>.search.windows.net"
+                                description="The URL of your Azure AI Search service resource."
+                                tooltip="Found in Azure Portal > Search Service > Overview > Url"
+                                link="https://portal.azure.com/#browse/Microsoft.Search%2FsearchServices"
+                                settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
+                            />
+                            <SettingInput 
+                                label="Admin Key"
+                                confKey="AZURE_SEARCH_KEY"
+                                type="password"
+                                description="The Admin Key allowing full access to manage indexes."
+                                tooltip="Found in Azure Portal > Search Service > Settings > Keys"
+                                link="https://portal.azure.com/#browse/Microsoft.Search%2FsearchServices"
+                                settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
+                            />
+                            <SettingInput 
+                                label="Index Name"
+                                confKey="AZURE_SEARCH_INDEX"
+                                placeholder="bc-expert-index"
+                                description="The name of the index container."
+                                tooltip="Arbitrary name, e.g. 'bc-expert-index'. Created automatically if missing."
+                                settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
+                            />
+                        </div>
+
+                         {/* 4. EXTERNAL MODELS (Z.AI) */}
+                         <div className="space-y-6">
+                            <div className="border-b border-slate-800 pb-2 mb-4">
+                                <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+                                    <span className="text-purple-500">4.</span> External Models (Z.ai / GLM)
+                                </h3>
+                                <p className="text-sm text-slate-400">Configuration for Z.ai or other OpenAI-compatible providers.</p>
+                            </div>
+
+                             <SettingInput 
+                                label="API Base URL"
+                                confKey="OPENAI_BASE_URL"
+                                placeholder="https://open.bigmodel.cn/api/paas/v4/"
+                                description="The Base URL for the OpenAI-compatible provider."
+                                tooltip="For Z.ai, usually 'https://open.bigmodel.cn/api/paas/v4/'"
+                                link="https://open.bigmodel.cn/dev/api#sdk_install"
+                                settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
+                            />
+                            <SettingInput 
+                                label="API Key"
+                                confKey="OPENAI_API_KEY"
+                                type="password"
+                                description="The API Key for the external provider."
+                                tooltip="Your Z.ai / ZhipuAI API Key."
+                                link="https://open.bigmodel.cn/usercenter/apikeys"
+                                settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
+                            />
+                        </div>
+
+                    </CardContent>
+                </Card>
 
                     {/* GitHub Integration */}
                     <Card className="bg-slate-900/50 border-slate-800">

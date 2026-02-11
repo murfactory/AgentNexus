@@ -53,12 +53,12 @@ export class AICodingAgent {
              // let's assume standard OpenAI SDK works with the configured endpoint
              // OR we might need AzureOpenAI from 'openai'.
              
-             // Let's try to use the standard process.env variables the project seems to rely on.
+             // Use Azure OpenAI as fallback with consistent env var naming
              this.client = new OpenAI({
-                 apiKey: process.env.AZURE_OPENAI_KEY || "dummy",
+                 apiKey: process.env.AZURE_OPENAI_API_KEY || "dummy",
                  baseURL: `${process.env.AZURE_OPENAI_ENDPOINT}/openai/deployments/${this.model}`,
                  defaultQuery: { 'api-version': '2023-05-15' },
-                 defaultHeaders: { 'api-key': process.env.AZURE_OPENAI_KEY }
+                 defaultHeaders: { 'api-key': process.env.AZURE_OPENAI_API_KEY }
              });
         }
     }

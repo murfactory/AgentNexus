@@ -40,6 +40,15 @@ export function LandingPage() {
                 {/* Cards Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full max-w-7xl px-4">
                     
+                    <SpotlightCard
+                        href="/workspace"
+                        title="Workspace"
+                        icon="📋"
+                        description="Persönliche & gemeinsame Todos, Notizen, Zeiterfassung und Projektverwaltung."
+                        cta="Workspace öffnen"
+                        color="amber"
+                    />
+
                     <SpotlightCard 
                         href="/chat"
                         title="AL-App Factory"
@@ -105,7 +114,8 @@ const SpotlightCard = forwardRef(({ href, title, icon, description, cta, color, 
         blue: "from-blue-500 via-cyan-500 to-blue-500",
         purple: "from-purple-500 via-pink-500 to-purple-500",
         orange: "from-orange-500 via-red-500 to-orange-500",
-        emerald: "from-emerald-500 via-green-500 to-emerald-500"
+        emerald: "from-emerald-500 via-green-500 to-emerald-500",
+        amber: "from-amber-500 via-yellow-500 to-amber-500"
     };
 
     const textColors: any = {
@@ -113,7 +123,8 @@ const SpotlightCard = forwardRef(({ href, title, icon, description, cta, color, 
         blue: "group-hover:text-blue-300 text-blue-400",
         purple: "group-hover:text-purple-300 text-purple-400",
         orange: "group-hover:text-orange-300 text-orange-400",
-        emerald: "group-hover:text-emerald-300 text-emerald-400"
+        emerald: "group-hover:text-emerald-300 text-emerald-400",
+        amber: "group-hover:text-amber-300 text-amber-400"
     };
 
     const gradient = gradients[color] || gradients.cyan;

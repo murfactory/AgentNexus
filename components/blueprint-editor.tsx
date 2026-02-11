@@ -12,7 +12,7 @@ interface BlueprintEditorProps {
     onApprove: () => void;
     onClose: () => void;
     model: string;
-    onDevelop?: (options: { modelId: string; context: string[]; skills: string[]; template?: string }) => void;
+    onDevelop?: () => void;
 }
 
 interface Message {

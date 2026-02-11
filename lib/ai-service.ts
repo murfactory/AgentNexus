@@ -40,8 +40,29 @@ export function getAIModel(modelId: string) {
     return azure.chat(process.env.AZURE_OPENAI_DEPLOYMENT || 'gpt-4o');
   } else {
     // Configure standard OpenAI provider (pointing to Z.ai or OpenAI)
-    const baseURL = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
-    const apiKey = process.env.OPENAI_API_KEY || '';
+    let baseURL = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
+    
+    // Auto-correct old Z.ai baseURLs if they are known to 404
+    if (baseURL.includes('api.z.ai/v1')) {
+        console.warn('Auto-correcting Z.ai base URL from /v1 to /api/paas/v4/');
+        baseURL = baseURL.replace('api.z.ai/v1', 'api.z.ai/api/paas/v4/');
+    }
+    
+    // Also correct the coding endpoint to standard endpoint
+    if (baseURL.includes('api.z.ai/api/coding/paas/v4')) {
+        console.warn('Auto-correcting Z.ai base URL from /api/coding/paas/v4 to /api/paas/v4/');
+        baseURL = baseURL.replace('api.z.ai/api/coding/paas/v4', 'api.z.ai/api/paas/v4');
+    }
+
+    // Ensure Z.ai URLs always end with a slash for the OpenAI SDK
+    if (baseURL.includes('api.z.ai') && !baseURL.endsWith('/')) {
+        baseURL += '/';
+    }
+    
+    console.log(`[AI Service] Using base URL: ${baseURL}`);
+    
+    // Flexible API Key resolution for Z.ai / Hybrid setups
+    const apiKey = process.env.OPENAI_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.GH_TOKEN_AL_APP_FACTORY || '';
     
     // Create OpenAI client with custom base URL
     const openai = new OpenAI({
@@ -90,13 +111,25 @@ export async function generateCompletion(
     ? [{ role: 'system', content: systemPrompt }, ...messages]
     : messages;
 
+  // Standardize model name for Z.ai
+  let activeModel = modelId;
+  
+  // Z.ai models should be lowercase (glm-4.7, not GLM-4.7)
+  if (activeModel.toUpperCase().startsWith('GLM-')) {
+      activeModel = activeModel.toLowerCase();
+      console.log(`[AI Service] Normalized model name to lowercase: ${activeModel}`);
+  }
+  
+  // Default to glm-4.7 if model doesn't match known patterns
+  if (!modelId.includes('azure') && !modelId.toLowerCase().includes('gpt') && !modelId.toLowerCase().includes('claude') && !modelId.toLowerCase().includes('glm')) {
+      console.warn(`Unexpected model ID: ${modelId}. Defaulting to glm-4.7 for Z.ai.`);
+      activeModel = 'glm-4.7';
+  }
+
   // Check if it's Azure model
   if (modelId.includes('azure')) {
     // Import generateText dynamically for Azure
     const { generateText } = await import('ai');
-    
-    // For Azure/Vercel AI SDK, we might not have direct JSON mode support in the same way as OpenAI SDK
-    // So we rely on the prompt to enforce JSON if responseFormat is json_object
     
     const result = await generateText({
       model: modelConfig as any,
@@ -109,7 +142,7 @@ export async function generateCompletion(
     const { client } = modelConfig as { client: OpenAI; modelId: string };
     
     const completionParams: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming = {
-      model: modelId,
+      model: activeModel,
       messages: allMessages.map(m => ({
         role: m.role,
         content: m.content,
@@ -120,9 +153,32 @@ export async function generateCompletion(
       completionParams.response_format = { type: 'json_object' };
     }
 
-    const response = await client.chat.completions.create(completionParams);
-
-    return response.choices[0]?.message?.content || '';
+    try {
+      console.log(`[AI Service] Calling model: ${activeModel}`);
+      console.log(`[AI Service] Base URL: ${client.baseURL}`);
+      console.log(`[AI Service] API Key present: ${process.env.OPENAI_API_KEY ? 'Yes (length: ' + process.env.OPENAI_API_KEY.length + ')' : 'No'}`);
+      
+      const response = await client.chat.completions.create(completionParams);
+      
+      console.log(`[AI Service] Response received. Status: ${response ? 'OK' : 'Empty'}`);
+      return response.choices[0]?.message?.content || '';
+    } catch (error: any) {
+      console.error(`[AI Service] Error calling AI provider: ${error.message}`);
+      console.error(`[AI Service] Model requested: ${activeModel}`);
+      console.error(`[AI Service] Base URL: ${client.baseURL}`);
+      if (error.response) {
+        console.error(`Status: ${error.response.status}`);
+        console.error(`Data: ${JSON.stringify(error.response.data)}`);
+      }
+      // Log more details for debugging Z.ai errors
+      if (error.code) {
+        console.error(`[AI Service] Z.ai Error Code: ${error.code}`);
+      }
+      if (error.error) {
+        console.error(`[AI Service] Error details: ${JSON.stringify(error.error)}`);
+      }
+      throw error; // Re-throw to be handled by the route
+    }
   }
 }
 
@@ -132,9 +188,11 @@ export async function generateCompletion(
  */
 export function getAvailableModels() {
   return [
-    { value: 'glm-4.7', label: 'GLM-4.7 (via Z.ai)' },
-    { value: 'gpt-4o', label: 'GPT-4o (via Z.ai)' },
-    { value: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (via Z.ai)' },
-    { value: 'azure-openai', label: 'Azure OpenAI (Production)' },
+    { value: 'glm-4.7', label: 'GLM-4.7 (Z.ai - Standard)' },
+    { value: 'glm-4.5-air', label: 'GLM-4.5-air (Z.ai - Fast)' },
+    { value: 'gpt-4o', label: 'GPT-4o (Azure/Z.ai)' },
+    { value: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Z.ai)' },
+    { value: 'claude-sonnet-4.5', label: 'Claude Sonnet 4.5 (Z.ai)' },
+    { value: 'azure-openai', label: 'Azure OpenAI (Enterprise)' },
   ];
 }

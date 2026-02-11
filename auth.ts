@@ -27,7 +27,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             issuer: `https://login.microsoftonline.com/${process.env.AUTH_MICROSOFT_ENTRA_ID_TENANT_ID}/v2.0`,
             authorization: {
                 params: {
-                    scope: "openid profile email offline_access 499b84ac-1321-427f-aa17-267ca6975798/.default" // ADO Scope
+                    scope: "openid profile email offline_access Mail.Send 499b84ac-1321-427f-aa17-267ca6975798/.default" // ADO + Mail Scope
                     // scope: "openid profile email offline_access"
                 }
             }

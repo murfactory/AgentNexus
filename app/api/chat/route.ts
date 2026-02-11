@@ -12,25 +12,113 @@ import { v4 as uuidv4 } from "uuid";
 import { checkQuota, trackUsage } from "@/lib/cost/quota-manager";
 
 // --- CONFIGURATION ---
-const SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT!;
-const SEARCH_KEY = process.env.AZURE_SEARCH_KEY!;
+const AZURE_SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT;
+const AZURE_SEARCH_KEY = process.env.AZURE_SEARCH_KEY;
 const INDEX_NAME = process.env.AZURE_SEARCH_INDEX || "bc-expert-index";
 
-const AZURE_OPENAI_ENDPOINT = process.env.AZURE_OPENAI_ENDPOINT!;
-const AZURE_OPENAI_KEY = process.env.AZURE_OPENAI_KEY!;
+const AZURE_OPENAI_ENDPOINT = process.env.AZURE_OPENAI_ENDPOINT;
+const AZURE_OPENAI_KEY = process.env.AZURE_OPENAI_API_KEY;
 const EMBEDDING_DEPLOYMENT = process.env.AZURE_OPENAI_EMBEDDING_DEPLOYMENT || "text-embedding-3-large";
 const CHAT_DEPLOYMENT = process.env.AZURE_OPENAI_CHAT_DEPLOYMENT || "gpt-4o";
 const API_VERSION = process.env.AZURE_OPENAI_API_VERSION || "2024-02-15-preview"; 
 
-if (!SEARCH_ENDPOINT || !SEARCH_KEY || !AZURE_OPENAI_ENDPOINT || !AZURE_OPENAI_KEY) {
-    throw new Error("Missing Azure configuration.");
-}
+// Soft check - allow running without RAG config
+const isRagConfigured = AZURE_SEARCH_ENDPOINT && AZURE_SEARCH_KEY && AZURE_OPENAI_ENDPOINT && AZURE_OPENAI_KEY;
 
 export const runtime = "nodejs"; 
 
 export async function POST(req: NextRequest) {
     try {
         const { messages, deepResearch, sourceFilter, thinkingLevel = "medium" } = await req.json();
+
+        // ---------------------------------------------------------
+        // FALLBACK: If Azure RAG is missing, use Z.ai (Anthropic) 
+        // ---------------------------------------------------------
+        if (!isRagConfigured) {
+             const apiKey = process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_API_KEY;
+             const baseUrl = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com';
+             
+             if (!apiKey) {
+                 return NextResponse.json({ 
+                     role: 'assistant', 
+                     content: "⚠️ **System Info:** Neither Azure (Knowledge Base) nor Z.ai (App Factory) is configured. Please check your `.env.local`." 
+                 });
+             }
+
+             // Stream response from Z.ai / Claude
+             const encoder = new TextEncoder();
+             const stream = new ReadableStream({
+                 async start(controller) {
+                     try {
+                        // Inform user about fallback
+                        const intro = "_Note: Knowledge Base not configured. Answering with general AI (Z.ai/Claude)._\n\n";
+                        controller.enqueue(encoder.encode(intro));
+                        
+                        const response = await fetch(`${baseUrl.replace(/\/$/, '')}/v1/messages`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'x-api-key': apiKey,
+                                'anthropic-version': '2023-06-01'
+                            },
+                            body: JSON.stringify({
+                                model: 'claude-3-5-sonnet-20241022',
+                                max_tokens: 4000,
+                                stream: true,
+                                messages: messages.map((m: any) => ({
+                                    role: m.role === 'system' ? 'user' : m.role, // Claude doesn't like system in messages usually
+                                    content: m.content
+                                })).filter((m: any) => m.role !== 'system'), // Basic filter
+                                system: "You are an expert Business Central Architect. You do not have access to the RAG knowledge base right now, so answer based on your general training."
+                            })
+                        });
+
+                        if (!response.ok || !response.body) {
+                             controller.enqueue(encoder.encode(`Error calling AI provider: ${response.status}`));
+                             controller.close();
+                             return;
+                        }
+
+                        // Handle SSE Stream
+                        const reader = response.body.getReader();
+                        const decoder = new TextDecoder();
+                        let buffer = "";
+
+                        while (true) {
+                            const { done, value } = await reader.read();
+                            if (done) break;
+                            
+                            buffer += decoder.decode(value, { stream: true });
+                            const lines = buffer.split('\n');
+                            buffer = lines.pop() || "";
+
+                            for (const line of lines) {
+                                if (line.startsWith('data: ')) {
+                                    const dataStr = line.slice(6).trim();
+                                    if (dataStr === '[DONE]') continue;
+                                    try {
+                                        const event = JSON.parse(dataStr);
+                                        if (event.type === 'content_block_delta' && event.delta?.text) {
+                                            controller.enqueue(encoder.encode(event.delta.text));
+                                        }
+                                    } catch (e) { /* ignore parse errors */ }
+                                }
+                            }
+                        }
+                     } catch (e: any) {
+                         controller.enqueue(encoder.encode(`\n\nError: ${e.message}`));
+                     } finally {
+                         controller.close();
+                     }
+                 }
+             });
+             
+             return new NextResponse(stream);
+        }
+
+        // ---------------------------------------------------------
+        // REGULAR RAG FLOW (Azure Configured)
+        // ---------------------------------------------------------
         const lastUserMessage = messages[messages.length - 1].content;
         const interactionId = uuidv4();
 
@@ -42,25 +130,35 @@ export async function POST(req: NextRequest) {
         delete process.env.OPENAI_BASE_URL;
 
         const openai = new AzureOpenAI({
-            apiKey: AZURE_OPENAI_KEY,
-            endpoint: AZURE_OPENAI_ENDPOINT,
+            apiKey: AZURE_OPENAI_KEY!,
+            endpoint: AZURE_OPENAI_ENDPOINT!,
             apiVersion: "2023-05-15"
         });
 
         const chatClient = new AzureOpenAI({
-            apiKey: AZURE_OPENAI_KEY,
-            endpoint: AZURE_OPENAI_ENDPOINT,
+            apiKey: AZURE_OPENAI_KEY!,
+            endpoint: AZURE_OPENAI_ENDPOINT!,
             apiVersion: API_VERSION
         });
 
         if (tempBaseUrl) process.env.OPENAI_BASE_URL = tempBaseUrl;
 
         const searchClient = new SearchClient(
-            SEARCH_ENDPOINT,
+            AZURE_SEARCH_ENDPOINT!,
             INDEX_NAME,
-            new AzureKeyCredential(SEARCH_KEY)
+            new AzureKeyCredential(AZURE_SEARCH_KEY!)
         );
 
+        return await handleRagFlow(req, messages, deepResearch, sourceFilter, thinkingLevel, openai, chatClient, searchClient, interactionId, lastUserMessage, !!isRagConfigured);
+    } catch (error: any) {
+        console.error("Chat error:", error);
+        return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+}
+
+// Extracted RAG flow to keep main function clean
+async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceFilter: any, thinkingLevel: any, openai: any, chatClient: any, searchClient: any, interactionId: string, lastUserMessage: string, isRagConfigured: boolean) {
+        
         // 2. Intent Classification (Agent Step)
         let intent = "hybrid";
         let isDeepResearchNeeded = deepResearch || false;
@@ -191,7 +289,7 @@ export async function POST(req: NextRequest) {
         if (resultsArray.length === 0) {
             try {
                 const sourceResults = await searchClient.search("*", { facets: ["metadata_source,count:50"], top: 0 });
-                availableSources = sourceResults.facets?.metadata_source?.map(f => f.value as string) || [];
+                availableSources = sourceResults.facets?.metadata_source?.map((f: any) => f.value as string) || [];
             } catch (e) { console.warn("Failed to get sources", e); }
         }
 
@@ -313,9 +411,4 @@ export async function POST(req: NextRequest) {
                 "X-Interaction-ID": interactionId 
             },
         });
-
-    } catch (error: any) {
-        console.error("Chat error:", error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
-    }
 }

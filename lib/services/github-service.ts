@@ -2,15 +2,25 @@ import { Octokit } from "@octokit/rest";
 
 // Initialize Octokit with token from environment
 const getOctokit = () => {
-    const token = process.env.GITHUB_TOKEN;
+    // Priority: New App Factory Token -> Classic GITHUB_TOKEN
+    const token = process.env.GH_TOKEN_AL_APP_FACTORY || process.env.GITHUB_TOKEN;
+    
     if (!token) {
-        console.warn("GITHUB_TOKEN is not set. GitHub features will be disabled.");
+        console.warn("GitHub Token (GH_TOKEN_AL_APP_FACTORY or GITHUB_TOKEN) is not set. GitHub features will be disabled.");
         return null;
     }
 
     const options: any = { auth: token };
+    
+    // Support GHE (GitHub Enterprise)
+    // If we have a template URL that looks like a GHE URL, we should use its API base.
+    const templateUrl = process.env.GH_AL_APP_FACTORY_TEMPLATE;
     const enterpriseUrl = process.env.AUTH_GITHUB_ENTERPRISE_URL;
-    if (enterpriseUrl) {
+
+    if (templateUrl && templateUrl.includes('.ghe.com')) {
+        const url = new URL(templateUrl);
+        options.baseUrl = `${url.protocol}//${url.host}/api/v3`;
+    } else if (enterpriseUrl) {
         options.baseUrl = `${enterpriseUrl.replace(/\/$/, "")}/api/v3`;
     }
 
@@ -73,85 +83,90 @@ export class GitHubService {
     }
 
     /**
-     * Pushes multiple files to the repository (simplistic approach: one commit per file or using tree API)
-     * For efficiency, we should use the Git Tree API for batch commits.
+     * Pushes multiple files to the repository using the Git Tree API for batch commits.
      */
-    async pushFiles(owner: string, repo: string, files: FileToPush[], message: string = "Initial commit from AgentNexus") {
-        if (!this.octokit) throw new Error("GitHub Token not configured");
-        
-        // 1. Get reference to HEAD
-        const ref = await this.octokit.git.getRef({
-            owner,
-            repo,
-            ref: "heads/main", // or master depending on default
-        }).catch(() => null); // Handle case where repo is empty?
+    async pushFiles(owner: string, repo: string, files: FileToPush[], message: string = "Initial scaffold by AI Agent 🤖") {
+        if (!this.octokit) throw new Error("GitHub Token not configured.");
 
-        // If repo is empty and auto_init wasn't used, this might fail. We assume auto_init=true.
-        if (!ref) throw new Error("Repository HEAD not found. Ensure repo is initialized.");
+        const branch = 'main';
 
-        const latestCommitSha = ref.data.object.sha;
+        try {
+            // 1. Get latest commit SHA
+            const { data: refData } = await this.octokit.git.getRef({ owner, repo, ref: `heads/${branch}` });
+            const latestCommitSha = refData.object.sha;
 
-        // 2. Create Blobs
-        const treeItems = [];
-        for (const file of files) {
-            const blob = await this.octokit.git.createBlob({
+            // 2. Create Tree
+            const { data: treeData } = await this.octokit.git.createTree({
                 owner,
                 repo,
-                content: file.content,
-                encoding: "utf-8",
+                base_tree: latestCommitSha,
+                tree: files.map(f => ({
+                    path: f.path,
+                    mode: '100644',
+                    type: 'blob',
+                    content: f.content
+                }))
             });
-            
-            treeItems.push({
-                path: file.path,
-                mode: "100644", // file mode
-                type: "blob",
-                sha: blob.data.sha,
-            } as const);
+
+            // 3. Create Commit
+            const { data: commitData } = await this.octokit.git.createCommit({
+                owner,
+                repo,
+                message,
+                tree: treeData.sha,
+                parents: [latestCommitSha]
+            });
+
+            // 4. Update Ref
+            await this.octokit.git.updateRef({
+                owner,
+                repo,
+                ref: `heads/${branch}`,
+                sha: commitData.sha
+            });
+
+            return commitData;
+        } catch (error: any) {
+            console.error("GitHub Push Error:", error);
+            throw new Error(`Failed to push files: ${error.message}`);
         }
-
-        // 3. Create Tree
-        const tree = await this.octokit.git.createTree({
-            owner,
-            repo,
-            base_tree: latestCommitSha,
-            tree: treeItems,
-        });
-
-        // 4. Create Commit
-        const commit = await this.octokit.git.createCommit({
-            owner,
-            repo,
-            message,
-            tree: tree.data.sha,
-            parents: [latestCommitSha],
-        });
-
-        // 5. Update Reference
-        await this.octokit.git.updateRef({
-            owner,
-            repo,
-            ref: "heads/main",
-            sha: commit.data.sha,
-        });
-
-        return commit.data;
     }
 
     /**
-     * Checks the status of the latest workflow run
+     * Get the latest workflow run for a repository
      */
-    async getLatestBuildStatus(owner: string, repo: string) {
+    async getLatestWorkflowRun(owner: string, repo: string) {
         if (!this.octokit) return null;
 
-        const runs = await this.octokit.actions.listWorkflowRunsForRepo({
-            owner,
-            repo,
-            per_page: 1,
-        });
+        try {
+            const { data } = await this.octokit.actions.listWorkflowRunsForRepo({
+                owner,
+                repo,
+                per_page: 1
+            });
+            return data.workflow_runs[0] || null;
+        } catch (e) {
+            console.error("Error fetching workflow runs:", e);
+            return null;
+        }
+    }
 
-        if (runs.data.total_count === 0) return null;
+    /**
+     * Get details of a specific workflow run
+     */
+    async getWorkflowRun(owner: string, repo: string, runId: number) {
+        if (!this.octokit) return null;
 
-        return runs.data.workflow_runs[0];
+        try {
+            const { data } = await this.octokit.actions.getWorkflowRun({
+                owner,
+                repo,
+                run_id: runId
+            });
+            return data;
+        } catch (e) {
+            return null;
+        }
     }
 }
 

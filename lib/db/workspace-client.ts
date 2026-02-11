@@ -249,6 +249,7 @@ export interface WorkspaceTimeEntry {
     id: number;
     user_id: string;
     work_package_id?: number;
+    feature_id?: number;
     description?: string;
     start_time: string;
     end_time?: string;
@@ -261,6 +262,9 @@ export interface WorkspaceTimeEntry {
     wp_is_billable?: boolean;
     project_name?: string;
     p_is_internal?: boolean;
+    feature_name?: string;
+    feature_budget_hours?: number;
+    feature_used_hours?: number;
 }
 
 export async function getTimeEntries(userId: string): Promise<WorkspaceTimeEntry[]> {
@@ -273,10 +277,18 @@ export async function getTimeEntries(userId: string): Promise<WorkspaceTimeEntry
                 wp.name AS work_package_name,
                 wp.is_billable AS wp_is_billable,
                 p.name AS project_name,
-                p.is_internal AS p_is_internal
+                p.is_internal AS p_is_internal,
+                f.name AS feature_name,
+                f.budget_hours AS feature_budget_hours,
+                COALESCE((
+                    SELECT SUM(te2.duration_minutes) / 60.0
+                    FROM WorkspaceTimeEntries te2
+                    WHERE te2.feature_id = te.feature_id AND te2.duration_minutes IS NOT NULL
+                ), 0) AS feature_used_hours
             FROM WorkspaceTimeEntries te
             LEFT JOIN WorkspaceWorkPackages wp ON te.work_package_id = wp.id
             LEFT JOIN WorkspaceProjects p ON wp.project_id = p.id
+            LEFT JOIN WorkspaceFeatures f ON te.feature_id = f.id
             WHERE te.user_id = @userId
             ORDER BY te.start_time DESC
         `);
@@ -307,10 +319,18 @@ export async function getTimeEntriesForWeek(userId: string, weekOffset: number =
                 wp.name AS work_package_name,
                 wp.is_billable AS wp_is_billable,
                 p.name AS project_name,
-                p.is_internal AS p_is_internal
+                p.is_internal AS p_is_internal,
+                f.name AS feature_name,
+                f.budget_hours AS feature_budget_hours,
+                COALESCE((
+                    SELECT SUM(te2.duration_minutes) / 60.0
+                    FROM WorkspaceTimeEntries te2
+                    WHERE te2.feature_id = te.feature_id AND te2.duration_minutes IS NOT NULL
+                ), 0) AS feature_used_hours
             FROM WorkspaceTimeEntries te
             LEFT JOIN WorkspaceWorkPackages wp ON te.work_package_id = wp.id
             LEFT JOIN WorkspaceProjects p ON wp.project_id = p.id
+            LEFT JOIN WorkspaceFeatures f ON te.feature_id = f.id
             WHERE te.user_id = @userId AND te.start_time >= @start AND te.start_time <= @end
             ORDER BY te.start_time DESC
         `);
@@ -333,30 +353,39 @@ export async function getTimeEntriesForMonth(userId: string, monthOffset: number
                 wp.name AS work_package_name,
                 wp.is_billable AS wp_is_billable,
                 p.name AS project_name,
-                p.is_internal AS p_is_internal
+                p.is_internal AS p_is_internal,
+                f.name AS feature_name,
+                f.budget_hours AS feature_budget_hours,
+                COALESCE((
+                    SELECT SUM(te2.duration_minutes) / 60.0
+                    FROM WorkspaceTimeEntries te2
+                    WHERE te2.feature_id = te.feature_id AND te2.duration_minutes IS NOT NULL
+                ), 0) AS feature_used_hours
             FROM WorkspaceTimeEntries te
             LEFT JOIN WorkspaceWorkPackages wp ON te.work_package_id = wp.id
             LEFT JOIN WorkspaceProjects p ON wp.project_id = p.id
+            LEFT JOIN WorkspaceFeatures f ON te.feature_id = f.id
             WHERE te.user_id = @userId AND te.start_time >= @start AND te.start_time <= @end
             ORDER BY te.start_time DESC
         `);
     return result.recordset;
 }
 
-export async function startTimeEntry(userId: string, description: string, workPackageId?: number, ons?: string, internalNote?: string, hauptleistung: boolean = false) {
+export async function startTimeEntry(userId: string, description: string, workPackageId?: number, ons?: string, internalNote?: string, hauptleistung: boolean = false, featureId?: number) {
     const pool = await getPool();
     const result = await pool.request()
         .input('userId', sql.NVarChar, userId)
         .input('description', sql.NVarChar, description)
         .input('workPackageId', sql.Int, workPackageId || null)
+        .input('featureId', sql.Int, featureId || null)
         .input('startTime', sql.DateTime2, new Date())
         .input('ons', sql.NVarChar, ons || null)
         .input('internalNote', sql.NVarChar, internalNote || null)
         .input('hauptleistung', sql.Bit, hauptleistung)
         .query(`
-            INSERT INTO WorkspaceTimeEntries (user_id, description, work_package_id, start_time, ons, internal_note, hauptleistung)
+            INSERT INTO WorkspaceTimeEntries (user_id, description, work_package_id, feature_id, start_time, ons, internal_note, hauptleistung)
             OUTPUT INSERTED.*
-            VALUES (@userId, @description, @workPackageId, @startTime, @ons, @internalNote, @hauptleistung)
+            VALUES (@userId, @description, @workPackageId, @featureId, @startTime, @ons, @internalNote, @hauptleistung)
         `);
     return result.recordset[0];
 }
@@ -394,7 +423,7 @@ export async function stopTimeEntry(id: number, userId: string, description?: st
     return { id, duration: roundedDuration };
 }
 
-export async function addManualTimeEntry(userId: string, description: string, workPackageId: number, startTime: string, durationMinutes: number, ons?: string, internalNote?: string, hauptleistung: boolean = false) {
+export async function addManualTimeEntry(userId: string, description: string, workPackageId: number, startTime: string, durationMinutes: number, ons?: string, internalNote?: string, hauptleistung: boolean = false, featureId?: number) {
     const start = new Date(startTime);
     const end = new Date(start.getTime() + durationMinutes * 60000);
     
@@ -403,6 +432,7 @@ export async function addManualTimeEntry(userId: string, description: string, wo
         .input('userId', sql.NVarChar, userId)
         .input('description', sql.NVarChar, description)
         .input('workPackageId', sql.Int, workPackageId)
+        .input('featureId', sql.Int, featureId || null)
         .input('startTime', sql.DateTime2, start)
         .input('endTime', sql.DateTime2, end)
         .input('duration', sql.Int, durationMinutes)
@@ -410,9 +440,9 @@ export async function addManualTimeEntry(userId: string, description: string, wo
         .input('internalNote', sql.NVarChar, internalNote || null)
         .input('hauptleistung', sql.Bit, hauptleistung)
         .query(`
-            INSERT INTO WorkspaceTimeEntries (user_id, description, work_package_id, start_time, end_time, duration_minutes, ons, internal_note, hauptleistung)
+            INSERT INTO WorkspaceTimeEntries (user_id, description, work_package_id, feature_id, start_time, end_time, duration_minutes, ons, internal_note, hauptleistung)
             OUTPUT INSERTED.*
-            VALUES (@userId, @description, @workPackageId, @startTime, @endTime, @duration, @ons, @internalNote, @hauptleistung)
+            VALUES (@userId, @description, @workPackageId, @featureId, @startTime, @endTime, @duration, @ons, @internalNote, @hauptleistung)
         `);
     return result.recordset[0];
 }
@@ -459,3 +489,146 @@ export async function getProjectBudgetUsage(projectId: number): Promise<{ total_
         `);
     return result.recordset[0];
 }
+
+// =============================================
+// FEATURES (mit Budget-Tracking)
+// =============================================
+
+export interface WorkspaceFeature {
+    id: number;
+    project_id: number;
+    work_package_id: number;
+    name: string;
+    description?: string;
+    budget_hours: number;
+    deadline?: string;
+    devops_work_item_id?: number;
+    devops_project?: string;
+    status: string; // 'active' | 'done'
+    created_by: string;
+    created_at: string;
+    // Joined / computed fields
+    used_hours?: number;
+    work_package_name?: string;
+    project_name?: string;
+}
+
+export async function getFeatures(projectId?: number): Promise<WorkspaceFeature[]> {
+    const pool = await getPool();
+    const request = pool.request();
+    let whereClause = '';
+    if (projectId) {
+        request.input('projectId', sql.Int, projectId);
+        whereClause = 'WHERE f.project_id = @projectId';
+    }
+    const result = await request.query(`
+        SELECT 
+            f.*,
+            wp.name AS work_package_name,
+            p.name AS project_name,
+            COALESCE((
+                SELECT SUM(te.duration_minutes) / 60.0
+                FROM WorkspaceTimeEntries te
+                WHERE te.feature_id = f.id AND te.duration_minutes IS NOT NULL
+            ), 0) AS used_hours
+        FROM WorkspaceFeatures f
+        LEFT JOIN WorkspaceWorkPackages wp ON f.work_package_id = wp.id
+        LEFT JOIN WorkspaceProjects p ON f.project_id = p.id
+        ${whereClause}
+        ORDER BY f.created_at DESC
+    `);
+    return result.recordset;
+}
+
+export async function getFeaturesByWorkPackage(workPackageId: number): Promise<WorkspaceFeature[]> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('workPackageId', sql.Int, workPackageId)
+        .query(`
+            SELECT 
+                f.*,
+                wp.name AS work_package_name,
+                p.name AS project_name,
+                COALESCE((
+                    SELECT SUM(te.duration_minutes) / 60.0
+                    FROM WorkspaceTimeEntries te
+                    WHERE te.feature_id = f.id AND te.duration_minutes IS NOT NULL
+                ), 0) AS used_hours
+            FROM WorkspaceFeatures f
+            LEFT JOIN WorkspaceWorkPackages wp ON f.work_package_id = wp.id
+            LEFT JOIN WorkspaceProjects p ON f.project_id = p.id
+            WHERE f.work_package_id = @workPackageId
+            ORDER BY f.name ASC
+        `);
+    return result.recordset;
+}
+
+export async function addFeature(createdBy: string, projectId: number, workPackageId: number, name: string, description?: string, budgetHours: number = 0, deadline?: string, devopsWorkItemId?: number, devopsProject?: string) {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('createdBy', sql.NVarChar, createdBy)
+        .input('projectId', sql.Int, projectId)
+        .input('workPackageId', sql.Int, workPackageId)
+        .input('name', sql.NVarChar, name)
+        .input('description', sql.NVarChar, description || null)
+        .input('budgetHours', sql.Decimal(10, 2), budgetHours)
+        .input('deadline', sql.Date, deadline || null)
+        .input('devopsWorkItemId', sql.Int, devopsWorkItemId || null)
+        .input('devopsProject', sql.NVarChar, devopsProject || null)
+        .query(`
+            INSERT INTO WorkspaceFeatures (project_id, work_package_id, name, description, budget_hours, created_by, deadline, devops_work_item_id, devops_project)
+            OUTPUT INSERTED.*
+            VALUES (@projectId, @workPackageId, @name, @description, @budgetHours, @createdBy, @deadline, @devopsWorkItemId, @devopsProject)
+        `);
+    return result.recordset[0];
+}
+
+export async function updateFeature(id: number, name: string, description?: string, budgetHours: number = 0, deadline?: string, devopsWorkItemId?: number, devopsProject?: string, status?: string) {
+    const pool = await getPool();
+    await pool.request()
+        .input('id', sql.Int, id)
+        .input('name', sql.NVarChar, name)
+        .input('description', sql.NVarChar, description || null)
+        .input('budgetHours', sql.Decimal(10, 2), budgetHours)
+        .input('deadline', sql.Date, deadline || null)
+        .input('devopsWorkItemId', sql.Int, devopsWorkItemId || null)
+        .input('devopsProject', sql.NVarChar, devopsProject || null)
+        .input('status', sql.NVarChar, status || 'active')
+        .query('UPDATE WorkspaceFeatures SET name = @name, description = @description, budget_hours = @budgetHours, deadline = @deadline, devops_work_item_id = @devopsWorkItemId, devops_project = @devopsProject, status = @status WHERE id = @id');
+}
+
+export async function deleteFeature(id: number) {
+    const pool = await getPool();
+    // Nullify feature_id on time entries first
+    await pool.request()
+        .input('id', sql.Int, id)
+        .query('UPDATE WorkspaceTimeEntries SET feature_id = NULL WHERE feature_id = @id');
+    await pool.request()
+        .input('id', sql.Int, id)
+        .query('DELETE FROM WorkspaceFeatures WHERE id = @id');
+}
+
+export async function getFeatureBudgetUsage(featureId: number): Promise<{ used_hours: number; budget_hours: number; over_budget: boolean }> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('featureId', sql.Int, featureId)
+        .query(`
+            SELECT 
+                f.budget_hours,
+                COALESCE((
+                    SELECT SUM(te.duration_minutes) / 60.0
+                    FROM WorkspaceTimeEntries te
+                    WHERE te.feature_id = f.id AND te.duration_minutes IS NOT NULL
+                ), 0) AS used_hours
+            FROM WorkspaceFeatures f
+            WHERE f.id = @featureId
+        `);
+    const row = result.recordset[0];
+    if (!row) return { used_hours: 0, budget_hours: 0, over_budget: false };
+    return {
+        used_hours: parseFloat(row.used_hours) || 0,
+        budget_hours: parseFloat(row.budget_hours) || 0,
+        over_budget: row.budget_hours > 0 && parseFloat(row.used_hours) > parseFloat(row.budget_hours),
+    };
+}
+

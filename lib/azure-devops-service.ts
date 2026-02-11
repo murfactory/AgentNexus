@@ -596,4 +596,47 @@ export class AzureDevOpsService {
         }
         return logs;
     }
+
+    // ===== Work Item Detail Methods (for Feature DevOps Integration) =====
+
+    async getWorkItemById(projectName: string, workItemId: number): Promise<ADOWorkItem> {
+        const data = await this.fetch(
+            `${encodeURIComponent(projectName)}/_apis/wit/workitems/${workItemId}?api-version=${ADO_API_VERSION}&$expand=relations`
+        );
+        return data;
+    }
+
+    async updateWorkItem(projectName: string, workItemId: number, fields: Record<string, any>): Promise<ADOWorkItem> {
+        const patchDocument = Object.keys(fields).map(key => ({
+            op: "replace",
+            path: `/fields/${key}`,
+            value: fields[key]
+        }));
+
+        return this.fetch(
+            `${encodeURIComponent(projectName)}/_apis/wit/workitems/${workItemId}?api-version=${ADO_API_VERSION}`,
+            {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json-patch+json" },
+                body: JSON.stringify(patchDocument)
+            }
+        );
+    }
+
+    async getWorkItemComments(projectName: string, workItemId: number): Promise<{ comments: { id: number; text: string; createdBy: { displayName: string }; createdDate: string }[]; totalCount: number }> {
+        const data = await this.fetch(
+            `${encodeURIComponent(projectName)}/_apis/wit/workitems/${workItemId}/comments?api-version=${ADO_API_VERSION}-preview.4&$top=50&order=desc`
+        );
+        return { comments: data.comments || [], totalCount: data.totalCount || 0 };
+    }
+
+    async addWorkItemComment(projectName: string, workItemId: number, text: string): Promise<any> {
+        return this.fetch(
+            `${encodeURIComponent(projectName)}/_apis/wit/workitems/${workItemId}/comments?api-version=${ADO_API_VERSION}-preview.4`,
+            {
+                method: "POST",
+                body: JSON.stringify({ text })
+            }
+        );
+    }
 }

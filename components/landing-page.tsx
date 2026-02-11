@@ -40,6 +40,15 @@ export function LandingPage() {
                 {/* Cards Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full max-w-7xl px-4">
                     
+                    <SpotlightCard
+                        href="/workspace"
+                        title="Workspace"
+                        icon="📋"
+                        description="Persönliche & gemeinsame Todos, Notizen, Zeiterfassung und Projektverwaltung."
+                        cta="Workspace öffnen"
+                        color="amber"
+                    />
+
                     <SpotlightCard 
                         href="/chat"
                         title="AL-App Factory"
@@ -83,15 +92,6 @@ export function LandingPage() {
                         description="Major Pain & The Squad. Orchestrating specialized agents for complex estimations."
                         cta="Open Command Center"
                         color="purple"
-                    />
-
-                    <SpotlightCard
-                        href="/workspace"
-                        title="Workspace"
-                        icon="📋"
-                        description="Persönliche & gemeinsame Todos, Notizen, Zeiterfassung und Projektverwaltung."
-                        cta="Workspace öffnen"
-                        color="amber"
                     />
                     
                 </div>

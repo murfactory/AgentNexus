@@ -37,8 +37,8 @@ export async function POST(req: NextRequest) {
     const { action } = body;
 
     if (action === "start") {
-        const { description, workPackageId, ons, internalNote, hauptleistung } = body;
-        const entry = await startTimeEntry(session.user.email, description || "", workPackageId, ons, internalNote, hauptleistung);
+        const { description, workPackageId, ons, internalNote, hauptleistung, featureId } = body;
+        const entry = await startTimeEntry(session.user.email, description || "", workPackageId, ons, internalNote, hauptleistung, featureId);
         return NextResponse.json(entry, { status: 201 });
     }
 
@@ -51,12 +51,12 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "manual") {
-        const { description, workPackageId, startTime, durationMinutes, ons, internalNote, hauptleistung } = body;
+        const { description, workPackageId, startTime, durationMinutes, ons, internalNote, hauptleistung, featureId } = body;
         if (!workPackageId || !startTime || !durationMinutes) {
             return NextResponse.json({ error: "workPackageId, startTime, durationMinutes required" }, { status: 400 });
         }
         const entry = await addManualTimeEntry(
-            session.user.email, description || "", workPackageId, startTime, durationMinutes, ons, internalNote, hauptleistung
+            session.user.email, description || "", workPackageId, startTime, durationMinutes, ons, internalNote, hauptleistung, featureId
         );
         return NextResponse.json(entry, { status: 201 });
     }

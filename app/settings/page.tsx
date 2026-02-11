@@ -167,7 +167,7 @@ export default function SettingsPage() {
                             />
                             <SettingInput 
                                 label="API Key"
-                                confKey="AZURE_OPENAI_KEY"
+                                confKey="AZURE_OPENAI_API_KEY"
                                 type="password"
                                 description="The access key for the Azure OpenAI resource."
                                 tooltip="Found in Azure Portal > OpenAI Resource > Keys and Endpoint"

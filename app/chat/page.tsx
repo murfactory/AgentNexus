@@ -3,16 +3,11 @@
 import { useState } from "react";
 import { ChatInterface } from "@/components/chat-interface";
 import { Button } from "@/components/ui/button";
-import { Bot, Plus, MessageSquare, Menu, Settings, ArrowLeft } from "lucide-react";
+import { Plus, MessageSquare, Menu, Settings, ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import type { ALObject, InteractionState } from "@/types";
 
 export default function ChatPage() {
-    const [selectedModel, setSelectedModel] = useState("glm-4.7");
-    const [interactionState, setInteractionState] = useState<InteractionState>("idle");
-    const [blueprintObjects, setBlueprintObjects] = useState<ALObject[]>([]);
     const [sidebarOpen, setSidebarOpen] = useState(true);
-
     const [projectTitle, setProjectTitle] = useState("Untitled App");
 
     return (
@@ -80,16 +75,7 @@ export default function ChatPage() {
 
                 {/* Chat Area - Full Height & Centered Content */}
                 <div className="flex-1 flex flex-col">
-                    <ChatInterface
-                        selectedModel={selectedModel}
-                        interactionState={interactionState}
-                        setInteractionState={setInteractionState}
-                        blueprintObjects={blueprintObjects}
-                        setBlueprintObjects={setBlueprintObjects}
-                        variant="fullscreen"
-                        projectTitle={projectTitle}
-                        setProjectTitle={setProjectTitle}
-                    />
+                    <ChatInterface />
                 </div>
             </div>
         </div>

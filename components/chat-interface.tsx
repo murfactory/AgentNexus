@@ -89,7 +89,7 @@ export function ChatInterface() {
         body: JSON.stringify({ 
           messages: [...messages, { role: 'user', content: userMessage }],
           mode: proposal ? 'code' : 'proposal',
-          selectedModel: config.model,
+          model: config.model,
           blueprint: proposal
         }),
       });

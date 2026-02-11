@@ -19,7 +19,7 @@ const AgentConfigContext = createContext<AgentConfigContextType | undefined>(und
 
 export function AgentConfigProvider({ children }: { children: React.ReactNode }) {
     const [config, setConfig] = useState<AgentConfig>({
-        model: "gpt-4o",
+        model: "claude-3-5-sonnet",
         template: "",
         context: "",
         skills: ""
@@ -34,7 +34,7 @@ export function AgentConfigProvider({ children }: { children: React.ReactNode })
                 if (res.ok) {
                     const data = await res.json();
                     setConfig({
-                        model: data.AGENT_DEFAULT_MODEL || "gpt-4o",
+                        model: data.AGENT_DEFAULT_MODEL || "claude-3-5-sonnet",
                         template: data.AGENT_DEFAULT_TEMPLATE || "",
                         context: data.AGENT_DEFAULT_CONTEXT || "",
                         skills: data.AGENT_DEFAULT_SKILLS || ""

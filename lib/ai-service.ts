@@ -44,8 +44,14 @@ export function getAIModel(modelId: string) {
     
     // Auto-correct old Z.ai baseURLs if they are known to 404
     if (baseURL.includes('api.z.ai/v1')) {
-        console.warn('Auto-correcting Z.ai base URL from /v1 to /api/coding/paas/v4/');
-        baseURL = baseURL.replace('api.z.ai/v1', 'api.z.ai/api/coding/paas/v4/');
+        console.warn('Auto-correcting Z.ai base URL from /v1 to /api/paas/v4/');
+        baseURL = baseURL.replace('api.z.ai/v1', 'api.z.ai/api/paas/v4/');
+    }
+    
+    // Also correct the coding endpoint to standard endpoint
+    if (baseURL.includes('api.z.ai/api/coding/paas/v4')) {
+        console.warn('Auto-correcting Z.ai base URL from /api/coding/paas/v4 to /api/paas/v4/');
+        baseURL = baseURL.replace('api.z.ai/api/coding/paas/v4', 'api.z.ai/api/paas/v4');
     }
 
     // Ensure Z.ai URLs always end with a slash for the OpenAI SDK
@@ -53,7 +59,10 @@ export function getAIModel(modelId: string) {
         baseURL += '/';
     }
     
-    const apiKey = process.env.OPENAI_API_KEY || '';
+    console.log(`[AI Service] Using base URL: ${baseURL}`);
+    
+    // Flexible API Key resolution for Z.ai / Hybrid setups
+    const apiKey = process.env.OPENAI_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.GH_TOKEN_AL_APP_FACTORY || '';
     
     // Create OpenAI client with custom base URL
     const openai = new OpenAI({
@@ -102,9 +111,17 @@ export async function generateCompletion(
     ? [{ role: 'system', content: systemPrompt }, ...messages]
     : messages;
 
-  // Standardize model name for Z.ai if it's a placeholder or unknown
+  // Standardize model name for Z.ai
   let activeModel = modelId;
-  if (!modelId.includes('azure') && !modelId.includes('gpt') && !modelId.includes('claude') && !modelId.includes('glm')) {
+  
+  // Z.ai models should be lowercase (glm-4.7, not GLM-4.7)
+  if (activeModel.toUpperCase().startsWith('GLM-')) {
+      activeModel = activeModel.toLowerCase();
+      console.log(`[AI Service] Normalized model name to lowercase: ${activeModel}`);
+  }
+  
+  // Default to glm-4.7 if model doesn't match known patterns
+  if (!modelId.includes('azure') && !modelId.toLowerCase().includes('gpt') && !modelId.toLowerCase().includes('claude') && !modelId.toLowerCase().includes('glm')) {
       console.warn(`Unexpected model ID: ${modelId}. Defaulting to glm-4.7 for Z.ai.`);
       activeModel = 'glm-4.7';
   }
@@ -136,9 +153,32 @@ export async function generateCompletion(
       completionParams.response_format = { type: 'json_object' };
     }
 
-    const response = await client.chat.completions.create(completionParams);
-
-    return response.choices[0]?.message?.content || '';
+    try {
+      console.log(`[AI Service] Calling model: ${activeModel}`);
+      console.log(`[AI Service] Base URL: ${client.baseURL}`);
+      console.log(`[AI Service] API Key present: ${process.env.OPENAI_API_KEY ? 'Yes (length: ' + process.env.OPENAI_API_KEY.length + ')' : 'No'}`);
+      
+      const response = await client.chat.completions.create(completionParams);
+      
+      console.log(`[AI Service] Response received. Status: ${response ? 'OK' : 'Empty'}`);
+      return response.choices[0]?.message?.content || '';
+    } catch (error: any) {
+      console.error(`[AI Service] Error calling AI provider: ${error.message}`);
+      console.error(`[AI Service] Model requested: ${activeModel}`);
+      console.error(`[AI Service] Base URL: ${client.baseURL}`);
+      if (error.response) {
+        console.error(`Status: ${error.response.status}`);
+        console.error(`Data: ${JSON.stringify(error.response.data)}`);
+      }
+      // Log more details for debugging Z.ai errors
+      if (error.code) {
+        console.error(`[AI Service] Z.ai Error Code: ${error.code}`);
+      }
+      if (error.error) {
+        console.error(`[AI Service] Error details: ${JSON.stringify(error.error)}`);
+      }
+      throw error; // Re-throw to be handled by the route
+    }
   }
 }
 
@@ -148,7 +188,8 @@ export async function generateCompletion(
  */
 export function getAvailableModels() {
   return [
-    { value: 'glm-4.7', label: 'GLM-4.7 (Z.ai - Fast)' },
+    { value: 'glm-4.7', label: 'GLM-4.7 (Z.ai - Standard)' },
+    { value: 'glm-4.5-air', label: 'GLM-4.5-air (Z.ai - Fast)' },
     { value: 'gpt-4o', label: 'GPT-4o (Azure/Z.ai)' },
     { value: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Z.ai)' },
     { value: 'claude-sonnet-4.5', label: 'Claude Sonnet 4.5 (Z.ai)' },

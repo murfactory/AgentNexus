@@ -247,7 +247,7 @@ export async function POST(req: NextRequest) {
                 if (!process.env.AZURE_SEARCH_ENDPOINT) missingVars.push("AZURE_SEARCH_ENDPOINT");
                 if (!process.env.AZURE_SEARCH_KEY) missingVars.push("AZURE_SEARCH_KEY");
                 if (!process.env.AZURE_OPENAI_ENDPOINT) missingVars.push("AZURE_OPENAI_ENDPOINT");
-                if (!process.env.AZURE_OPENAI_KEY) missingVars.push("AZURE_OPENAI_KEY");
+                if (!process.env.AZURE_OPENAI_API_KEY) missingVars.push("AZURE_OPENAI_API_KEY");
 
                 if (missingVars.length > 0) {
                     throw new Error(`Missing Environment Configuration: ${missingVars.join(", ")}`);

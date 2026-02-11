@@ -38,14 +38,14 @@ export async function executeClaudeCode(options: ClaudeCodeOptions): Promise<Cla
         const apiKey = options.apiKey || 
                       process.env.ANTHROPIC_AUTH_TOKEN || 
                       process.env.ANTHROPIC_API_KEY || 
-                      process.env.AZURE_OPENAI_KEY;
+                      process.env.AZURE_OPENAI_API_KEY;
         
         const baseUrl = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com';
         
         if (!apiKey) {
             return {
                 success: false,
-                error: 'No API key provided. Set ANTHROPIC_AUTH_TOKEN, ANTHROPIC_API_KEY, or AZURE_OPENAI_KEY.',
+                error: 'No API key provided. Set ANTHROPIC_AUTH_TOKEN, ANTHROPIC_API_KEY, or AZURE_OPENAI_API_KEY.',
                 logs
             };
         }

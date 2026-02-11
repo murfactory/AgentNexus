@@ -13,7 +13,7 @@ export class BuildMonitor {
      * Checks the latest build for a repo and extracts errors if failed.
      */
     async checkBuild(owner: string, repo: string): Promise<BuildStatus> {
-        const run = await githubService.getLatestBuildStatus(owner, repo);
+        const run = await githubService.getLatestWorkflowRun(owner, repo);
         
         if (!run) {
             return {

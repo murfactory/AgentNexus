@@ -69,8 +69,8 @@ export function ProjectsPanel() {
     const [formName, setFormName] = useState("");
     const [formDesc, setFormDesc] = useState("");
     const [formInternal, setFormInternal] = useState(false);
-    const [formBudgetH, setFormBudgetH] = useState(0);
-    const [formBudgetA, setFormBudgetA] = useState(0);
+    const [formBudgetH, setFormBudgetH] = useState<number | string>("");
+    const [formBudgetA, setFormBudgetA] = useState<number | string>("");
 
     // WP form
     const [wpName, setWpName] = useState("");
@@ -241,8 +241,8 @@ export function ProjectsPanel() {
         setFormName(project?.name || "");
         setFormDesc(project?.description || "");
         setFormInternal(project?.is_internal || false);
-        setFormBudgetH(project?.budget_hours || 0);
-        setFormBudgetA(project?.budget_amount || 0);
+        setFormBudgetH(project?.budget_hours || "");
+        setFormBudgetA(project?.budget_amount || "");
         setShowForm(true);
     };
 
@@ -252,8 +252,8 @@ export function ProjectsPanel() {
             name: formName,
             description: formDesc,
             is_internal: formInternal,
-            budget_hours: formBudgetH,
-            budget_amount: formBudgetA,
+            budget_hours: formBudgetH === "" ? 0 : Number(formBudgetH),
+            budget_amount: formBudgetA === "" ? 0 : Number(formBudgetA),
         };
         await fetch("/api/workspace/projects", {
             method: editProject ? "PATCH" : "POST",
@@ -343,13 +343,19 @@ export function ProjectsPanel() {
                     <div className="grid grid-cols-2 gap-3">
                         <input type="text" value={formName} onChange={(e) => setFormName(e.target.value)} placeholder="Projektname *" className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500/50 col-span-2" />
                         <input type="text" value={formDesc} onChange={(e) => setFormDesc(e.target.value)} placeholder="Beschreibung" className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500/50 col-span-2" />
-                        <div className="flex items-center gap-2">
-                            <DollarSign className="h-4 w-4 text-slate-500" />
-                            <input type="number" value={formBudgetA} onChange={(e) => setFormBudgetA(Number(e.target.value))} placeholder="Budget (€)" className="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500/50" />
+                        <div className="space-y-1">
+                            <label className="text-xs text-slate-400 flex items-center gap-1.5">
+                                <DollarSign className="h-3.5 w-3.5 text-amber-500" />
+                                Gesamtbudget (€) <span className="text-slate-600">— optional</span>
+                            </label>
+                            <input type="number" value={formBudgetA} onChange={(e) => setFormBudgetA(e.target.value === '' ? '' : Number(e.target.value))} placeholder="z.B. 50.000" min="0" step="100" className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-amber-500/50" />
                         </div>
-                        <div className="flex items-center gap-2">
-                            <Clock className="h-4 w-4 text-slate-500" />
-                            <input type="number" value={formBudgetH} onChange={(e) => setFormBudgetH(Number(e.target.value))} placeholder="Budget (Stunden)" className="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500/50" />
+                        <div className="space-y-1">
+                            <label className="text-xs text-slate-400 flex items-center gap-1.5">
+                                <Clock className="h-3.5 w-3.5 text-amber-500" />
+                                Stundenbudget (h) <span className="text-slate-600">— optional</span>
+                            </label>
+                            <input type="number" value={formBudgetH} onChange={(e) => setFormBudgetH(e.target.value === '' ? '' : Number(e.target.value))} placeholder="z.B. 500" min="0" step="1" className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:border-amber-500/50" />
                         </div>
                         <label className="flex items-center gap-2 text-sm text-slate-400 col-span-2">
                             <input type="checkbox" checked={formInternal} onChange={(e) => setFormInternal(e.target.checked)} className="rounded bg-slate-800 border-slate-600" />

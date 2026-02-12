@@ -80,11 +80,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 token.accessToken = account.access_token
             }
             if (profile) {
-                // RBAC Logic: Simple mapping for demo
-                // In production, sync with Azure AD Groups (Graph API)
-                const email = profile.email || "";
-                const isAdmin = email.includes("admin") || email === "admin@agentnexus.com"; // Mock
-                token.role = isAdmin ? "admin" : "developer"; 
+                // DB-based RBAC: upsert user, read role from DB
+                try {
+                    const { upsertUser } = await import('./lib/db/workspace-client');
+                    const email = (profile.email || token.email || "") as string;
+                    const name = (profile.name || profile.preferred_username || email) as string;
+                    if (email) {
+                        const user = await upsertUser(email, name);
+                        token.role = user.role;
+                        token.dbUserId = user.id;
+                    }
+                } catch (err) {
+                    // Graceful fallback if DB not yet available
+                    console.warn("[auth] DB user sync failed (DB may not be set up yet):", (err as Error).message);
+                    token.role = token.role || "employee";
+                }
             }
             return token
         },

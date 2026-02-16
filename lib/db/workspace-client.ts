@@ -632,3 +632,113 @@ export async function getFeatureBudgetUsage(featureId: number): Promise<{ used_h
     };
 }
 
+// ============================================================
+// Users & Tile Permissions
+// ============================================================
+
+export interface WorkspaceUser {
+    id: number;
+    email: string;
+    display_name: string;
+    role: string; // admin | manager | employee
+    is_active: boolean;
+    last_login?: string;
+    created_at: string;
+}
+
+// Default tiles granted to all new users
+const DEFAULT_TILES = ['workspace', 'chat', 'devops', 'factory', 'knowledge', 'agents'];
+
+export async function upsertUser(email: string, displayName: string): Promise<WorkspaceUser> {
+    const pool = await getPool();
+    // Try to find existing user
+    const existing = await pool.request()
+        .input('email', sql.NVarChar, email)
+        .query('SELECT * FROM WorkspaceUsers WHERE email = @email');
+
+    if (existing.recordset.length > 0) {
+        // Update last_login and display_name
+        await pool.request()
+            .input('email', sql.NVarChar, email)
+            .input('displayName', sql.NVarChar, displayName)
+            .query('UPDATE WorkspaceUsers SET last_login = GETUTCDATE(), display_name = @displayName WHERE email = @email');
+        return { ...existing.recordset[0], display_name: displayName };
+    }
+
+    // Create new user
+    const insertResult = await pool.request()
+        .input('email', sql.NVarChar, email)
+        .input('displayName', sql.NVarChar, displayName)
+        .query(`
+            INSERT INTO WorkspaceUsers (email, display_name, role, is_active, last_login)
+            OUTPUT INSERTED.*
+            VALUES (@email, @displayName, 'employee', 1, GETUTCDATE())
+        `);
+
+    const newUser = insertResult.recordset[0];
+
+    // Grant default tiles
+    for (const tile of DEFAULT_TILES) {
+        await pool.request()
+            .input('userId', sql.Int, newUser.id)
+            .input('tileKey', sql.NVarChar, tile)
+            .query('INSERT INTO WorkspaceTilePermissions (user_id, tile_key, is_enabled) VALUES (@userId, @tileKey, 1)');
+    }
+
+    return newUser;
+}
+
+export async function getUserByEmail(email: string): Promise<WorkspaceUser | null> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('email', sql.NVarChar, email)
+        .query('SELECT * FROM WorkspaceUsers WHERE email = @email');
+    return result.recordset[0] || null;
+}
+
+export async function listUsers(): Promise<WorkspaceUser[]> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .query('SELECT * FROM WorkspaceUsers ORDER BY display_name');
+    return result.recordset;
+}
+
+export async function updateUserRole(userId: number, role: string): Promise<void> {
+    const pool = await getPool();
+    await pool.request()
+        .input('id', sql.Int, userId)
+        .input('role', sql.NVarChar, role)
+        .query('UPDATE WorkspaceUsers SET role = @role WHERE id = @id');
+}
+
+export async function getTilePermissions(userId: number): Promise<Record<string, boolean>> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('userId', sql.Int, userId)
+        .query('SELECT tile_key, is_enabled FROM WorkspaceTilePermissions WHERE user_id = @userId');
+
+    const perms: Record<string, boolean> = {};
+    for (const row of result.recordset) {
+        perms[row.tile_key] = !!row.is_enabled;
+    }
+    return perms;
+}
+
+export async function setTilePermissions(userId: number, tiles: Record<string, boolean>): Promise<void> {
+    const pool = await getPool();
+    for (const [tileKey, enabled] of Object.entries(tiles)) {
+        await pool.request()
+            .input('userId', sql.Int, userId)
+            .input('tileKey', sql.NVarChar, tileKey)
+            .input('enabled', sql.Bit, enabled ? 1 : 0)
+            .query(`
+                MERGE WorkspaceTilePermissions AS target
+                USING (SELECT @userId AS user_id, @tileKey AS tile_key) AS source
+                ON target.user_id = source.user_id AND target.tile_key = source.tile_key
+                WHEN MATCHED THEN UPDATE SET is_enabled = @enabled
+                WHEN NOT MATCHED THEN INSERT (user_id, tile_key, is_enabled) VALUES (@userId, @tileKey, @enabled);
+            `);
+    }
+}
+
+

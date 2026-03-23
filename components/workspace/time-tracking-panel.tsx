@@ -161,6 +161,25 @@ export function TimeTrackingPanel() {
     }, 0);
     const fakturaQuote = totalHours > 0 ? (billableHours / totalHours) * 100 : 0;
 
+    // Grouping logic
+    const groupedEntries = entries.reduce((groups: { [key: string]: TimeEntry[] }, entry) => {
+        const date = new Date(entry.start_time).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
+        if (!groups[date]) groups[date] = [];
+        groups[date].push(entry);
+        return groups;
+    }, {});
+
+    const resumeEntry = (entry: TimeEntry) => {
+        setSelectedProjectId(projects.find(p => p.name === entry.project_name)?.id || null);
+        setSelectedWpId(entry.work_package_id || null);
+        setSelectedFeatureId(entry.feature_id || null);
+        setDescription(entry.description || "");
+        setOns(entry.ons || "");
+        setInternalNote(entry.internal_note || "");
+        setHauptleistung(!!entry.hauptleistung);
+        // We don't auto-start, user should click "Play"
+    };
+
     const startTimer = async () => {
         const res = await fetch("/api/workspace/time-entries", {
             method: "POST",
@@ -392,47 +411,70 @@ export function TimeTrackingPanel() {
             )}
 
             {/* Statistics Dashboard - 4 KPI Cards */}
-            <div className="grid grid-cols-4 gap-3">
-                <div className="bg-gradient-to-br from-blue-600/10 to-blue-800/10 border border-blue-500/20 rounded-xl p-4">
-                    <div className="flex items-center gap-2 mb-2">
-                        <Clock className="h-3.5 w-3.5 text-blue-400" />
-                        <span className="text-[10px] text-blue-300 uppercase font-bold tracking-wider">Gesamtstunden</span>
-                    </div>
-                    <div className="text-2xl font-black text-white tabular-nums">
-                        {totalHours.toLocaleString("de-DE", { minimumFractionDigits: 2 })} h
-                    </div>
-                </div>
-                <div className="bg-gradient-to-br from-green-600/10 to-green-800/10 border border-green-500/20 rounded-xl p-4">
-                    <div className="flex items-center gap-2 mb-2">
-                        <TrendingUp className="h-3.5 w-3.5 text-green-400" />
-                        <span className="text-[10px] text-green-300 uppercase font-bold tracking-wider">Fakturierbar</span>
-                    </div>
-                    <div className="text-2xl font-black text-white tabular-nums">
-                        {billableHours.toLocaleString("de-DE", { minimumFractionDigits: 2 })} h
+            <div className="grid grid-cols-4 gap-4">
+                <div className="premium-glass p-5 relative overflow-hidden group">
+                    <div className="absolute inset-0 bg-blue-500/5 group-hover:bg-blue-500/10 transition-colors" />
+                    <div className="relative z-10">
+                        <div className="flex items-center gap-2 mb-3">
+                            <div className="p-1.5 bg-blue-500/20 rounded-lg text-blue-400">
+                                <Clock className="h-3.5 w-3.5" />
+                            </div>
+                            <span className="text-[10px] text-blue-300 uppercase font-black tracking-widest">Gesamt</span>
+                        </div>
+                        <div className="text-3xl font-black text-white tabular-nums tracking-tighter">
+                            {totalHours.toLocaleString("de-DE", { minimumFractionDigits: 2 })}<span className="text-lg text-blue-500/50 ml-1">h</span>
+                        </div>
                     </div>
                 </div>
-                <div className="bg-gradient-to-br from-purple-600/10 to-purple-800/10 border border-purple-500/20 rounded-xl p-4">
-                    <div className="flex items-center gap-2 mb-2">
-                        <BarChart3 className="h-3.5 w-3.5 text-purple-400" />
-                        <span className="text-[10px] text-purple-300 uppercase font-bold tracking-wider">Faktura-Quote</span>
-                    </div>
-                    <div className="text-2xl font-black text-white tabular-nums">
-                        {fakturaQuote.toFixed(1)}%
+
+                <div className="premium-glass p-5 relative overflow-hidden group">
+                    <div className="absolute inset-0 bg-green-500/5 group-hover:bg-green-500/10 transition-colors" />
+                    <div className="relative z-10">
+                        <div className="flex items-center gap-2 mb-3">
+                            <div className="p-1.5 bg-green-500/20 rounded-lg text-green-400">
+                                <TrendingUp className="h-3.5 w-3.5" />
+                            </div>
+                            <span className="text-[10px] text-green-300 uppercase font-black tracking-widest">Faktura</span>
+                        </div>
+                        <div className="text-3xl font-black text-white tabular-nums tracking-tighter">
+                            {billableHours.toLocaleString("de-DE", { minimumFractionDigits: 2 })}<span className="text-lg text-green-500/50 ml-1">h</span>
+                        </div>
                     </div>
                 </div>
-                <div className="bg-gradient-to-br from-amber-600/10 to-amber-800/10 border border-amber-500/20 rounded-xl p-4">
-                    <div className="flex items-center gap-2 mb-2">
-                        <FileSpreadsheet className="h-3.5 w-3.5 text-amber-400" />
-                        <span className="text-[10px] text-amber-300 uppercase font-bold tracking-wider">Einträge</span>
+
+                <div className="premium-glass p-5 relative overflow-hidden group">
+                    <div className="absolute inset-0 bg-purple-500/5 group-hover:bg-purple-500/10 transition-colors" />
+                    <div className="relative z-10">
+                        <div className="flex items-center gap-2 mb-3">
+                            <div className="p-1.5 bg-purple-500/20 rounded-lg text-purple-400">
+                                <BarChart3 className="h-3.5 w-3.5" />
+                            </div>
+                            <span className="text-[10px] text-purple-300 uppercase font-black tracking-widest">Quote</span>
+                        </div>
+                        <div className="text-3xl font-black text-white tabular-nums tracking-tighter">
+                            {fakturaQuote.toFixed(1)}<span className="text-lg text-purple-500/50 ml-1">%</span>
+                        </div>
                     </div>
-                    <div className="text-2xl font-black text-white tabular-nums">
-                        {entries.length}
+                </div>
+
+                <div className="premium-glass p-5 relative overflow-hidden group">
+                    <div className="absolute inset-0 bg-amber-500/5 group-hover:bg-amber-500/10 transition-colors" />
+                    <div className="relative z-10">
+                        <div className="flex items-center gap-2 mb-3">
+                            <div className="p-1.5 bg-amber-500/20 rounded-lg text-amber-400">
+                                <FileSpreadsheet className="h-3.5 w-3.5" />
+                            </div>
+                            <span className="text-[10px] text-amber-300 uppercase font-black tracking-widest">Tasks</span>
+                        </div>
+                        <div className="text-3xl font-black text-white tabular-nums tracking-tighter">
+                            {entries.length}
+                        </div>
                     </div>
                 </div>
             </div>
 
             {/* Timer + Controls */}
-            <div className="bg-slate-900/60 border border-white/5 rounded-xl p-5 space-y-4">
+            <div className="premium-glass p-6 space-y-5 rounded-2xl animate-fade-in-up">
                 {/* Project/WP Selection */}
                 <div className="grid grid-cols-2 gap-3">
                     <select
@@ -570,10 +612,15 @@ export function TimeTrackingPanel() {
                             </button>
                         )}
                         <div>
-                            <p className={`text-2xl font-mono font-bold ${isRunning ? "text-green-400" : "text-slate-500"}`}>
+                            <p className={`text-3xl font-mono font-black tracking-tighter ${isRunning ? "text-green-400" : "text-slate-600"}`}>
                                 {formatTime(elapsedSeconds)}
                             </p>
-                            {isRunning && <p className="text-xs text-slate-500">Timer läuft...</p>}
+                            {isRunning && (
+                                <div className="flex items-center gap-2">
+                                    <div className="h-1.5 w-1.5 bg-green-500 rounded-full animate-pulse" />
+                                    <p className="text-[10px] font-bold text-green-500/80 uppercase tracking-widest">Live Erfassung</p>
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -736,73 +783,86 @@ export function TimeTrackingPanel() {
                     </div>
                 </div>
 
-                {/* Entry Rows */}
-                {entries.map((entry) => (
-                    <div key={entry.id} className="group bg-slate-900/40 border border-white/5 rounded-xl px-5 py-3 hover:border-amber-500/10 transition-all">
-                        <div className="flex items-start justify-between">
-                            <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2 mb-1">
-                                    <span className="text-sm font-medium text-white truncate">{entry.description || "Kein Titel"}</span>
-                                    {entry.hauptleistung && (
-                                        <span className="text-[10px] px-1.5 py-0.5 bg-amber-500/20 text-amber-400 rounded shrink-0">HL</span>
-                                    )}
-                                    {entry.ons && entry.ons !== "0" && (
-                                        <span className="text-[10px] px-1.5 py-0.5 bg-green-500/20 text-green-400 rounded shrink-0">ONS</span>
-                                    )}
-                                </div>
-                                <div className="flex items-center gap-3 text-xs text-slate-500">
-                                    {entry.project_name && <span className="text-cyan-400/70">{entry.project_name}</span>}
-                                    {entry.work_package_name && <span>→ {entry.work_package_name}</span>}
-                                    {entry.feature_name && (
-                                        <span className="flex items-center gap-1">
-                                            → <Target className="h-2.5 w-2.5 text-purple-400" />
-                                            <span className="text-purple-400">{entry.feature_name}</span>
-                                            {entry.feature_budget_hours && entry.feature_budget_hours > 0 && (() => {
-                                                const used = entry.feature_used_hours || 0;
-                                                const budget = entry.feature_budget_hours;
-                                                const overBudget = used > budget;
-                                                return (
-                                                    <span className={`text-[10px] px-1.5 py-0.5 rounded shrink-0 ${
-                                                        overBudget ? 'bg-red-500/20 text-red-400' : 'bg-purple-500/15 text-purple-400/70'
-                                                    }`}>
-                                                        {overBudget && '⚠ '}{used.toFixed(1)}/{budget}h
+                {/* Entry Rows grouped by Date */}
+                {Object.entries(groupedEntries).map(([date, dayEntries], groupIdx) => {
+                    const dailySum = dayEntries.reduce((sum, e) => sum + (e.duration_minutes ? getDuration(e.duration_minutes) : 0), 0);
+                    return (
+                        <div key={date} className={`space-y-2 animate-fade-in-up stagger-${(groupIdx % 3) + 1}`}>
+                            <div className="sticky top-0 z-10 flex items-center justify-between py-2 bg-background/80 backdrop-blur-md px-2">
+                                <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">{date}</span>
+                                <div className="h-px flex-1 mx-4 bg-white/5" />
+                                <span className="text-[10px] font-bold text-white bg-white/5 px-2 py-0.5 rounded-full">{dailySum.toFixed(2)} h</span>
+                            </div>
+                            {dayEntries.map((entry) => (
+                                <div key={entry.id} className="group premium-glass premium-glass-hover rounded-2xl px-5 py-4 transition-all">
+                                    <div className="flex items-start justify-between gap-4">
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex items-center gap-2 mb-1.5">
+                                                <span className="text-sm font-bold text-white truncate">{entry.description || "Kein Titel"}</span>
+                                                {entry.hauptleistung && (
+                                                    <span className="text-[9px] px-1.5 py-0.5 bg-amber-500/10 text-amber-500 border border-amber-500/20 rounded-md font-black">HL</span>
+                                                )}
+                                                {entry.ons && entry.ons !== "0" && (
+                                                    <span className="text-[9px] px-1.5 py-0.5 bg-green-500/10 text-green-500 border border-green-500/20 rounded-md font-black">ONS</span>
+                                                )}
+                                            </div>
+                                            <div className="flex items-center gap-3 text-[11px] text-slate-500">
+                                                {entry.project_name && <span className="text-cyan-400/80 font-medium">{entry.project_name}</span>}
+                                                {entry.work_package_name && <span className="opacity-40">/</span>}
+                                                {entry.work_package_name && <span className="opacity-80">{entry.work_package_name}</span>}
+                                                {entry.feature_name && (
+                                                    <span className="flex items-center gap-1">
+                                                        <span className="opacity-40">/</span>
+                                                        <Target className="h-2.5 w-2.5 text-purple-400" />
+                                                        <span className="text-purple-400/80">{entry.feature_name}</span>
                                                     </span>
-                                                );
-                                            })()}
-                                        </span>
-                                    )}
-                                    {entry.internal_note && <span className="text-slate-600 italic truncate max-w-[200px]">📝 {entry.internal_note}</span>}
+                                                )}
+                                            </div>
+                                            {entry.internal_note && (
+                                                <div className="mt-2 text-[10px] text-slate-600 italic bg-white/5 px-2 py-1 rounded inline-block">
+                                                    📝 {entry.internal_note}
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div className="text-right flex items-center gap-4 shrink-0">
+                                            <div className="flex flex-col items-end">
+                                                <p className="text-sm font-black text-white tabular-nums">
+                                                    {formatDuration(entry.duration_minutes)}
+                                                </p>
+                                                <p className="text-[10px] text-slate-600 font-medium">
+                                                    {new Date(entry.start_time).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr
+                                                </p>
+                                            </div>
+                                            <div className="flex gap-1 items-center opacity-0 group-hover:opacity-100 transition-all">
+                                                <button
+                                                    onClick={() => resumeEntry(entry)}
+                                                    className="p-2 rounded-xl text-green-500 hover:bg-green-500/10 transition-all hover:scale-110"
+                                                    title="Erneut starten"
+                                                >
+                                                    <Play className="h-4 w-4" />
+                                                </button>
+                                                <button
+                                                    onClick={() => openEdit(entry)}
+                                                    className="p-2 rounded-xl text-slate-500 hover:text-amber-500 hover:bg-amber-500/10 transition-all"
+                                                    title="Bearbeiten"
+                                                >
+                                                    <Pencil className="h-4 w-4" />
+                                                </button>
+                                                <button
+                                                    onClick={() => setDeleteId(entry.id)}
+                                                    className="p-2 rounded-xl text-slate-500 hover:text-red-500 hover:bg-red-500/10 transition-all"
+                                                    title="Löschen"
+                                                >
+                                                    <Trash2 className="h-4 w-4" />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
-                            <div className="text-right flex items-center gap-3 shrink-0">
-                                <div>
-                                    <p className="text-sm font-mono text-slate-300">
-                                        {formatDuration(entry.duration_minutes)}
-                                    </p>
-                                    <p className="text-[10px] text-slate-600">
-                                        {new Date(entry.start_time).toLocaleDateString("de-DE")} · {new Date(entry.start_time).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}
-                                    </p>
-                                </div>
-                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-all">
-                                    <button
-                                        onClick={() => openEdit(entry)}
-                                        className="text-slate-500 hover:text-amber-400 p-1.5 rounded-lg hover:bg-amber-400/10 transition-colors"
-                                        title="Bearbeiten"
-                                    >
-                                        <Pencil className="h-3.5 w-3.5" />
-                                    </button>
-                                    <button
-                                        onClick={() => setDeleteId(entry.id)}
-                                        className="text-slate-500 hover:text-red-400 p-1.5 rounded-lg hover:bg-red-400/10 transition-colors"
-                                        title="Löschen"
-                                    >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
-                                </div>
-                            </div>
+                            ))}
                         </div>
-                    </div>
-                ))}
+                    );
+                })}
 
                 {entries.length === 0 && (
                     <div className="text-center py-16 text-slate-500">

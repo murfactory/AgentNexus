@@ -36,6 +36,44 @@ export async function getPool(): Promise<sql.ConnectionPool> {
     return pool;
 }
 
+/**
+ * Get a pool with RLS session context set.
+ * This ensures Row-Level Security filters data for the given user.
+ * Call this instead of getPool() in API routes.
+ */
+export async function getPoolWithContext(userEmail: string): Promise<sql.ConnectionPool> {
+    const p = await getPool();
+    await p.request()
+        .input('email', sql.NVarChar, userEmail)
+        .query("EXEC sp_set_session_context @key = N'user_email', @value = @email");
+    return p;
+}
+
+/**
+ * Safe DB wrapper for API routes.
+ * Handles connection errors gracefully and returns a typed error response.
+ */
+export async function withDb<T>(
+    userEmail: string,
+    fn: (pool: sql.ConnectionPool) => Promise<T>
+): Promise<{ data?: T; error?: string; status?: number }> {
+    try {
+        const p = await getPoolWithContext(userEmail);
+        const data = await fn(p);
+        return { data };
+    } catch (err: any) {
+        const message = err?.message || 'Unknown database error';
+        console.error('[DB Error]', message);
+        if (message.includes('configuration missing')) {
+            return { error: 'Database not configured. Contact your administrator.', status: 503 };
+        }
+        if (message.includes('connection') || message.includes('ECONNREFUSED') || message.includes('ETIMEOUT')) {
+            return { error: 'Database connection failed. Please try again later.', status: 503 };
+        }
+        return { error: message, status: 500 };
+    }
+}
+
 // --- Types ---
 
 export interface AgentSession {

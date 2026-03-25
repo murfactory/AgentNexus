@@ -1,0 +1,266 @@
+import sql from 'mssql';
+import { getPool } from './sql-client';
+
+// =============================================
+// TYPES
+// =============================================
+
+export type BoardLane = 'inbox' | 'analysis' | 'ready' | 'in_progress' | 'review' | 'done';
+
+export interface DevBoardCard {
+    id: string;
+    user_id: string;
+    devops_project: string;
+    work_item_id: number;
+    work_item_type: string | null;
+    title: string | null;
+    description: string | null;
+    priority: number;
+    assigned_to: string | null;
+    area_path: string | null;
+    iteration_path: string | null;
+    lane: BoardLane;
+    lane_order: number;
+    ai_analysis: string | null;
+    ai_analyzed_at: string | null;
+    repo_url: string | null;
+    local_repo_path: string | null;
+    base_branch: string;
+    target_branch: string | null;
+    automation_status: string | null;
+    automation_log: string | null;
+    automation_started: string | null;
+    automation_finished: string | null;
+    pr_url: string | null;
+    reviewer_email: string | null;
+    last_synced_at: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface DevBoardConfig {
+    id: string;
+    user_id: string;
+    watched_projects: string[];
+    project_repo_map: Record<string, { repoUrl: string; localPath: string; baseBranch?: string }>;
+    cron_enabled: boolean;
+    cron_interval_min: number;
+    auto_analyze: boolean;
+    auto_start: boolean;
+    default_reviewer: string | null;
+}
+
+// =============================================
+// CARDS
+// =============================================
+
+export async function getDevBoardCards(userId: string): Promise<DevBoardCard[]> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('userId', sql.NVarChar, userId)
+        .query(`
+            SELECT * FROM DevBoardCards
+            WHERE user_id = @userId
+            ORDER BY lane_order ASC, updated_at DESC
+        `);
+    return result.recordset;
+}
+
+export async function getDevBoardCardById(id: string): Promise<DevBoardCard | null> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('id', sql.UniqueIdentifier, id)
+        .query('SELECT * FROM DevBoardCards WHERE id = @id');
+    return result.recordset[0] || null;
+}
+
+export async function upsertDevBoardCard(
+    userId: string,
+    devopsProject: string,
+    workItemId: number,
+    fields: Partial<Omit<DevBoardCard, 'id' | 'user_id' | 'devops_project' | 'work_item_id' | 'created_at'>>
+): Promise<DevBoardCard> {
+    const pool = await getPool();
+
+    // Check if card exists
+    const existing = await pool.request()
+        .input('userId', sql.NVarChar, userId)
+        .input('project', sql.NVarChar, devopsProject)
+        .input('wiId', sql.Int, workItemId)
+        .query('SELECT id FROM DevBoardCards WHERE user_id = @userId AND devops_project = @project AND work_item_id = @wiId');
+
+    if (existing.recordset.length > 0) {
+        // Update existing
+        const cardId = existing.recordset[0].id;
+        const setClauses: string[] = ['updated_at = GETUTCDATE()'];
+        const request = pool.request().input('cardId', sql.UniqueIdentifier, cardId);
+
+        if (fields.title !== undefined) { request.input('title', sql.NVarChar, fields.title); setClauses.push('title = @title'); }
+        if (fields.description !== undefined) { request.input('description', sql.NVarChar, fields.description); setClauses.push('description = @description'); }
+        if (fields.work_item_type !== undefined) { request.input('wiType', sql.NVarChar, fields.work_item_type); setClauses.push('work_item_type = @wiType'); }
+        if (fields.priority !== undefined) { request.input('priority', sql.Int, fields.priority); setClauses.push('priority = @priority'); }
+        if (fields.assigned_to !== undefined) { request.input('assignedTo', sql.NVarChar, fields.assigned_to); setClauses.push('assigned_to = @assignedTo'); }
+        if (fields.area_path !== undefined) { request.input('areaPath', sql.NVarChar, fields.area_path); setClauses.push('area_path = @areaPath'); }
+        if (fields.iteration_path !== undefined) { request.input('iterationPath', sql.NVarChar, fields.iteration_path); setClauses.push('iteration_path = @iterationPath'); }
+        if (fields.lane !== undefined) { request.input('lane', sql.NVarChar, fields.lane); setClauses.push('lane = @lane'); }
+        if (fields.last_synced_at !== undefined) { setClauses.push('last_synced_at = GETUTCDATE()'); }
+
+        const result = await request.query(`UPDATE DevBoardCards SET ${setClauses.join(', ')} OUTPUT INSERTED.* WHERE id = @cardId`);
+        return result.recordset[0];
+    } else {
+        // Insert new
+        const result = await pool.request()
+            .input('userId', sql.NVarChar, userId)
+            .input('project', sql.NVarChar, devopsProject)
+            .input('wiId', sql.Int, workItemId)
+            .input('title', sql.NVarChar, fields.title || null)
+            .input('description', sql.NVarChar, fields.description || null)
+            .input('wiType', sql.NVarChar, fields.work_item_type || null)
+            .input('priority', sql.Int, fields.priority || 2)
+            .input('assignedTo', sql.NVarChar, fields.assigned_to || null)
+            .input('areaPath', sql.NVarChar, fields.area_path || null)
+            .input('iterationPath', sql.NVarChar, fields.iteration_path || null)
+            .input('lane', sql.NVarChar, fields.lane || 'inbox')
+            .query(`
+                INSERT INTO DevBoardCards (user_id, devops_project, work_item_id, title, description, work_item_type, priority, assigned_to, area_path, iteration_path, lane, last_synced_at)
+                OUTPUT INSERTED.*
+                VALUES (@userId, @project, @wiId, @title, @description, @wiType, @priority, @assignedTo, @areaPath, @iterationPath, @lane, GETUTCDATE())
+            `);
+        return result.recordset[0];
+    }
+}
+
+export async function moveCard(cardId: string, lane: BoardLane, laneOrder?: number): Promise<DevBoardCard | null> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('id', sql.UniqueIdentifier, cardId)
+        .input('lane', sql.NVarChar, lane)
+        .input('laneOrder', sql.Int, laneOrder ?? 0)
+        .query(`
+            UPDATE DevBoardCards
+            SET lane = @lane, lane_order = @laneOrder, updated_at = GETUTCDATE()
+            OUTPUT INSERTED.*
+            WHERE id = @id
+        `);
+    return result.recordset[0] || null;
+}
+
+export async function updateCardAutomation(
+    cardId: string,
+    fields: {
+        automation_status?: string;
+        automation_log?: string;
+        automation_started?: Date;
+        automation_finished?: Date;
+        target_branch?: string;
+        pr_url?: string;
+        repo_url?: string;
+        local_repo_path?: string;
+        base_branch?: string;
+    }
+): Promise<DevBoardCard | null> {
+    const pool = await getPool();
+    const setClauses: string[] = ['updated_at = GETUTCDATE()'];
+    const request = pool.request().input('id', sql.UniqueIdentifier, cardId);
+
+    if (fields.automation_status !== undefined) { request.input('status', sql.NVarChar, fields.automation_status); setClauses.push('automation_status = @status'); }
+    if (fields.automation_log !== undefined) { request.input('log', sql.NVarChar, fields.automation_log); setClauses.push('automation_log = @log'); }
+    if (fields.automation_started !== undefined) { request.input('started', sql.DateTime2, fields.automation_started); setClauses.push('automation_started = @started'); }
+    if (fields.automation_finished !== undefined) { request.input('finished', sql.DateTime2, fields.automation_finished); setClauses.push('automation_finished = @finished'); }
+    if (fields.target_branch !== undefined) { request.input('branch', sql.NVarChar, fields.target_branch); setClauses.push('target_branch = @branch'); }
+    if (fields.pr_url !== undefined) { request.input('prUrl', sql.NVarChar, fields.pr_url); setClauses.push('pr_url = @prUrl'); }
+    if (fields.repo_url !== undefined) { request.input('repoUrl', sql.NVarChar, fields.repo_url); setClauses.push('repo_url = @repoUrl'); }
+    if (fields.local_repo_path !== undefined) { request.input('localPath', sql.NVarChar, fields.local_repo_path); setClauses.push('local_repo_path = @localPath'); }
+    if (fields.base_branch !== undefined) { request.input('baseBranch', sql.NVarChar, fields.base_branch); setClauses.push('base_branch = @baseBranch'); }
+
+    const result = await request.query(`UPDATE DevBoardCards SET ${setClauses.join(', ')} OUTPUT INSERTED.* WHERE id = @id`);
+    return result.recordset[0] || null;
+}
+
+export async function updateCardAnalysis(cardId: string, analysis: string): Promise<DevBoardCard | null> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('id', sql.UniqueIdentifier, cardId)
+        .input('analysis', sql.NVarChar, analysis)
+        .query(`
+            UPDATE DevBoardCards
+            SET ai_analysis = @analysis, ai_analyzed_at = GETUTCDATE(), updated_at = GETUTCDATE()
+            OUTPUT INSERTED.*
+            WHERE id = @id
+        `);
+    return result.recordset[0] || null;
+}
+
+export async function deleteCard(cardId: string, userId: string): Promise<boolean> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('id', sql.UniqueIdentifier, cardId)
+        .input('userId', sql.NVarChar, userId)
+        .query('DELETE FROM DevBoardCards WHERE id = @id AND user_id = @userId');
+    return (result.rowsAffected[0] || 0) > 0;
+}
+
+// =============================================
+// CONFIG
+// =============================================
+
+export async function getDevBoardConfig(userId: string): Promise<DevBoardConfig | null> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('userId', sql.NVarChar, userId)
+        .query('SELECT * FROM DevBoardConfig WHERE user_id = @userId');
+
+    const row = result.recordset[0];
+    if (!row) return null;
+
+    return {
+        ...row,
+        watched_projects: row.watched_projects ? JSON.parse(row.watched_projects) : [],
+        project_repo_map: row.project_repo_map ? JSON.parse(row.project_repo_map) : {},
+    };
+}
+
+export async function upsertDevBoardConfig(userId: string, config: Partial<Omit<DevBoardConfig, 'id' | 'user_id'>>): Promise<DevBoardConfig> {
+    const pool = await getPool();
+
+    const watchedProjects = config.watched_projects ? JSON.stringify(config.watched_projects) : null;
+    const projectRepoMap = config.project_repo_map ? JSON.stringify(config.project_repo_map) : null;
+
+    const existing = await pool.request()
+        .input('userId', sql.NVarChar, userId)
+        .query('SELECT id FROM DevBoardConfig WHERE user_id = @userId');
+
+    if (existing.recordset.length > 0) {
+        const setClauses: string[] = ['updated_at = GETUTCDATE()'];
+        const request = pool.request().input('userId', sql.NVarChar, userId);
+
+        if (watchedProjects !== null) { request.input('wp', sql.NVarChar, watchedProjects); setClauses.push('watched_projects = @wp'); }
+        if (projectRepoMap !== null) { request.input('prm', sql.NVarChar, projectRepoMap); setClauses.push('project_repo_map = @prm'); }
+        if (config.cron_enabled !== undefined) { request.input('ce', sql.Bit, config.cron_enabled); setClauses.push('cron_enabled = @ce'); }
+        if (config.cron_interval_min !== undefined) { request.input('ci', sql.Int, config.cron_interval_min); setClauses.push('cron_interval_min = @ci'); }
+        if (config.auto_analyze !== undefined) { request.input('aa', sql.Bit, config.auto_analyze); setClauses.push('auto_analyze = @aa'); }
+        if (config.auto_start !== undefined) { request.input('as', sql.Bit, config.auto_start); setClauses.push('auto_start = @as'); }
+        if (config.default_reviewer !== undefined) { request.input('dr', sql.NVarChar, config.default_reviewer); setClauses.push('default_reviewer = @dr'); }
+
+        const result = await request.query(`UPDATE DevBoardConfig SET ${setClauses.join(', ')} OUTPUT INSERTED.* WHERE user_id = @userId`);
+        const row = result.recordset[0];
+        return { ...row, watched_projects: row.watched_projects ? JSON.parse(row.watched_projects) : [], project_repo_map: row.project_repo_map ? JSON.parse(row.project_repo_map) : {} };
+    } else {
+        const result = await pool.request()
+            .input('userId', sql.NVarChar, userId)
+            .input('wp', sql.NVarChar, watchedProjects || '[]')
+            .input('prm', sql.NVarChar, projectRepoMap || '{}')
+            .input('ce', sql.Bit, config.cron_enabled ?? false)
+            .input('ci', sql.Int, config.cron_interval_min ?? 15)
+            .input('aa', sql.Bit, config.auto_analyze ?? true)
+            .input('as', sql.Bit, config.auto_start ?? false)
+            .input('dr', sql.NVarChar, config.default_reviewer || null)
+            .query(`
+                INSERT INTO DevBoardConfig (user_id, watched_projects, project_repo_map, cron_enabled, cron_interval_min, auto_analyze, auto_start, default_reviewer)
+                OUTPUT INSERTED.*
+                VALUES (@userId, @wp, @prm, @ce, @ci, @aa, @as, @dr)
+            `);
+        const row = result.recordset[0];
+        return { ...row, watched_projects: row.watched_projects ? JSON.parse(row.watched_projects) : [], project_repo_map: row.project_repo_map ? JSON.parse(row.project_repo_map) : {} };
+    }
+}

@@ -1,0 +1,180 @@
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/auth";
+import { AzureDevOpsService } from "@/lib/azure-devops-service";
+import {
+    getDevBoardCards,
+    getDevBoardConfig,
+    upsertDevBoardCard,
+    moveCard,
+    getDevBoardCardById,
+    updateCardAnalysis,
+} from "@/lib/db/dev-board-client";
+import { analyzeWorkItemWithClaude } from "@/lib/dev-board/bc-task-analyzer";
+
+export const runtime = "nodejs";
+
+/**
+ * Cron Tick Endpoint
+ *
+ * Can be called:
+ * - Manually from the UI
+ * - By an external scheduler (Azure Logic App, Vercel Cron, etc.)
+ * - With API key auth for external callers
+ *
+ * Actions per tick:
+ * 1. Sync new work items from watched DevOps projects
+ * 2. Auto-analyze inbox cards (if auto_analyze enabled)
+ * 3. Sync done-status from DevOps back to board
+ */
+export async function POST(req: NextRequest) {
+    // Auth: session-based OR API key
+    let userEmail: string | null = null;
+    let accessToken: string | null = null;
+
+    const apiKey = req.headers.get('x-api-key');
+    if (apiKey && apiKey === process.env.DEVBOARD_CRON_API_KEY) {
+        // External cron caller — needs user context from body
+        const body = await req.json().catch(() => ({}));
+        userEmail = body.userEmail;
+        accessToken = body.accessToken;
+        if (!userEmail || !accessToken) {
+            return NextResponse.json({ error: "userEmail and accessToken required for API key auth" }, { status: 400 });
+        }
+    } else {
+        // Session-based auth
+        const session = await auth();
+        if (!session?.user?.email || !session.accessToken) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+        userEmail = session.user.email;
+        accessToken = session.accessToken;
+    }
+
+    try {
+        const config = await getDevBoardConfig(userEmail);
+        if (!config || config.watched_projects.length === 0) {
+            return NextResponse.json({ message: "Keine überwachten Projekte konfiguriert.", synced: 0, analyzed: 0 });
+        }
+
+        const org = process.env.AZURE_DEVOPS_ORG || "rsmesmicrosoft";
+        const service = new AzureDevOpsService(accessToken, org);
+
+        let totalSynced = 0;
+        let totalAnalyzed = 0;
+        const errors: string[] = [];
+
+        // ═══ STEP 1: Sync new work items ═══
+        for (const project of config.watched_projects) {
+            try {
+                const wiqlBody = {
+                    query: `SELECT [System.Id] FROM WorkItems WHERE [System.AssignedTo] = @Me AND [System.State] NOT IN ('Closed', 'Removed', 'Done') AND [System.TeamProject] = '${project}' ORDER BY [Microsoft.VSTS.Common.Priority] ASC, [System.ChangedDate] DESC`
+                };
+
+                const wiqlResult = await service['fetch'](`${project}/_apis/wit/wiql?api-version=7.1`, {
+                    method: "POST",
+                    body: JSON.stringify(wiqlBody)
+                });
+
+                const workItemRefs = wiqlResult.workItems || [];
+                if (workItemRefs.length === 0) continue;
+
+                const ids = workItemRefs.map((wi: any) => wi.id);
+                const chunks: number[][] = [];
+                for (let i = 0; i < ids.length; i += 200) {
+                    chunks.push(ids.slice(i, i + 200));
+                }
+
+                for (const chunk of chunks) {
+                    const batchResult = await service['fetch'](`_apis/wit/workitemsbatch?api-version=7.1`, {
+                        method: "POST",
+                        body: JSON.stringify({
+                            ids: chunk,
+                            fields: [
+                                "System.Id", "System.Title", "System.WorkItemType", "System.State",
+                                "System.AssignedTo", "Microsoft.VSTS.Common.Priority",
+                                "System.Description", "System.AreaPath", "System.IterationPath"
+                            ]
+                        })
+                    });
+
+                    for (const wi of batchResult.value) {
+                        await upsertDevBoardCard(userEmail, project, wi.id, {
+                            title: wi.fields["System.Title"],
+                            description: wi.fields["System.Description"] || null,
+                            work_item_type: wi.fields["System.WorkItemType"],
+                            priority: wi.fields["Microsoft.VSTS.Common.Priority"] || 2,
+                            assigned_to: wi.fields["System.AssignedTo"]?.displayName || null,
+                            area_path: wi.fields["System.AreaPath"] || null,
+                            iteration_path: wi.fields["System.IterationPath"] || null,
+                            last_synced_at: new Date().toISOString(),
+                        });
+                        totalSynced++;
+                    }
+                }
+            } catch (err: any) {
+                errors.push(`${project}: ${err.message}`);
+            }
+        }
+
+        // ═══ STEP 2: Auto-analyze inbox cards ═══
+        if (config.auto_analyze) {
+            const cards = await getDevBoardCards(userEmail);
+            const inboxCards = cards.filter(c => c.lane === 'inbox' && !c.ai_analysis);
+
+            for (const card of inboxCards.slice(0, 5)) { // Max 5 per tick to avoid timeouts
+                try {
+                    const [workItem, commentsData] = await Promise.all([
+                        service.getWorkItemById(card.devops_project, card.work_item_id),
+                        service.getWorkItemComments(card.devops_project, card.work_item_id),
+                    ]);
+
+                    const analysis = await analyzeWorkItemWithClaude(workItem, commentsData.comments);
+                    await updateCardAnalysis(card.id, JSON.stringify(analysis));
+
+                    // Move based on analysis
+                    if (analysis.status === 'ready') {
+                        await moveCard(card.id, 'ready');
+                    } else {
+                        await moveCard(card.id, 'analysis');
+                    }
+
+                    // Post comment if issues found
+                    if (analysis.devopsComment) {
+                        try {
+                            await service.addWorkItemComment(card.devops_project, card.work_item_id, analysis.devopsComment);
+                        } catch {}
+                    }
+
+                    totalAnalyzed++;
+                } catch (err: any) {
+                    errors.push(`Analyse WI-${card.work_item_id}: ${err.message}`);
+                }
+            }
+        }
+
+        // ═══ STEP 3: Sync closed items from DevOps ═══
+        const allCards = await getDevBoardCards(userEmail);
+        const activeCards = allCards.filter(c => c.lane !== 'done' && c.lane !== 'inbox');
+
+        for (const card of activeCards) {
+            try {
+                const workItem = await service.getWorkItemById(card.devops_project, card.work_item_id);
+                const state = workItem.fields["System.State"];
+                if (state === 'Closed' || state === 'Done' || state === 'Removed') {
+                    await moveCard(card.id, 'done');
+                }
+            } catch {} // silently skip errors in status sync
+        }
+
+        return NextResponse.json({
+            ok: true,
+            synced: totalSynced,
+            analyzed: totalAnalyzed,
+            errors: errors.length > 0 ? errors : undefined,
+            timestamp: new Date().toISOString(),
+        });
+    } catch (error: any) {
+        console.error("Cron tick failed:", error);
+        return NextResponse.json({ error: "Cron tick failed", details: error?.message }, { status: 500 });
+    }
+}

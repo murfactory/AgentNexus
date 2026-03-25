@@ -1,0 +1,381 @@
+"use client";
+
+import { useState, useEffect, useCallback, useRef } from "react";
+import { KanbanLane } from "./kanban-lane";
+import { CardDetailDrawer } from "./card-detail-drawer";
+import { BoardConfigDialog } from "./board-config-dialog";
+import { RefreshCw, Settings, Loader2, AlertCircle, Clock } from "lucide-react";
+
+export interface BoardCard {
+    id: string;
+    user_id: string;
+    devops_project: string;
+    work_item_id: number;
+    work_item_type: string | null;
+    title: string | null;
+    description: string | null;
+    priority: number;
+    assigned_to: string | null;
+    area_path: string | null;
+    iteration_path: string | null;
+    lane: string;
+    lane_order: number;
+    ai_analysis: string | null;
+    ai_analyzed_at: string | null;
+    repo_url: string | null;
+    local_repo_path: string | null;
+    base_branch: string;
+    target_branch: string | null;
+    automation_status: string | null;
+    automation_log: string | null;
+    automation_started: string | null;
+    automation_finished: string | null;
+    pr_url: string | null;
+    reviewer_email: string | null;
+    last_synced_at: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface BoardConfig {
+    watched_projects: string[];
+    project_repo_map: Record<string, { repoUrl: string; localPath: string; baseBranch?: string }>;
+    cron_enabled: boolean;
+    cron_interval_min: number;
+    auto_analyze: boolean;
+    auto_start: boolean;
+    default_reviewer: string | null;
+}
+
+const LANES = [
+    { id: "inbox", title: "Inbox", color: "slate", description: "Neue Tickets aus DevOps" },
+    { id: "analysis", title: "Analysis", color: "amber", description: "AI prüft Vollständigkeit" },
+    { id: "ready", title: "Ready to Code", color: "emerald", description: "Bereit zur Entwicklung" },
+    { id: "in_progress", title: "In Progress", color: "cyan", description: "Claude Code arbeitet" },
+    { id: "review", title: "In Review", color: "purple", description: "Berater testet" },
+    { id: "done", title: "Done", color: "green", description: "Abgeschlossen" },
+] as const;
+
+export function KanbanBoard() {
+    const [cards, setCards] = useState<BoardCard[]>([]);
+    const [config, setConfig] = useState<BoardConfig | null>(null);
+    const [selectedCard, setSelectedCard] = useState<BoardCard | null>(null);
+    const [showConfig, setShowConfig] = useState(false);
+    const [syncing, setSyncing] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [draggedCard, setDraggedCard] = useState<string | null>(null);
+
+    const fetchCards = useCallback(async () => {
+        try {
+            const res = await fetch("/api/dev-board/cards");
+            const data = await res.json();
+            setCards(data.cards || []);
+        } catch (err: any) {
+            // Network error — don't block the UI
+            console.warn("Cards fetch failed:", err.message);
+            setCards([]);
+        }
+    }, []);
+
+    const fetchConfig = useCallback(async () => {
+        try {
+            const res = await fetch("/api/dev-board/config");
+            const data = await res.json();
+            // Always use the config from response, even on non-ok (server returns defaults)
+            if (data.config) {
+                setConfig(data.config);
+            }
+        } catch (err: any) {
+            // Network error — use client-side defaults silently
+            console.warn("Config fetch failed, using defaults:", err.message);
+            setConfig({
+                watched_projects: [],
+                project_repo_map: {},
+                cron_enabled: false,
+                cron_interval_min: 15,
+                auto_analyze: true,
+                auto_start: false,
+                default_reviewer: null,
+            });
+        }
+    }, []);
+
+    useEffect(() => {
+        Promise.all([fetchCards(), fetchConfig()]).finally(() => setLoading(false));
+    }, [fetchCards, fetchConfig]);
+
+    // Poll for running automations every 5 seconds
+    const pollingRef = useRef<NodeJS.Timeout | null>(null);
+    useEffect(() => {
+        const hasRunning = cards.some(c => c.automation_status === 'running');
+        if (hasRunning && !pollingRef.current) {
+            pollingRef.current = setInterval(() => {
+                fetchCards();
+            }, 5000);
+        } else if (!hasRunning && pollingRef.current) {
+            clearInterval(pollingRef.current);
+            pollingRef.current = null;
+        }
+        return () => {
+            if (pollingRef.current) clearInterval(pollingRef.current);
+        };
+    }, [cards, fetchCards]);
+
+    const handleSync = async () => {
+        setSyncing(true);
+        setError(null);
+        try {
+            const res = await fetch("/api/dev-board/sync", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({}),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Sync failed");
+            setCards(data.cards || []);
+        } catch (err: any) {
+            setError(err.message);
+        } finally {
+            setSyncing(false);
+        }
+    };
+
+    const handleMoveCard = async (cardId: string, targetLane: string) => {
+        // Optimistic update
+        setCards(prev => prev.map(c => c.id === cardId ? { ...c, lane: targetLane } : c));
+
+        try {
+            const res = await fetch(`/api/dev-board/cards/${cardId}/move`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ lane: targetLane }),
+            });
+            if (!res.ok) {
+                // Revert on error
+                await fetchCards();
+            }
+        } catch {
+            await fetchCards();
+        }
+    };
+
+    const handleAnalyze = async (cardId: string) => {
+        try {
+            const res = await fetch(`/api/dev-board/cards/${cardId}/analyze`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Analysis failed");
+            await fetchCards();
+            if (data.card) setSelectedCard(data.card);
+        } catch (err: any) {
+            setError(err.message);
+        }
+    };
+
+    const handleAutomate = async (cardId: string) => {
+        try {
+            const res = await fetch(`/api/dev-board/cards/${cardId}/automate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Automation failed");
+            await fetchCards();
+            if (data.card) setSelectedCard(data.card);
+        } catch (err: any) {
+            setError(err.message);
+        }
+    };
+
+    const handleDeleteCard = async (cardId: string) => {
+        setCards(prev => prev.filter(c => c.id !== cardId));
+        try {
+            await fetch("/api/dev-board/cards", {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ cardId }),
+            });
+        } catch {
+            await fetchCards();
+        }
+    };
+
+    const handleDragStart = (cardId: string) => {
+        setDraggedCard(cardId);
+    };
+
+    const handleDragEnd = () => {
+        setDraggedCard(null);
+    };
+
+    const handleDrop = (targetLane: string) => {
+        if (draggedCard) {
+            handleMoveCard(draggedCard, targetLane);
+            setDraggedCard(null);
+        }
+    };
+
+    const handleCronTick = async () => {
+        setSyncing(true);
+        setError(null);
+        try {
+            const res = await fetch("/api/dev-board/cron/tick", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Cron tick failed");
+            await fetchCards();
+        } catch (err: any) {
+            setError(err.message);
+        } finally {
+            setSyncing(false);
+        }
+    };
+
+    const handleConfigSave = async (newConfig: Partial<BoardConfig>) => {
+        try {
+            const res = await fetch("/api/dev-board/config", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(newConfig),
+            });
+            if (!res.ok) throw new Error("Failed to save config");
+            const data = await res.json();
+            setConfig(data.config);
+            setShowConfig(false);
+        } catch (err: any) {
+            setError(err.message);
+        }
+    };
+
+    if (loading) {
+        return (
+            <div className="flex items-center justify-center h-64">
+                <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />
+            </div>
+        );
+    }
+
+    return (
+        <div className="space-y-4">
+            {/* Toolbar */}
+            <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                    <button
+                        onClick={handleSync}
+                        disabled={syncing}
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-cyan-600/20 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-600/30 hover:border-cyan-400/50 transition-all text-sm font-medium disabled:opacity-50"
+                    >
+                        <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
+                        {syncing ? "Synchronisiere..." : "DevOps Sync"}
+                    </button>
+                    <button
+                        onClick={handleCronTick}
+                        disabled={syncing}
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg bg-purple-600/15 border border-purple-500/25 text-purple-300 hover:bg-purple-600/25 transition-all text-sm disabled:opacity-50"
+                        title="Cron Tick: Sync + Auto-Analyse + Status-Check"
+                    >
+                        <Clock className="h-4 w-4" />
+                        Cron Tick
+                    </button>
+                    {config && config.watched_projects.length > 0 && (
+                        <span className="text-xs text-slate-500">
+                            {config.watched_projects.length} Projekt(e) überwacht
+                        </span>
+                    )}
+                </div>
+                <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-500">
+                        {cards.length} Karte(n)
+                    </span>
+                    <button
+                        onClick={() => setShowConfig(true)}
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-800/50 border border-slate-700/50 text-slate-400 hover:text-white hover:bg-slate-700/50 transition-all text-sm"
+                    >
+                        <Settings className="h-4 w-4" />
+                    </button>
+                </div>
+            </div>
+
+            {/* Error Banner */}
+            {error && (
+                <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-red-900/20 border border-red-500/30 text-red-300 text-sm">
+                    <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                    <span>{error}</span>
+                    <button onClick={() => setError(null)} className="ml-auto text-red-400 hover:text-red-200">&times;</button>
+                </div>
+            )}
+
+            {/* Empty state */}
+            {cards.length === 0 && !syncing && (
+                <div className="text-center py-16 text-slate-500">
+                    <p className="text-lg mb-2">Noch keine Karten auf dem Board</p>
+                    <p className="text-sm mb-4">Konfiguriere deine DevOps-Projekte und synchronisiere deine Tickets.</p>
+                    <div className="flex items-center justify-center gap-3">
+                        <button
+                            onClick={() => setShowConfig(true)}
+                            className="px-4 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-700 transition-all text-sm"
+                        >
+                            Projekte konfigurieren
+                        </button>
+                        <button
+                            onClick={handleSync}
+                            className="px-4 py-2 rounded-lg bg-cyan-600/20 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-600/30 transition-all text-sm"
+                        >
+                            Jetzt synchronisieren
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {/* Kanban Board */}
+            {cards.length > 0 && (
+                <div className="flex gap-3 overflow-x-auto pb-4 -mx-4 px-4">
+                    {LANES.map(lane => (
+                        <KanbanLane
+                            key={lane.id}
+                            id={lane.id}
+                            title={lane.title}
+                            color={lane.color}
+                            description={lane.description}
+                            cards={cards.filter(c => c.lane === lane.id)}
+                            onCardClick={setSelectedCard}
+                            onAnalyze={handleAnalyze}
+                            onAutomate={handleAutomate}
+                            onDelete={handleDeleteCard}
+                            onDragStart={handleDragStart}
+                            onDragEnd={handleDragEnd}
+                            onDrop={handleDrop}
+                            isDragTarget={draggedCard !== null}
+                        />
+                    ))}
+                </div>
+            )}
+
+            {/* Card Detail Drawer */}
+            {selectedCard && (
+                <CardDetailDrawer
+                    card={selectedCard}
+                    onClose={() => setSelectedCard(null)}
+                    onAnalyze={handleAnalyze}
+                    onAutomate={handleAutomate}
+                    onMove={handleMoveCard}
+                    onRefresh={fetchCards}
+                />
+            )}
+
+            {/* Config Dialog */}
+            {showConfig && (
+                <BoardConfigDialog
+                    config={config}
+                    onSave={handleConfigSave}
+                    onClose={() => setShowConfig(false)}
+                />
+            )}
+        </div>
+    );
+}

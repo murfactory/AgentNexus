@@ -1,0 +1,90 @@
+"use client";
+
+import { KanbanCard } from "./kanban-card";
+import type { BoardCard } from "./kanban-board";
+
+const COLOR_MAP: Record<string, { bg: string; border: string; text: string; count: string }> = {
+    slate: { bg: "bg-slate-900/40", border: "border-slate-700/40", text: "text-slate-300", count: "bg-slate-700 text-slate-300" },
+    amber: { bg: "bg-amber-900/10", border: "border-amber-700/30", text: "text-amber-300", count: "bg-amber-700/50 text-amber-200" },
+    emerald: { bg: "bg-emerald-900/10", border: "border-emerald-700/30", text: "text-emerald-300", count: "bg-emerald-700/50 text-emerald-200" },
+    cyan: { bg: "bg-cyan-900/10", border: "border-cyan-700/30", text: "text-cyan-300", count: "bg-cyan-700/50 text-cyan-200" },
+    purple: { bg: "bg-purple-900/10", border: "border-purple-700/30", text: "text-purple-300", count: "bg-purple-700/50 text-purple-200" },
+    green: { bg: "bg-green-900/10", border: "border-green-700/30", text: "text-green-300", count: "bg-green-700/50 text-green-200" },
+};
+
+interface KanbanLaneProps {
+    id: string;
+    title: string;
+    color: string;
+    description: string;
+    cards: BoardCard[];
+    onCardClick: (card: BoardCard) => void;
+    onAnalyze: (cardId: string) => void;
+    onAutomate: (cardId: string) => void;
+    onDelete: (cardId: string) => void;
+    onDragStart: (cardId: string) => void;
+    onDragEnd: () => void;
+    onDrop: (laneId: string) => void;
+    isDragTarget: boolean;
+}
+
+export function KanbanLane({
+    id,
+    title,
+    color,
+    description,
+    cards,
+    onCardClick,
+    onAnalyze,
+    onAutomate,
+    onDelete,
+    onDragStart,
+    onDragEnd,
+    onDrop,
+    isDragTarget,
+}: KanbanLaneProps) {
+    const colors = COLOR_MAP[color] || COLOR_MAP.slate;
+
+    return (
+        <div
+            className={`flex-shrink-0 w-72 rounded-xl ${colors.bg} border ${colors.border} flex flex-col max-h-[calc(100vh-220px)] transition-all ${isDragTarget ? 'ring-2 ring-cyan-500/30' : ''}`}
+            onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('ring-2', 'ring-cyan-400/50'); }}
+            onDragLeave={(e) => { e.currentTarget.classList.remove('ring-2', 'ring-cyan-400/50'); }}
+            onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove('ring-2', 'ring-cyan-400/50'); onDrop(id); }}
+        >
+            {/* Lane Header */}
+            <div className="px-3 py-3 border-b border-white/5">
+                <div className="flex items-center justify-between mb-1">
+                    <h3 className={`text-sm font-semibold ${colors.text}`}>{title}</h3>
+                    <span className={`text-xs px-1.5 py-0.5 rounded-full ${colors.count}`}>
+                        {cards.length}
+                    </span>
+                </div>
+                <p className="text-xs text-slate-500">{description}</p>
+            </div>
+
+            {/* Cards */}
+            <div className="flex-1 overflow-y-auto p-2 space-y-2">
+                {cards.length === 0 && (
+                    <div className="text-center py-8 text-slate-600 text-xs">
+                        Keine Karten
+                    </div>
+                )}
+                {cards.map(card => (
+                    <KanbanCard
+                        key={card.id}
+                        card={card}
+                        onClick={() => onCardClick(card)}
+                        onAnalyze={() => onAnalyze(card.id)}
+                        onAutomate={() => onAutomate(card.id)}
+                        onDelete={() => onDelete(card.id)}
+                        onDragStart={() => onDragStart(card.id)}
+                        onDragEnd={onDragEnd}
+                        showAnalyzeButton={card.lane === 'inbox' || card.lane === 'analysis'}
+                        showAutomateButton={card.lane === 'ready'}
+                    />
+                ))}
+            </div>
+        </div>
+    );
+}

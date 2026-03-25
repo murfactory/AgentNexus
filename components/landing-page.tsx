@@ -14,6 +14,7 @@ const ALL_TILES = [
     { key: "factory", href: "/factory", title: "Agent Factory", icon: "🧩", description: "Visual Workflow Builder. Design autonomous agent flows with Drag & Drop.", cta: "Open Builder", color: "emerald" },
     { key: "knowledge", href: "/knowledge", title: "Knowledge Base", icon: "📚", description: "Make our AI Agents smarter. Upload PDFs to the central Azure AI knowledge store.", cta: "Manage Knowledge", color: "orange" },
     { key: "agents", href: "/agents", title: "Agent Squad", icon: "🧠", description: "Major Pain & The Squad. Orchestrating specialized agents for complex estimations.", cta: "Open Command Center", color: "purple" },
+    { key: "dev-board", href: "/dev-board", title: "Dev Board", icon: "🎯", description: "Kanban Board für Entwickler. DevOps-Tickets synchronisieren, AI-Analyse und Claude Code Automatisierung.", cta: "Board öffnen", color: "cyan" },
 ];
 
 export function LandingPage() {

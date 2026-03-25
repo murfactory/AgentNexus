@@ -1,0 +1,309 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { X, Plus, Trash2, Save } from "lucide-react";
+import type { BoardConfig } from "./kanban-board";
+
+interface BoardConfigDialogProps {
+    config: BoardConfig | null;
+    onSave: (config: Partial<BoardConfig>) => void;
+    onClose: () => void;
+}
+
+export function BoardConfigDialog({ config, onSave, onClose }: BoardConfigDialogProps) {
+    const [watchedProjects, setWatchedProjects] = useState<string[]>(config?.watched_projects || []);
+    const [newProject, setNewProject] = useState("");
+    const [repoMap, setRepoMap] = useState<Record<string, { repoUrl: string; localPath: string; baseBranch?: string }>>(config?.project_repo_map || {});
+    const [cronEnabled, setCronEnabled] = useState(config?.cron_enabled || false);
+    const [cronInterval, setCronInterval] = useState(config?.cron_interval_min || 15);
+    const [autoAnalyze, setAutoAnalyze] = useState(config?.auto_analyze ?? true);
+    const [autoStart, setAutoStart] = useState(config?.auto_start || false);
+    const [defaultReviewer, setDefaultReviewer] = useState(config?.default_reviewer || "");
+    const [availableProjects, setAvailableProjects] = useState<string[]>([]);
+    const [loadingProjects, setLoadingProjects] = useState(false);
+
+    useEffect(() => {
+        // Fetch available ADO projects
+        setLoadingProjects(true);
+        fetch("/api/devops/projects")
+            .then(res => res.json())
+            .then(data => {
+                // API returns array directly (not wrapped in { projects: [] })
+                const projects = Array.isArray(data) ? data : data.projects || data.value || [];
+                if (projects.length > 0) {
+                    setAvailableProjects(projects.map((p: any) => p.name).sort());
+                }
+            })
+            .catch(() => {})
+            .finally(() => setLoadingProjects(false));
+    }, []);
+
+    const addProject = (name?: string) => {
+        const proj = name || newProject.trim();
+        if (proj && !watchedProjects.includes(proj)) {
+            setWatchedProjects([...watchedProjects, proj]);
+            if (!repoMap[proj]) {
+                setRepoMap({ ...repoMap, [proj]: { repoUrl: "", localPath: "", baseBranch: "main" } });
+            }
+        }
+        setNewProject("");
+    };
+
+    const removeProject = (proj: string) => {
+        setWatchedProjects(watchedProjects.filter(p => p !== proj));
+        const newMap = { ...repoMap };
+        delete newMap[proj];
+        setRepoMap(newMap);
+    };
+
+    const updateRepoMap = (proj: string, field: string, value: string) => {
+        setRepoMap({
+            ...repoMap,
+            [proj]: { ...repoMap[proj], [field]: value },
+        });
+    };
+
+    const handleSave = () => {
+        onSave({
+            watched_projects: watchedProjects,
+            project_repo_map: repoMap,
+            cron_enabled: cronEnabled,
+            cron_interval_min: cronInterval,
+            auto_analyze: autoAnalyze,
+            auto_start: autoStart,
+            default_reviewer: defaultReviewer || null,
+        });
+    };
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center" onClick={onClose}>
+            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+            <div
+                className="relative w-full max-w-2xl bg-[#0D1526] border border-white/10 rounded-2xl max-h-[85vh] overflow-y-auto"
+                onClick={(e) => e.stopPropagation()}
+            >
+                {/* Header */}
+                <div className="sticky top-0 bg-[#0D1526] border-b border-white/5 px-6 py-4 flex items-center justify-between rounded-t-2xl">
+                    <h2 className="text-lg font-semibold text-white">Board-Einstellungen</h2>
+                    <button onClick={onClose} className="text-slate-500 hover:text-white transition-colors">
+                        <X className="h-5 w-5" />
+                    </button>
+                </div>
+
+                <div className="px-6 py-4 space-y-6">
+                    {/* Watched Projects */}
+                    <div>
+                        <h3 className="text-sm font-semibold text-slate-300 mb-3">DevOps-Projekte</h3>
+                        <p className="text-xs text-slate-500 mb-3">Wähle die Projekte aus, deren Work Items synchronisiert werden sollen.</p>
+
+                        {/* Available projects from ADO */}
+                        {availableProjects.length > 0 && (
+                            <div className="mb-3">
+                                <div className="flex items-center justify-between mb-2">
+                                    <p className="text-xs text-slate-400">Verfügbare Projekte ({availableProjects.length}):</p>
+                                    <div className="flex gap-1.5">
+                                        {availableProjects.filter(p => !watchedProjects.includes(p)).length > 0 && (
+                                            <button
+                                                onClick={() => {
+                                                    const allNew = availableProjects.filter(p => !watchedProjects.includes(p));
+                                                    const merged = [...watchedProjects, ...allNew];
+                                                    setWatchedProjects(merged);
+                                                    const newMap = { ...repoMap };
+                                                    allNew.forEach(p => {
+                                                        if (!newMap[p]) newMap[p] = { repoUrl: "", localPath: "", baseBranch: "main" };
+                                                    });
+                                                    setRepoMap(newMap);
+                                                }}
+                                                className="px-2 py-0.5 rounded text-[10px] bg-cyan-600/15 border border-cyan-500/25 text-cyan-300 hover:bg-cyan-600/25 transition-all"
+                                            >
+                                                Alle hinzufügen
+                                            </button>
+                                        )}
+                                        {watchedProjects.length > 0 && (
+                                            <button
+                                                onClick={() => { setWatchedProjects([]); setRepoMap({}); }}
+                                                className="px-2 py-0.5 rounded text-[10px] bg-red-600/10 border border-red-500/20 text-red-300 hover:bg-red-600/20 transition-all"
+                                            >
+                                                Alle entfernen
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
+                                    {availableProjects.map(proj => {
+                                        const isSelected = watchedProjects.includes(proj);
+                                        return (
+                                            <button
+                                                key={proj}
+                                                onClick={() => isSelected ? removeProject(proj) : addProject(proj)}
+                                                className={`px-2.5 py-1 rounded text-xs transition-all ${
+                                                    isSelected
+                                                        ? 'bg-cyan-600/20 border border-cyan-500/30 text-cyan-300'
+                                                        : 'bg-slate-800/50 border border-white/5 text-slate-400 hover:text-white hover:bg-slate-700/50'
+                                                }`}
+                                            >
+                                                {isSelected ? '✓ ' : '+ '}{proj}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
+                        {loadingProjects && (
+                            <p className="text-xs text-slate-500 mb-3">Lade Projekte aus DevOps...</p>
+                        )}
+
+                        {/* Manual add */}
+                        <div className="flex gap-2 mb-3">
+                            <input
+                                type="text"
+                                value={newProject}
+                                onChange={(e) => setNewProject(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && addProject()}
+                                placeholder="Projektname manuell eingeben..."
+                                className="flex-1 px-3 py-2 rounded-lg bg-slate-900 border border-white/10 text-sm text-white placeholder-slate-600 focus:border-cyan-500/50 focus:outline-none"
+                            />
+                            <button
+                                onClick={() => addProject()}
+                                className="px-3 py-2 rounded-lg bg-slate-800 border border-white/10 text-slate-400 hover:text-white transition-all"
+                            >
+                                <Plus className="h-4 w-4" />
+                            </button>
+                        </div>
+
+                        {/* Watched list with repo mapping */}
+                        <div className="space-y-3">
+                            {watchedProjects.map(proj => (
+                                <div key={proj} className="p-3 rounded-lg bg-slate-900/50 border border-white/5 space-y-2">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-sm font-medium text-white">{proj}</span>
+                                        <button onClick={() => removeProject(proj)} className="text-slate-600 hover:text-red-400 transition-colors">
+                                            <Trash2 className="h-3.5 w-3.5" />
+                                        </button>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <div>
+                                            <label className="text-[10px] text-slate-500 uppercase">Lokaler Repo-Pfad</label>
+                                            <input
+                                                type="text"
+                                                value={repoMap[proj]?.localPath || ""}
+                                                onChange={(e) => updateRepoMap(proj, 'localPath', e.target.value)}
+                                                placeholder="C:/Repos/Kunde-ABC"
+                                                className="w-full px-2 py-1.5 rounded bg-slate-800 border border-white/5 text-xs text-slate-300 font-mono placeholder-slate-600 focus:border-cyan-500/50 focus:outline-none"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] text-slate-500 uppercase">Repo URL</label>
+                                            <input
+                                                type="text"
+                                                value={repoMap[proj]?.repoUrl || ""}
+                                                onChange={(e) => updateRepoMap(proj, 'repoUrl', e.target.value)}
+                                                placeholder="https://github.com/org/repo"
+                                                className="w-full px-2 py-1.5 rounded bg-slate-800 border border-white/5 text-xs text-slate-300 font-mono placeholder-slate-600 focus:border-cyan-500/50 focus:outline-none"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label className="text-[10px] text-slate-500 uppercase">Base Branch</label>
+                                        <input
+                                            type="text"
+                                            value={repoMap[proj]?.baseBranch || "main"}
+                                            onChange={(e) => updateRepoMap(proj, 'baseBranch', e.target.value)}
+                                            className="w-full px-2 py-1.5 rounded bg-slate-800 border border-white/5 text-xs text-slate-300 font-mono focus:border-cyan-500/50 focus:outline-none"
+                                        />
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Automation Settings */}
+                    <div>
+                        <h3 className="text-sm font-semibold text-slate-300 mb-3">Automatisierung</h3>
+                        <div className="space-y-3">
+                            <label className="flex items-center justify-between p-3 rounded-lg bg-slate-900/50 border border-white/5 cursor-pointer">
+                                <div>
+                                    <p className="text-sm text-slate-200">Auto-Analyse</p>
+                                    <p className="text-xs text-slate-500">Neue Tickets automatisch durch AI analysieren</p>
+                                </div>
+                                <input
+                                    type="checkbox"
+                                    checked={autoAnalyze}
+                                    onChange={(e) => setAutoAnalyze(e.target.checked)}
+                                    className="rounded border-slate-600 text-cyan-500 focus:ring-cyan-500"
+                                />
+                            </label>
+                            <label className="flex items-center justify-between p-3 rounded-lg bg-slate-900/50 border border-white/5 cursor-pointer">
+                                <div>
+                                    <p className="text-sm text-slate-200">Auto-Start</p>
+                                    <p className="text-xs text-red-400/70">Ready-Tickets automatisch programmieren (Vorsicht!)</p>
+                                </div>
+                                <input
+                                    type="checkbox"
+                                    checked={autoStart}
+                                    onChange={(e) => setAutoStart(e.target.checked)}
+                                    className="rounded border-slate-600 text-cyan-500 focus:ring-cyan-500"
+                                />
+                            </label>
+                            <label className="flex items-center justify-between p-3 rounded-lg bg-slate-900/50 border border-white/5 cursor-pointer">
+                                <div>
+                                    <p className="text-sm text-slate-200">Cron-Job aktiviert</p>
+                                    <p className="text-xs text-slate-500">Periodisch nach neuen Tickets suchen</p>
+                                </div>
+                                <input
+                                    type="checkbox"
+                                    checked={cronEnabled}
+                                    onChange={(e) => setCronEnabled(e.target.checked)}
+                                    className="rounded border-slate-600 text-cyan-500 focus:ring-cyan-500"
+                                />
+                            </label>
+                            {cronEnabled && (
+                                <div className="pl-3">
+                                    <label className="text-[10px] text-slate-500 uppercase">Intervall (Minuten)</label>
+                                    <input
+                                        type="number"
+                                        min={5}
+                                        max={60}
+                                        value={cronInterval}
+                                        onChange={(e) => setCronInterval(parseInt(e.target.value) || 15)}
+                                        className="w-24 px-2 py-1.5 rounded bg-slate-800 border border-white/5 text-xs text-slate-300 font-mono focus:border-cyan-500/50 focus:outline-none"
+                                    />
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Default Reviewer */}
+                    <div>
+                        <h3 className="text-sm font-semibold text-slate-300 mb-3">Standard-Reviewer</h3>
+                        <input
+                            type="email"
+                            value={defaultReviewer}
+                            onChange={(e) => setDefaultReviewer(e.target.value)}
+                            placeholder="berater@firma.de"
+                            className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-white/10 text-sm text-white placeholder-slate-600 focus:border-cyan-500/50 focus:outline-none"
+                        />
+                        <p className="text-xs text-slate-500 mt-1">Email des Beraters, der nach Fertigstellung testen soll.</p>
+                    </div>
+                </div>
+
+                {/* Footer */}
+                <div className="sticky bottom-0 bg-[#0D1526] border-t border-white/5 px-6 py-4 flex justify-end gap-3 rounded-b-2xl">
+                    <button
+                        onClick={onClose}
+                        className="px-4 py-2 rounded-lg text-sm text-slate-400 hover:text-white transition-colors"
+                    >
+                        Abbrechen
+                    </button>
+                    <button
+                        onClick={handleSave}
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-cyan-600/20 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-600/30 transition-all text-sm font-medium"
+                    >
+                        <Save className="h-4 w-4" />
+                        Speichern
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}

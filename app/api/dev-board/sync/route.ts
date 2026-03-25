@@ -1,0 +1,114 @@
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/auth";
+import { AzureDevOpsService } from "@/lib/azure-devops-service";
+import { upsertDevBoardCard, getDevBoardCards, getDevBoardConfig } from "@/lib/db/dev-board-client";
+
+export const runtime = "nodejs";
+
+export async function POST(req: NextRequest) {
+    const session = await auth();
+    if (!session?.user?.email || !session.accessToken) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    try {
+        const body = await req.json().catch(() => ({}));
+        const projects: string[] = body.projects || [];
+
+        // If no projects specified, use config
+        let projectsToSync = projects;
+        if (projectsToSync.length === 0) {
+            try {
+                const config = await getDevBoardConfig(session.user.email);
+                projectsToSync = config?.watched_projects || [];
+            } catch {
+                // DB table might not exist yet — that's ok
+            }
+        }
+
+        if (projectsToSync.length === 0) {
+            return NextResponse.json({ error: "Keine Projekte zum Synchronisieren. Bitte Projekte in den Einstellungen konfigurieren oder im Request angeben." }, { status: 400 });
+        }
+
+        const org = process.env.AZURE_DEVOPS_ORG || "rsmesmicrosoft";
+        const service = new AzureDevOpsService(session.accessToken, org);
+
+        const results: { project: string; synced: number; errors: string[] }[] = [];
+
+        for (const project of projectsToSync) {
+            const errors: string[] = [];
+            let synced = 0;
+
+            try {
+                // WIQL: Get work items assigned to current user
+                const wiqlBody = {
+                    query: `SELECT [System.Id] FROM WorkItems WHERE [System.AssignedTo] = @Me AND [System.State] NOT IN ('Closed', 'Removed', 'Done') AND [System.TeamProject] = '${project}' ORDER BY [Microsoft.VSTS.Common.Priority] ASC, [System.ChangedDate] DESC`
+                };
+
+                const wiqlResult = await service['fetch'](`${project}/_apis/wit/wiql?api-version=7.1`, {
+                    method: "POST",
+                    body: JSON.stringify(wiqlBody)
+                });
+
+                const workItemRefs = wiqlResult.workItems || [];
+                if (workItemRefs.length === 0) {
+                    results.push({ project, synced: 0, errors: [] });
+                    continue;
+                }
+
+                // Batch fetch details
+                const ids = workItemRefs.map((wi: any) => wi.id);
+                const chunks: number[][] = [];
+                for (let i = 0; i < ids.length; i += 200) {
+                    chunks.push(ids.slice(i, i + 200));
+                }
+
+                for (const chunk of chunks) {
+                    const batchBody = {
+                        ids: chunk,
+                        fields: [
+                            "System.Id", "System.Title", "System.WorkItemType", "System.State",
+                            "System.AssignedTo", "Microsoft.VSTS.Common.Priority",
+                            "System.Description", "System.AreaPath", "System.IterationPath"
+                        ]
+                    };
+
+                    const batchResult = await service['fetch'](`_apis/wit/workitemsbatch?api-version=7.1`, {
+                        method: "POST",
+                        body: JSON.stringify(batchBody)
+                    });
+
+                    for (const wi of batchResult.value) {
+                        try {
+                            await upsertDevBoardCard(session.user.email, project, wi.id, {
+                                title: wi.fields["System.Title"],
+                                description: wi.fields["System.Description"] || null,
+                                work_item_type: wi.fields["System.WorkItemType"],
+                                priority: wi.fields["Microsoft.VSTS.Common.Priority"] || 2,
+                                assigned_to: wi.fields["System.AssignedTo"]?.displayName || null,
+                                area_path: wi.fields["System.AreaPath"] || null,
+                                iteration_path: wi.fields["System.IterationPath"] || null,
+                                last_synced_at: new Date().toISOString(),
+                            });
+                            synced++;
+                        } catch (err: any) {
+                            errors.push(`WI-${wi.id}: ${err.message}`);
+                        }
+                    }
+                }
+            } catch (err: any) {
+                errors.push(`Projekt-Fehler: ${err.message}`);
+            }
+
+            results.push({ project, synced, errors });
+        }
+
+        // Get updated cards
+        const cards = await getDevBoardCards(session.user.email);
+
+        return NextResponse.json({ results, cards });
+    } catch (error: any) {
+        console.error("Sync failed:", error);
+        return NextResponse.json({ error: "Sync failed", details: error?.message }, { status: 500 });
+    }
+}

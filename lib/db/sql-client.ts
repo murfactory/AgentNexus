@@ -10,6 +10,8 @@ const config: sql.config = {
         encrypt: true,
         trustServerCertificate: false // Set to true if using self-signed certs or local dev
     },
+    connectionTimeout: 5000,  // 5s instead of default 15s
+    requestTimeout: 10000,    // 10s per query
     pool: {
         max: 10,
         min: 0,
@@ -18,6 +20,8 @@ const config: sql.config = {
 };
 
 let pool: sql.ConnectionPool | null = null;
+let lastConnectionError: number = 0; // timestamp of last failed connection
+const CONNECTION_RETRY_DELAY = 30000; // don't retry for 30s after failure
 
 // Singleton pool provider
 export async function getPool(): Promise<sql.ConnectionPool> {
@@ -25,10 +29,16 @@ export async function getPool(): Promise<sql.ConnectionPool> {
         if (!config.server || !config.database) {
             throw new Error("Azure SQL configuration missing. Please set AZURE_SQL_SERVER and AZURE_SQL_DATABASE.");
         }
+        // Don't retry connection if it failed recently
+        if (lastConnectionError && Date.now() - lastConnectionError < CONNECTION_RETRY_DELAY) {
+            throw new Error("Database connection recently failed. Retry in " + Math.ceil((CONNECTION_RETRY_DELAY - (Date.now() - lastConnectionError)) / 1000) + "s.");
+        }
         try {
             pool = await sql.connect(config);
+            lastConnectionError = 0;
             console.log("Connected to Azure SQL");
         } catch (err) {
+            lastConnectionError = Date.now();
             console.error("Database connection failed:", err);
             throw err;
         }

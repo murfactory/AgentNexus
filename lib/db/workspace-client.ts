@@ -741,4 +741,379 @@ export async function setTilePermissions(userId: number, tiles: Record<string, b
     }
 }
 
+// ============================================================
+// TEAM MEMBERS (Capacity Planning)
+// ============================================================
 
+export interface WorkspaceTeamMember {
+    id: number;
+    user_email: string;
+    display_name: string;
+    weekly_capacity_hours: number;
+    is_active: boolean;
+    team_role: string;
+    hourly_rate: number;
+    created_at: string;
+}
+
+export async function getTeamMembers(): Promise<WorkspaceTeamMember[]> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .query('SELECT * FROM WorkspaceTeamMembers WHERE is_active = 1 ORDER BY display_name');
+    return result.recordset;
+}
+
+export async function upsertTeamMember(email: string, displayName: string, weeklyHours: number = 40, teamRole: string = 'consultant', hourlyRate: number = 0): Promise<WorkspaceTeamMember> {
+    const pool = await getPool();
+    const existing = await pool.request()
+        .input('email', sql.NVarChar, email)
+        .query('SELECT * FROM WorkspaceTeamMembers WHERE user_email = @email');
+
+    if (existing.recordset.length > 0) {
+        await pool.request()
+            .input('email', sql.NVarChar, email)
+            .input('displayName', sql.NVarChar, displayName)
+            .input('weeklyHours', sql.Decimal(5, 2), weeklyHours)
+            .input('teamRole', sql.NVarChar, teamRole)
+            .input('hourlyRate', sql.Decimal(8, 2), hourlyRate)
+            .query('UPDATE WorkspaceTeamMembers SET display_name = @displayName, weekly_capacity_hours = @weeklyHours, team_role = @teamRole, hourly_rate = @hourlyRate WHERE user_email = @email');
+        return { ...existing.recordset[0], display_name: displayName, weekly_capacity_hours: weeklyHours, team_role: teamRole, hourly_rate: hourlyRate };
+    }
+
+    const result = await pool.request()
+        .input('email', sql.NVarChar, email)
+        .input('displayName', sql.NVarChar, displayName)
+        .input('weeklyHours', sql.Decimal(5, 2), weeklyHours)
+        .input('teamRole', sql.NVarChar, teamRole)
+        .input('hourlyRate', sql.Decimal(8, 2), hourlyRate)
+        .query(`
+            INSERT INTO WorkspaceTeamMembers (user_email, display_name, weekly_capacity_hours, team_role, hourly_rate)
+            OUTPUT INSERTED.*
+            VALUES (@email, @displayName, @weeklyHours, @teamRole, @hourlyRate)
+        `);
+    return result.recordset[0];
+}
+
+export async function deleteTeamMember(id: number): Promise<void> {
+    const pool = await getPool();
+    await pool.request()
+        .input('id', sql.Int, id)
+        .query('UPDATE WorkspaceTeamMembers SET is_active = 0 WHERE id = @id');
+}
+
+// ============================================================
+// CAPACITY PLANS
+// ============================================================
+
+export interface WorkspaceCapacityPlan {
+    id: number;
+    team_member_id: number;
+    project_id: number;
+    month: string;
+    planned_hours: number;
+    // Joined
+    member_name?: string;
+    member_email?: string;
+    project_name?: string;
+}
+
+export async function getCapacityPlans(fromMonth: string, toMonth: string): Promise<WorkspaceCapacityPlan[]> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('from', sql.Date, fromMonth)
+        .input('to', sql.Date, toMonth)
+        .query(`
+            SELECT cp.*, tm.display_name AS member_name, tm.user_email AS member_email, p.name AS project_name
+            FROM WorkspaceCapacityPlans cp
+            JOIN WorkspaceTeamMembers tm ON cp.team_member_id = tm.id
+            JOIN WorkspaceProjects p ON cp.project_id = p.id
+            WHERE cp.month >= @from AND cp.month <= @to
+            ORDER BY cp.month, tm.display_name
+        `);
+    return result.recordset;
+}
+
+export async function upsertCapacityPlan(teamMemberId: number, projectId: number, month: string, plannedHours: number): Promise<void> {
+    const pool = await getPool();
+    await pool.request()
+        .input('teamMemberId', sql.Int, teamMemberId)
+        .input('projectId', sql.Int, projectId)
+        .input('month', sql.Date, month)
+        .input('hours', sql.Decimal(10, 2), plannedHours)
+        .query(`
+            MERGE WorkspaceCapacityPlans AS target
+            USING (SELECT @teamMemberId AS team_member_id, @projectId AS project_id, @month AS month) AS source
+            ON target.team_member_id = source.team_member_id AND target.project_id = source.project_id AND target.month = source.month
+            WHEN MATCHED THEN UPDATE SET planned_hours = @hours
+            WHEN NOT MATCHED THEN INSERT (team_member_id, project_id, month, planned_hours) VALUES (@teamMemberId, @projectId, @month, @hours);
+        `);
+}
+
+export async function deleteCapacityPlan(id: number): Promise<void> {
+    const pool = await getPool();
+    await pool.request()
+        .input('id', sql.Int, id)
+        .query('DELETE FROM WorkspaceCapacityPlans WHERE id = @id');
+}
+
+// ============================================================
+// TEAM WORKLOAD (Cross-user time entries)
+// ============================================================
+
+export interface TeamWorkloadEntry {
+    user_id: string;
+    display_name: string;
+    weekly_capacity_hours: number;
+    total_hours: number;
+    billable_hours: number;
+    entry_count: number;
+}
+
+export async function getTeamWorkload(fromDate: Date, toDate: Date): Promise<TeamWorkloadEntry[]> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('from', sql.DateTime2, fromDate)
+        .input('to', sql.DateTime2, toDate)
+        .query(`
+            SELECT 
+                te.user_id,
+                COALESCE(tm.display_name, wu.display_name, te.user_id) AS display_name,
+                COALESCE(tm.weekly_capacity_hours, 40) AS weekly_capacity_hours,
+                COALESCE(SUM(te.duration_minutes), 0) / 60.0 AS total_hours,
+                COALESCE(SUM(CASE WHEN wp.is_billable = 1 AND p.is_internal = 0 AND te.hauptleistung = 1 THEN te.duration_minutes ELSE 0 END), 0) / 60.0 AS billable_hours,
+                COUNT(te.id) AS entry_count
+            FROM WorkspaceTimeEntries te
+            LEFT JOIN WorkspaceWorkPackages wp ON te.work_package_id = wp.id
+            LEFT JOIN WorkspaceProjects p ON wp.project_id = p.id
+            LEFT JOIN WorkspaceTeamMembers tm ON te.user_id = tm.user_email
+            LEFT JOIN WorkspaceUsers wu ON te.user_id = wu.email
+            WHERE te.start_time >= @from AND te.start_time <= @to AND te.duration_minutes IS NOT NULL
+            GROUP BY te.user_id, tm.display_name, wu.display_name, tm.weekly_capacity_hours
+            ORDER BY display_name
+        `);
+    return result.recordset;
+}
+
+// Get all time entries across all users (for managers/admins)
+export async function getAllTimeEntriesForPeriod(fromDate: Date, toDate: Date): Promise<WorkspaceTimeEntry[]> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('from', sql.DateTime2, fromDate)
+        .input('to', sql.DateTime2, toDate)
+        .query(`
+            SELECT 
+                te.*, 
+                wp.name AS work_package_name,
+                wp.is_billable AS wp_is_billable,
+                p.name AS project_name,
+                p.is_internal AS p_is_internal,
+                f.name AS feature_name,
+                f.budget_hours AS feature_budget_hours,
+                COALESCE((
+                    SELECT SUM(te2.duration_minutes) / 60.0
+                    FROM WorkspaceTimeEntries te2
+                    WHERE te2.feature_id = te.feature_id AND te2.duration_minutes IS NOT NULL
+                ), 0) AS feature_used_hours,
+                COALESCE(tm.display_name, wu.display_name, te.user_id) AS user_display_name
+            FROM WorkspaceTimeEntries te
+            LEFT JOIN WorkspaceWorkPackages wp ON te.work_package_id = wp.id
+            LEFT JOIN WorkspaceProjects p ON wp.project_id = p.id
+            LEFT JOIN WorkspaceFeatures f ON te.feature_id = f.id
+            LEFT JOIN WorkspaceTeamMembers tm ON te.user_id = tm.user_email
+            LEFT JOIN WorkspaceUsers wu ON te.user_id = wu.email
+            WHERE te.start_time >= @from AND te.start_time <= @to
+            ORDER BY te.start_time DESC
+        `);
+    return result.recordset;
+}
+
+// ============================================================
+// DASHBOARD AGGREGATION
+// ============================================================
+
+export interface ProjectDashboardData {
+    project_id: number;
+    project_name: string;
+    budget_hours: number;
+    budget_amount: number;
+    is_internal: boolean;
+    total_used_hours: number;
+    total_entries: number;
+    billable_hours: number;
+    phases: {
+        phase: string;
+        budget_hours: number;
+        used_hours: number;
+        wp_count: number;
+    }[];
+    team_split: {
+        user_id: string;
+        display_name: string;
+        hours: number;
+    }[];
+}
+
+export async function getProjectDashboard(projectId: number): Promise<ProjectDashboardData | null> {
+    const pool = await getPool();
+
+    // Project info
+    const projResult = await pool.request()
+        .input('projectId', sql.Int, projectId)
+        .query('SELECT * FROM WorkspaceProjects WHERE id = @projectId');
+    if (!projResult.recordset[0]) return null;
+    const project = projResult.recordset[0];
+
+    // Budget usage
+    const usage = await getProjectBudgetUsage(projectId);
+
+    // Billable hours
+    const billableResult = await pool.request()
+        .input('projectId', sql.Int, projectId)
+        .query(`
+            SELECT COALESCE(SUM(te.duration_minutes), 0) / 60.0 AS billable_hours
+            FROM WorkspaceTimeEntries te
+            JOIN WorkspaceWorkPackages wp ON te.work_package_id = wp.id
+            WHERE wp.project_id = @projectId AND wp.is_billable = 1 AND te.hauptleistung = 1 AND te.duration_minutes IS NOT NULL
+        `);
+
+    // Phase breakdown
+    const phaseResult = await pool.request()
+        .input('projectId', sql.Int, projectId)
+        .query(`
+            SELECT 
+                COALESCE(wp.phase, 'ungrouped') AS phase,
+                COALESCE(SUM(wp.budget_hours), 0) AS budget_hours,
+                COALESCE(SUM(te_sum.used_hours), 0) AS used_hours,
+                COUNT(DISTINCT wp.id) AS wp_count
+            FROM WorkspaceWorkPackages wp
+            LEFT JOIN (
+                SELECT work_package_id, SUM(duration_minutes) / 60.0 AS used_hours
+                FROM WorkspaceTimeEntries
+                WHERE duration_minutes IS NOT NULL
+                GROUP BY work_package_id
+            ) te_sum ON wp.id = te_sum.work_package_id
+            WHERE wp.project_id = @projectId
+            GROUP BY wp.phase
+            ORDER BY MIN(wp.sort_order)
+        `);
+
+    // Team split
+    const teamResult = await pool.request()
+        .input('projectId', sql.Int, projectId)
+        .query(`
+            SELECT 
+                te.user_id,
+                COALESCE(tm.display_name, wu.display_name, te.user_id) AS display_name,
+                SUM(te.duration_minutes) / 60.0 AS hours
+            FROM WorkspaceTimeEntries te
+            JOIN WorkspaceWorkPackages wp ON te.work_package_id = wp.id
+            LEFT JOIN WorkspaceTeamMembers tm ON te.user_id = tm.user_email
+            LEFT JOIN WorkspaceUsers wu ON te.user_id = wu.email
+            WHERE wp.project_id = @projectId AND te.duration_minutes IS NOT NULL
+            GROUP BY te.user_id, tm.display_name, wu.display_name
+            ORDER BY hours DESC
+        `);
+
+    return {
+        project_id: project.id,
+        project_name: project.name,
+        budget_hours: project.budget_hours,
+        budget_amount: project.budget_amount,
+        is_internal: project.is_internal,
+        total_used_hours: usage.total_hours,
+        total_entries: usage.total_entries,
+        billable_hours: billableResult.recordset[0]?.billable_hours || 0,
+        phases: phaseResult.recordset,
+        team_split: teamResult.recordset,
+    };
+}
+
+// ============================================================
+// PROJECT TEMPLATES (BC Quick Create)
+// ============================================================
+
+export interface ProjectTemplate {
+    id: number;
+    name: string;
+    description?: string;
+    template_data: string; // JSON
+    created_at: string;
+}
+
+export async function getProjectTemplates(): Promise<ProjectTemplate[]> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .query('SELECT * FROM WorkspaceProjectTemplates ORDER BY name');
+    return result.recordset;
+}
+
+export async function createProjectFromTemplate(
+    createdBy: string,
+    projectName: string,
+    description: string,
+    templateId: number,
+    budgetHours: number,
+    budgetAmount: number
+): Promise<{ project: any; workPackages: any[] }> {
+    const pool = await getPool();
+
+    // Get template
+    const tmplResult = await pool.request()
+        .input('id', sql.Int, templateId)
+        .query('SELECT * FROM WorkspaceProjectTemplates WHERE id = @id');
+    if (!tmplResult.recordset[0]) throw new Error('Template not found');
+
+    const template = JSON.parse(tmplResult.recordset[0].template_data);
+
+    // Create project
+    const project = await addProject(createdBy, projectName, description, false, budgetHours, budgetAmount);
+
+    // Create work packages from template phases
+    const workPackages: any[] = [];
+    for (const phase of template.phases) {
+        const phaseBudgetHours = Math.round((budgetHours * phase.budgetPercent) / 100 * 100) / 100;
+        const phaseBudgetAmount = Math.round((budgetAmount * phase.budgetPercent) / 100 * 100) / 100;
+
+        for (const wp of phase.workPackages) {
+            const wpBudget = Math.round((phaseBudgetHours / phase.workPackages.length) * 100) / 100;
+            const result = await pool.request()
+                .input('projectId', sql.Int, project.id)
+                .input('name', sql.NVarChar, wp.name)
+                .input('code', sql.NVarChar, wp.code || null)
+                .input('isBillable', sql.Bit, wp.isBillable !== false)
+                .input('budgetHours', sql.Decimal(10, 2), wpBudget)
+                .input('budgetAmount', sql.Decimal(12, 2), 0)
+                .input('phase', sql.NVarChar, phase.phase)
+                .input('sortOrder', sql.Int, phase.sortOrder)
+                .query(`
+                    INSERT INTO WorkspaceWorkPackages (project_id, name, code, is_billable, budget_hours, budget_amount, phase, sort_order)
+                    OUTPUT INSERTED.*
+                    VALUES (@projectId, @name, @code, @isBillable, @budgetHours, @budgetAmount, @phase, @sortOrder)
+                `);
+            workPackages.push(result.recordset[0]);
+        }
+    }
+
+    return { project, workPackages };
+}
+
+// ============================================================
+// WP BUDGET HELPERS (updated)
+// ============================================================
+
+export async function getWorkPackageBudgetUsage(workPackageId: number): Promise<{ used_hours: number; budget_hours: number }> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('wpId', sql.Int, workPackageId)
+        .query(`
+            SELECT 
+                wp.budget_hours,
+                COALESCE(SUM(te.duration_minutes), 0) / 60.0 AS used_hours
+            FROM WorkspaceWorkPackages wp
+            LEFT JOIN WorkspaceTimeEntries te ON te.work_package_id = wp.id AND te.duration_minutes IS NOT NULL
+            WHERE wp.id = @wpId
+            GROUP BY wp.budget_hours
+        `);
+    const row = result.recordset[0];
+    return { used_hours: parseFloat(row?.used_hours) || 0, budget_hours: parseFloat(row?.budget_hours) || 0 };
+}

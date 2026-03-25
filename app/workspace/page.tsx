@@ -7,12 +7,16 @@ import { TodosPanel } from "@/components/workspace/todos-panel";
 import { NotesPanel } from "@/components/workspace/notes-panel";
 import { ProjectsPanel } from "@/components/workspace/projects-panel";
 import { TimeTrackingPanel } from "@/components/workspace/time-tracking-panel";
+import { DashboardPanel } from "@/components/workspace/dashboard-panel";
+import { TeamPanel } from "@/components/workspace/team-panel";
 
 const tabs = [
     { id: "todos", label: "📋 Aufgaben" },
     { id: "notes", label: "📝 Notizen" },
     { id: "projects", label: "📁 Projekte" },
     { id: "time", label: "⏱️ Zeiterfassung" },
+    { id: "dashboard", label: "📊 Dashboard" },
+    { id: "team", label: "👥 Team & Kapazität" },
 ];
 
 export default function WorkspacePage() {
@@ -42,13 +46,13 @@ export default function WorkspacePage() {
             </div>
 
             {/* Tabs */}
-            <div className="flex border-b border-white/5 px-6 gap-1">
+            <div className="flex border-b border-white/5 px-6 gap-1 overflow-x-auto scrollbar-none">
                 {tabs.map((tab) => (
                     <button
                         key={tab.id}
                         onClick={() => setActiveTab(tab.id)}
                         className={`
-                            px-5 py-3 text-sm font-medium transition-all relative
+                            px-5 py-3 text-sm font-medium transition-all relative whitespace-nowrap
                             ${activeTab === tab.id
                                 ? "text-amber-400"
                                 : "text-slate-400 hover:text-white"
@@ -69,6 +73,8 @@ export default function WorkspacePage() {
                 {activeTab === "notes" && <NotesPanel />}
                 {activeTab === "projects" && <ProjectsPanel />}
                 {activeTab === "time" && <TimeTrackingPanel />}
+                {activeTab === "dashboard" && <DashboardPanel />}
+                {activeTab === "team" && <TeamPanel />}
             </div>
         </div>
     );

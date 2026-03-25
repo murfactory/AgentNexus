@@ -296,6 +296,45 @@ export function ProjectsPanel() {
         fetchWPs(projectId);
     };
 
+    // BC Template state
+    const [showTemplateForm, setShowTemplateForm] = useState(false);
+    const [templates, setTemplates] = useState<any[]>([]);
+    const [tmplName, setTmplName] = useState("");
+    const [tmplBudgetH, setTmplBudgetH] = useState<number | string>("");
+    const [tmplBudgetA, setTmplBudgetA] = useState<number | string>("");
+    const [tmplSelectedId, setTmplSelectedId] = useState<number | null>(null);
+    const [tmplCreating, setTmplCreating] = useState(false);
+
+    const fetchTemplates = async () => {
+        try {
+            const res = await fetch("/api/workspace/templates");
+            if (res.ok) setTemplates(await res.json());
+        } catch (e) { console.error(e); }
+    };
+
+    const createFromTemplate = async () => {
+        if (!tmplName || !tmplSelectedId) return;
+        setTmplCreating(true);
+        try {
+            await fetch("/api/workspace/templates", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    templateId: tmplSelectedId,
+                    projectName: tmplName,
+                    budgetHours: tmplBudgetH === "" ? 0 : Number(tmplBudgetH),
+                    budgetAmount: tmplBudgetA === "" ? 0 : Number(tmplBudgetA),
+                }),
+            });
+            setShowTemplateForm(false);
+            setTmplName("");
+            setTmplBudgetH("");
+            setTmplBudgetA("");
+            fetchProjects();
+        } catch (e) { console.error(e); }
+        finally { setTmplCreating(false); }
+    };
+
     // Deadline helpers
     const getDeadlineBadge = (deadline?: string) => {
         if (!deadline) return null;
@@ -325,14 +364,106 @@ export function ProjectsPanel() {
             {/* Header */}
             <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-white">Projekte & Budget</h2>
-                <button
-                    onClick={() => openForm()}
-                    className="bg-amber-500 hover:bg-amber-400 text-black font-medium rounded-lg px-4 py-2 text-sm flex items-center gap-2 transition-colors"
-                >
-                    <Plus className="h-4 w-4" />
-                    Neues Projekt
-                </button>
+                <div className="flex items-center gap-2">
+                    <button
+                        onClick={() => { setShowTemplateForm(true); fetchTemplates(); }}
+                        className="bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-white font-medium rounded-lg px-4 py-2 text-sm flex items-center gap-2 transition-all shadow-lg shadow-cyan-500/10"
+                    >
+                        🚀 BC-Projekt (Schnellanlage)
+                    </button>
+                    <button
+                        onClick={() => openForm()}
+                        className="bg-amber-500 hover:bg-amber-400 text-black font-medium rounded-lg px-4 py-2 text-sm flex items-center gap-2 transition-colors"
+                    >
+                        <Plus className="h-4 w-4" />
+                        Neues Projekt
+                    </button>
+                </div>
             </div>
+
+            {/* BC Template Form */}
+            {showTemplateForm && (
+                <div className="bg-gradient-to-br from-slate-900/90 to-cyan-950/20 border border-cyan-500/20 rounded-xl p-5 space-y-4">
+                    <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-bold text-white flex items-center gap-2">🚀 BC-Projekt aus Template erstellen</h3>
+                        <button onClick={() => setShowTemplateForm(false)} className="text-slate-400 hover:text-white transition-colors"><X className="h-4 w-4" /></button>
+                    </div>
+
+                    {templates.length > 0 ? (
+                        <>
+                            <div className="space-y-3">
+                                {/* Template Selection */}
+                                <div>
+                                    <label className="text-[10px] text-slate-500 uppercase tracking-wider block mb-1">Template</label>
+                                    <div className="grid gap-2">
+                                        {templates.map(t => (
+                                            <button
+                                                key={t.id}
+                                                onClick={() => setTmplSelectedId(t.id)}
+                                                className={`text-left p-3 rounded-lg border transition-all ${tmplSelectedId === t.id ? 'border-cyan-500/50 bg-cyan-500/10' : 'border-white/5 bg-slate-900/60 hover:border-white/10'}`}
+                                            >
+                                                <span className="text-sm font-bold text-white">{t.name}</span>
+                                                {t.description && <p className="text-xs text-slate-400 mt-0.5">{t.description}</p>}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div className="col-span-2">
+                                        <label className="text-[10px] text-slate-500 uppercase tracking-wider block mb-1">Projektname (Kundenname) *</label>
+                                        <input type="text" value={tmplName} onChange={(e) => setTmplName(e.target.value)} placeholder="z.B. Contoso GmbH – BC Implementierung" className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/50" />
+                                    </div>
+                                    <div>
+                                        <label className="text-[10px] text-slate-500 uppercase tracking-wider block mb-1 flex items-center gap-1"><Clock className="h-3 w-3 text-cyan-400" /> Gesamtbudget (Stunden)</label>
+                                        <input type="number" value={tmplBudgetH} onChange={(e) => setTmplBudgetH(e.target.value)} placeholder="z.B. 250" className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/50" />
+                                    </div>
+                                    <div>
+                                        <label className="text-[10px] text-slate-500 uppercase tracking-wider block mb-1 flex items-center gap-1"><DollarSign className="h-3 w-3 text-green-400" /> Gesamtbudget (€)</label>
+                                        <input type="number" value={tmplBudgetA} onChange={(e) => setTmplBudgetA(e.target.value)} placeholder="z.B. 42500" className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/50" />
+                                    </div>
+                                </div>
+
+                                {/* Phase Preview */}
+                                {tmplSelectedId && templates.find(t => t.id === tmplSelectedId)?.template_data && (
+                                    <div className="bg-slate-950/50 rounded-lg p-3 border border-white/5">
+                                        <p className="text-[10px] text-slate-500 uppercase tracking-wider mb-2">Phasen (automatisch angelegt)</p>
+                                        <div className="grid grid-cols-4 gap-2">
+                                            {(() => {
+                                                try {
+                                                    const tmplData = JSON.parse(templates.find(t => t.id === tmplSelectedId)!.template_data);
+                                                    const totalH = tmplBudgetH === "" ? 0 : Number(tmplBudgetH);
+                                                    return tmplData.phases.map((phase: any) => (
+                                                        <div key={phase.phase} className="text-center">
+                                                            <p className="text-xs font-bold text-white">{phase.name}</p>
+                                                            <p className="text-[10px] text-cyan-400/60">{phase.budgetPercent}%</p>
+                                                            {totalH > 0 && <p className="text-[10px] text-slate-400">{((totalH * phase.budgetPercent) / 100).toFixed(0)}h</p>}
+                                                            <p className="text-[10px] text-slate-600">{phase.workPackages.length} APs</p>
+                                                        </div>
+                                                    ));
+                                                } catch { return null; }
+                                            })()}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="flex gap-2 justify-end">
+                                <button onClick={() => setShowTemplateForm(false)} className="px-4 py-2 text-xs text-slate-400 hover:text-white">Abbrechen</button>
+                                <button
+                                    onClick={createFromTemplate}
+                                    disabled={!tmplName || !tmplSelectedId || tmplCreating}
+                                    className="bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 disabled:opacity-50 text-white font-medium rounded-lg px-6 py-2 text-sm transition-all flex items-center gap-2"
+                                >
+                                    {tmplCreating ? <Loader2 className="h-3 w-3 animate-spin" /> : "🚀"} Projekt erstellen
+                                </button>
+                            </div>
+                        </>
+                    ) : (
+                        <p className="text-sm text-slate-500 text-center py-4">Keine Templates vorhanden. Führe zuerst die Migration 005 aus.</p>
+                    )}
+                </div>
+            )}
 
             {/* Project Form Modal */}
             {showForm && (

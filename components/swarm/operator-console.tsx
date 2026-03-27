@@ -3,53 +3,74 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { SwarmMessage, SwarmAgent, SwarmAgentRole, SwarmMessageSeverity } from '@/lib/swarm/types';
 import { SWARM_ROLES } from '@/lib/swarm/types';
-import { Send, Filter, AlertTriangle, AlertCircle, CheckCircle, Info, Zap } from 'lucide-react';
+import { Send, AlertTriangle, AlertCircle, CheckCircle, Info, Zap, Users, X } from 'lucide-react';
 
 interface OperatorConsoleProps {
     messages: SwarmMessage[];
     agents: SwarmAgent[];
     onSendMessage: (content: string, toAgentId?: string) => void;
+    focusedAgentId?: string | null;
+    onFocusAgent?: (agentId: string | null) => void;
 }
 
-const SEVERITY_CONFIG: Record<SwarmMessageSeverity, { icon: React.ReactNode; bg: string; text: string; badge: string }> = {
+const SEVERITY_CONFIG: Record<SwarmMessageSeverity, { icon: React.ReactNode; bg: string; text: string; badge: string; border: string }> = {
     info: {
         icon: <Info className="w-3 h-3" />,
-        bg: 'bg-slate-500/10',
+        bg: 'bg-slate-500/5',
         text: 'text-slate-400',
         badge: 'bg-slate-700 text-slate-300',
+        border: 'border-l-slate-600',
     },
     warn: {
         icon: <AlertTriangle className="w-3 h-3" />,
-        bg: 'bg-amber-500/10',
+        bg: 'bg-amber-500/5',
         text: 'text-amber-400',
         badge: 'bg-amber-900/50 text-amber-300',
+        border: 'border-l-amber-500',
     },
     err: {
         icon: <AlertCircle className="w-3 h-3" />,
-        bg: 'bg-red-500/10',
+        bg: 'bg-red-500/5',
         text: 'text-red-400',
         badge: 'bg-red-900/50 text-red-300',
+        border: 'border-l-red-500',
     },
     done: {
         icon: <CheckCircle className="w-3 h-3" />,
-        bg: 'bg-emerald-500/10',
+        bg: 'bg-emerald-500/5',
         text: 'text-emerald-400',
         badge: 'bg-emerald-900/50 text-emerald-300',
+        border: 'border-l-emerald-500',
     },
 };
 
-const ROLE_DOT: Record<SwarmAgentRole, string> = {
-    coordinator: 'bg-purple-400',
-    builder: 'bg-cyan-400',
-    scout: 'bg-amber-400',
-    reviewer: 'bg-emerald-400',
+const ROLE_COLORS: Record<SwarmAgentRole, { bg: string; text: string; dot: string; activeBg: string; activeBorder: string }> = {
+    coordinator: { bg: 'bg-purple-500/10', text: 'text-purple-400', dot: 'bg-purple-400', activeBg: 'bg-purple-500/20', activeBorder: 'border-purple-500/50' },
+    builder:     { bg: 'bg-cyan-500/10',   text: 'text-cyan-400',   dot: 'bg-cyan-400',   activeBg: 'bg-cyan-500/20',   activeBorder: 'border-cyan-500/50' },
+    scout:       { bg: 'bg-amber-500/10',  text: 'text-amber-400',  dot: 'bg-amber-400',  activeBg: 'bg-amber-500/20',  activeBorder: 'border-amber-500/50' },
+    reviewer:    { bg: 'bg-emerald-500/10', text: 'text-emerald-400', dot: 'bg-emerald-400', activeBg: 'bg-emerald-500/20', activeBorder: 'border-emerald-500/50' },
 };
 
-export function OperatorConsole({ messages, agents, onSendMessage }: OperatorConsoleProps) {
+const STATUS_DOT: Record<string, string> = {
+    idle: 'bg-slate-500',
+    running: 'bg-cyan-400 animate-pulse',
+    blocked: 'bg-amber-400',
+    done: 'bg-emerald-400',
+    error: 'bg-red-400',
+};
+
+export function OperatorConsole({ messages, agents, onSendMessage, focusedAgentId, onFocusAgent }: OperatorConsoleProps) {
     const [input, setInput] = useState('');
     const [targetAgent, setTargetAgent] = useState<string>('');
     const [severityFilter, setSeverityFilter] = useState<string>('all');
     const scrollRef = useRef<HTMLDivElement>(null);
+
+    // Sync external focus
+    useEffect(() => {
+        if (focusedAgentId !== undefined) {
+            setTargetAgent(focusedAgentId || '');
+        }
+    }, [focusedAgentId]);
 
     useEffect(() => {
         if (scrollRef.current) {
@@ -70,12 +91,17 @@ export function OperatorConsole({ messages, agents, onSendMessage }: OperatorCon
         }
     };
 
+    const selectTarget = (agentId: string) => {
+        const newTarget = targetAgent === agentId ? '' : agentId;
+        setTargetAgent(newTarget);
+        onFocusAgent?.(newTarget || null);
+    };
+
     const filteredMessages = messages.filter(m => {
         if (severityFilter !== 'all' && m.severity !== severityFilter) return false;
         return true;
     });
 
-    // Count by severity
     const counts = messages.reduce((acc, m) => {
         acc[m.severity] = (acc[m.severity] || 0) + 1;
         return acc;
@@ -85,81 +111,126 @@ export function OperatorConsole({ messages, agents, onSendMessage }: OperatorCon
         return new Date(dateStr).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     };
 
+    const targetAgentObj = agents.find(a => a.id === targetAgent);
+
     return (
         <div className="flex flex-col h-full bg-[#0D1526] border-l border-white/5">
             {/* Header */}
             <div className="px-4 py-3 border-b border-white/5">
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between mb-3">
                     <h3 className="text-xs font-bold uppercase tracking-widest text-slate-300 flex items-center gap-2">
                         <Zap className="w-3.5 h-3.5 text-cyan-400" />
-                        Operator View
+                        Operator Console
                     </h3>
+                    <span className="text-[10px] text-slate-600">{messages.length} msgs</span>
+                </div>
+
+                {/* Agent quick-select chips */}
+                <div className="flex items-center gap-1.5 flex-wrap mb-2">
+                    <button
+                        onClick={() => { setTargetAgent(''); onFocusAgent?.(null); }}
+                        className={`flex items-center gap-1 text-[10px] px-2 py-1 rounded-full font-medium transition-all border
+                            ${!targetAgent
+                                ? 'bg-slate-600/30 text-white border-slate-500/50'
+                                : 'bg-slate-800/30 text-slate-500 border-transparent hover:text-slate-300 hover:border-slate-700'
+                            }`}
+                    >
+                        <Users className="w-3 h-3" />
+                        Alle
+                    </button>
+                    {agents.map(a => {
+                        const rc = ROLE_COLORS[a.role];
+                        const isSelected = targetAgent === a.id;
+                        const statusDot = STATUS_DOT[a.status] || 'bg-slate-500';
+                        return (
+                            <button
+                                key={a.id}
+                                onClick={() => selectTarget(a.id)}
+                                className={`flex items-center gap-1.5 text-[10px] px-2 py-1 rounded-full font-medium transition-all border
+                                    ${isSelected
+                                        ? `${rc.activeBg} ${rc.text} ${rc.activeBorder}`
+                                        : `bg-slate-800/30 text-slate-500 border-transparent hover:${rc.text} hover:border-slate-700`
+                                    }`}
+                            >
+                                <span className={`w-1.5 h-1.5 rounded-full ${statusDot}`} />
+                                {a.agent_name}
+                            </button>
+                        );
+                    })}
                 </div>
 
                 {/* Severity filter pills */}
-                <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="flex items-center gap-1 flex-wrap">
                     {(['all', 'info', 'warn', 'err', 'done'] as const).map(sev => (
                         <button
                             key={sev}
                             onClick={() => setSeverityFilter(sev)}
-                            className={`text-[10px] px-2 py-0.5 rounded-full font-medium transition-colors
+                            className={`text-[9px] px-1.5 py-0.5 rounded-full font-medium transition-colors
                                 ${severityFilter === sev
                                     ? sev === 'all'
                                         ? 'bg-slate-600 text-white'
                                         : SEVERITY_CONFIG[sev as SwarmMessageSeverity]?.badge || ''
-                                    : 'bg-slate-800/50 text-slate-500 hover:text-slate-300'
+                                    : 'bg-slate-800/50 text-slate-600 hover:text-slate-400'
                                 }`}
                         >
-                            {sev === 'all' ? `All (${messages.length})` : `${sev.toUpperCase()} ${counts[sev] || 0}`}
+                            {sev === 'all' ? `All ${messages.length}` : `${sev.toUpperCase()} ${counts[sev] || 0}`}
                         </button>
                     ))}
                 </div>
             </div>
 
-            {/* Console label */}
-            <div className="px-4 py-2 border-b border-white/5 bg-slate-950/30">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                    Operator Console
-                </span>
-            </div>
-
             {/* Messages */}
-            <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-2 space-y-1 custom-scrollbar">
+            <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-2 space-y-0.5 custom-scrollbar">
                 {filteredMessages.length === 0 ? (
-                    <div className="flex items-center justify-center h-full text-slate-600 text-xs">
-                        Keine Nachrichten
+                    <div className="flex flex-col items-center justify-center h-full text-slate-600 gap-2">
+                        <div className="w-8 h-8 rounded-full bg-slate-800/50 flex items-center justify-center">
+                            <Zap className="w-4 h-4 text-slate-700" />
+                        </div>
+                        <span className="text-[10px]">Warte auf Agent-Aktivität...</span>
                     </div>
                 ) : (
-                    filteredMessages.map((msg) => {
+                    filteredMessages.map((msg, i) => {
                         const sev = SEVERITY_CONFIG[msg.severity] || SEVERITY_CONFIG.info;
                         const isUser = !msg.from_agent_id;
-                        const roleDot = msg.from_agent_role ? ROLE_DOT[msg.from_agent_role] : 'bg-blue-400';
+                        const roleColor = msg.from_agent_role ? ROLE_COLORS[msg.from_agent_role] : null;
+                        const prevMsg = i > 0 ? filteredMessages[i - 1] : null;
+                        const isSameSender = prevMsg?.from_agent_id === msg.from_agent_id;
 
                         return (
-                            <div key={msg.id} className={`rounded-lg px-3 py-2 ${sev.bg} transition-colors`}>
-                                {/* Sender + severity + time */}
-                                <div className="flex items-center gap-2 mb-1">
-                                    <span className={`w-1.5 h-1.5 rounded-full ${roleDot}`} />
-                                    <span className="text-[11px] font-medium text-slate-300">
-                                        {isUser ? 'Operator' : (msg.from_agent_name || 'System')}
-                                    </span>
-                                    {msg.to_agent_name && (
-                                        <span className="text-[10px] text-slate-600">
-                                            → {msg.to_agent_name}
+                            <div
+                                key={msg.id}
+                                className={`rounded-lg px-3 border-l-2 transition-colors
+                                    ${sev.border} ${isUser ? 'bg-blue-500/5 py-2 ml-4' : `${sev.bg} py-1.5`}
+                                    ${!isSameSender ? 'mt-2' : 'mt-0.5'}`}
+                            >
+                                {/* Sender header (collapse for same sender) */}
+                                {!isSameSender && (
+                                    <div className="flex items-center gap-1.5 mb-1">
+                                        {roleColor && (
+                                            <span className={`w-1.5 h-1.5 rounded-full ${roleColor.dot}`} />
+                                        )}
+                                        {isUser && (
+                                            <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
+                                        )}
+                                        <span className={`text-[10px] font-semibold ${isUser ? 'text-blue-300' : 'text-slate-300'}`}>
+                                            {isUser ? 'You (Operator)' : (msg.from_agent_name || 'System')}
                                         </span>
-                                    )}
-                                    {!msg.to_agent_id && msg.from_agent_id && (
-                                        <span className="text-[10px] text-slate-600">@all</span>
-                                    )}
-                                    <span className={`text-[9px] px-1.5 py-0 rounded font-bold uppercase ${sev.badge}`}>
-                                        {msg.severity}
-                                    </span>
-                                    <span className="text-[9px] text-slate-600 ml-auto">
-                                        {formatTime(msg.created_at)}
-                                    </span>
-                                </div>
+                                        {msg.to_agent_name && (
+                                            <span className="text-[9px] text-slate-600">
+                                                → {msg.to_agent_name}
+                                            </span>
+                                        )}
+                                        {!msg.to_agent_id && msg.from_agent_id && (
+                                            <span className="text-[9px] text-slate-600 bg-slate-800/50 px-1 rounded">@all</span>
+                                        )}
+                                        <span className="ml-auto text-[8px] text-slate-700">
+                                            {formatTime(msg.created_at)}
+                                        </span>
+                                    </div>
+                                )}
                                 {/* Content */}
-                                <p className="text-[11px] text-slate-400 leading-relaxed whitespace-pre-wrap break-words">
+                                <p className={`text-[11px] leading-relaxed whitespace-pre-wrap break-words
+                                    ${isUser ? 'text-blue-200/80' : 'text-slate-400'}`}>
                                     {msg.content}
                                 </p>
                             </div>
@@ -169,40 +240,50 @@ export function OperatorConsole({ messages, agents, onSendMessage }: OperatorCon
             </div>
 
             {/* Input area */}
-            <div className="px-3 py-3 border-t border-white/5 bg-slate-950/30">
-                {/* Target selector */}
-                <div className="flex items-center gap-2 mb-2">
-                    <span className="text-[10px] text-slate-600">TO:</span>
-                    <select
-                        value={targetAgent}
-                        onChange={e => setTargetAgent(e.target.value)}
-                        className="text-[10px] bg-slate-800/50 border border-white/5 rounded px-2 py-1 text-slate-300
-                            focus:outline-none focus:border-cyan-500/30"
-                    >
-                        <option value="">All Agents</option>
-                        {agents.map(a => (
-                            <option key={a.id} value={a.id}>
-                                {SWARM_ROLES[a.role]?.icon} {a.agent_name}
-                            </option>
-                        ))}
-                    </select>
-                </div>
+            <div className="px-3 py-3 border-t border-white/5 bg-slate-950/50">
+                {/* Active target indicator */}
+                {targetAgent && targetAgentObj && (
+                    <div className={`flex items-center gap-2 mb-2 px-2 py-1.5 rounded-lg border
+                        ${ROLE_COLORS[targetAgentObj.role].activeBg} ${ROLE_COLORS[targetAgentObj.role].activeBorder}`}>
+                        <span className={`w-2 h-2 rounded-full ${ROLE_COLORS[targetAgentObj.role].dot}`} />
+                        <span className={`text-[10px] font-semibold ${ROLE_COLORS[targetAgentObj.role].text}`}>
+                            Nachricht an {targetAgentObj.agent_name}
+                        </span>
+                        <button
+                            onClick={() => { setTargetAgent(''); onFocusAgent?.(null); }}
+                            className="ml-auto p-0.5 rounded hover:bg-white/10 text-slate-500 hover:text-white transition-colors"
+                        >
+                            <X className="w-3 h-3" />
+                        </button>
+                    </div>
+                )}
+                {!targetAgent && (
+                    <div className="flex items-center gap-2 mb-2 px-2 py-1.5 rounded-lg bg-slate-800/20 border border-slate-700/30">
+                        <Users className="w-3 h-3 text-slate-600" />
+                        <span className="text-[10px] text-slate-600">Broadcast an alle Agents</span>
+                    </div>
+                )}
 
                 <div className="flex gap-2">
-                    <input
-                        type="text"
+                    <textarea
                         value={input}
                         onChange={e => setInput(e.target.value)}
                         onKeyDown={handleKeyDown}
-                        placeholder="Send a message to agents..."
+                        placeholder={targetAgentObj
+                            ? `Nachricht an ${targetAgentObj.agent_name}...`
+                            : 'Nachricht an alle Agents...'}
+                        rows={1}
                         className="flex-1 bg-[#1a1d21] border border-[#2d3136] rounded-lg px-3 py-2 text-xs text-slate-200
-                            placeholder:text-slate-600 focus:outline-none focus:border-cyan-500/30 transition-colors"
+                            placeholder:text-slate-600 focus:outline-none focus:border-cyan-500/30 transition-colors
+                            resize-none min-h-[36px] max-h-[80px]"
+                        style={{ fieldSizing: 'content' } as any}
                     />
                     <button
                         onClick={handleSend}
                         disabled={!input.trim()}
-                        className="p-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white
-                            disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                        className="p-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white self-end
+                            disabled:opacity-30 disabled:cursor-not-allowed transition-colors
+                            shadow-lg shadow-cyan-900/20"
                     >
                         <Send className="w-4 h-4" />
                     </button>
@@ -211,4 +292,3 @@ export function OperatorConsole({ messages, agents, onSendMessage }: OperatorCon
         </div>
     );
 }
-

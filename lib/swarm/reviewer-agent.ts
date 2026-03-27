@@ -1,18 +1,33 @@
-import { generateCompletion } from '@/lib/ai-service';
+import { generateCompletionWithTools } from '@/lib/ai-service';
 import {
     addSwarmMessage,
     updateSwarmAgent,
     updateSwarmTask,
 } from '@/lib/db/swarm-client';
+import { getToolsForRole } from '@/lib/tools/agent-tools';
 import type { SwarmExecutionContext, SwarmAgent, SwarmTask } from './types';
 
 const REVIEWER_SYSTEM_PROMPT = `You are a Reviewer agent in a multi-agent swarm. You are a principal engineer and quality gate.
+
+You have access to tools:
+- read_file: Read file contents to verify implementation
+- list_files: Check what files exist
+- search_files: Search for patterns, verify consistency
+- web_search: Check best practices or security advisories
+- web_read: Read documentation for verification
 
 Your responsibilities:
 1. REVIEW every completed task against quality standards
 2. CHECK correctness, security, and consistency
 3. BLOCK substandard work from shipping
 4. PROVIDE actionable feedback to builders
+
+WORKFLOW:
+1. Read the builder's result summary
+2. Use read_file to examine the actual files that were modified
+3. Use search_files to check for consistency with the rest of the codebase
+4. Verify edge cases and security considerations
+5. If needed, use web_search to check best practices
 
 Review criteria:
 - Does the implementation match the task requirements?
@@ -48,6 +63,7 @@ export async function runReviewerAgent(
     );
 
     const modelId = ctx.settings.modelId || 'gpt-4o';
+    const tools = getToolsForRole('reviewer');
 
     try {
         const userPrompt = `TASK TO REVIEW: ${task.title}
@@ -61,14 +77,35 @@ ${task.file_ownership.join('\n') || 'No specific files'}
 BUILDER'S RESULT:
 ${task.result || 'No result recorded'}
 
-Review this task against the quality criteria and provide your verdict as JSON.`;
+${ctx.settings.localRepoPath ? `REPOSITORY PATH: ${ctx.settings.localRepoPath}` : ''}
 
-        const content = await generateCompletion(
+Use your tools to verify the implementation:
+1. Read the modified files to check the actual code
+2. Search for consistency with the rest of the codebase
+3. Check for potential issues
+
+Then provide your verdict as JSON.`;
+
+        const result = await generateCompletionWithTools(
             modelId,
             [{ role: 'user', content: userPrompt }],
             REVIEWER_SYSTEM_PROMPT,
+            tools,
+            {
+                maxSteps: 10,
+                onStepFinish: async (step) => {
+                    const toolNames = (step as any).toolCalls?.map((tc: any) => tc.toolName) || [];
+                    if (toolNames.length > 0) {
+                        await updateSwarmAgent(reviewer.id, {
+                            current_task: `Reviewing: ${task.title} — ${toolNames.join(', ')}`,
+                            last_activity: new Date().toISOString(),
+                        });
+                    }
+                },
+            },
         );
 
+        const content = result.text;
         const runtimeSeconds = Math.floor((Date.now() - startTime) / 1000);
 
         // Parse review verdict
@@ -85,11 +122,10 @@ Review this task against the quality criteria and provide your verdict as JSON.`
             // If we can't parse, assume approved
         }
 
-        // Update task status based on review
         if (approved) {
             await updateSwarmTask(task.id, { status: 'complete' });
             await addSwarmMessage(ctx.swarmId, reviewer.id, null, 'done',
-                `APPROVED: "${task.title}" passes quality review.`
+                `APPROVED: "${task.title}" passes quality review. (${result.toolCalls.length} verifications)`
             );
         } else {
             await updateSwarmTask(task.id, { status: 'todo', result: `Review feedback: ${feedback}` });
@@ -110,7 +146,6 @@ Review this task against the quality criteria and provide your verdict as JSON.`
     } catch (error: any) {
         const runtimeSeconds = Math.floor((Date.now() - startTime) / 1000);
 
-        // On error, approve the task to avoid blocking
         await updateSwarmTask(task.id, { status: 'complete' });
         await updateSwarmAgent(reviewer.id, {
             status: 'error',

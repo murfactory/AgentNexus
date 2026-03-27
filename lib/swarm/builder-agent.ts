@@ -1,27 +1,40 @@
-import { generateCompletion } from '@/lib/ai-service';
+import { generateCompletionWithTools } from '@/lib/ai-service';
 import {
     addSwarmMessage,
     updateSwarmAgent,
     updateSwarmTask,
 } from '@/lib/db/swarm-client';
+import { getToolsForRole } from '@/lib/tools/agent-tools';
 import type { SwarmExecutionContext, SwarmAgent, SwarmTask } from './types';
 
 const BUILDER_SYSTEM_PROMPT = `You are a Builder agent in a multi-agent swarm. You are a senior software engineer.
 
-Your workflow:
+You have access to powerful tools:
+- read_file: Read existing file contents
+- write_file: Create or overwrite files
+- list_files: Browse directory structure
+- search_files: Search for code patterns (like grep)
+- web_search: Search the web for documentation, APIs, or examples
+- web_read: Read a webpage in detail
+- generate_pdf: Create a professional PDF report from Markdown
+- generate_markdown: Save a Markdown document
+
+WORKFLOW:
 1. READ the task description and knowledge context carefully
-2. PLAN your implementation approach before writing any code
-3. IMPLEMENT the changes, only modifying files assigned to you
-4. VALIDATE your work before marking the task as complete
+2. Use read_file and list_files to understand existing code
+3. PLAN your implementation approach
+4. Use write_file to create or modify files (ONLY files in your file_ownership)
+5. Use web_search if you need external references or documentation
+6. VALIDATE your work by re-reading files you modified
+7. If the task requires a document/report, use generate_pdf or generate_markdown
 
 RULES:
 - Only modify files listed in your file_ownership
 - Follow existing code patterns and conventions
 - Write clean, well-structured code
 - If blocked, report the issue immediately
-- Mark your task complete with a result summary when done
-
-Respond with a structured plan and implementation.`;
+- Always validate your changes before marking complete
+- When creating documents, use generate_pdf for formal reports`;
 
 export async function runBuilderAgent(
     ctx: SwarmExecutionContext,
@@ -30,7 +43,6 @@ export async function runBuilderAgent(
 ): Promise<void> {
     const startTime = Date.now();
 
-    // Update agent and task status
     await Promise.all([
         updateSwarmAgent(builder.id, {
             status: 'running',
@@ -46,6 +58,7 @@ export async function runBuilderAgent(
     );
 
     const modelId = ctx.settings.modelId || 'gpt-4o';
+    const tools = getToolsForRole('builder');
 
     try {
         const userPrompt = `TASK: ${task.title}
@@ -54,42 +67,59 @@ DESCRIPTION:
 ${task.description || 'No detailed description provided.'}
 
 FILE OWNERSHIP (only modify these files):
-${task.file_ownership.length > 0 ? task.file_ownership.map(f => `- ${f}`).join('\n') : '- No specific files assigned'}
+${task.file_ownership.length > 0 ? task.file_ownership.map(f => `- ${f}`).join('\n') : '- No specific files assigned (use your judgment)'}
 
 CONTEXT/KNOWLEDGE:
 ${task.knowledge || 'No additional context.'}
 
+${ctx.settings.localRepoPath ? `REPOSITORY PATH: ${ctx.settings.localRepoPath}` : ''}
+
 Please:
-1. Analyze the task requirements
+1. Use your tools to analyze the task requirements and existing code
 2. Plan your implementation approach
-3. Describe the changes you would make to each file
-4. Validate that your changes meet the requirements
+3. Implement the changes using write_file for each file
+4. Validate your changes by reading the files back
 5. Provide a brief result summary`;
 
-        const content = await generateCompletion(
+        const result = await generateCompletionWithTools(
             modelId,
             [{ role: 'user', content: userPrompt }],
             BUILDER_SYSTEM_PROMPT,
+            tools,
+            {
+                maxSteps: 15,
+                onStepFinish: async (step) => {
+                    const toolNames = (step as any).toolCalls?.map((tc: any) => tc.toolName) || [];
+                    if (toolNames.length > 0) {
+                        await updateSwarmAgent(builder.id, {
+                            current_task: `${task.title} — ${toolNames.join(', ')}`,
+                            last_activity: new Date().toISOString(),
+                        });
+                        await addSwarmMessage(ctx.swarmId, builder.id, null, 'info',
+                            `Using tools: ${toolNames.join(', ')}`
+                        );
+                    }
+                },
+            },
         );
 
         const runtimeSeconds = Math.floor((Date.now() - startTime) / 1000);
 
-        // Mark task as in_review
         await updateSwarmTask(task.id, {
             status: 'in_review',
-            result: content.slice(0, 5000), // Truncate for DB
+            result: result.text.slice(0, 5000),
         });
 
         await updateSwarmAgent(builder.id, {
             status: 'done',
             current_task: null,
-            last_output: `Task "${task.title}" ready for review`,
+            last_output: `Task "${task.title}" done (${result.steps} steps, ${result.toolCalls.length} tools)`,
             runtime_seconds: builder.runtime_seconds + runtimeSeconds,
             last_activity: new Date().toISOString(),
         });
 
         await addSwarmMessage(ctx.swarmId, builder.id, null, 'done',
-            `Task "${task.title}" completed and ready for review.`
+            `Task "${task.title}" completed. ${result.toolCalls.length} tool calls made. Ready for review.`
         );
     } catch (error: any) {
         const runtimeSeconds = Math.floor((Date.now() - startTime) / 1000);
@@ -106,7 +136,7 @@ Please:
         );
 
         await updateSwarmTask(task.id, {
-            status: 'todo', // Return to queue
+            status: 'todo',
             result: `Error: ${error?.message}`,
         });
     }

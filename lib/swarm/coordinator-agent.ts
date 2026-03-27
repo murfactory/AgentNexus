@@ -1,12 +1,11 @@
-import { generateCompletion } from '@/lib/ai-service';
+import { generateCompletion, generateCompletionWithTools } from '@/lib/ai-service';
 import {
     createSwarmTask,
     addSwarmMessage,
     updateSwarmAgent,
     getSwarmTasks,
-    getSwarmAgents,
-    updateSwarmTask,
 } from '@/lib/db/swarm-client';
+import { getToolsForRole } from '@/lib/tools/agent-tools';
 import type { SwarmExecutionContext, SwarmAgent, SwarmTask } from './types';
 
 const COORDINATOR_SYSTEM_PROMPT = `You are a Coordinator agent in a multi-agent swarm. You are the tech lead.
@@ -43,7 +42,6 @@ export async function runCoordinatorDecomposition(
     coordinator: SwarmAgent,
     scoutIntelligence?: string
 ): Promise<SwarmTask[]> {
-    // Update status
     await updateSwarmAgent(coordinator.id, {
         status: 'running',
         current_task: 'Decomposing mission into parallel-safe tasks',
@@ -69,6 +67,7 @@ Ensure tasks can be distributed across the available builder agents.
 Return ONLY the JSON object with the tasks array.`;
 
     try {
+        // Coordinator uses simple completion for decomposition (structured JSON output)
         const content = await generateCompletion(
             modelId,
             [{ role: 'user', content: userPrompt }],
@@ -84,7 +83,6 @@ Return ONLY the JSON object with the tasks array.`;
                 tasksData = parsed.tasks || [];
             }
         } catch {
-            // Fallback: create a single task from the mission
             tasksData = [{
                 title: 'Complete mission',
                 description: ctx.mission,
@@ -141,13 +139,31 @@ export async function runCoordinatorSynthesis(
     const completedTasks = tasks.filter(t => t.status === 'complete');
 
     const modelId = ctx.settings.modelId || 'gpt-4o';
+    const tools = getToolsForRole('coordinator');
 
-    const content = await generateCompletion(
+    const systemPrompt = `You are a coordinator synthesizing the results of a multi-agent coding swarm.
+Be concise and structured. You can use tools to:
+- generate_pdf: Create a professional PDF summary report
+- generate_markdown: Save a markdown document
+- web_search / web_read: If you need to verify anything
+
+If the mission warrants a formal report, create a PDF. Otherwise, provide a text summary.`;
+
+    const result = await generateCompletionWithTools(
         modelId,
-        [{ role: 'user', content: `MISSION: ${ctx.mission}\n\nCOMPLETED TASKS:\n${completedTasks.map(t =>
-            `- ${t.title}: ${t.result || 'No result recorded'}`
-        ).join('\n')}\n\nProvide a brief summary of what was accomplished and any issues encountered.` }],
-        'You are a coordinator summarizing the results of a multi-agent coding swarm. Be concise and structured.',
+        [{ role: 'user', content: `MISSION: ${ctx.mission}
+
+COMPLETED TASKS:
+${completedTasks.map(t =>
+    `- ${t.title}: ${t.result || 'No result recorded'}`
+).join('\n')}
+
+TOTAL TASKS: ${tasks.length} (${completedTasks.length} completed, ${tasks.filter(t => t.status !== 'complete').length} incomplete)
+
+Provide a comprehensive summary of what was accomplished. If appropriate, generate a PDF report.` }],
+        systemPrompt,
+        tools,
+        { maxSteps: 8 },
     );
 
     await addSwarmMessage(ctx.swarmId, coordinator.id, null, 'done',
@@ -157,9 +173,9 @@ export async function runCoordinatorSynthesis(
     await updateSwarmAgent(coordinator.id, {
         status: 'done',
         current_task: null,
-        last_output: 'Synthesis complete',
+        last_output: `Synthesis complete (${result.toolCalls.length} tools used)`,
         last_activity: new Date().toISOString(),
     });
 
-    return content;
+    return result.text;
 }

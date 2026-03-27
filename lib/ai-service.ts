@@ -1,5 +1,7 @@
 import OpenAI from 'openai';
 import { createAzure } from '@ai-sdk/azure';
+import { createOpenAI } from '@ai-sdk/openai';
+import { generateText, stepCountIs, type ToolSet, type StepResult } from 'ai';
 
 /**
  * AI Model Configuration Interface
@@ -180,6 +182,79 @@ export async function generateCompletion(
       throw error; // Re-throw to be handled by the route
     }
   }
+}
+
+/**
+ * Get a Vercel AI SDK model for use with generateText/tools.
+ * Works for both Azure and OpenAI-compatible providers (Z.ai, GLM, etc.)
+ */
+export function getVercelAIModel(modelId: string) {
+  if (modelId.includes('azure')) {
+    const azure = createAzure({
+      apiKey: process.env.AZURE_OPENAI_API_KEY || '',
+      resourceName: extractResourceName(process.env.AZURE_OPENAI_ENDPOINT || ''),
+    });
+    return azure.chat(process.env.AZURE_OPENAI_DEPLOYMENT || 'gpt-4o');
+  }
+
+  let baseURL = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
+  if (baseURL.includes('api.z.ai/v1')) {
+    baseURL = baseURL.replace('api.z.ai/v1', 'api.z.ai/api/paas/v4/');
+  }
+  if (baseURL.includes('api.z.ai/api/coding/paas/v4')) {
+    baseURL = baseURL.replace('api.z.ai/api/coding/paas/v4', 'api.z.ai/api/paas/v4');
+  }
+  if (baseURL.includes('api.z.ai') && !baseURL.endsWith('/')) {
+    baseURL += '/';
+  }
+
+  const apiKey = process.env.OPENAI_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || '';
+  const provider = createOpenAI({ apiKey, baseURL, name: 'openai-compat' });
+
+  let activeModel = modelId;
+  if (activeModel.toUpperCase().startsWith('GLM-')) {
+    activeModel = activeModel.toLowerCase();
+  }
+
+  return provider(activeModel);
+}
+
+/**
+ * Generate a completion with tool-calling support.
+ * Uses Vercel AI SDK generateText with maxSteps for automatic tool loop.
+ */
+export async function generateCompletionWithTools(
+  modelId: string,
+  messages: AIMessage[],
+  systemPrompt: string,
+  tools: ToolSet,
+  options?: {
+    maxSteps?: number;
+    onStepFinish?: (step: StepResult<ToolSet>) => void | Promise<void>;
+    abortSignal?: AbortSignal;
+  }
+): Promise<{ text: string; steps: number; toolCalls: string[] }> {
+  const model = getVercelAIModel(modelId);
+
+  const result = await generateText({
+    model,
+    system: systemPrompt,
+    messages: messages.map(m => ({ role: m.role, content: m.content })) as any,
+    tools,
+    stopWhen: stepCountIs(options?.maxSteps ?? 15),
+    onStepFinish: options?.onStepFinish as any,
+    abortSignal: options?.abortSignal,
+  });
+
+  const allToolCalls = result.steps
+    ?.flatMap(s => (s as any).toolCalls || [])
+    .map((tc: any) => tc.toolName || 'unknown') || [];
+
+  return {
+    text: result.text,
+    steps: result.steps?.length || 1,
+    toolCalls: allToolCalls,
+  };
 }
 
 /**

@@ -11,7 +11,7 @@ const ALL_TILES = [
     { key: "workspace", href: "/workspace", title: "Workspace", icon: "📋", description: "Persönliche & gemeinsame Todos, Notizen, Zeiterfassung und Projektverwaltung.", cta: "Workspace öffnen", color: "amber" },
     { key: "chat", href: "/chat", title: "AL-App Factory", icon: "🏭", description: "AI-powered implementation of Business Central Apps. Create proposals and buildable code instantly.", cta: "Enter Factory", color: "cyan" },
     { key: "devops", href: "/devops", title: "DevOps & Project", icon: "🚀", description: "Manage lifecycle, clone project templates, sync iterations, and orchestrate work items.", cta: "Manage Projects", color: "blue" },
-    { key: "factory", href: "/factory", title: "Agent Factory", icon: "🧩", description: "Visual Workflow Builder. Design autonomous agent flows with Drag & Drop.", cta: "Open Builder", color: "emerald" },
+    { key: "factory", href: "/factory", title: "Swarm Command Center", icon: "⚡", description: "Multi-Agent Orchestrierung. Koordinierte KI-Teams arbeiten parallel an komplexen Missionen.", cta: "Open Command Center", color: "emerald" },
     { key: "knowledge", href: "/knowledge", title: "Knowledge Base", icon: "📚", description: "Make our AI Agents smarter. Upload PDFs to the central Azure AI knowledge store.", cta: "Manage Knowledge", color: "orange" },
     { key: "agents", href: "/agents", title: "Agent Squad", icon: "🧠", description: "Major Pain & The Squad. Orchestrating specialized agents for complex estimations.", cta: "Open Command Center", color: "purple" },
     { key: "dev-board", href: "/dev-board", title: "Dev Board", icon: "🎯", description: "Kanban Board für Entwickler. DevOps-Tickets synchronisieren, AI-Analyse und Claude Code Automatisierung.", cta: "Board öffnen", color: "cyan" },
@@ -185,7 +185,7 @@ function AdminPanel({ onClose }: { onClose: () => void }) {
         workspace: "📋 Workspace",
         chat: "🏭 AL-App Factory",
         devops: "🚀 DevOps",
-        factory: "🧩 Agent Factory",
+        factory: "⚡ Swarm Command Center",
         knowledge: "📚 Knowledge Base",
         agents: "🧠 Agent Squad",
     };

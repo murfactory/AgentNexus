@@ -114,16 +114,16 @@ export async function generateCompletion(
   // Standardize model name for Z.ai
   let activeModel = modelId;
   
-  // Z.ai models should be lowercase (glm-4.7, not GLM-4.7)
+  // Z.ai/ZhipuAI models should be lowercase (glm-4.7, glm-5, not GLM-4.7)
   if (activeModel.toUpperCase().startsWith('GLM-')) {
       activeModel = activeModel.toLowerCase();
       console.log(`[AI Service] Normalized model name to lowercase: ${activeModel}`);
   }
-  
-  // Default to glm-4.7 if model doesn't match known patterns
+
+  // Default to glm-5 if model doesn't match known patterns
   if (!modelId.includes('azure') && !modelId.toLowerCase().includes('gpt') && !modelId.toLowerCase().includes('claude') && !modelId.toLowerCase().includes('glm')) {
-      console.warn(`Unexpected model ID: ${modelId}. Defaulting to glm-4.7 for Z.ai.`);
-      activeModel = 'glm-4.7';
+      console.warn(`Unexpected model ID: ${modelId}. Defaulting to glm-5 for Z.ai.`);
+      activeModel = 'glm-5';
   }
 
   // Check if it's Azure model
@@ -188,11 +188,14 @@ export async function generateCompletion(
  */
 export function getAvailableModels() {
   return [
+    { value: 'glm-5', label: 'GLM-5 (Z.ai - Flagship)' },
     { value: 'glm-4.7', label: 'GLM-4.7 (Z.ai - Standard)' },
     { value: 'glm-4.5-air', label: 'GLM-4.5-air (Z.ai - Fast)' },
     { value: 'gpt-4o', label: 'GPT-4o (Azure/Z.ai)' },
+    { value: 'gpt-5.2-preview', label: 'GPT-5.2 Preview (Azure)' },
     { value: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Z.ai)' },
     { value: 'claude-sonnet-4.5', label: 'Claude Sonnet 4.5 (Z.ai)' },
+    { value: 'claude-opus-4.5', label: 'Claude Opus 4.5 (Z.ai)' },
     { value: 'azure-openai', label: 'Azure OpenAI (Enterprise)' },
   ];
 }

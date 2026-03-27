@@ -1,0 +1,46 @@
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/auth";
+import { addSwarmMessage, getSwarmWorkspace } from "@/lib/db/swarm-client";
+
+export const runtime = "nodejs";
+
+export async function POST(
+    req: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
+    const session = await auth();
+    if (!session?.user?.email) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    try {
+        const { id } = await params;
+        const { content, toAgentId } = await req.json();
+
+        if (!content) {
+            return NextResponse.json({ error: "content required" }, { status: 400 });
+        }
+
+        const workspace = await getSwarmWorkspace(id);
+        if (!workspace) {
+            return NextResponse.json({ error: "Swarm not found" }, { status: 404 });
+        }
+        if (workspace.user_id !== session.user.email) {
+            return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+
+        // from_agent_id = null means message from user/operator
+        const message = await addSwarmMessage(
+            id,
+            null,
+            toAgentId || null,
+            'info',
+            content
+        );
+
+        return NextResponse.json({ message });
+    } catch (error: any) {
+        console.error("Failed to send swarm message:", error?.message);
+        return NextResponse.json({ error: error?.message }, { status: 500 });
+    }
+}

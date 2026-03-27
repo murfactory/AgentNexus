@@ -106,16 +106,18 @@ export default function SettingsPage() {
                                 <p className="text-sm text-slate-400">Default models and instructions for new sessions.</p>
                             </div>
 
-                            <SettingSelect 
+                            <SettingSelect
                                 label="Default AI Model"
                                 confKey="AGENT_DEFAULT_MODEL"
                                 options={[
+                                    { value: "glm-5", label: "GLM-5 (Z.ai - Flagship)" },
+                                    { value: "glm-4.7", label: "GLM-4.7 (Z.ai - Standard)" },
+                                    { value: "glm-4.5-air", label: "GLM-4.5-air (Z.ai - Fast)" },
                                     { value: "gpt-4o", label: "GPT-4o (Azure)" },
                                     { value: "gpt-5.2-preview", label: "GPT-5.2 Preview (Azure)" },
-                                    { value: "claude-3-5-sonnet", label: "Claude 3.5 Sonnet (AWS/Azure)" },
-                                    { value: "claude-opus-4.5", label: "Claude Opus 4.5 (Azure)" },
-                                    { value: "claude-sonnet-4.5", label: "Claude Sonnet 4.5 (Azure)" },
-                                    { value: "glm-4", label: "Z.ai GLM-4" },
+                                    { value: "claude-3-5-sonnet", label: "Claude 3.5 Sonnet (Z.ai)" },
+                                    { value: "claude-opus-4.5", label: "Claude Opus 4.5 (Z.ai)" },
+                                    { value: "claude-sonnet-4.5", label: "Claude Sonnet 4.5 (Z.ai)" },
                                 ]}
                                 description="The default intelligence engine used for coding."
                                 tooltip="Some models like GPT-5.2 or Opus 4.5 require specific Azure deployments."

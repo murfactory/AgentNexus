@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { checkBuildStatus } from '@/lib/github-workflow';
+import { checkBuildStatus } from '@/shared/lib/github/github-workflow';
 import { auth } from '@/auth';
 
 export async function POST(request: NextRequest) {

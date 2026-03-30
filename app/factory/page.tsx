@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState } from 'react';
-import { WorkspaceList } from '@/components/swarm/workspace-list';
-import { SetupWizard } from '@/components/swarm/setup-wizard';
-import { SwarmDashboard } from '@/components/swarm/swarm-dashboard';
+import { WorkspaceList } from '@/features/swarm/components/workspace-list';
+import { SetupWizard } from '@/features/swarm/components/setup-wizard';
+import { SwarmDashboard } from '@/features/swarm/components/swarm-dashboard';
 
 type SwarmView = 'workspace-list' | 'setup-wizard' | 'dashboard';
 

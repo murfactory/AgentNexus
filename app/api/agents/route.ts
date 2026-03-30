@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createAgentGraph } from "@/lib/agents/langgraph-engine";
-import { SqlCheckpointer } from "@/lib/agents/sql-checkpointer";
+import { createAgentGraph } from "@/features/agents/lib/langgraph-engine";
+import { SqlCheckpointer } from "@/features/agents/lib/sql-checkpointer";
 import { HumanMessage, BaseMessage } from "@langchain/core/messages";
 
 export const runtime = "nodejs";

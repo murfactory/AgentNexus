@@ -1,8 +1,8 @@
 
 import { NextResponse } from 'next/server';
-import { ProposalBlueprint } from '@/components/proposal-viewer';
-import { ALGenerator } from '@/lib/al-generator';
-import { githubService } from '@/lib/services/github-service';
+import { ProposalBlueprint } from '@/features/chat/components/proposal-viewer';
+import { ALGenerator } from '@/features/chat/lib/al-generator';
+import { githubService } from '@/shared/lib/services/github-service';
 
 export const runtime = 'nodejs';
 
@@ -104,7 +104,7 @@ export async function POST(req: Request) {
                 if (useClaudeCode) {
                     sendLog('info', 'Using Claude Code AI for intelligent code generation...');
                     
-                    const { executeClaudeCode } = await import('@/lib/services/claude-code-service');
+                    const { executeClaudeCode } = await import('@/shared/lib/services/claude-code-service');
                     const prompt = buildClaudePrompt(blueprint, context, skills);
                     
                     const result = await executeClaudeCode({

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { getUserByEmail, getTeamMembers, upsertTeamMember, deleteTeamMember, getTeamWorkload, getAllTimeEntriesForPeriod } from "@/lib/db/workspace-client";
+import { getUserByEmail, getTeamMembers, upsertTeamMember, deleteTeamMember, getTeamWorkload, getAllTimeEntriesForPeriod } from "@/shared/lib/db/workspace-client";
 
 export const runtime = "nodejs";
 

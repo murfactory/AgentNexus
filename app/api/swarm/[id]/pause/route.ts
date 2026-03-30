@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { getSwarmWorkspace, updateSwarmStatus } from "@/lib/db/swarm-client";
+import { getSwarmWorkspace, updateSwarmStatus } from "@/shared/lib/db/swarm-client";
 
 export const runtime = "nodejs";
 

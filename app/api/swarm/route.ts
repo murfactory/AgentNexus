@@ -5,10 +5,10 @@ import {
     getSwarmWorkspaces,
     createSwarmAgent,
     deleteSwarmWorkspace,
-} from "@/lib/db/swarm-client";
-import type { TeamConfig, SwarmSettings, SwarmAgentRole, SwarmExecutionContext } from "@/lib/swarm/types";
-import { SWARM_ROLES } from "@/lib/swarm/types";
-import { runSwarm } from "@/lib/swarm/swarm-engine";
+} from "@/shared/lib/db/swarm-client";
+import type { TeamConfig, SwarmSettings, SwarmAgentRole, SwarmExecutionContext } from "@/features/swarm/lib/types";
+import { SWARM_ROLES } from "@/features/swarm/lib/types";
+import { runSwarm } from "@/features/swarm/lib/swarm-engine";
 
 export const runtime = "nodejs";
 

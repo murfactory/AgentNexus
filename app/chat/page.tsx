@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ChatInterface } from "@/components/chat-interface";
-import { Button } from "@/components/ui/button";
+import { ChatInterface } from "@/features/chat/components/chat-interface";
+import { Button } from "@/shared/components/ui/button";
 import { Plus, MessageSquare, Menu, Settings, ArrowLeft } from "lucide-react";
 import Link from "next/link";
 

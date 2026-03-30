@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { getWorkPackages, addWorkPackage, updateWorkPackage, deleteWorkPackage } from "@/lib/db/workspace-client";
+import { getWorkPackages, addWorkPackage, updateWorkPackage, deleteWorkPackage } from "@/shared/lib/db/workspace-client";
 
 export const runtime = "nodejs";
 

@@ -4,12 +4,12 @@ import {
     SearchClient, 
     AzureKeyCredential
 } from "@azure/search-documents";
-import { classifyIntent } from "@/lib/ai/intent-classifier";
-import { recursiveRetrieval } from "@/lib/ai/retrieval-graph";
-import { indexManager, KNOWN_INDICES } from "@/lib/azure/index-manager";
-import { logRagInteraction } from "@/lib/ragas/evaluation";
+import { classifyIntent } from "@/shared/lib/ai/intent-classifier";
+import { recursiveRetrieval } from "@/shared/lib/ai/retrieval-graph";
+import { indexManager, KNOWN_INDICES } from "@/shared/lib/azure/index-manager";
+import { logRagInteraction } from "@/features/knowledge/lib/ragas/evaluation";
 import { v4 as uuidv4 } from "uuid";
-import { checkQuota, trackUsage } from "@/lib/cost/quota-manager";
+import { checkQuota, trackUsage } from "@/shared/lib/cost/quota-manager";
 
 // --- CONFIGURATION ---
 const AZURE_SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT;

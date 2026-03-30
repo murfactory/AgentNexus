@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { getNotes, saveNote, deleteNote } from "@/lib/db/workspace-client";
+import { getNotes, saveNote, deleteNote } from "@/shared/lib/db/workspace-client";
 
 export const runtime = "nodejs";
 

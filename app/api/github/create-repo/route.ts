@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { githubService } from "@/lib/services/github-service";
+import { githubService } from "@/shared/lib/services/github-service";
 
 export async function POST(req: NextRequest) {
     try {

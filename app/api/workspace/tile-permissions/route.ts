@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { getUserByEmail, getTilePermissions, setTilePermissions } from "@/lib/db/workspace-client";
+import { getUserByEmail, getTilePermissions, setTilePermissions } from "@/shared/lib/db/workspace-client";
 
 // GET /api/workspace/tile-permissions — get current user's tile permissions
 export async function GET() {

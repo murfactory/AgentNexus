@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { moveCard, type BoardLane } from "@/lib/db/dev-board-client";
+import { moveCard, type BoardLane } from "@/shared/lib/db/dev-board-client";
 
 export const runtime = "nodejs";
 

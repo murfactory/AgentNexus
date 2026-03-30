@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPool } from "@/lib/db/sql-client";
+import { getPool } from "@/shared/lib/db/sql-client";
 import sql from "mssql";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { listUsers, getUserByEmail, updateUserRole, getTilePermissions, setTilePermissions } from "@/lib/db/workspace-client";
+import { listUsers, getUserByEmail, updateUserRole, getTilePermissions, setTilePermissions } from "@/shared/lib/db/workspace-client";
 
 // GET /api/workspace/users — list all users (admin only)
 export async function GET() {

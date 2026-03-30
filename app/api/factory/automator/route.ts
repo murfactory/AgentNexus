@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { debugAgent } from "@/lib/agents/specialized/debug-agent";
-import { buildMonitor } from "@/lib/github/build-monitor";
-import { githubService } from "@/lib/services/github-service";
+import { debugAgent } from "@/features/agents/lib/specialized/debug-agent";
+import { buildMonitor } from "@/shared/lib/github/build-monitor";
+import { githubService } from "@/shared/lib/services/github-service";
 
 /**
  * POST /api/factory/automator

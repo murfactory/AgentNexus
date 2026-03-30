@@ -1,5 +1,5 @@
-import { DevOpsDashboard } from "@/components/devops-dashboard";
-import { UserBadge } from "@/components/user-badge";
+import { DevOpsDashboard } from "@/features/devops/components/devops-dashboard";
+import { UserBadge } from "@/shared/components/user-badge";
 import { ArrowLeft, Settings } from "lucide-react";
 import Link from "next/link";
 

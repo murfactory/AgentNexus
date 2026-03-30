@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description: "The central operating system for AI-driven Business Central development, DevOps management, and Agent orchestration.",
 };
 
-import { AgentConfigProvider } from "@/lib/context/agent-config-context";
+import { AgentConfigProvider } from "@/shared/lib/context/agent-config-context";
 
 export default function RootLayout({
   children,

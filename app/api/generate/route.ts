@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateCompletion } from '@/lib/ai-service';
+import { generateCompletion } from '@/shared/lib/ai/ai-service';
 import {
   getALDeveloperSystemPrompt,
   getConsultantSystemPrompt,
   getProposalSystemPrompt,
   getBlueprintRefinementSystemPrompt
-} from '@/lib/prompts';
+} from '@/features/chat/lib/prompts';
 
 /**
  * POST /api/generate

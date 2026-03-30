@@ -1,5 +1,5 @@
 import { auth } from "@/auth";
-import { AzureDevOpsService } from "@/lib/azure-devops-service";
+import { AzureDevOpsService } from "@/shared/lib/services/azure-devops-service";
 import { NextResponse } from "next/server";
 
 export async function GET() {

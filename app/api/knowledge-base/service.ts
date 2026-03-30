@@ -7,10 +7,10 @@ import {
 import { AzureOpenAI } from "openai";
 import { v4 as uuidv4 } from "uuid";
 import AdmZip from "adm-zip";
-import { parseALFile, enrichChunk } from "@/lib/ingestion/al-parser";
-import { parseAppJson } from "@/lib/ingestion/app-parser";
-import { scrubPII } from "@/lib/ingestion/file-processor";
-import { checkQuota, trackUsage } from "@/lib/cost/quota-manager";
+import { parseALFile, enrichChunk } from "@/features/knowledge/lib/ingestion/al-parser";
+import { parseAppJson } from "@/features/knowledge/lib/ingestion/app-parser";
+import { scrubPII } from "@/features/knowledge/lib/ingestion/file-processor";
+import { checkQuota, trackUsage } from "@/shared/lib/cost/quota-manager";
 // import * as pdfParseModule from "pdf-parse"; // Removed: using require() for v1 compatibility
 import yauzl from "yauzl";
 import fs from "fs";

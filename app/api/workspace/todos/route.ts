@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { getTodos, addTodo, toggleTodo, updateTodo, deleteTodo } from "@/lib/db/workspace-client";
+import { getTodos, addTodo, toggleTodo, updateTodo, deleteTodo } from "@/shared/lib/db/workspace-client";
 
 export const runtime = "nodejs";
 

@@ -1,5 +1,5 @@
-import { KanbanBoard } from "@/components/dev-board/kanban-board";
-import { UserBadge } from "@/components/user-badge";
+import { KanbanBoard } from "@/features/dev-board/components/kanban-board";
+import { UserBadge } from "@/shared/components/user-badge";
 import { ArrowLeft, Settings } from "lucide-react";
 import Link from "next/link";
 

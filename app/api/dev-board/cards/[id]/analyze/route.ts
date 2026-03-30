@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { getDevBoardCardById, updateCardAnalysis, moveCard } from "@/lib/db/dev-board-client";
-import { AzureDevOpsService } from "@/lib/azure-devops-service";
-import { analyzeWorkItemWithClaude } from "@/lib/dev-board/bc-task-analyzer";
+import { getDevBoardCardById, updateCardAnalysis, moveCard } from "@/shared/lib/db/dev-board-client";
+import { AzureDevOpsService } from "@/shared/lib/services/azure-devops-service";
+import { analyzeWorkItemWithClaude } from "@/features/dev-board/lib/bc-task-analyzer";
 
 export const runtime = "nodejs";
 

@@ -82,7 +82,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             if (profile) {
                 // DB-based RBAC: upsert user, read role from DB
                 try {
-                    const { upsertUser } = await import('./lib/db/workspace-client');
+                    const { upsertUser } = await import('./shared/lib/db/workspace-client');
                     const email = (profile.email || token.email || "") as string;
                     const name = (profile.name || profile.preferred_username || email) as string;
                     if (email) {

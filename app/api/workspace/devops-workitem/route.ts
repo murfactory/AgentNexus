@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { AzureDevOpsService } from "@/lib/azure-devops-service";
+import { AzureDevOpsService } from "@/shared/lib/services/azure-devops-service";
 
 export const runtime = "nodejs";
 

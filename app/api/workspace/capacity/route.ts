@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { getUserByEmail, getCapacityPlans, upsertCapacityPlan, deleteCapacityPlan } from "@/lib/db/workspace-client";
+import { getUserByEmail, getCapacityPlans, upsertCapacityPlan, deleteCapacityPlan } from "@/shared/lib/db/workspace-client";
 
 export const runtime = "nodejs";
 

@@ -7,7 +7,7 @@ import {
 } from "@azure/search-documents";
 import AdmZip from "adm-zip";
 import { indexFile, ensureIndexExists, indexContent } from "./service";
-import { getUsage } from "@/lib/cost/quota-manager";
+import { getUsage } from "@/shared/lib/cost/quota-manager";
 import pLimit from "p-limit";
 import busboy from "busboy";
 import { Readable } from "stream";

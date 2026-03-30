@@ -3,12 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Settings, ArrowLeft } from "lucide-react";
-import { TodosPanel } from "@/components/workspace/todos-panel";
-import { NotesPanel } from "@/components/workspace/notes-panel";
-import { ProjectsPanel } from "@/components/workspace/projects-panel";
-import { TimeTrackingPanel } from "@/components/workspace/time-tracking-panel";
-import { DashboardPanel } from "@/components/workspace/dashboard-panel";
-import { TeamPanel } from "@/components/workspace/team-panel";
+import { TodosPanel } from "@/features/workspace/components/todos-panel";
+import { NotesPanel } from "@/features/workspace/components/notes-panel";
+import { ProjectsPanel } from "@/features/workspace/components/projects-panel";
+import { TimeTrackingPanel } from "@/features/workspace/components/time-tracking-panel";
+import { DashboardPanel } from "@/features/workspace/components/dashboard-panel";
+import { TeamPanel } from "@/features/workspace/components/team-panel";
 
 const tabs = [
     { id: "todos", label: "📋 Aufgaben" },

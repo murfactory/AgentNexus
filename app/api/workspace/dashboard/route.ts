@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { getProjectDashboard, getProjects, getProjectBudgetUsage } from "@/lib/db/workspace-client";
+import { getProjectDashboard, getProjects, getProjectBudgetUsage } from "@/shared/lib/db/workspace-client";
 
 export const runtime = "nodejs";
 

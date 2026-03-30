@@ -1,6 +1,6 @@
 
 import { NextResponse } from 'next/server';
-import { resolveItems } from '@/lib/expression-engine';
+import { resolveItems } from '@/features/factory/lib/expression-engine';
 
 export async function POST(req: Request) {
     try {

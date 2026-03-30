@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { getDevBoardCardById, updateCardAutomation, moveCard, getDevBoardConfig } from "@/lib/db/dev-board-client";
-import { AzureDevOpsService } from "@/lib/azure-devops-service";
-import { runAutomation, type AutomationContext } from "@/lib/dev-board/automation-engine";
+import { getDevBoardCardById, updateCardAutomation, moveCard, getDevBoardConfig } from "@/shared/lib/db/dev-board-client";
+import { AzureDevOpsService } from "@/shared/lib/services/azure-devops-service";
+import { runAutomation, type AutomationContext } from "@/features/dev-board/lib/automation-engine";
 
 export const runtime = "nodejs";
 

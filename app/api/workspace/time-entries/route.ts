@@ -8,7 +8,7 @@ import {
     addManualTimeEntry,
     updateTimeEntry,
     deleteTimeEntry,
-} from "@/lib/db/workspace-client";
+} from "@/shared/lib/db/workspace-client";
 
 export const runtime = "nodejs";
 

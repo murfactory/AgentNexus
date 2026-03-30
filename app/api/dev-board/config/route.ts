@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { getDevBoardConfig, upsertDevBoardConfig } from "@/lib/db/dev-board-client";
+import { getDevBoardConfig, upsertDevBoardConfig } from "@/shared/lib/db/dev-board-client";
 
 export const runtime = "nodejs";
 

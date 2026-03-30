@@ -1,6 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
-import { submitFeedback } from "@/lib/ragas/evaluation";
+import { submitFeedback } from "@/features/knowledge/lib/ragas/evaluation";
 
 export async function POST(req: NextRequest) {
     try {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { generateCompletion } from "@/lib/ai-service";
-import { getBRDSystemPrompt, getSVDSystemPrompt } from "@/lib/prompts";
+import { generateCompletion } from "@/shared/lib/ai/ai-service";
+import { getBRDSystemPrompt, getSVDSystemPrompt } from "@/features/chat/lib/prompts";
 
 /**
  * POST /api/doc-generator

@@ -1,4 +1,4 @@
-import { checkQuota, trackUsage } from '../lib/cost/quota-manager';
+import { checkQuota, trackUsage } from '../shared/lib/cost/quota-manager';
 import fs from 'fs/promises';
 import path from 'path';
 

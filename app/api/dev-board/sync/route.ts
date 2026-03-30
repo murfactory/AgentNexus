@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { AzureDevOpsService } from "@/lib/azure-devops-service";
-import { upsertDevBoardCard, getDevBoardCards, getDevBoardConfig } from "@/lib/db/dev-board-client";
+import { AzureDevOpsService } from "@/shared/lib/services/azure-devops-service";
+import { upsertDevBoardCard, getDevBoardCards, getDevBoardConfig } from "@/shared/lib/db/dev-board-client";
 
 export const runtime = "nodejs";
 

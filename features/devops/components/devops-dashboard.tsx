@@ -8,7 +8,7 @@ import { Checkbox } from "@/shared/components/ui/checkbox";
 import { ScrollArea } from "@/shared/components/ui/scroll-area";
 import { Copy, FolderGit2, Loader2, CheckCircle2, RotateCw, ListTree, Search, ChevronDown, ChevronUp, Users, ArrowRight, ArrowLeft } from "lucide-react";
 import { useSession, signIn } from "next-auth/react";
-import { ADOWorkItem } from "@/shared/lib/services/azure-devops-service";
+import { ADOWorkItem, ADONode } from "@/shared/lib/services/azure-devops-service";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
@@ -23,14 +23,6 @@ import { Notification as StatusNotification } from "@/shared/components/ui/notif
 interface Project {
     id: string;
     name: string;
-}
-
-interface ADONode {
-    id: number;
-    name: string;
-    structureType: string;
-    hasChildren: boolean;
-    children?: ADONode[];
 }
 
 

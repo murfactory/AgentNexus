@@ -1,0 +1,109 @@
+import { NextRequest, NextResponse } from "next/server";
+import { generateCompletion } from "@/lib/ai-service";
+import { getBRDSystemPrompt, getSVDSystemPrompt } from "@/lib/prompts";
+
+/**
+ * POST /api/doc-generator
+ *
+ * Generates BRD or SVD documents using AI.
+ * Accepts work items, free-text context, and an optional template.
+ */
+export async function POST(request: NextRequest) {
+    try {
+        const body = await request.json();
+        const {
+            documentType,   // "brd" | "svd"
+            model,          // AI model ID
+            workItems,      // Array of DevOps work items (optional)
+            context,        // Free-text additional context (optional)
+            projectName,    // Project name (optional)
+            template,       // Custom template override (optional)
+        } = body;
+
+        if (!documentType || !["brd", "svd"].includes(documentType)) {
+            return NextResponse.json(
+                { success: false, error: "documentType must be 'brd' or 'svd'" },
+                { status: 400 }
+            );
+        }
+
+        if (!model) {
+            return NextResponse.json(
+                { success: false, error: "model is required" },
+                { status: 400 }
+            );
+        }
+
+        // Build system prompt
+        const systemPrompt = documentType === "brd"
+            ? getBRDSystemPrompt()
+            : getSVDSystemPrompt();
+
+        // Build user message from work items + context
+        let userMessage = "";
+
+        if (projectName) {
+            userMessage += `## Projekt: ${projectName}\n\n`;
+        }
+
+        if (workItems && workItems.length > 0) {
+            userMessage += "## Azure DevOps Work Items\n\n";
+            for (const wi of workItems) {
+                userMessage += `### ${wi.fields?.["System.WorkItemType"] || "Work Item"} #${wi.id}: ${wi.fields?.["System.Title"] || "Ohne Titel"}\n`;
+                userMessage += `- **Status:** ${wi.fields?.["System.State"] || "Unbekannt"}\n`;
+                if (wi.fields?.["System.AssignedTo"]?.displayName) {
+                    userMessage += `- **Zugewiesen an:** ${wi.fields["System.AssignedTo"].displayName}\n`;
+                }
+                if (wi.fields?.["System.IterationPath"]) {
+                    userMessage += `- **Iteration:** ${wi.fields["System.IterationPath"]}\n`;
+                }
+                if (wi.fields?.["System.AreaPath"]) {
+                    userMessage += `- **Area:** ${wi.fields["System.AreaPath"]}\n`;
+                }
+                if (wi.fields?.["System.Tags"]) {
+                    userMessage += `- **Tags:** ${wi.fields["System.Tags"]}\n`;
+                }
+                if (wi.fields?.["System.Description"]) {
+                    userMessage += `- **Beschreibung:**\n${wi.fields["System.Description"]}\n`;
+                }
+                userMessage += "\n";
+            }
+        }
+
+        if (context) {
+            userMessage += `## Zusätzlicher Kontext\n\n${context}\n\n`;
+        }
+
+        if (template) {
+            userMessage += `## Vorlage / Template-Vorgabe\n\nBitte verwende folgende Vorlage als Grundstruktur und fülle sie mit den oben genannten Informationen:\n\n${template}\n\n`;
+        }
+
+        if (!userMessage.trim()) {
+            userMessage = documentType === "brd"
+                ? "Erstelle ein allgemeines BRD-Template für eine Business Central Anpassung. Fülle die Struktur mit Platzhaltern und Beispieldaten."
+                : "Erstelle ein allgemeines SVD-Template für eine Business Central Lösung. Fülle die Struktur mit Platzhaltern und Beispielen.";
+        }
+
+        userMessage += `\n\nErstelle nun das vollständige ${documentType === "brd" ? "Business Requirements Document (BRD)" : "Solution Verification Document (SVD)"}.`;
+
+        const messages = [{ role: "user" as const, content: userMessage }];
+
+        const completion = await generateCompletion(model, messages, systemPrompt);
+
+        return NextResponse.json({
+            success: true,
+            document: completion,
+            documentType,
+            projectName: projectName || "Unbenanntes Projekt",
+        });
+    } catch (error: any) {
+        console.error("Doc Generator Error:", error);
+        return NextResponse.json(
+            {
+                success: false,
+                error: error.message || "Failed to generate document",
+            },
+            { status: 500 }
+        );
+    }
+}

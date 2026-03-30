@@ -15,6 +15,7 @@ const ALL_TILES = [
     { key: "knowledge", href: "/knowledge", title: "Knowledge Base", icon: "📚", description: "Make our AI Agents smarter. Upload PDFs to the central Azure AI knowledge store.", cta: "Manage Knowledge", color: "orange" },
     { key: "agents", href: "/agents", title: "Agent Squad", icon: "🧠", description: "Major Pain & The Squad. Orchestrating specialized agents for complex estimations.", cta: "Open Command Center", color: "purple" },
     { key: "dev-board", href: "/dev-board", title: "Dev Board", icon: "🎯", description: "Kanban Board für Entwickler. DevOps-Tickets synchronisieren, AI-Analyse und Claude Code Automatisierung.", cta: "Board öffnen", color: "cyan" },
+    { key: "doc-generator", href: "/doc-generator", title: "Doc Generator", icon: "📄", description: "KI-gestützte Erstellung von Business Requirements Documents und Solution Verification Documents aus DevOps Work Items.", cta: "Dokumente erstellen", color: "rose" },
 ];
 
 export function LandingPage() {
@@ -188,6 +189,8 @@ function AdminPanel({ onClose }: { onClose: () => void }) {
         factory: "⚡ Swarm Command Center",
         knowledge: "📚 Knowledge Base",
         agents: "🧠 Agent Squad",
+        "dev-board": "🎯 Dev Board",
+        "doc-generator": "📄 Doc Generator",
     };
 
     return (
@@ -292,7 +295,8 @@ const SpotlightCard = forwardRef(({ href, title, icon, description, cta, color, 
         purple: "from-purple-500/80 via-transparent to-purple-500/80",
         orange: "from-orange-500/80 via-transparent to-orange-500/80",
         emerald: "from-emerald-500/80 via-transparent to-emerald-500/80",
-        amber: "from-amber-500/80 via-transparent to-amber-500/80"
+        amber: "from-amber-500/80 via-transparent to-amber-500/80",
+        rose: "from-rose-500/80 via-transparent to-rose-500/80"
     };
 
     const textColors: Record<string, string> = {
@@ -301,7 +305,8 @@ const SpotlightCard = forwardRef(({ href, title, icon, description, cta, color, 
         purple: "group-hover:text-purple-300 text-purple-400",
         orange: "group-hover:text-orange-300 text-orange-400",
         emerald: "group-hover:text-emerald-300 text-emerald-400",
-        amber: "group-hover:text-amber-300 text-amber-400"
+        amber: "group-hover:text-amber-300 text-amber-400",
+        rose: "group-hover:text-rose-300 text-rose-400"
     };
 
     const gradient = gradients[color] || gradients.cyan;

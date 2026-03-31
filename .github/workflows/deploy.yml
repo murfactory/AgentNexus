@@ -31,14 +31,12 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
-          cache-dependency-path: Nexus-App/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
-        working-directory: Nexus-App
         run: npm ci
 
       - name: Build
-        working-directory: Nexus-App
         run: npm run build
         env:
           # Placeholder values for build-time — real values set in App Service config
@@ -57,7 +55,6 @@ jobs:
           AZURE_SEARCH_KEY: placeholder
 
       - name: Prepare standalone output
-        working-directory: Nexus-App
         run: |
           cp -r public .next/standalone/public
           cp -r .next/static .next/standalone/.next/static
@@ -66,7 +63,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nextjs-standalone
-          path: Nexus-App/.next/standalone
+          path: .next/standalone
           retention-days: 1
 
   deploy-staging:

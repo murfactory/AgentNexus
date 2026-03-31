@@ -3,16 +3,25 @@ name: Deploy to Azure
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Deploy to'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
 
 env:
-  AZURE_WEBAPP_NAME: app-rsm-nexus
-  NODE_VERSION: "20"
+  NODE_VERSION: '20'
+  STAGING_APP: rsm-nxs-stg-4q7
+  PROD_APP: rsm-nxs-prd-8r2
 
 jobs:
   build:
-    name: Build & Test
+    name: Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,81 +30,87 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: "npm"
-          cache-dependency-path: al-architect/package-lock.json
+          cache: 'npm'
+          cache-dependency-path: Nexus-App/package-lock.json
 
       - name: Install dependencies
-        working-directory: al-architect
+        working-directory: Nexus-App
         run: npm ci
 
       - name: Build
-        working-directory: al-architect
+        working-directory: Nexus-App
         run: npm run build
         env:
-          # Build-time env vars (non-secret placeholders)
+          # Placeholder values for build-time — real values set in App Service config
           AZURE_SQL_SERVER: placeholder
           AZURE_SQL_DATABASE: placeholder
+          AZURE_SQL_USER: placeholder
+          AZURE_SQL_PASSWORD: placeholder
+          NEXTAUTH_SECRET: placeholder
+          NEXTAUTH_URL: placeholder
+          AUTH_MICROSOFT_ENTRA_ID_ID: placeholder
+          AUTH_MICROSOFT_ENTRA_ID_SECRET: placeholder
+          AUTH_MICROSOFT_ENTRA_ID_TENANT_ID: placeholder
+          AZURE_OPENAI_ENDPOINT: placeholder
+          AZURE_OPENAI_API_KEY: placeholder
+          AZURE_SEARCH_ENDPOINT: placeholder
+          AZURE_SEARCH_KEY: placeholder
 
-      - name: Upload build artifact
+      - name: Prepare standalone output
+        working-directory: Nexus-App
+        run: |
+          cp -r public .next/standalone/public
+          cp -r .next/static .next/standalone/.next/static
+
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: nextjs-build
-          path: |
-            al-architect/.next/
-            al-architect/public/
-            al-architect/package.json
-            al-architect/package-lock.json
-            al-architect/next.config.ts
+          name: nextjs-standalone
+          path: Nexus-App/.next/standalone
           retention-days: 1
 
   deploy-staging:
     name: Deploy to Staging
     needs: build
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging')
     environment:
       name: staging
-      url: https://${{ env.AZURE_WEBAPP_NAME }}-staging.azurewebsites.net
+      url: https://rsm-nxs-stg-4q7.azurewebsites.net
 
     steps:
-      - name: Download build artifact
+      - name: Download artifact
         uses: actions/download-artifact@v4
         with:
-          name: nextjs-build
+          name: nextjs-standalone
+          path: standalone
 
-      - name: Install production deps
-        run: npm ci --production
-        working-directory: al-architect
-
-      - name: Deploy to Staging Slot
+      - name: Deploy to Staging
         uses: azure/webapps-deploy@v3
         with:
-          app-name: ${{ env.AZURE_WEBAPP_NAME }}
-          slot-name: staging
+          app-name: ${{ env.STAGING_APP }}
           publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE_STAGING }}
-          package: al-architect
+          package: standalone
 
   deploy-production:
-    name: Swap to Production
-    needs: deploy-staging
+    name: Deploy to Production
+    needs: build
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && inputs.environment == 'production'
     environment:
       name: production
-      url: https://${{ env.AZURE_WEBAPP_NAME }}.azurewebsites.net
+      url: https://rsm-nxs-prd-8r2.azurewebsites.net
 
     steps:
-      - name: Login to Azure
-        uses: azure/login@v2
+      - name: Download artifact
+        uses: actions/download-artifact@v4
         with:
-          creds: ${{ secrets.AZURE_CREDENTIALS }}
+          name: nextjs-standalone
+          path: standalone
 
-      - name: Swap Staging → Production
-        uses: azure/cli@v2
+      - name: Deploy to Production
+        uses: azure/webapps-deploy@v3
         with:
-          inlineScript: |
-            az webapp deployment slot swap \
-              --name ${{ env.AZURE_WEBAPP_NAME }} \
-              --resource-group rg-rsm-solution-nexus \
-              --slot staging \
-              --target-slot production
+          app-name: ${{ env.PROD_APP }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE_PROD }}
+          package: standalone

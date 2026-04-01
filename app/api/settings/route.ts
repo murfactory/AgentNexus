@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
+import { auth } from "@/auth";
+import { getUserByEmail } from "@/shared/lib/db/workspace-client";
+import { hasPermission, type Role } from "@/shared/lib/auth/rbac";
 
 export const runtime = "nodejs";
 
@@ -25,9 +28,43 @@ const SAVEABLE_KEYS = [
     'AUTH_GITHUB_ENTERPRISE_URL',
     'N8N_WEBHOOK_URL',
     'N8N_AUTH_TOKEN',
-];
+] as const;
+
+const SAVEABLE_KEYS_SET = new Set<string>(SAVEABLE_KEYS);
+
+// Max value length to prevent abuse (generous for context rules / skills)
+const MAX_VALUE_LENGTH = 50_000;
+
+/** Resolve the user's RBAC role from the DB, mapping DB roles to RBAC roles. */
+async function resolveRole(email: string): Promise<Role> {
+    try {
+        const user = await getUserByEmail(email);
+        if (!user) return "viewer";
+        // DB uses "admin" | "manager" | "employee"; RBAC uses "admin" | "developer" | "viewer"
+        if (user.role === "admin") return "admin";
+        if (user.role === "manager") return "developer";
+        return "viewer";
+    } catch {
+        return "viewer";
+    }
+}
+
+async function requireSettingsAccess(action: "read" | "write") {
+    const session = await auth();
+    if (!session?.user?.email) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const role = await resolveRole(session.user.email);
+    if (!hasPermission(role, "settings", action)) {
+        return NextResponse.json({ error: "Forbidden: Insufficient permissions" }, { status: 403 });
+    }
+    return null; // access granted
+}
 
 export async function GET() {
+    const denied = await requireSettingsAccess("read");
+    if (denied) return denied;
+
     // Return all relevant env vars for the settings UI
     const result: Record<string, string | boolean> = {};
 
@@ -44,8 +81,35 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+    const denied = await requireSettingsAccess("write");
+    if (denied) return denied;
+
     try {
         const incoming = await req.json() as Record<string, string>;
+
+        // Validate: only accept known keys, reject oversized values
+        const incomingKeys = Object.keys(incoming);
+        const unknownKeys = incomingKeys.filter(k => !SAVEABLE_KEYS_SET.has(k));
+        if (unknownKeys.length > 0) {
+            return NextResponse.json(
+                { error: `Unknown settings keys: ${unknownKeys.join(", ")}` },
+                { status: 400 }
+            );
+        }
+        for (const [key, val] of Object.entries(incoming)) {
+            if (typeof val !== "string") {
+                return NextResponse.json(
+                    { error: `Value for '${key}' must be a string` },
+                    { status: 400 }
+                );
+            }
+            if (val.length > MAX_VALUE_LENGTH) {
+                return NextResponse.json(
+                    { error: `Value for '${key}' exceeds maximum length (${MAX_VALUE_LENGTH} chars)` },
+                    { status: 400 }
+                );
+            }
+        }
 
         // Read existing .env.local if it exists
         const envPath = path.join(process.cwd(), '.env.local');

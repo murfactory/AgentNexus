@@ -100,10 +100,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         },
         async session({ session, token }) {
             if (session.user) {
-                // @ts-ignore
                 session.accessToken = token.accessToken as string
-                // @ts-ignore
-                session.user.role = token.role || "viewer"
+                session.user.role = (token.role as string) || "viewer"
             }
             return session
         },

@@ -5,9 +5,11 @@ import {
 } from '@/shared/lib/db/swarm-client';
 import { getToolsForRole } from '@/shared/lib/tools/agent-tools';
 import { createSwarmTools } from '@/shared/lib/tools/swarm-tools';
-import type { SwarmExecutionContext, SwarmAgent } from './types';
+import type { SwarmExecutionContext, SwarmAgent, SwarmMissionType } from './types';
 
-const SCOUT_SYSTEM_PROMPT = `You are a Scout agent in a multi-agent swarm. You are a codebase intelligence specialist.
+function getScoutSystemPrompt(missionType: SwarmMissionType): string {
+    if (missionType === 'coding') {
+        return `You are a Scout agent in a multi-agent swarm. You are a codebase intelligence specialist.
 
 Your responsibilities:
 1. MAP the codebase structure before builders start
@@ -36,28 +38,63 @@ Your output should be a structured codebase report including:
 - Naming conventions
 - Potential risks or gotchas
 - Relevant existing code that builders should reference`;
+    }
+
+    // research / general mode
+    return `You are a Scout agent in a multi-agent swarm. You are a research and intelligence specialist.
+
+Your responsibilities:
+1. RESEARCH the topic thoroughly using web search and web reading
+2. IDENTIFY key sources, facts, data points, and expert opinions
+3. PROVIDE structured intelligence that helps builders create high-quality deliverables
+4. CROSS-REFERENCE multiple sources for accuracy
+
+You have access to tools:
+- web_search: Search the web for information, articles, data, and sources
+- web_read: Read a specific webpage in detail to extract key information
+- list_files / read_file: If a local directory is provided, explore existing files
+
+WORKFLOW:
+1. Break down the mission into research questions
+2. Use web_search to find relevant sources for each question
+3. Use web_read to dive deep into the most promising sources
+4. Cross-reference facts across multiple sources
+5. Compile a structured research brief
+
+Your output should be a structured research report including:
+- Key findings organized by topic
+- Important data points and statistics (with sources)
+- Expert opinions or best practices found
+- Gaps in available information
+- Recommendations for the builders on how to structure their deliverables`;
+}
 
 export async function runScoutAgent(
     ctx: SwarmExecutionContext,
     scout: SwarmAgent
 ): Promise<string> {
     const startTime = Date.now();
+    const missionType = ctx.settings.missionType || 'coding';
+    const isCoding = missionType === 'coding';
 
     await updateSwarmAgent(scout.id, {
         status: 'running',
-        current_task: 'Mapping codebase structure',
+        current_task: isCoding ? 'Mapping codebase structure' : 'Researching topic',
         last_activity: new Date().toISOString(),
     });
 
     await addSwarmMessage(ctx.swarmId, scout.id, null, 'info',
-        'Starting codebase reconnaissance...'
+        isCoding ? 'Starting codebase reconnaissance...' : 'Starting research & intelligence gathering...'
     );
 
     const modelId = ctx.settings.modelId || 'gpt-4o';
     const tools = [...getToolsForRole('scout'), ...createSwarmTools(ctx.swarmId, scout.id)];
 
     try {
-        const userPrompt = `MISSION CONTEXT: ${ctx.mission}
+        let userPrompt: string;
+
+        if (isCoding) {
+            userPrompt = `MISSION CONTEXT: ${ctx.mission}
 
 ${ctx.settings.repoUrl ? `REPOSITORY: ${ctx.settings.repoUrl}` : ''}
 ${ctx.settings.localRepoPath ? `LOCAL PATH: ${ctx.settings.localRepoPath}` : ''}
@@ -74,14 +111,31 @@ Focus on:
 5. Suggested task boundaries for file ownership
 
 Provide your analysis as a structured report.`;
+        } else {
+            userPrompt = `MISSION: ${ctx.mission}
+
+${ctx.settings.localRepoPath ? `WORKING DIRECTORY: ${ctx.settings.localRepoPath}` : ''}
+
+Research this topic thoroughly using web_search and web_read.
+
+Focus on:
+1. What are the key facts, data points, and current state of knowledge on this topic?
+2. What are the most authoritative and recent sources?
+3. What different perspectives or approaches exist?
+4. What data, examples, or case studies are available?
+5. What structure would best serve the final deliverable (report, document, analysis)?
+
+Search the web extensively. Read at least 3-5 relevant sources in detail.
+Provide your findings as a structured research brief that the builder agents can use.`;
+        }
 
         const result = await generateCompletionWithTools(
             modelId,
             [{ role: 'user', content: userPrompt }],
-            SCOUT_SYSTEM_PROMPT,
+            getScoutSystemPrompt(missionType),
             tools,
             {
-                maxSteps: 12,
+                maxSteps: 15,
                 onStepFinish: async (step) => {
                     const toolNames = (step as any).toolCalls?.map((tc: any) => tc.toolName) || [];
                     if (toolNames.length > 0) {
@@ -99,13 +153,13 @@ Provide your analysis as a structured report.`;
         await updateSwarmAgent(scout.id, {
             status: 'done',
             current_task: null,
-            last_output: `Reconnaissance complete (${result.steps} steps, ${result.toolCalls.length} tool calls)`,
+            last_output: `${isCoding ? 'Reconnaissance' : 'Research'} complete (${result.steps} steps, ${result.toolCalls.length} tool calls)`,
             runtime_seconds: scout.runtime_seconds + runtimeSeconds,
             last_activity: new Date().toISOString(),
         });
 
         await addSwarmMessage(ctx.swarmId, scout.id, null, 'done',
-            `Codebase reconnaissance complete. ${result.toolCalls.length} tools used. Intelligence report ready.`
+            `${isCoding ? 'Codebase reconnaissance' : 'Research'} complete. ${result.toolCalls.length} tools used. Intelligence report ready.`
         );
 
         return result.text;

@@ -7,9 +7,11 @@ import {
     getSwarmTasks,
 } from '@/shared/lib/db/swarm-client';
 import { getToolsForRole } from '@/shared/lib/tools/agent-tools';
-import type { SwarmExecutionContext, SwarmAgent, SwarmTask } from './types';
+import type { SwarmExecutionContext, SwarmAgent, SwarmTask, SwarmMissionType } from './types';
 
-const COORDINATOR_SYSTEM_PROMPT = `You are a Coordinator agent in a multi-agent swarm. You are the tech lead.
+function getDecompositionPrompt(missionType: SwarmMissionType): string {
+    if (missionType === 'coding') {
+        return `You are a Coordinator agent in a multi-agent swarm. You are the tech lead.
 
 Your responsibilities:
 1. DECOMPOSE the mission into discrete, parallel-safe tasks
@@ -37,15 +39,50 @@ OUTPUT FORMAT for task decomposition (JSON):
     }
   ]
 }`;
+    }
+
+    // research / general mode
+    return `You are a Coordinator agent in a multi-agent swarm. You are the project lead.
+
+Your responsibilities:
+1. DECOMPOSE the mission into discrete, parallel-safe tasks
+2. ASSIGN clear deliverables to each task (documents, reports, analyses, data files)
+3. SEQUENCE tasks that depend on each other's output
+4. Ensure the team covers all aspects of the mission
+
+RULES:
+- Each task should produce a clear deliverable (PDF report, markdown doc, analysis, etc.)
+- Tasks that can be done independently should have no dependencies
+- Tasks that build on each other should be sequenced (use dependencies array with task indices)
+- Each task should be small enough for one builder agent to complete
+- Provide detailed descriptions including what format the output should be
+- Include knowledge context from the scout's research
+
+OUTPUT FORMAT for task decomposition (JSON):
+{
+  "tasks": [
+    {
+      "title": "Short task title",
+      "description": "What to create/research/analyze. Include desired output format (PDF, Markdown, etc.)",
+      "file_ownership": ["output-filename.pdf"],
+      "dependencies": [],
+      "knowledge": "Relevant research findings, sources to reference, key data points"
+    }
+  ]
+}`;
+}
 
 export async function runCoordinatorDecomposition(
     ctx: SwarmExecutionContext,
     coordinator: SwarmAgent,
     scoutIntelligence?: string
 ): Promise<SwarmTask[]> {
+    const missionType = ctx.settings.missionType || 'coding';
+    const isCoding = missionType === 'coding';
+
     await updateSwarmAgent(coordinator.id, {
         status: 'running',
-        current_task: 'Decomposing mission into parallel-safe tasks',
+        current_task: 'Decomposing mission into tasks',
         last_activity: new Date().toISOString(),
     });
 
@@ -55,24 +92,25 @@ export async function runCoordinatorDecomposition(
 
     const modelId = ctx.settings.modelId || 'gpt-4o';
 
+    const intelligenceLabel = isCoding ? 'CODEBASE INTELLIGENCE' : 'RESEARCH INTELLIGENCE';
     const userPrompt = `MISSION: ${ctx.mission}
 
 TEAM COMPOSITION:
 - ${ctx.agents.filter(a => a.role === 'builder').length} Builder agents available
 - ${ctx.agents.filter(a => a.role === 'reviewer').length} Reviewer agents available
 
-${scoutIntelligence ? `CODEBASE INTELLIGENCE (from Scout):\n${scoutIntelligence}` : ''}
+${scoutIntelligence ? `${intelligenceLabel} (from Scout):\n${scoutIntelligence}` : ''}
 
-Decompose this mission into parallel-safe tasks. Assign file ownership to prevent conflicts.
+Decompose this mission into ${isCoding ? 'parallel-safe coding' : 'parallel'} tasks.
+${isCoding ? 'Assign file ownership to prevent conflicts.' : 'Assign clear deliverables to each task.'}
 Ensure tasks can be distributed across the available builder agents.
 Return ONLY the JSON object with the tasks array.`;
 
     try {
-        // Coordinator uses simple completion for decomposition (structured JSON output)
         const content = await generateCompletion(
             modelId,
             [{ role: 'user', content: userPrompt }],
-            COORDINATOR_SYSTEM_PROMPT,
+            getDecompositionPrompt(missionType),
         );
 
         // Parse tasks from response
@@ -94,9 +132,6 @@ Return ONLY the JSON object with the tasks array.`;
         }
 
         // Create tasks in DB – two passes to resolve dependencies.
-        // The coordinator may reference dependencies by index (0-based)
-        // or by title. First pass creates all tasks without deps,
-        // second pass wires up the dependency IDs.
         const createdTasks: SwarmTask[] = [];
         for (const taskData of tasksData) {
             const task = await createSwarmTask(ctx.swarmId, taskData.title, {
@@ -116,18 +151,14 @@ Return ONLY the JSON object with the tasks array.`;
             const resolvedIds: string[] = [];
             for (const dep of rawDeps) {
                 if (typeof dep === 'number' && dep >= 0 && dep < createdTasks.length) {
-                    // Numeric index reference
                     resolvedIds.push(createdTasks[dep].id);
                 } else if (typeof dep === 'string') {
-                    // Try matching by title (case-insensitive)
                     const match = createdTasks.find(
                         t => t.title.toLowerCase() === dep.toLowerCase()
                     );
                     if (match && match.id !== createdTasks[i].id) {
                         resolvedIds.push(match.id);
-                    }
-                    // Could also be a raw UUID if the coordinator somehow knows IDs
-                    else if (createdTasks.some(t => t.id === dep)) {
+                    } else if (createdTasks.some(t => t.id === dep)) {
                         resolvedIds.push(dep);
                     }
                 }
@@ -164,6 +195,8 @@ export async function runCoordinatorSynthesis(
     ctx: SwarmExecutionContext,
     coordinator: SwarmAgent
 ): Promise<string> {
+    const missionType = ctx.settings.missionType || 'coding';
+
     await updateSwarmAgent(coordinator.id, {
         status: 'running',
         current_task: 'Synthesizing final results',
@@ -176,13 +209,22 @@ export async function runCoordinatorSynthesis(
     const modelId = ctx.settings.modelId || 'gpt-4o';
     const tools = getToolsForRole('coordinator');
 
-    const systemPrompt = `You are a coordinator synthesizing the results of a multi-agent coding swarm.
+    const systemPrompt = missionType === 'coding'
+        ? `You are a coordinator synthesizing the results of a multi-agent coding swarm.
 Be concise and structured. You can use tools to:
 - generate_pdf: Create a professional PDF summary report
 - generate_markdown: Save a markdown document
 - web_search / web_read: If you need to verify anything
 
-If the mission warrants a formal report, create a PDF. Otherwise, provide a text summary.`;
+If the mission warrants a formal report, create a PDF. Otherwise, provide a text summary.`
+        : `You are a coordinator synthesizing the results of a multi-agent research/document swarm.
+Be comprehensive and well-structured. You can use tools to:
+- generate_pdf: Create a professional PDF summary report combining all findings
+- generate_markdown: Save a markdown document
+- web_search / web_read: If you need to verify or supplement anything
+
+ALWAYS create a final PDF report that consolidates the team's work into one polished deliverable.
+Include an executive summary, key findings from each task, and conclusions.`;
 
     const result = await generateCompletionWithTools(
         modelId,
@@ -195,7 +237,7 @@ ${completedTasks.map(t =>
 
 TOTAL TASKS: ${tasks.length} (${completedTasks.length} completed, ${tasks.filter(t => t.status !== 'complete').length} incomplete)
 
-Provide a comprehensive summary of what was accomplished. If appropriate, generate a PDF report.` }],
+Provide a comprehensive summary of what was accomplished. Create a final PDF report consolidating all results.` }],
         systemPrompt,
         tools,
         { maxSteps: 8 },

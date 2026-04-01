@@ -710,6 +710,13 @@ export async function listUsers(): Promise<WorkspaceUser[]> {
     return result.recordset;
 }
 
+export async function hasAnyAdmin(): Promise<boolean> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .query("SELECT TOP 1 id FROM WorkspaceUsers WHERE role = 'admin'");
+    return result.recordset.length > 0;
+}
+
 export async function updateUserActive(userId: number, isActive: boolean): Promise<void> {
     const pool = await getPool();
     await pool.request()

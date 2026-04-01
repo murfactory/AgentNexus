@@ -33,22 +33,47 @@ export default function AdminPage() {
     const [authorized, setAuthorized] = useState(false);
     const [saving, setSaving] = useState<number | null>(null);
     const [search, setSearch] = useState("");
+    const [needsBootstrap, setNeedsBootstrap] = useState(false);
+    const [bootstrapping, setBootstrapping] = useState(false);
 
     useEffect(() => {
         // Check if user is admin
         fetch("/api/workspace/tile-permissions")
             .then(res => res.ok ? res.json() : null)
-            .then(data => {
+            .then(async (data) => {
                 if (data?.role === "admin") {
                     setAuthorized(true);
                     fetchUsers();
                 } else {
+                    // Check if system has no admin yet → offer bootstrap
+                    try {
+                        const res = await fetch("/api/workspace/bootstrap-admin");
+                        const info = await res.json();
+                        if (!info.hasAdmin) {
+                            setNeedsBootstrap(true);
+                        }
+                    } catch {}
                     setAuthorized(false);
                     setLoading(false);
                 }
             })
             .catch(() => { setAuthorized(false); setLoading(false); });
     }, []);
+
+    const claimAdmin = async () => {
+        setBootstrapping(true);
+        try {
+            const res = await fetch("/api/workspace/bootstrap-admin", { method: "POST" });
+            if (res.ok) {
+                // Reload to pick up new role
+                window.location.reload();
+            } else {
+                const data = await res.json();
+                alert(data.error || "Fehler beim Einrichten.");
+            }
+        } catch { alert("Netzwerkfehler."); }
+        finally { setBootstrapping(false); }
+    };
 
     const fetchUsers = async () => {
         try {
@@ -134,13 +159,31 @@ export default function AdminPage() {
             <div className="min-h-screen bg-[#0B1120] flex items-center justify-center px-4">
                 <div className="text-center bg-slate-900/50 border border-slate-800 px-8 py-12 max-w-md">
                     <Shield className="w-12 h-12 mx-auto mb-4 text-slate-600" />
-                    <h2 className="text-white font-bold text-lg mb-2">Nur für Admins</h2>
-                    <p className="text-slate-400 text-sm mb-6">
-                        Du benötigst Admin-Rechte um die Benutzerverwaltung zu öffnen.
-                    </p>
+                    {needsBootstrap ? (
+                        <>
+                            <h2 className="text-white font-bold text-lg mb-2">Ersteinrichtung</h2>
+                            <p className="text-slate-400 text-sm mb-6">
+                                Es gibt noch keinen Admin. Klicke unten um dich selbst als ersten Admin einzurichten.
+                            </p>
+                            <button
+                                onClick={claimAdmin}
+                                disabled={bootstrapping}
+                                className="px-6 py-2.5 bg-[#3f9c35] text-white text-sm font-medium hover:bg-[#367d2e] transition-colors disabled:opacity-50"
+                            >
+                                {bootstrapping ? <><Loader2 className="w-4 h-4 inline animate-spin mr-2" />Einrichten...</> : "Ich bin der Admin"}
+                            </button>
+                        </>
+                    ) : (
+                        <>
+                            <h2 className="text-white font-bold text-lg mb-2">Nur für Admins</h2>
+                            <p className="text-slate-400 text-sm mb-6">
+                                Du benötigst Admin-Rechte um die Benutzerverwaltung zu öffnen.
+                            </p>
+                        </>
+                    )}
                     <button
                         onClick={() => router.push("/")}
-                        className="px-6 py-2 bg-[#009cde] text-white text-sm font-medium hover:bg-[#007eb4] transition-colors"
+                        className="mt-4 px-6 py-2 bg-[#009cde] text-white text-sm font-medium hover:bg-[#007eb4] transition-colors"
                     >
                         Zurück zum Dashboard
                     </button>

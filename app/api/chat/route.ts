@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { AzureOpenAI } from "openai";
-import { 
-    SearchClient, 
+import {
+    SearchClient,
     AzureKeyCredential
 } from "@azure/search-documents";
 import { classifyIntent } from "@/shared/lib/ai/intent-classifier";
@@ -191,9 +191,10 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
         // Build filter based on settings
         let filter = isDeepResearchNeeded ? undefined : "metadata_type eq 'procedure_logic' or metadata_type eq 'flowfield_logic' or metadata_type eq 'documentation_text' or metadata_type eq 'full_file' or metadata_type eq 'table_fields'";
         
-        // Add source filter if specified
+        // Add source filter if specified (sanitize to prevent OData injection)
         if (sourceFilter) {
-            const sourceCondition = `metadata_source eq '${sourceFilter}' or search.ismatch('${sourceFilter}/*', 'metadata_source')`;
+            const sanitized = String(sourceFilter).replace(/'/g, "''");
+            const sourceCondition = `metadata_source eq '${sanitized}' or search.ismatch('${sanitized}/*', 'metadata_source')`;
             filter = filter ? `(${filter}) and (${sourceCondition})` : sourceCondition;
         }
 

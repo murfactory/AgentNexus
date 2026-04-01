@@ -1,25 +1,21 @@
 "use client";
 
-import { useState, useEffect, lazy, Suspense, memo } from "react";
+import { useState, useEffect, memo } from "react";
 import { UniverseBackground } from "@/features/landing/components/universe-background";
 import Link from "next/link";
 import { Settings, Users, Shield, Loader2 } from "lucide-react";
 import { useSession } from "next-auth/react";
 
-const AdminPanel = lazy(() =>
-    import("@/features/landing/components/admin-panel").then(m => ({ default: m.AdminPanel }))
-);
-
 // Tile definitions
 const ALL_TILES = [
-    { key: "workspace", href: "/workspace", title: "Workspace", icon: "📋", description: "Persönliche & gemeinsame Todos, Notizen, Zeiterfassung und Projektverwaltung.", cta: "Workspace öffnen", color: "amber" },
-    { key: "chat", href: "/chat", title: "AL-App Factory", icon: "🏭", description: "AI-powered implementation of Business Central Apps. Create proposals and buildable code instantly.", cta: "Enter Factory", color: "cyan" },
-    { key: "devops", href: "/devops", title: "DevOps & Project", icon: "🚀", description: "Manage lifecycle, clone project templates, sync iterations, and orchestrate work items.", cta: "Manage Projects", color: "blue" },
-    { key: "factory", href: "/factory", title: "Swarm Command Center", icon: "⚡", description: "Multi-Agent Orchestrierung. Koordinierte KI-Teams arbeiten parallel an komplexen Missionen.", cta: "Open Command Center", color: "emerald" },
-    { key: "knowledge", href: "/knowledge", title: "Knowledge Base", icon: "📚", description: "Make our AI Agents smarter. Upload PDFs to the central Azure AI knowledge store.", cta: "Manage Knowledge", color: "orange" },
-    { key: "agents", href: "/agents", title: "Agent Squad", icon: "🧠", description: "Major Pain & The Squad. Orchestrating specialized agents for complex estimations.", cta: "Open Command Center", color: "purple" },
-    { key: "dev-board", href: "/dev-board", title: "Dev Board", icon: "🎯", description: "Kanban Board für Entwickler. DevOps-Tickets synchronisieren, AI-Analyse und Claude Code Automatisierung.", cta: "Board öffnen", color: "cyan" },
-    { key: "doc-generator", href: "/doc-generator", title: "Doc Generator", icon: "📄", description: "KI-gestützte Erstellung von Business Requirements Documents und Solution Verification Documents aus DevOps Work Items.", cta: "Dokumente erstellen", color: "rose" },
+    { key: "workspace", href: "/workspace", title: "Workspace", icon: "\ud83d\udccb", description: "Pers\u00f6nliche & gemeinsame Todos, Notizen, Zeiterfassung und Projektverwaltung.", cta: "Workspace \u00f6ffnen", color: "amber" },
+    { key: "chat", href: "/chat", title: "AL-App Factory", icon: "\ud83c\udfed", description: "AI-powered implementation of Business Central Apps. Create proposals and buildable code instantly.", cta: "Enter Factory", color: "cyan" },
+    { key: "devops", href: "/devops", title: "DevOps & Project", icon: "\ud83d\ude80", description: "Manage lifecycle, clone project templates, sync iterations, and orchestrate work items.", cta: "Manage Projects", color: "blue" },
+    { key: "factory", href: "/factory", title: "Swarm Command Center", icon: "\u26a1", description: "Multi-Agent Orchestrierung. Koordinierte KI-Teams arbeiten parallel an komplexen Missionen.", cta: "Open Command Center", color: "emerald" },
+    { key: "knowledge", href: "/knowledge", title: "Knowledge Base", icon: "\ud83d\udcda", description: "Make our AI Agents smarter. Upload PDFs to the central Azure AI knowledge store.", cta: "Manage Knowledge", color: "orange" },
+    { key: "agents", href: "/agents", title: "Agent Squad", icon: "\ud83e\udde0", description: "Major Pain & The Squad. Orchestrating specialized agents for complex estimations.", cta: "Open Command Center", color: "purple" },
+    { key: "dev-board", href: "/dev-board", title: "Dev Board", icon: "\ud83c\udfaf", description: "Kanban Board f\u00fcr Entwickler. DevOps-Tickets synchronisieren, AI-Analyse und Claude Code Automatisierung.", cta: "Board \u00f6ffnen", color: "cyan" },
+    { key: "doc-generator", href: "/doc-generator", title: "Doc Generator", icon: "\ud83d\udcc4", description: "KI-gest\u00fctzte Erstellung von Business Requirements Documents und Solution Verification Documents aus DevOps Work Items.", cta: "Dokumente erstellen", color: "rose" },
 ];
 
 export function LandingPage() {
@@ -27,7 +23,6 @@ export function LandingPage() {
     const [tiles, setTiles] = useState<Record<string, boolean>>({});
     const [role, setRole] = useState<string>("employee");
     const [loading, setLoading] = useState(true);
-    const [showAdmin, setShowAdmin] = useState(false);
 
     useEffect(() => {
         fetch("/api/workspace/tile-permissions")
@@ -51,27 +46,24 @@ export function LandingPage() {
             .finally(() => setLoading(false));
     }, []);
 
-    const visibleTiles = ALL_TILES.filter(t => tiles[t.key] !== false);
+    const visibleTiles = ALL_TILES.filter(t => role === "admin" || tiles[t.key] === true);
 
     return (
         <div className="min-h-screen bg-[#0B1120] relative overflow-hidden selection:bg-cyan-500/30">
-            
+
             {/* Lightweight CSS-only star field */}
             <UniverseBackground />
 
             {/* Main Content */}
             <main className="flex flex-col relative z-20 flex-1 items-center justify-center h-full pt-20 px-4">
-                
+
                 {/* Header Section */}
                 <div className="absolute top-6 right-6 z-50 flex items-center gap-2">
                     {role === "admin" && (
-                        <button
-                            onClick={() => setShowAdmin(true)}
-                            className="flex items-center gap-2 px-4 py-2 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:text-amber-300 hover:bg-amber-500/20 hover:border-amber-400/50 transition-all text-sm font-medium backdrop-blur-sm"
-                        >
+                        <Link href="/admin" className="flex items-center gap-2 px-4 py-2 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:text-amber-300 hover:bg-amber-500/20 hover:border-amber-400/50 transition-all text-sm font-medium backdrop-blur-sm">
                             <Users className="w-4 h-4" />
                             <span>Benutzer verwalten</span>
-                        </button>
+                        </Link>
                     )}
                     {role === "admin" && (
                         <Link href="/settings">
@@ -86,7 +78,7 @@ export function LandingPage() {
                 <div className="text-center mb-16 space-y-4 relative pt-10">
                     {/* Sharp Glow behind text - reduced blur for cleaner look */}
                     <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-cyan-900/20 rounded-full blur-[80px] -z-10" />
-                    
+
                     <h1 className="text-5xl md:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-600 animate-in fade-in slide-in-from-bottom-5 duration-700 pb-2">
                         RSM Solution Nexus
                     </h1>
@@ -122,20 +114,9 @@ export function LandingPage() {
                         ))}
                     </div>
                 )}
-                
-                <p className="mt-20 text-slate-500 text-sm font-mono animate-in fade-in duration-1000">RSM Solution Nexus v1.3 • Digital Solutions</p>
-            </main>
 
-            {/* Admin Modal (lazy-loaded) */}
-            {showAdmin && (
-                <Suspense fallback={
-                    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] flex items-center justify-center">
-                        <Loader2 className="w-8 h-8 animate-spin text-amber-400" />
-                    </div>
-                }>
-                    <AdminPanel onClose={() => setShowAdmin(false)} />
-                </Suspense>
-            )}
+                <p className="mt-20 text-slate-500 text-sm font-mono animate-in fade-in duration-1000">RSM Solution Nexus v1.3 &bull; Digital Solutions</p>
+            </main>
         </div>
     );
 }
@@ -198,7 +179,7 @@ const SpotlightCard = memo(function SpotlightCard({ href, title, icon, descripti
                 <h3 className="text-xl font-bold mb-2 text-white transition-colors">{title}</h3>
                 <p className="text-slate-400 text-sm leading-relaxed flex-1">{description}</p>
                 <span className={`inline-flex items-center font-bold mt-6 text-sm tracking-wide ${textColor} transition-transform group-hover:translate-x-1`}>
-                    {cta} →
+                    {cta} &rarr;
                 </span>
             </div>
         </Link>

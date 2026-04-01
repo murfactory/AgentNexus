@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { SearchClient, AzureKeyCredential } from "@azure/search-documents";
 
 export const runtime = "nodejs";
@@ -16,6 +17,9 @@ const INDEX_NAME = process.env.AZURE_SEARCH_INDEX || "bc-expert-index";
  * - content: Get full content for a specific source
  */
 export async function POST(req: NextRequest) {
+    const denied = await requireTileAccess("knowledge");
+    if (denied) return denied;
+
     try {
         const body = await req.json();
         const { mode, query, indexName = INDEX_NAME } = body;

@@ -9,6 +9,7 @@ import { ProjectsPanel } from "@/features/workspace/components/projects-panel";
 import { TimeTrackingPanel } from "@/features/workspace/components/time-tracking-panel";
 import { DashboardPanel } from "@/features/workspace/components/dashboard-panel";
 import { TeamPanel } from "@/features/workspace/components/team-panel";
+import { TileGuard } from "@/shared/components/tile-guard";
 
 const tabs = [
     { id: "todos", label: "📋 Aufgaben" },
@@ -23,6 +24,7 @@ export default function WorkspacePage() {
     const [activeTab, setActiveTab] = useState("todos");
 
     return (
+        <TileGuard tileKey="workspace">
         <div className="min-h-screen bg-[#0B1120] text-white">
             {/* Top Bar */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-white/5">
@@ -77,5 +79,6 @@ export default function WorkspacePage() {
                 {activeTab === "team" && <TeamPanel />}
             </div>
         </div>
+        </TileGuard>
     );
 }

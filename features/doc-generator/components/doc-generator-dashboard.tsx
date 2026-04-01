@@ -80,7 +80,7 @@ export function DocGeneratorDashboard() {
                 return;
             }
             const data = await res.json();
-            setProjects(data.projects || data || []);
+            setProjects(Array.isArray(data) ? data : data.projects ?? []);
         } catch {
             setError("Netzwerkfehler beim Laden der Projekte.");
         } finally {
@@ -101,7 +101,7 @@ export function DocGeneratorDashboard() {
                 return;
             }
             const data = await res.json();
-            setWorkItems(data.workItems || data || []);
+            setWorkItems(Array.isArray(data) ? data : data.workItems ?? []);
         } catch {
             setError("Netzwerkfehler beim Laden der Work Items.");
         } finally {

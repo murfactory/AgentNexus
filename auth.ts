@@ -28,7 +28,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             authorization: {
                 params: {
                     scope: process.env.AUTH_ENTRA_SCOPES
-                        ?? "openid profile email offline_access"
+                        || "openid profile email offline_access"
                 }
             }
         })

@@ -6,6 +6,13 @@ import { SWARM_ROLES } from '@/features/swarm/lib/types';
 import { ArrowLeft, ArrowRight, Rocket, Minus, Plus, Loader2, Home } from 'lucide-react';
 import Link from 'next/link';
 
+const ROLE_CARD_STYLES: Record<SwarmAgentRole, { activeBorder: string; activeColor: string }> = {
+    coordinator: { activeBorder: 'border-purple-500/30 shadow-lg shadow-purple-900/10', activeColor: 'text-purple-400' },
+    builder:     { activeBorder: 'border-cyan-500/30 shadow-lg shadow-cyan-900/10',     activeColor: 'text-cyan-400' },
+    scout:       { activeBorder: 'border-amber-500/30 shadow-lg shadow-amber-900/10',   activeColor: 'text-amber-400' },
+    reviewer:    { activeBorder: 'border-emerald-500/30 shadow-lg shadow-emerald-900/10', activeColor: 'text-emerald-400' },
+};
+
 interface SetupWizardProps {
     onLaunch: (swarmId: string) => void;
     onBack: () => void;
@@ -192,7 +199,7 @@ export function SetupWizard({ onLaunch, onBack }: SetupWizardProps) {
                                         key={role}
                                         className={`relative bg-[#1a1d21] border rounded-xl p-5 transition-all
                                             ${count > 0
-                                                ? `border-${meta.color}-500/30 shadow-lg shadow-${meta.color}-900/10`
+                                                ? ROLE_CARD_STYLES[role].activeBorder
                                                 : 'border-[#2d3136] opacity-60'
                                             }`}
                                     >
@@ -204,7 +211,7 @@ export function SetupWizard({ onLaunch, onBack }: SetupWizardProps) {
                                                 </div>
                                                 <div>
                                                     <h3 className="text-sm font-semibold text-slate-200">{meta.label}</h3>
-                                                    <span className={`text-[10px] uppercase tracking-wider text-${meta.color}-400`}>
+                                                    <span className={`text-[10px] uppercase tracking-wider ${ROLE_CARD_STYLES[role].activeColor}`}>
                                                         {role}
                                                     </span>
                                                 </div>

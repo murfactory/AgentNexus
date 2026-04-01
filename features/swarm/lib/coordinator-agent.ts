@@ -3,6 +3,7 @@ import {
     createSwarmTask,
     addSwarmMessage,
     updateSwarmAgent,
+    updateSwarmTask,
     getSwarmTasks,
 } from '@/shared/lib/db/swarm-client';
 import { getToolsForRole } from '@/shared/lib/tools/agent-tools';
@@ -92,16 +93,50 @@ Return ONLY the JSON object with the tasks array.`;
             }];
         }
 
-        // Create tasks in DB
+        // Create tasks in DB – two passes to resolve dependencies.
+        // The coordinator may reference dependencies by index (0-based)
+        // or by title. First pass creates all tasks without deps,
+        // second pass wires up the dependency IDs.
         const createdTasks: SwarmTask[] = [];
         for (const taskData of tasksData) {
             const task = await createSwarmTask(ctx.swarmId, taskData.title, {
                 description: taskData.description,
                 file_ownership: taskData.file_ownership || [],
-                dependencies: taskData.dependencies || [],
+                dependencies: [], // filled in second pass
                 knowledge: taskData.knowledge || '',
             });
             createdTasks.push(task);
+        }
+
+        // Second pass: resolve dependency references → actual DB IDs
+        for (let i = 0; i < tasksData.length; i++) {
+            const rawDeps: (string | number)[] = tasksData[i].dependencies || [];
+            if (rawDeps.length === 0) continue;
+
+            const resolvedIds: string[] = [];
+            for (const dep of rawDeps) {
+                if (typeof dep === 'number' && dep >= 0 && dep < createdTasks.length) {
+                    // Numeric index reference
+                    resolvedIds.push(createdTasks[dep].id);
+                } else if (typeof dep === 'string') {
+                    // Try matching by title (case-insensitive)
+                    const match = createdTasks.find(
+                        t => t.title.toLowerCase() === dep.toLowerCase()
+                    );
+                    if (match && match.id !== createdTasks[i].id) {
+                        resolvedIds.push(match.id);
+                    }
+                    // Could also be a raw UUID if the coordinator somehow knows IDs
+                    else if (createdTasks.some(t => t.id === dep)) {
+                        resolvedIds.push(dep);
+                    }
+                }
+            }
+
+            if (resolvedIds.length > 0) {
+                await updateSwarmTask(createdTasks[i].id, { dependencies: resolvedIds });
+                createdTasks[i] = { ...createdTasks[i], dependencies: resolvedIds };
+            }
         }
 
         await addSwarmMessage(ctx.swarmId, coordinator.id, null, 'done',

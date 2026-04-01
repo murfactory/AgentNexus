@@ -4,6 +4,7 @@ import {
     updateSwarmAgent,
 } from '@/shared/lib/db/swarm-client';
 import { getToolsForRole } from '@/shared/lib/tools/agent-tools';
+import { createSwarmTools } from '@/shared/lib/tools/swarm-tools';
 import type { SwarmExecutionContext, SwarmAgent } from './types';
 
 const SCOUT_SYSTEM_PROMPT = `You are a Scout agent in a multi-agent swarm. You are a codebase intelligence specialist.
@@ -53,7 +54,7 @@ export async function runScoutAgent(
     );
 
     const modelId = ctx.settings.modelId || 'gpt-4o';
-    const tools = getToolsForRole('scout');
+    const tools = [...getToolsForRole('scout'), ...createSwarmTools(ctx.swarmId, scout.id)];
 
     try {
         const userPrompt = `MISSION CONTEXT: ${ctx.mission}

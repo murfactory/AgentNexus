@@ -5,6 +5,7 @@ import {
     updateSwarmTask,
 } from '@/shared/lib/db/swarm-client';
 import { getToolsForRole } from '@/shared/lib/tools/agent-tools';
+import { createSwarmTools } from '@/shared/lib/tools/swarm-tools';
 import type { SwarmExecutionContext, SwarmAgent, SwarmTask } from './types';
 
 const REVIEWER_SYSTEM_PROMPT = `You are a Reviewer agent in a multi-agent swarm. You are a principal engineer and quality gate.
@@ -63,7 +64,7 @@ export async function runReviewerAgent(
     );
 
     const modelId = ctx.settings.modelId || 'gpt-4o';
-    const tools = getToolsForRole('reviewer');
+    const tools = [...getToolsForRole('reviewer'), ...createSwarmTools(ctx.swarmId, reviewer.id)];
 
     try {
         const userPrompt = `TASK TO REVIEW: ${task.title}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { getSwarmWorkspace, updateSwarmStatus } from "@/shared/lib/db/swarm-client";
+import { resumeSwarm } from "@/features/swarm/lib/swarm-engine";
 
 export const runtime = "nodejs";
 
@@ -28,6 +29,12 @@ export async function POST(
         }
 
         const updated = await updateSwarmStatus(id, 'running');
+
+        // Fire-and-forget: resume swarm execution from where it left off
+        resumeSwarm(id).catch(err => {
+            console.error(`[Swarm ${id}] Resume execution failed:`, err?.message);
+        });
+
         return NextResponse.json({ workspace: updated });
     } catch (error: any) {
         console.error("Failed to resume swarm:", error?.message);

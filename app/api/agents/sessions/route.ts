@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPool } from "@/shared/lib/db/sql-client";
 import sql from "mssql";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 
 export async function GET(req: NextRequest) {
     try {
+        const denied = await requireTileAccess("agents");
+        if (denied) return denied;
+
         // Find user ID from auth ? For now hardcoded or query param
-        const userId = req.nextUrl.searchParams.get("userId") || "user-1"; 
+        const userId = req.nextUrl.searchParams.get("userId") || "user-1";
         
         const pool = await getPool();
         const result = await pool.request()
@@ -20,6 +24,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
     try {
+        const denied = await requireTileAccess("agents");
+        if (denied) return denied;
+
         const { id, title, userId, agentId } = await req.json();
         
         const pool = await getPool();

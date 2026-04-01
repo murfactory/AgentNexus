@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { WorkspaceList } from '@/features/swarm/components/workspace-list';
 import { SetupWizard } from '@/features/swarm/components/setup-wizard';
 import { SwarmDashboard } from '@/features/swarm/components/swarm-dashboard';
+import { TileGuard } from '@/shared/components/tile-guard';
 
 type SwarmView = 'workspace-list' | 'setup-wizard' | 'dashboard';
 
@@ -31,12 +32,12 @@ export default function SwarmCommandCenter() {
     };
 
     if (view === 'setup-wizard') {
-        return <SetupWizard onLaunch={handleLaunch} onBack={handleBack} />;
+        return <TileGuard tileKey="factory"><SetupWizard onLaunch={handleLaunch} onBack={handleBack} /></TileGuard>;
     }
 
     if (view === 'dashboard' && activeSwarmId) {
-        return <SwarmDashboard swarmId={activeSwarmId} onBack={handleBack} />;
+        return <TileGuard tileKey="factory"><SwarmDashboard swarmId={activeSwarmId} onBack={handleBack} /></TileGuard>;
     }
 
-    return <WorkspaceList onSelect={handleOpenSwarm} onNew={handleNewSwarm} />;
+    return <TileGuard tileKey="factory"><WorkspaceList onSelect={handleOpenSwarm} onNew={handleNewSwarm} /></TileGuard>;
 }

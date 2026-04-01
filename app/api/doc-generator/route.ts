@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { generateCompletion } from "@/shared/lib/ai/ai-service";
 import { getBRDSystemPrompt, getSVDSystemPrompt } from "@/features/chat/lib/prompts";
 
@@ -9,6 +10,9 @@ import { getBRDSystemPrompt, getSVDSystemPrompt } from "@/features/chat/lib/prom
  * Accepts work items, free-text context, and an optional template.
  */
 export async function POST(request: NextRequest) {
+    const denied = await requireTileAccess("doc-generator");
+    if (denied) return denied;
+
     try {
         const body = await request.json();
         const {

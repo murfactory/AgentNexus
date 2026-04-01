@@ -18,9 +18,6 @@ export async function GET() {
                 workspace: true,
                 chat: true,
                 devops: true,
-                factory: true,
-                knowledge: true,
-                agents: true,
             },
         });
     }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { auth } from "@/auth";
 import { getSwarmWorkspace, updateSwarmStatus } from "@/shared/lib/db/swarm-client";
 
@@ -8,6 +9,9 @@ export async function POST(
     _req: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
+    const denied = await requireTileAccess("factory");
+    if (denied) return denied;
+
     const session = await auth();
     if (!session?.user?.email) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

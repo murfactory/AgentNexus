@@ -9,3 +9,7 @@ AZURE_OPENAI_KEY=[YOUR-KEY]
 AZURE_OPENAI_EMBEDDING_DEPLOYMENT=text-embedding-3-large
 AZURE_OPENAI_CHAT_DEPLOYMENT=gpt-4o
 AZURE_OPENAI_API_VERSION=2024-02-15-preview
+
+# Microsoft Entra ID (optional: additional scopes beyond basic login)
+# To enable Azure DevOps API access, set this (requires admin consent):
+# AUTH_ENTRA_SCOPES=openid profile email offline_access 499b84ac-1321-427f-aa17-267ca6975798/.default

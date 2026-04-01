@@ -6,7 +6,7 @@ import {
   getProposalSystemPrompt,
   getBlueprintRefinementSystemPrompt
 } from '@/features/chat/lib/prompts';
-import { auth } from '@/auth';
+import { requireTileAccess } from '@/shared/lib/auth/tile-access';
 
 /**
  * POST /api/generate
@@ -17,11 +17,10 @@ import { auth } from '@/auth';
  * 3. 'code': Generate AL code based on the approved proposal.
  */
 export async function POST(request: NextRequest) {
+  const denied = await requireTileAccess("factory");
+  if (denied) return denied;
+
   try {
-    const session = await auth();
-    if (!session?.user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
     const body = await request.json();
     const { messages, mode, model, blueprint } = body;
 

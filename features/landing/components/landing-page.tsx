@@ -47,7 +47,7 @@ export function LandingPage() {
             .finally(() => setLoading(false));
     }, []);
 
-    const visibleTiles = ALL_TILES.filter(t => tiles[t.key] !== false);
+    const visibleTiles = ALL_TILES.filter(t => role === "admin" || tiles[t.key] === true);
 
     return (
         <div className="min-h-screen bg-[#0B1120] relative overflow-hidden selection:bg-cyan-500/30">

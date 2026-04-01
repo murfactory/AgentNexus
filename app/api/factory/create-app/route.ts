@@ -1,9 +1,9 @@
 
 import { NextResponse } from 'next/server';
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { ProposalBlueprint } from '@/features/chat/components/proposal-viewer';
 import { ALGenerator } from '@/features/chat/lib/al-generator';
 import { githubService } from '@/shared/lib/services/github-service';
-import { auth } from '@/auth';
 
 export const runtime = 'nodejs';
 
@@ -64,10 +64,8 @@ function buildClaudePrompt(blueprint: ProposalBlueprint, context: string[], skil
 
 
 export async function POST(req: Request) {
-    const session = await auth();
-    if (!session?.user) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const denied = await requireTileAccess("factory");
+    if (denied) return denied;
 
     const encoder = new TextEncoder();
 

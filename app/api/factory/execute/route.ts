@@ -1,8 +1,12 @@
 
 import { NextResponse } from 'next/server';
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { resolveItems } from '@/features/factory/lib/expression-engine';
 
 export async function POST(req: Request) {
+    const denied = await requireTileAccess("factory");
+    if (denied) return denied;
+
     try {
         const body = await req.json();
         // n8n style: array of items as input

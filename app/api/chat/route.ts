@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { AzureOpenAI } from "openai";
 import {
     SearchClient,
@@ -10,7 +11,6 @@ import { indexManager, KNOWN_INDICES } from "@/shared/lib/azure/index-manager";
 import { logRagInteraction } from "@/features/knowledge/lib/ragas/evaluation";
 import { v4 as uuidv4 } from "uuid";
 import { checkQuota, trackUsage } from "@/shared/lib/cost/quota-manager";
-import { auth } from "@/auth";
 
 // --- CONFIGURATION ---
 const AZURE_SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT;
@@ -29,12 +29,10 @@ const isRagConfigured = AZURE_SEARCH_ENDPOINT && AZURE_SEARCH_KEY && AZURE_OPENA
 export const runtime = "nodejs"; 
 
 export async function POST(req: NextRequest) {
-    try {
-        const session = await auth();
-        if (!session?.user) {
-            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-        }
+    const denied = await requireTileAccess("chat");
+    if (denied) return denied;
 
+    try {
         const { messages, deepResearch, sourceFilter, thinkingLevel = "medium" } = await req.json();
 
         // ---------------------------------------------------------

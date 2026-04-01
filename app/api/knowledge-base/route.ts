@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { auth } from "@/auth"; // Verified correct import path
 import { 
     SearchClient, 
@@ -22,6 +23,9 @@ const VALID_EXTENSIONS = [".al", ".md", ".txt", ".json", ".xml", ".ts", ".js", "
 // --- DELETE / GET (Existing Logic) ---
 
 export async function DELETE(req: NextRequest) {
+    const denied = await requireTileAccess("knowledge");
+    if (denied) return denied;
+
     try {
         const url = new URL(req.url);
         const filename = url.searchParams.get("filename");
@@ -104,6 +108,9 @@ export async function DELETE(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
+    const denied = await requireTileAccess("knowledge");
+    if (denied) return denied;
+
     try {
         const url = new URL(req.url);
         const mode = url.searchParams.get("mode") || "files";
@@ -162,6 +169,9 @@ export async function GET(req: NextRequest) {
 // --- MAIN POST HANDLER ---
 
 export async function POST(req: NextRequest) {
+    const denied = await requireTileAccess("knowledge");
+    if (denied) return denied;
+
     const encoder = new TextEncoder();
 
     // 1. Parse Body (FormData or JSON)

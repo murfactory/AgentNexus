@@ -10,6 +10,7 @@ import { Input } from '@/shared/components/ui/input';
 import { ScrollArea } from '@/shared/components/ui/scroll-area';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/shared/components/ui/dialog';
 import { Label } from '@/shared/components/ui/label';
+import { TileGuard } from '@/shared/components/tile-guard';
 
 
 
@@ -287,6 +288,7 @@ export default function AgentsPage() {
     };
 
     return (
+        <TileGuard tileKey="agents">
         <div className="min-h-screen bg-[#020617] text-white flex overflow-hidden">
             
             {/* Resizable Sidebar */}
@@ -513,5 +515,6 @@ export default function AgentsPage() {
 
             </div>
         </div>
+        </TileGuard>
     );
 }

@@ -231,7 +231,7 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
                          // We use simple search query to leverage Azure Search tokenizer on these fields
                          const smartResults = await searchClient.search(term, {
                              searchFields: ["metadata_object", "metadata_source"], 
-                             select: ["content", "metadata_source", "metadata_object", "metadata_type", "metadata_repo_url", "metadata_line_start", "metadata_line_end"],
+                             select: ["content", "content_raw", "metadata_source", "metadata_object", "metadata_type", "metadata_repo_url", "metadata_line_start", "metadata_line_end"],
                              top: 3
                          });
                          
@@ -271,7 +271,7 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
                         const cleanPattern = pattern.replace(/\./g, '');
                         const filenameResults = await searchClient.search("*", {
                             filter: `search.ismatch('*${cleanPattern}*', 'metadata_source')`,
-                            select: ["content", "metadata_source", "metadata_object", "metadata_type"],
+                            select: ["content", "content_raw", "metadata_source", "metadata_object", "metadata_type"],
                             top: 10
                         });
                         for await (const result of filenameResults.results) {

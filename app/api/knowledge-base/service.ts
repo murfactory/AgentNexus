@@ -328,7 +328,7 @@ export async function indexContent(
   );
   try {
     const existingDocs = await searchClient.search("*", {
-      filter: `metadata_source eq '${file.name}' and metadata_hash eq '${contentHash}'`,
+      filter: `metadata_source eq '${file.name.replace(/'/g, "''")}' and metadata_hash eq '${contentHash}'`,
       top: 1,
       select: ["id"],
     });
@@ -356,7 +356,7 @@ export async function indexContent(
     const docsToDelete: any[] = [];
     // Ensure we find ALL chunks for this source
     const oldDocs = await searchClient.search("*", {
-      filter: `metadata_source eq '${file.name}'`,
+      filter: `metadata_source eq '${file.name.replace(/'/g, "''")}'`,
       select: ["id"],
       top: 5000,
     });
@@ -412,10 +412,6 @@ export async function indexContent(
           model: EMBEDDING_DEPLOYMENT,
           input: overviewText,
         }),
-      );
-      await trackUsage(
-        EMBEDDING_DEPLOYMENT,
-        Math.ceil(overviewText.length / 4),
       );
       await trackUsage(
         EMBEDDING_DEPLOYMENT,
@@ -660,7 +656,7 @@ export async function indexContent(
             content_vector: embRes.data[0].embedding,
             metadata_source: file.name,
             metadata_object: chunk.signature?.split("(")[0]?.split(" ").pop() || "Code",
-            metadata_type: chunk.type === "function" ? "procedure_logic" : chunk.type === "class" ? "full_file" : chunk.type,
+            metadata_type: chunk.type === "function" ? "procedure_logic" : chunk.type,
             metadata_line_start: chunk.lineStart,
             metadata_line_end: chunk.lineEnd,
           }),

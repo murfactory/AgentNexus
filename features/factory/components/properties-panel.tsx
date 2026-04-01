@@ -85,12 +85,22 @@ export function PropertiesPanel({
                         onChange={(e) => handleChange(input.name, e.target.value)}
                     />
                 );
-            case 'string':
             case 'credential':
+                return (
+                    <input
+                        type="password"
+                        className={commonClasses}
+                        placeholder={input.placeholder}
+                        value={value}
+                        autoComplete="off"
+                        onChange={(e) => handleChange(input.name, e.target.value)}
+                    />
+                );
+            case 'string':
             default:
                 return (
-                    <input 
-                        type="text" 
+                    <input
+                        type="text"
                         className={commonClasses}
                         placeholder={input.placeholder}
                         value={value}

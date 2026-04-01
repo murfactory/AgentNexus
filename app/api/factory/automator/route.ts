@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { debugAgent } from "@/features/agents/lib/specialized/debug-agent";
 import { buildMonitor } from "@/shared/lib/github/build-monitor";
 import { githubService } from "@/shared/lib/services/github-service";
@@ -13,6 +14,9 @@ import { githubService } from "@/shared/lib/services/github-service";
  * 4. Triggers new build (via push)
  */
 export async function POST(req: NextRequest) {
+    const denied = await requireTileAccess("factory");
+    if (denied) return denied;
+
     try {
         const { owner, repo } = await req.json();
         

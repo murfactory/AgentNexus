@@ -1,10 +1,12 @@
 import { KanbanBoard } from "@/features/dev-board/components/kanban-board";
 import { UserBadge } from "@/shared/components/user-badge";
+import { TileGuard } from "@/shared/components/tile-guard";
 import { ArrowLeft, Settings } from "lucide-react";
 import Link from "next/link";
 
 export default function DevBoardPage() {
     return (
+        <TileGuard tileKey="dev-board">
         <div className="min-h-screen bg-[#0B1120] relative text-slate-200">
             {/* Background Elements */}
             <div className="absolute inset-0 bg-gradient-to-r from-cyan-900/10 via-blue-900/10 to-purple-900/10 blur-3xl -z-5" />
@@ -37,5 +39,6 @@ export default function DevBoardPage() {
                 <KanbanBoard />
             </main>
         </div>
+        </TileGuard>
     );
 }

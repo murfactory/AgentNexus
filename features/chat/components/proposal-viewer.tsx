@@ -359,7 +359,6 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec,
                             )}
 
                             {/* Tables */}
-                            {/* Tables */}
                             {activeSection === 'tables' && (
                                 <div className="space-y-6">
                                     <SectionHeader title="Tables" onAdd={handlers.addTable} />
@@ -471,29 +470,6 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec,
                             {activeSection === 'translations' && (
                                 <TranslationRenderer blueprint={blueprint} onUpdate={onUpdate} />
                             )}
-
-
-
-                            {/* Generic Lists */}
-                            {activeSection === 'queries' && <GenericSection title="Queries" objects={blueprint.queries} onAdd={handlers.addQuery} onEdit={(o: any, i: number) => handleEdit('queries', o, i)} icon={Database} />}
-
-                            {activeSection === 'reportLayouts' && <GenericSection title="Report Layouts" objects={blueprint.reportLayouts} onEdit={(o: any, i: number) => handleEdit('reportLayouts', o, i)} icon={Layout} />}
-                            {activeSection === 'controlAddins' && <GenericSection title="Control Add-ins" objects={blueprint.controlAddins} onAdd={handlers.addControlAddin} onEdit={(o: any, i: number) => handleEdit('controlAddins', o, i)} icon={Code} />}
-
-                            {activeSection === 'codeunits' && <GenericSection title="Codeunits" objects={blueprint.codeunits} onAdd={handlers.addCodeunit} onEdit={(o: any, i: number) => handleEdit('codeunits', o, i)} icon={Settings} />}
-                            {activeSection === 'reports' && <GenericSection title="Reports" objects={blueprint.reports} onAdd={handlers.addReport} onEdit={(o: any, i: number) => handleEdit('reports', o, i)} icon={FileText} />}
-                            {activeSection === 'xmlports' && <GenericSection title="XMLports" objects={blueprint.xmlPorts} onAdd={handlers.addXmlPort} onEdit={(o: any, i: number) => handleEdit('xmlPorts', o, i)} icon={Server} />}
-                            {activeSection === 'interfaces' && <GenericSection title="Interfaces" objects={blueprint.interfaces} onAdd={handlers.addInterface} onEdit={(o: any, i: number) => handleEdit('interfaces', o, i)} icon={Workflow} />}
-
-                            {/* Extensions */}
-                            {activeSection === 'tableExts' && <GenericSection title="Table Extensions" objects={blueprint.tableExtensions} onAdd={handlers.addTableExt} onEdit={(o: any, i: number) => handleEdit('tableExtensions', o, i)} icon={TableIcon} />}
-                            {activeSection === 'pageExts' && <GenericSection title="Page Extensions" objects={blueprint.pageExtensions} onAdd={handlers.addPageExt} onEdit={(o: any, i: number) => handleEdit('pageExtensions', o, i)} icon={Layers} />}
-                            {activeSection === 'reportExts' && <GenericSection title="Report Extensions" objects={blueprint.reportExtensions} onAdd={handlers.addReportExt} onEdit={(o: any, i: number) => handleEdit('reportExtensions', o, i)} icon={FileText} />}
-                            {activeSection === 'enumExts' && <GenericSection title="Enum Extensions" objects={blueprint.enumExtensions} onAdd={handlers.addEnumExt} onEdit={(o: any, i: number) => handleEdit('enumExtensions', o, i)} icon={List} />}
-                            {activeSection === 'permSetExts' && <GenericSection title="Permission Set Extensions" objects={blueprint.permissionSetExtensions} onAdd={handlers.addPermSetExt} onEdit={(o: any, i: number) => handleEdit('permissionSetExtensions', o, i)} icon={Shield} />}
-
-                            {/* Config */}
-                            {activeSection === 'manifest' && <ManifestRenderer manifest={blueprint.appManifest} />}
 
                         </div>
                     </ScrollArea>

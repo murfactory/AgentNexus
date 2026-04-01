@@ -6,10 +6,11 @@ import {
   getProposalSystemPrompt,
   getBlueprintRefinementSystemPrompt
 } from '@/features/chat/lib/prompts';
+import { auth } from '@/auth';
 
 /**
  * POST /api/generate
- * 
+ *
  * Handles AI interactions for different modes:
  * 1. 'consultant': Chat with the user to gather requirements.
  * 2. 'proposal': Generate a structured JSON technical proposal.
@@ -17,6 +18,10 @@ import {
  */
 export async function POST(request: NextRequest) {
   try {
+    const session = await auth();
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const body = await request.json();
     const { messages, mode, model, blueprint } = body;
 
@@ -100,15 +105,12 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Error in generation API:', error);
     
-    // Help identify 404s from upstream
     const errorMessage = error.message || 'Failed to generate response';
-    const errorDetails = error.response?.data || error.stack || 'No further details';
 
     return NextResponse.json(
       {
         success: false,
         error: errorMessage,
-        details: errorDetails
       },
       { status: 500 }
     );

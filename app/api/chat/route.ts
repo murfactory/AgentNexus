@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AzureOpenAI } from "openai";
-import { 
-    SearchClient, 
+import {
+    SearchClient,
     AzureKeyCredential
 } from "@azure/search-documents";
 import { classifyIntent } from "@/shared/lib/ai/intent-classifier";
@@ -10,6 +10,7 @@ import { indexManager, KNOWN_INDICES } from "@/shared/lib/azure/index-manager";
 import { logRagInteraction } from "@/features/knowledge/lib/ragas/evaluation";
 import { v4 as uuidv4 } from "uuid";
 import { checkQuota, trackUsage } from "@/shared/lib/cost/quota-manager";
+import { auth } from "@/auth";
 
 // --- CONFIGURATION ---
 const AZURE_SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT;
@@ -29,6 +30,11 @@ export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
     try {
+        const session = await auth();
+        if (!session?.user) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
         const { messages, deepResearch, sourceFilter, thinkingLevel = "medium" } = await req.json();
 
         // ---------------------------------------------------------
@@ -187,9 +193,10 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
         // Build filter based on settings
         let filter = isDeepResearchNeeded ? undefined : "metadata_type eq 'procedure_logic' or metadata_type eq 'flowfield_logic' or metadata_type eq 'documentation_text' or metadata_type eq 'full_file' or metadata_type eq 'table_fields'";
         
-        // Add source filter if specified
+        // Add source filter if specified (sanitize to prevent OData injection)
         if (sourceFilter) {
-            const sourceCondition = `metadata_source eq '${sourceFilter}' or search.ismatch('${sourceFilter}/*', 'metadata_source')`;
+            const sanitized = String(sourceFilter).replace(/'/g, "''");
+            const sourceCondition = `metadata_source eq '${sanitized}' or search.ismatch('${sanitized}/*', 'metadata_source')`;
             filter = filter ? `(${filter}) and (${sourceCondition})` : sourceCondition;
         }
 

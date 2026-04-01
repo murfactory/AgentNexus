@@ -6,6 +6,12 @@ export interface DevOpsProject {
     description?: string;
 }
 
+export interface WorkItemRelation {
+    rel: string;
+    url: string;
+    attributes: Record<string, unknown>;
+}
+
 export interface WorkItem {
     id: number;
     fields: {
@@ -19,20 +25,39 @@ export interface WorkItem {
         "System.Tags"?: string;
     };
     url: string;
-    relations?: any[];
+    relations?: WorkItemRelation[];
 }
 
 export type DocumentType = "brd" | "svd";
 
+// ── API Request / Response ────────────────────────────────────
+
+export interface DocGeneratorRequest {
+    documentType: DocumentType;
+    model: string;
+    workItems?: WorkItem[];
+    context?: string;
+    projectName?: string;
+    template?: string;
+}
+
+export interface DocGeneratorResponse {
+    success: boolean;
+    document?: string;
+    documentType?: DocumentType;
+    projectName?: string;
+    error?: string;
+}
+
 // ── Models ─────────────────────────────────────────────────────
 
 export const MODELS = [
+    { value: "azure-openai", label: "Azure OpenAI" },
+    { value: "gpt-4o", label: "GPT-4o" },
     { value: "glm-5", label: "GLM-5 (Z.ai)" },
     { value: "glm-4.7", label: "GLM-4.7 (Z.ai)" },
-    { value: "gpt-4o", label: "GPT-4o" },
     { value: "claude-sonnet-4.5", label: "Claude Sonnet 4.5" },
     { value: "claude-opus-4.5", label: "Claude Opus 4.5" },
-    { value: "azure-openai", label: "Azure OpenAI" },
 ];
 
 // ── Work Item Type Colors ──────────────────────────────────────

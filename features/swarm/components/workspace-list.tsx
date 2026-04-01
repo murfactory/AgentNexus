@@ -5,6 +5,14 @@ import type { SwarmWorkspace } from '@/features/swarm/lib/types';
 import { SWARM_ROLES } from '@/features/swarm/lib/types';
 import { Loader2, Plus, Trash2, Clock, Users, Zap, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
+import type { SwarmAgentRole } from '@/features/swarm/lib/types';
+
+const ROLE_PILL_STYLES: Record<SwarmAgentRole, string> = {
+    coordinator: 'bg-purple-500/5 text-purple-400 border-purple-500/20',
+    builder: 'bg-cyan-500/5 text-cyan-400 border-cyan-500/20',
+    scout: 'bg-amber-500/5 text-amber-400 border-amber-500/20',
+    reviewer: 'bg-emerald-500/5 text-emerald-400 border-emerald-500/20',
+};
 
 interface WorkspaceListProps {
     onSelect: (swarmId: string) => void;
@@ -182,7 +190,7 @@ export function WorkspaceList({ onSelect, onNew }: WorkspaceListProps) {
                                                 <span
                                                     key={role}
                                                     className={`text-[10px] px-2 py-0.5 rounded-full border
-                                                        bg-${meta.color}-500/5 text-${meta.color}-400 border-${meta.color}-500/20`}
+                                                        ${ROLE_PILL_STYLES[role as SwarmAgentRole] || ''}`}
                                                 >
                                                     {meta.icon} {count}× {meta.label}
                                                 </span>

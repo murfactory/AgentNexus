@@ -1,10 +1,41 @@
 'use client';
 
 import React, { useState } from 'react';
-import type { TeamConfig, SwarmSettings, SwarmAgentRole } from '@/features/swarm/lib/types';
+import type { TeamConfig, SwarmSettings, SwarmAgentRole, SwarmMissionType } from '@/features/swarm/lib/types';
 import { SWARM_ROLES } from '@/features/swarm/lib/types';
-import { ArrowLeft, ArrowRight, Rocket, Minus, Plus, Loader2, Home } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Rocket, Minus, Plus, Loader2, Home, Code, Search, Sparkles } from 'lucide-react';
 import Link from 'next/link';
+
+const ROLE_CARD_STYLES: Record<SwarmAgentRole, { activeBorder: string; activeColor: string }> = {
+    coordinator: { activeBorder: 'border-purple-500/30 shadow-lg shadow-purple-900/10', activeColor: 'text-purple-400' },
+    builder:     { activeBorder: 'border-cyan-500/30 shadow-lg shadow-cyan-900/10',     activeColor: 'text-cyan-400' },
+    scout:       { activeBorder: 'border-amber-500/30 shadow-lg shadow-amber-900/10',   activeColor: 'text-amber-400' },
+    reviewer:    { activeBorder: 'border-emerald-500/30 shadow-lg shadow-emerald-900/10', activeColor: 'text-emerald-400' },
+};
+
+const MISSION_TYPES: { id: SwarmMissionType; label: string; description: string; icon: React.ReactNode; placeholder: string }[] = [
+    {
+        id: 'coding',
+        label: 'Coding',
+        description: 'Code schreiben, Repos bearbeiten, Features implementieren',
+        icon: <Code className="w-5 h-5" />,
+        placeholder: 'z.B. Implementiere ein OAuth2 Authentifizierungssystem mit JWT Tokens, Rollen-basierter Zugriffskontrolle, Login/Signup UI, und Session Management...',
+    },
+    {
+        id: 'research',
+        label: 'Research & Docs',
+        description: 'Web-Recherche, Dokumente erstellen, Analysen, Reports',
+        icon: <Search className="w-5 h-5" />,
+        placeholder: 'z.B. Recherchiere aktuelle Best Practices für Microservice-Architekturen, vergleiche Kubernetes vs. Serverless, und erstelle einen Entscheidungs-Report als PDF...',
+    },
+    {
+        id: 'general',
+        label: 'General',
+        description: 'Kombination aus allem – flexibel einsetzbar',
+        icon: <Sparkles className="w-5 h-5" />,
+        placeholder: 'z.B. Analysiere unsere Wettbewerber im SaaS-Markt, recherchiere Pricing-Modelle, und erstelle eine Präsentation mit Handlungsempfehlungen...',
+    },
+];
 
 interface SetupWizardProps {
     onLaunch: (swarmId: string) => void;
@@ -21,6 +52,7 @@ export function SetupWizard({ onLaunch, onBack }: SetupWizardProps) {
     // Form state
     const [name, setName] = useState('');
     const [mission, setMission] = useState('');
+    const [missionType, setMissionType] = useState<SwarmMissionType>('research');
     const [teamConfig, setTeamConfig] = useState<TeamConfig>({
         coordinator: 1,
         builder: 2,
@@ -28,14 +60,22 @@ export function SetupWizard({ onLaunch, onBack }: SetupWizardProps) {
         reviewer: 1,
     });
     const [settings, setSettings] = useState<SwarmSettings>({
-        modelId: 'glm-5',
+        missionType: 'research',
+        modelId: 'glm-5-turbo',
         maxRuntimeMinutes: 30,
         repoUrl: '',
         localRepoPath: '',
         baseBranch: 'main',
     });
 
+    const isCoding = missionType === 'coding';
     const totalAgents = Object.values(teamConfig).reduce((a, b) => a + b, 0);
+    const activeMissionType = MISSION_TYPES.find(m => m.id === missionType)!;
+
+    const handleMissionTypeChange = (type: SwarmMissionType) => {
+        setMissionType(type);
+        setSettings(s => ({ ...s, missionType: type }));
+    };
 
     const updateTeam = (role: SwarmAgentRole, delta: number) => {
         setTeamConfig(prev => ({
@@ -144,13 +184,36 @@ export function SetupWizard({ onLaunch, onBack }: SetupWizardProps) {
                 {/* Step 0: Mission */}
                 {step === 0 && (
                     <div className="space-y-6 animate-fade-in-up">
+                        {/* Mission Type Selector */}
+                        <div>
+                            <label className="block text-sm font-medium text-slate-300 mb-3">Missions-Typ</label>
+                            <div className="grid grid-cols-3 gap-3">
+                                {MISSION_TYPES.map(mt => (
+                                    <button
+                                        key={mt.id}
+                                        onClick={() => handleMissionTypeChange(mt.id)}
+                                        className={`flex flex-col items-center gap-2 p-4 rounded-xl border transition-all text-center
+                                            ${missionType === mt.id
+                                                ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400'
+                                                : 'bg-[#1a1d21] border-[#2d3136] text-slate-500 hover:border-slate-600 hover:text-slate-300'
+                                            }`}
+                                    >
+                                        {mt.icon}
+                                        <span className="text-xs font-semibold">{mt.label}</span>
+                                        <span className="text-[10px] leading-tight opacity-70">{mt.description}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
                         <div>
                             <label className="block text-sm font-medium text-slate-300 mb-2">Swarm Name</label>
                             <input
                                 type="text"
                                 value={name}
                                 onChange={e => setName(e.target.value)}
-                                placeholder="z.B. Customer Portal Auth System"
+                                maxLength={200}
+                                placeholder={isCoding ? 'z.B. Customer Portal Auth System' : 'z.B. Marktanalyse SaaS Q2 2026'}
                                 className="w-full bg-[#1a1d21] border border-[#2d3136] rounded-xl px-4 py-3 text-slate-200
                                     placeholder:text-slate-600 focus:outline-none focus:border-cyan-500/50 transition-colors"
                             />
@@ -164,12 +227,13 @@ export function SetupWizard({ onLaunch, onBack }: SetupWizardProps) {
                                 value={mission}
                                 onChange={e => setMission(e.target.value)}
                                 rows={8}
-                                placeholder="z.B. Implementiere ein OAuth2 Authentifizierungssystem mit JWT Tokens, Rollen-basierter Zugriffskontrolle, Login/Signup UI, und Session Management. Die bestehende User-Tabelle soll erweitert werden..."
+                                maxLength={10000}
+                                placeholder={activeMissionType.placeholder}
                                 className="w-full bg-[#1a1d21] border border-[#2d3136] rounded-xl px-4 py-3 text-slate-200 text-sm
                                     placeholder:text-slate-600 focus:outline-none focus:border-cyan-500/50 transition-colors
                                     resize-none"
                             />
-                            <p className="text-[10px] text-slate-600 mt-1">{mission.length} Zeichen</p>
+                            <p className="text-[10px] text-slate-600 mt-1">{mission.length} / 10.000 Zeichen</p>
                         </div>
                     </div>
                 )}
@@ -192,7 +256,7 @@ export function SetupWizard({ onLaunch, onBack }: SetupWizardProps) {
                                         key={role}
                                         className={`relative bg-[#1a1d21] border rounded-xl p-5 transition-all
                                             ${count > 0
-                                                ? `border-${meta.color}-500/30 shadow-lg shadow-${meta.color}-900/10`
+                                                ? ROLE_CARD_STYLES[role].activeBorder
                                                 : 'border-[#2d3136] opacity-60'
                                             }`}
                                     >
@@ -204,7 +268,7 @@ export function SetupWizard({ onLaunch, onBack }: SetupWizardProps) {
                                                 </div>
                                                 <div>
                                                     <h3 className="text-sm font-semibold text-slate-200">{meta.label}</h3>
-                                                    <span className={`text-[10px] uppercase tracking-wider text-${meta.color}-400`}>
+                                                    <span className={`text-[10px] uppercase tracking-wider ${ROLE_CARD_STYLES[role].activeColor}`}>
                                                         {role}
                                                     </span>
                                                 </div>
@@ -261,7 +325,8 @@ export function SetupWizard({ onLaunch, onBack }: SetupWizardProps) {
                                 className="w-full bg-[#1a1d21] border border-[#2d3136] rounded-lg px-3 py-2.5 text-sm text-slate-200
                                     focus:outline-none focus:border-cyan-500/50"
                             >
-                                <option value="glm-5">GLM-5 (Z.ai - Flagship)</option>
+                                <option value="glm-5">GLM-5 (Z.ai - Flagship, 200K)</option>
+                                <option value="glm-5-turbo">GLM-5-Turbo (Z.ai - Agent-optimiert, 200K)</option>
                                 <option value="glm-4.7">GLM-4.7 (Z.ai - Standard)</option>
                                 <option value="glm-4.5-air">GLM-4.5-air (Z.ai - Fast)</option>
                                 <option value="gpt-4o">GPT-4o</option>
@@ -280,37 +345,52 @@ export function SetupWizard({ onLaunch, onBack }: SetupWizardProps) {
                                     focus:outline-none focus:border-cyan-500/50"
                             />
                         </div>
+
+                        {/* Coding-specific fields */}
+                        {isCoding && (
+                            <>
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-400 mb-1.5">Repository URL (optional)</label>
+                                    <input
+                                        type="text"
+                                        value={settings.repoUrl}
+                                        onChange={e => setSettings(s => ({ ...s, repoUrl: e.target.value }))}
+                                        placeholder="https://github.com/org/repo"
+                                        className="w-full bg-[#1a1d21] border border-[#2d3136] rounded-lg px-3 py-2.5 text-sm text-slate-200
+                                            placeholder:text-slate-600 focus:outline-none focus:border-cyan-500/50"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-400 mb-1.5">Basis-Branch</label>
+                                    <input
+                                        type="text"
+                                        value={settings.baseBranch}
+                                        onChange={e => setSettings(s => ({ ...s, baseBranch: e.target.value }))}
+                                        className="w-full bg-[#1a1d21] border border-[#2d3136] rounded-lg px-3 py-2.5 text-sm text-slate-200
+                                            focus:outline-none focus:border-cyan-500/50"
+                                    />
+                                </div>
+                            </>
+                        )}
+
+                        {/* Working directory – available for all mission types */}
                         <div>
-                            <label className="block text-xs font-medium text-slate-400 mb-1.5">Repository URL (optional)</label>
-                            <input
-                                type="text"
-                                value={settings.repoUrl}
-                                onChange={e => setSettings(s => ({ ...s, repoUrl: e.target.value }))}
-                                placeholder="https://github.com/org/repo"
-                                className="w-full bg-[#1a1d21] border border-[#2d3136] rounded-lg px-3 py-2.5 text-sm text-slate-200
-                                    placeholder:text-slate-600 focus:outline-none focus:border-cyan-500/50"
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-xs font-medium text-slate-400 mb-1.5">Lokaler Repo-Pfad (optional)</label>
+                            <label className="block text-xs font-medium text-slate-400 mb-1.5">
+                                {isCoding ? 'Lokaler Repo-Pfad (optional)' : 'Arbeitsverzeichnis (optional, für Dateiausgabe)'}
+                            </label>
                             <input
                                 type="text"
                                 value={settings.localRepoPath}
                                 onChange={e => setSettings(s => ({ ...s, localRepoPath: e.target.value }))}
-                                placeholder="C:/repos/my-project"
+                                placeholder={isCoding ? 'C:/repos/my-project' : 'C:/output/swarm-results'}
                                 className="w-full bg-[#1a1d21] border border-[#2d3136] rounded-lg px-3 py-2.5 text-sm text-slate-200
                                     placeholder:text-slate-600 focus:outline-none focus:border-cyan-500/50"
                             />
-                        </div>
-                        <div>
-                            <label className="block text-xs font-medium text-slate-400 mb-1.5">Basis-Branch</label>
-                            <input
-                                type="text"
-                                value={settings.baseBranch}
-                                onChange={e => setSettings(s => ({ ...s, baseBranch: e.target.value }))}
-                                className="w-full bg-[#1a1d21] border border-[#2d3136] rounded-lg px-3 py-2.5 text-sm text-slate-200
-                                    focus:outline-none focus:border-cyan-500/50"
-                            />
+                            {!isCoding && (
+                                <p className="text-[10px] text-slate-600 mt-1">
+                                    Hier werden erstellte Dokumente, PDFs und Reports gespeichert
+                                </p>
+                            )}
                         </div>
                     </div>
                 )}
@@ -325,6 +405,10 @@ export function SetupWizard({ onLaunch, onBack }: SetupWizardProps) {
                                 <div className="flex justify-between text-sm">
                                     <span className="text-slate-500">Name</span>
                                     <span className="text-slate-200 font-medium">{name}</span>
+                                </div>
+                                <div className="flex justify-between text-sm">
+                                    <span className="text-slate-500">Typ</span>
+                                    <span className="text-cyan-400 font-medium">{activeMissionType.label}</span>
                                 </div>
                                 <div className="border-t border-white/5" />
                                 <div>
@@ -355,6 +439,12 @@ export function SetupWizard({ onLaunch, onBack }: SetupWizardProps) {
                                     <div className="flex justify-between text-sm">
                                         <span className="text-slate-500">Repository</span>
                                         <span className="text-slate-300 text-xs truncate max-w-xs">{settings.repoUrl}</span>
+                                    </div>
+                                )}
+                                {settings.localRepoPath && (
+                                    <div className="flex justify-between text-sm">
+                                        <span className="text-slate-500">{isCoding ? 'Repo-Pfad' : 'Ausgabeverzeichnis'}</span>
+                                        <span className="text-slate-300 text-xs truncate max-w-xs">{settings.localRepoPath}</span>
                                     </div>
                                 )}
                             </div>

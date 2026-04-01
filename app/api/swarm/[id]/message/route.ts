@@ -21,8 +21,11 @@ export async function POST(
         const { id } = await params;
         const { content, toAgentId } = await req.json();
 
-        if (!content) {
+        if (!content || typeof content !== 'string') {
             return NextResponse.json({ error: "content required" }, { status: 400 });
+        }
+        if (content.length > 5000) {
+            return NextResponse.json({ error: "Message too long (max 5000 chars)" }, { status: 400 });
         }
 
         const workspace = await getSwarmWorkspace(id);

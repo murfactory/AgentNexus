@@ -7,6 +7,7 @@ export type SwarmAgentRole = 'coordinator' | 'builder' | 'scout' | 'reviewer';
 export type SwarmAgentStatus = 'idle' | 'running' | 'blocked' | 'done' | 'error';
 export type SwarmTaskStatus = 'todo' | 'in_progress' | 'in_review' | 'complete' | 'cancelled';
 export type SwarmMessageSeverity = 'info' | 'warn' | 'err' | 'done';
+export type SwarmMissionType = 'coding' | 'research' | 'general';
 
 export interface TeamConfig {
     coordinator: number;
@@ -16,6 +17,7 @@ export interface TeamConfig {
 }
 
 export interface SwarmSettings {
+    missionType?: SwarmMissionType;
     modelId?: string;
     maxRuntimeMinutes?: number;
     repoUrl?: string;
@@ -111,28 +113,28 @@ export const SWARM_ROLES: Record<SwarmAgentRole, {
 }> = {
     coordinator: {
         label: 'Coordinator',
-        description: 'Tech Lead – decomposes goals, assigns file ownership, manages dependencies, unblocks agents',
+        description: 'Projektleiter – zerlegt Ziele in Aufgaben, verteilt Zuständigkeiten, löst Blockaden, fasst Ergebnisse zusammen',
         icon: '🎯',
         color: 'purple',
         gradient: 'from-purple-600 to-indigo-600',
     },
     builder: {
         label: 'Builder',
-        description: 'Senior Engineer – follows structured workflow, only modifies assigned files, validates before done',
+        description: 'Umsetzer – erstellt Code, Dokumente, Reports oder Analysen je nach Mission',
         icon: '⚡',
         color: 'cyan',
         gradient: 'from-cyan-600 to-blue-600',
     },
     scout: {
         label: 'Scout',
-        description: 'Codebase Expert – maps project before building, provides intelligence on patterns and risks',
+        description: 'Recherche-Spezialist – erkundet Codebasen, recherchiert im Web, sammelt Informationen und Kontext',
         icon: '🔍',
         color: 'amber',
         gradient: 'from-amber-600 to-orange-600',
     },
     reviewer: {
         label: 'Reviewer',
-        description: 'Quality Gate – reviews correctness, security, consistency. Blocks substandard work',
+        description: 'Qualitätsprüfer – prüft Ergebnisse auf Korrektheit, Vollständigkeit und Konsistenz',
         icon: '🛡️',
         color: 'emerald',
         gradient: 'from-emerald-600 to-green-600',

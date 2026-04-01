@@ -52,6 +52,26 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "name, mission, and teamConfig required" }, { status: 400 });
         }
 
+        // Input length validation
+        if (name.length > 200) {
+            return NextResponse.json({ error: "Name darf maximal 200 Zeichen lang sein." }, { status: 400 });
+        }
+        if (mission.length > 10000) {
+            return NextResponse.json({ error: "Mission darf maximal 10.000 Zeichen lang sein." }, { status: 400 });
+        }
+
+        // Validate team config bounds
+        const roles = ['coordinator', 'builder', 'scout', 'reviewer'] as const;
+        for (const role of roles) {
+            const count = teamConfig[role];
+            if (typeof count !== 'number' || count < 0 || count > 5) {
+                return NextResponse.json({ error: `Ungültige Teamkonfiguration für ${role}` }, { status: 400 });
+            }
+        }
+        if ((teamConfig.coordinator || 0) < 1) {
+            return NextResponse.json({ error: "Mindestens 1 Coordinator erforderlich." }, { status: 400 });
+        }
+
         // Create workspace
         const workspace = await createSwarmWorkspace(
             session.user.email,

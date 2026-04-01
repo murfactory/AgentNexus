@@ -5,9 +5,22 @@ import {
     updateSwarmTask,
 } from '@/shared/lib/db/swarm-client';
 import { getToolsForRole } from '@/shared/lib/tools/agent-tools';
-import type { SwarmExecutionContext, SwarmAgent, SwarmTask } from './types';
+import { createSwarmTools } from '@/shared/lib/tools/swarm-tools';
+import type { SwarmExecutionContext, SwarmAgent, SwarmTask, SwarmMissionType } from './types';
 
-const REVIEWER_SYSTEM_PROMPT = `You are a Reviewer agent in a multi-agent swarm. You are a principal engineer and quality gate.
+function getReviewerSystemPrompt(missionType: SwarmMissionType): string {
+    const outputFormat = `
+OUTPUT FORMAT (JSON):
+{
+  "verdict": "approve" | "request_changes",
+  "score": 0-100,
+  "issues": ["list of issues found"],
+  "suggestions": ["list of improvement suggestions"],
+  "summary": "Brief review summary"
+}`;
+
+    if (missionType === 'coding') {
+        return `You are a Reviewer agent in a multi-agent swarm. You are a principal engineer and quality gate.
 
 You have access to tools:
 - read_file: Read file contents to verify implementation
@@ -22,28 +35,37 @@ Your responsibilities:
 3. BLOCK substandard work from shipping
 4. PROVIDE actionable feedback to builders
 
-WORKFLOW:
-1. Read the builder's result summary
-2. Use read_file to examine the actual files that were modified
-3. Use search_files to check for consistency with the rest of the codebase
-4. Verify edge cases and security considerations
-5. If needed, use web_search to check best practices
-
 Review criteria:
 - Does the implementation match the task requirements?
 - Are there security vulnerabilities?
 - Is the code consistent with existing patterns?
 - Are edge cases handled?
 - Is the code clean and maintainable?
+${outputFormat}`;
+    }
 
-OUTPUT FORMAT (JSON):
-{
-  "verdict": "approve" | "request_changes",
-  "score": 0-100,
-  "issues": ["list of issues found"],
-  "suggestions": ["list of improvement suggestions"],
-  "summary": "Brief review summary"
-}`;
+    return `You are a Reviewer agent in a multi-agent swarm. You are a quality gate for documents and deliverables.
+
+You have access to tools:
+- read_file: Read created documents and files
+- list_files: Check what files were created
+- web_search: Verify facts and claims
+- web_read: Cross-check sources referenced in the deliverables
+
+Your responsibilities:
+1. REVIEW every completed task for quality and accuracy
+2. CHECK factual correctness by verifying claims against sources
+3. BLOCK incomplete or inaccurate work
+4. PROVIDE actionable feedback to builders
+
+Review criteria:
+- Does the deliverable fulfill the task requirements?
+- Are facts and data points accurate and properly sourced?
+- Is the document well-structured and professional?
+- Is the content complete and comprehensive?
+- Are there logical gaps or missing sections?
+${outputFormat}`;
+}
 
 export async function runReviewerAgent(
     ctx: SwarmExecutionContext,
@@ -62,8 +84,10 @@ export async function runReviewerAgent(
         `Starting review of task: "${task.title}"`
     );
 
+    const missionType = ctx.settings.missionType || 'coding';
+    const isCoding = missionType === 'coding';
     const modelId = ctx.settings.modelId || 'gpt-4o';
-    const tools = getToolsForRole('reviewer');
+    const tools = [...getToolsForRole('reviewer'), ...createSwarmTools(ctx.swarmId, reviewer.id)];
 
     try {
         const userPrompt = `TASK TO REVIEW: ${task.title}
@@ -71,25 +95,29 @@ export async function runReviewerAgent(
 TASK DESCRIPTION:
 ${task.description || 'No description'}
 
-FILES MODIFIED:
+${isCoding ? 'FILES MODIFIED' : 'DELIVERABLES'}:
 ${task.file_ownership.join('\n') || 'No specific files'}
 
 BUILDER'S RESULT:
 ${task.result || 'No result recorded'}
 
-${ctx.settings.localRepoPath ? `REPOSITORY PATH: ${ctx.settings.localRepoPath}` : ''}
+${ctx.settings.localRepoPath ? `${isCoding ? 'REPOSITORY PATH' : 'WORKING DIRECTORY'}: ${ctx.settings.localRepoPath}` : ''}
 
-Use your tools to verify the implementation:
-1. Read the modified files to check the actual code
+Use your tools to verify the ${isCoding ? 'implementation' : 'deliverable'}:
+${isCoding
+    ? `1. Read the modified files to check the actual code
 2. Search for consistency with the rest of the codebase
-3. Check for potential issues
+3. Check for potential issues`
+    : `1. Read the created documents/files to check quality
+2. Use web_search to verify key facts and claims
+3. Check for completeness and accuracy`}
 
 Then provide your verdict as JSON.`;
 
         const result = await generateCompletionWithTools(
             modelId,
             [{ role: 'user', content: userPrompt }],
-            REVIEWER_SYSTEM_PROMPT,
+            getReviewerSystemPrompt(missionType),
             tools,
             {
                 maxSteps: 10,

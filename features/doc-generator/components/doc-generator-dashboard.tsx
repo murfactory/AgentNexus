@@ -9,7 +9,6 @@ import {
     FileText,
     ClipboardCheck,
     Loader2,
-    Download,
     FolderOpen,
     ChevronDown,
     ChevronRight,
@@ -32,7 +31,7 @@ import {
 import { Badge } from "@/shared/components/ui/badge";
 import { Checkbox } from "@/shared/components/ui/checkbox";
 
-import type { DevOpsProject, WorkItem, DocumentType } from "../lib/types";
+import type { DevOpsProject, WorkItem, DocumentType, DocGeneratorResponse } from "../lib/types";
 import { MODELS, WI_COLORS } from "../lib/types";
 
 // ── Main Component ────────────────────────────────────────────
@@ -64,6 +63,7 @@ export function DocGeneratorDashboard() {
     const [isResizing, setIsResizing] = useState(false);
 
     const resultRef = useRef<HTMLDivElement>(null);
+    const abortControllerRef = useRef<AbortController | null>(null);
 
     // ── Load DevOps Projects ───────────────────────────────────
 
@@ -75,12 +75,14 @@ export function DocGeneratorDashboard() {
         setLoadingProjects(true);
         try {
             const res = await fetch("/api/devops/projects");
-            if (res.ok) {
-                const data = await res.json();
-                setProjects(data.projects || data || []);
+            if (!res.ok) {
+                setError("Projekte konnten nicht geladen werden.");
+                return;
             }
-        } catch (e) {
-            console.error("Failed to load projects:", e);
+            const data = await res.json();
+            setProjects(data.projects || data || []);
+        } catch {
+            setError("Netzwerkfehler beim Laden der Projekte.");
         } finally {
             setLoadingProjects(false);
         }
@@ -94,12 +96,14 @@ export function DocGeneratorDashboard() {
         setSelectedWorkItemIds(new Set());
         try {
             const res = await fetch(`/api/devops/workitems?projectId=${encodeURIComponent(projectId)}`);
-            if (res.ok) {
-                const data = await res.json();
-                setWorkItems(data.workItems || data || []);
+            if (!res.ok) {
+                setError("Work Items konnten nicht geladen werden.");
+                return;
             }
-        } catch (e) {
-            console.error("Failed to load work items:", e);
+            const data = await res.json();
+            setWorkItems(data.workItems || data || []);
+        } catch {
+            setError("Netzwerkfehler beim Laden der Work Items.");
         } finally {
             setLoadingWorkItems(false);
         }
@@ -127,6 +131,10 @@ export function DocGeneratorDashboard() {
     // ── Generate Document ──────────────────────────────────────
 
     const handleGenerate = async () => {
+        abortControllerRef.current?.abort();
+        const controller = new AbortController();
+        abortControllerRef.current = controller;
+
         setGenerating(true);
         setError(null);
         setGeneratedDocument(null);
@@ -138,6 +146,7 @@ export function DocGeneratorDashboard() {
             const res = await fetch("/api/doc-generator", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
+                signal: controller.signal,
                 body: JSON.stringify({
                     documentType: docType,
                     model: selectedModel,
@@ -148,27 +157,39 @@ export function DocGeneratorDashboard() {
                 }),
             });
 
-            const data = await res.json();
-            if (data.success) {
+            const data: DocGeneratorResponse = await res.json();
+            if (data.success && data.document) {
                 setGeneratedDocument(data.document);
                 setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
             } else {
                 setError(data.error || "Fehler bei der Dokumentgenerierung");
             }
-        } catch (e: any) {
-            setError(e.message || "Netzwerkfehler");
+        } catch (e: unknown) {
+            if (e instanceof DOMException && e.name === "AbortError") return;
+            const message = e instanceof Error ? e.message : "Netzwerkfehler";
+            setError(message);
         } finally {
             setGenerating(false);
+            abortControllerRef.current = null;
         }
+    };
+
+    const handleCancel = () => {
+        abortControllerRef.current?.abort();
+        setGenerating(false);
     };
 
     // ── Copy to Clipboard ──────────────────────────────────────
 
     const handleCopy = async () => {
         if (!generatedDocument) return;
-        await navigator.clipboard.writeText(generatedDocument);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+        try {
+            await navigator.clipboard.writeText(generatedDocument);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch {
+            setError("Kopieren in die Zwischenablage fehlgeschlagen.");
+        }
     };
 
     // ── Resizing Logic ─────────────────────────────────────────
@@ -455,33 +476,34 @@ export function DocGeneratorDashboard() {
                                 />
                             )}
 
-                            {/* Generate Button */}
-                            <Button
-                                onClick={handleGenerate}
-                                disabled={!canGenerate}
-                                className={`w-full h-14 text-base font-semibold rounded-xl transition-all ${
-                                    docType === "brd"
-                                        ? "bg-rose-600 hover:bg-rose-500 disabled:bg-slate-800"
-                                        : "bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800"
-                                } disabled:text-slate-600 disabled:cursor-not-allowed`}
-                            >
-                                {generating ? (
-                                    <>
-                                        <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                                        Dokument wird generiert...
-                                    </>
-                                ) : (
-                                    <>
-                                        <Sparkles className="w-5 h-5 mr-2" />
-                                        {docType === "brd" ? "BRD generieren" : "SVD generieren"}
-                                        {selectedWorkItemIds.size > 0 && (
-                                            <span className="ml-2 text-sm opacity-70">
-                                                ({selectedWorkItemIds.size} Work Items)
-                                            </span>
-                                        )}
-                                    </>
-                                )}
-                            </Button>
+                            {/* Generate / Cancel Button */}
+                            {generating ? (
+                                <Button
+                                    onClick={handleCancel}
+                                    className="w-full h-14 text-base font-semibold rounded-xl bg-slate-700 hover:bg-slate-600 transition-all"
+                                >
+                                    <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                                    Generierung abbrechen
+                                </Button>
+                            ) : (
+                                <Button
+                                    onClick={handleGenerate}
+                                    disabled={!canGenerate}
+                                    className={`w-full h-14 text-base font-semibold rounded-xl transition-all ${
+                                        docType === "brd"
+                                            ? "bg-rose-600 hover:bg-rose-500 disabled:bg-slate-800"
+                                            : "bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800"
+                                    } disabled:text-slate-600 disabled:cursor-not-allowed`}
+                                >
+                                    <Sparkles className="w-5 h-5 mr-2" />
+                                    {docType === "brd" ? "BRD generieren" : "SVD generieren"}
+                                    {selectedWorkItemIds.size > 0 && (
+                                        <span className="ml-2 text-sm opacity-70">
+                                            ({selectedWorkItemIds.size} Work Items)
+                                        </span>
+                                    )}
+                                </Button>
+                            )}
                         </div>
 
                         {/* Error */}

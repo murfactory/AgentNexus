@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/auth";
 import { generateCompletion } from "@/shared/lib/ai/ai-service";
 import { getBRDSystemPrompt, getSVDSystemPrompt } from "@/features/chat/lib/prompts";
+import type { DocGeneratorRequest } from "@/features/doc-generator/lib/types";
 
 /**
  * POST /api/doc-generator
@@ -9,15 +11,23 @@ import { getBRDSystemPrompt, getSVDSystemPrompt } from "@/features/chat/lib/prom
  * Accepts work items, free-text context, and an optional template.
  */
 export async function POST(request: NextRequest) {
+    const session = await auth();
+    if (!session?.user?.email) {
+        return NextResponse.json(
+            { success: false, error: "Unauthorized" },
+            { status: 401 }
+        );
+    }
+
     try {
-        const body = await request.json();
+        const body = (await request.json()) as DocGeneratorRequest;
         const {
-            documentType,   // "brd" | "svd"
-            model,          // AI model ID
-            workItems,      // Array of DevOps work items (optional)
-            context,        // Free-text additional context (optional)
-            projectName,    // Project name (optional)
-            template,       // Custom template override (optional)
+            documentType,
+            model,
+            workItems,
+            context,
+            projectName,
+            template,
         } = body;
 
         if (!documentType || !["brd", "svd"].includes(documentType)) {
@@ -96,13 +106,11 @@ export async function POST(request: NextRequest) {
             documentType,
             projectName: projectName || "Unbenanntes Projekt",
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("Doc Generator Error:", error);
+        const message = error instanceof Error ? error.message : "Failed to generate document";
         return NextResponse.json(
-            {
-                success: false,
-                error: error.message || "Failed to generate document",
-            },
+            { success: false, error: message },
             { status: 500 }
         );
     }

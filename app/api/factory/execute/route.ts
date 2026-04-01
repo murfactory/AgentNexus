@@ -1,6 +1,6 @@
 
 import { NextResponse } from 'next/server';
-import { auth } from '@/auth';
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { resolveItems } from '@/features/factory/lib/expression-engine';
 
 const ALLOWED_NODE_TYPES = [
@@ -12,10 +12,8 @@ const ALLOWED_NODE_TYPES = [
 type NodeType = typeof ALLOWED_NODE_TYPES[number];
 
 export async function POST(req: Request) {
-    const session = await auth();
-    if (!session?.user?.email) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const denied = await requireTileAccess("factory");
+    if (denied) return denied;
 
     try {
         const body = await req.json();

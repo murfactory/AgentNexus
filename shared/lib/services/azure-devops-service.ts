@@ -78,7 +78,7 @@ export class AzureDevOpsService {
     async getWorkItemsFromWeb(projectId: string): Promise<ADOWorkItem[]> {
         // WIQL to get all items in the project
         const wiql = {
-            query: `SELECT [System.Id], [System.Title], [System.WorkItemType], [System.State] FROM WorkItems WHERE [System.TeamProject] = '${projectId}' AND [System.State] <> 'Removed' ORDER BY [System.Id]`
+            query: `SELECT [System.Id], [System.Title], [System.WorkItemType], [System.State] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.State] <> 'Removed' ORDER BY [System.Id]`
         };
         
         const result = await this.fetch(`${projectId}/_apis/wit/wiql?api-version=${ADO_API_VERSION}`, {
@@ -89,9 +89,7 @@ export class AzureDevOpsService {
         const workItems = result.workItems as { id: number, url: string }[];
         if (workItems.length === 0) return [];
 
-        // Batch get details
-        const ids = workItems.map(wi => wi.id).join(",");
-        // Max batch size is usually 200, need to chunk if large
+        // Batch get details (max 200 per request)
         const chunks = this.chunkArray(workItems.map(wi => wi.id), 200);
         let allItems: ADOWorkItem[] = [];
 

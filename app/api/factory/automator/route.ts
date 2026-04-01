@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/auth";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { debugAgent } from "@/features/agents/lib/specialized/debug-agent";
 import { buildMonitor } from "@/shared/lib/github/build-monitor";
 import { githubService } from "@/shared/lib/services/github-service";
@@ -14,10 +14,8 @@ import { githubService } from "@/shared/lib/services/github-service";
  * 4. Triggers new build
  */
 export async function POST(req: NextRequest) {
-    const session = await auth();
-    if (!session?.user?.email) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const denied = await requireTileAccess("factory");
+    if (denied) return denied;
 
     try {
         const { owner, repo } = await req.json();

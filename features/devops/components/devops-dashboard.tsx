@@ -6,7 +6,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { Checkbox } from "@/shared/components/ui/checkbox";
 import { ScrollArea } from "@/shared/components/ui/scroll-area";
-import { Copy, FolderGit2, Loader2, CheckCircle2, RotateCw, ListTree, Search, ChevronDown, ChevronUp, Users, ArrowRight, ArrowLeft } from "lucide-react";
+import { Copy, FolderGit2, Loader2, CheckCircle2, RotateCw, ListTree, Search, ArrowRight } from "lucide-react";
 import { useSession, signIn } from "next-auth/react";
 import { ADOWorkItem, ADONode } from "@/shared/lib/services/azure-devops-service";
 import { Input } from "@/shared/components/ui/input";
@@ -32,11 +32,9 @@ export function DevOpsDashboard() {
     const [processes, setProcesses] = useState<{id: string, name: string}[]>([]);
     const [users, setUsers] = useState<{descriptor: string, displayName: string, mailAddress?: string}[]>([]);
     const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
-    const [isUserListOpen, setIsUserListOpen] = useState(false);
-    
+
     // Selection State
     const [sourceProject, setSourceProject] = useState<string>("");
-    const [searchQuery, setSearchQuery] = useState("");
     
     // Target State
     const [targetMode, setTargetMode] = useState<"new" | "existing">("new");
@@ -227,10 +225,8 @@ export function DevOpsDashboard() {
             if (res.ok) {
                  const data = await res.json();
                  console.log("Sync Logs:", data.log);
-                 const logSummary = data.log ? data.log.join("\n") : "Success";
-                 // Show a more detailed alert or console log for the user
-                 setNotification({ message: `Iterations synced! Check console for details.`, type: "success" });
-                 alert("Sync Report:\n" + logSummary);
+                 const logEntries = data.log?.length || 0;
+                 setNotification({ message: `Iterations synced successfully (${logEntries} operations). See console for details.`, type: "success" });
             } else {
                 throw new Error("Sync failed");
             }
@@ -503,7 +499,7 @@ export function DevOpsDashboard() {
                 
                 // Add Users if selected
                 if (selectedUsers.length > 0) {
-                     await fetch("/api/devops/users", {
+                    const userRes = await fetch("/api/devops/users", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({
@@ -511,14 +507,15 @@ export function DevOpsDashboard() {
                             userDescriptors: selectedUsers
                         })
                     });
+                    if (!userRes.ok) {
+                        console.error("Failed to add users to project:", await userRes.text());
+                    }
                 }
 
                 // Step 1.5: Sync Iterations (CRITICAL: Before Work Items)
-                // We sync from sourceProject to newProjectName
                 const sourceProjForStructure = projects.find(p => p.id === sourceProject);
                 if (sourceProjForStructure) {
-                     console.log("Syncing project structure...");
-                     await fetch("/api/devops/structure", {
+                    const syncRes = await fetch("/api/devops/structure", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({
@@ -526,8 +523,9 @@ export function DevOpsDashboard() {
                             targetProjectName: newProjectName
                         })
                     });
-                } else {
-                    console.warn("Could not sync structure: Source project not found in list.");
+                    if (!syncRes.ok) {
+                        console.error("Failed to sync project structure:", await syncRes.text());
+                    }
                 }
                 
             // Step 2: Clone Items
@@ -590,9 +588,10 @@ export function DevOpsDashboard() {
                      }
                }
             }
-        } catch (e) {
+        } catch (e: unknown) {
             console.error(e);
-            alert("An error occurred during the operation. Check console for details.");
+            const message = e instanceof Error ? e.message : "An error occurred during the operation.";
+            setNotification({ message, type: "error" });
         } finally {
             setIsCopying(false);
         }
@@ -612,7 +611,6 @@ export function DevOpsDashboard() {
                         setSelectedUsers([]);
                         setSelectedQueryPaths([]);
                         setSelectedItems([]);
-                        setSearchQuery("");
                     }} className="bg-cyan-600 hover:bg-cyan-700 text-white">Start Over</Button>
                 </CardContent>
             </Card>
@@ -951,7 +949,6 @@ export function DevOpsDashboard() {
                         setSelectedUsers([]);
                         setSelectedQueryPaths([]);
                         setSelectedItems([]);
-                        setSearchQuery("");
                         setTargetMode("new");
                     }}
                     className="text-slate-400 hover:text-white"
@@ -999,15 +996,4 @@ export function DevOpsDashboard() {
             </Dialog>
         </Card>
     );
-}
-
-function getTypeColor(type: string) {
-    switch (type) {
-        case 'Epic': return 'bg-orange-500/20 text-orange-400';
-        case 'Feature': return 'bg-purple-500/20 text-purple-400';
-        case 'Task': return 'bg-yellow-500/20 text-yellow-400';
-        case 'Bug': return 'bg-red-500/20 text-red-400';
-        case 'User Story': return 'bg-blue-500/20 text-blue-400';
-        default: return 'bg-slate-500/20 text-slate-400';
-    }
 }

@@ -45,9 +45,24 @@ export const devopsWorkItemsTool = new DynamicStructuredTool({
     },
 });
 
+// Placeholder for AL Object Retrieval
+export const retrieveAlObjectTool = new DynamicStructuredTool({
+    name: "retrieve_al_object",
+    description: "Retrieve the full source code of a specific AL object by type and name. Use this when you need to read or modify an existing Business Central object.",
+    schema: z.object({
+        objectType: z.enum(["table", "page", "codeunit", "report", "enum", "tableextension", "pageextension"]).describe("The AL object type"),
+        objectName: z.string().describe("The name of the object, e.g., 'Customer' or 'Sales Header'"),
+    }),
+    func: async ({ objectType, objectName }) => {
+        // TODO: Integrate with Azure AI Search or Git-based retrieval
+        return `[MOCK] Full source for ${objectType} '${objectName}' would be retrieved here.`;
+    },
+});
+
 // Map of all available tools
 export const TOOL_REGISTRY: Record<string, DynamicStructuredTool> = {
     "search_codebase": searchCodebaseTool,
+    "retrieve_al_object": retrieveAlObjectTool,
     "github_create_repo": githubCreateRepoTool,
     "devops_workitems": devopsWorkItemsTool
     // Add more tools here as they are implemented

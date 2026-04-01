@@ -5,12 +5,14 @@ import { ChatInterface } from "@/features/chat/components/chat-interface";
 import { Button } from "@/shared/components/ui/button";
 import { Plus, MessageSquare, Menu, Settings, ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { TileGuard } from "@/shared/components/tile-guard";
 
 export default function ChatPage() {
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [projectTitle, setProjectTitle] = useState("Untitled App");
 
     return (
+        <TileGuard tileKey="chat">
         <div className="flex min-h-screen w-full bg-[#0B1120] text-gray-100 font-sans">
             {/* Sidebar - Collapsible */}
             <div
@@ -79,5 +81,6 @@ export default function ChatPage() {
                 </div>
             </div>
         </div>
+        </TileGuard>
     );
 }

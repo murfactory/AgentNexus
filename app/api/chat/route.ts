@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { AzureOpenAI } from "openai";
 import { 
     SearchClient, 
@@ -28,6 +29,9 @@ const isRagConfigured = AZURE_SEARCH_ENDPOINT && AZURE_SEARCH_KEY && AZURE_OPENA
 export const runtime = "nodejs"; 
 
 export async function POST(req: NextRequest) {
+    const denied = await requireTileAccess("chat");
+    if (denied) return denied;
+
     try {
         const { messages, deepResearch, sourceFilter, thinkingLevel = "medium" } = await req.json();
 

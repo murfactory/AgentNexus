@@ -1,10 +1,12 @@
 import { DevOpsDashboard } from "@/features/devops/components/devops-dashboard";
 import { UserBadge } from "@/shared/components/user-badge";
+import { TileGuard } from "@/shared/components/tile-guard";
 import { ArrowLeft, Settings } from "lucide-react";
 import Link from "next/link";
 
 export default function DevOpsPage() {
     return (
+        <TileGuard tileKey="devops">
         <div className="min-h-screen bg-[#0B1120] relative text-slate-200">
              {/* Background Elements */}
             <div className="absolute inset-0 bg-gradient-to-r from-cyan-900/10 via-blue-900/10 to-purple-900/10 blur-3xl -z-5" />
@@ -37,5 +39,6 @@ export default function DevOpsPage() {
                 <DevOpsDashboard />
             </main>
         </div>
+        </TileGuard>
     );
 }

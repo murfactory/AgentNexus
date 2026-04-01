@@ -19,64 +19,69 @@ const SEARCH_KEY = process.env.AZURE_SEARCH_KEY!;
 const INDEX_NAME = process.env.AZURE_SEARCH_INDEX || "bc-expert-index";
 const VALID_EXTENSIONS = [".al", ".md", ".txt", ".json", ".xml", ".ts", ".js", ".html", ".css", ".yaml", ".yml", ".pdf"];
 
+function escapeOData(value: string): string {
+    return value.replace(/'/g, "''");
+}
+
 // --- DELETE / GET (Existing Logic) ---
 
 export async function DELETE(req: NextRequest) {
     try {
         const url = new URL(req.url);
         const filename = url.searchParams.get("filename");
-        
+
         if (!filename) return NextResponse.json({ error: "Filename required" }, { status: 400 });
 
         const indexName = url.searchParams.get("indexName") || INDEX_NAME;
-        
+
         if (!filename) return NextResponse.json({ error: "Filename required" }, { status: 400 });
 
+        const escaped = escapeOData(filename);
         const searchClient = new SearchClient(SEARCH_ENDPOINT, indexName, new AzureKeyCredential(SEARCH_KEY));
-        
-        let odataFilter = `metadata_source eq '${filename}'`; 
+
+        let odataFilter = `metadata_source eq '${escaped}'`;
         // If it looks like a ZIP archive (container), delete everything starting with it
         if (filename.toLowerCase().endsWith(".zip")) {
-            odataFilter = `metadata_source eq '${filename}' or search.ismatch('${filename}/*', 'metadata_source')`;
+            odataFilter = `metadata_source eq '${escaped}' or search.ismatch('${escaped}/*', 'metadata_source')`;
             // Actually, simplest prefix match for OData in Azure Search:
-            // "metadata_source eq 'foo.zip' or (metadata_source ge 'foo.zip/' and metadata_source lt 'foo.zip0')" 
+            // "metadata_source eq 'foo.zip' or (metadata_source ge 'foo.zip/' and metadata_source lt 'foo.zip0')"
             // Better: use direct search with simple query if filter is hard, but deleteDocuments takes IDs.
             // Let's use wildcard search to find IDs first.
         }
-        
+
         // Revised Approach: Use Search to find IDs
         let searchResults;
         const allIds: string[] = [];
-        
+
         if (filename.toLowerCase().endsWith(".zip")) {
              // Prefix search for ZIP contents
              // Using Range Filter (ge/lt) which is universally supported for strings
              // Prefix: filename + "/"
              // Upper Bound: filename + "0" (since '/' is ascii 47, '0' is ascii 48)
-             const prefix = filename + "/";
-             const upperBound = filename + "0";
-             
+             const prefix = escapeOData(filename + "/");
+             const upperBound = escapeOData(filename + "0");
+
              let hasMore = true;
              while (hasMore) {
                  const results = await searchClient.search("*", {
-                    filter: `metadata_source eq '${filename}' or (metadata_source ge '${prefix}' and metadata_source lt '${upperBound}')`,
+                    filter: `metadata_source eq '${escaped}' or (metadata_source ge '${prefix}' and metadata_source lt '${upperBound}')`,
                     select: ["id"],
-                    top: 1000 
+                    top: 1000
                 });
-                
+
                 let count = 0;
                 for await (const result of results.results) {
                     allIds.push((result.document as any).id);
                     count++;
                 }
-                
+
                 if (count < 1000) hasMore = false;
                 if (allIds.length > 50000) hasMore = false; // Increased safety limits
              }
         } else {
             // Exact match
             const results = await searchClient.search("*", {
-                filter: `metadata_source eq '${filename}'`,
+                filter: `metadata_source eq '${escaped}'`,
                 select: ["id"],
                 top: 5000
             });

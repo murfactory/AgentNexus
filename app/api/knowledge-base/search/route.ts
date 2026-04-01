@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { SearchClient, AzureKeyCredential } from "@azure/search-documents";
 
 export const runtime = "nodejs";
@@ -13,6 +14,9 @@ function escapeOData(value: string): string {
 }
 
 export async function POST(req: NextRequest) {
+    const denied = await requireTileAccess("knowledge");
+    if (denied) return denied;
+
     try {
         const body = await req.json();
         const { mode, query, indexName = INDEX_NAME } = body;

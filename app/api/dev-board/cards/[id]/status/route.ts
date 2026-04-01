@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { auth } from "@/auth";
 import { getDevBoardCardById } from "@/shared/lib/db/dev-board-client";
 
@@ -11,6 +12,9 @@ export const runtime = "nodejs";
  * The UI polls this endpoint while automation is running.
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+    const denied = await requireTileAccess("dev-board");
+    if (denied) return denied;
+
     const session = await auth();
     if (!session?.user?.email) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

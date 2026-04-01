@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { auth } from "@/auth";
 import { AzureDevOpsService } from "@/shared/lib/services/azure-devops-service";
 import {
@@ -27,6 +28,9 @@ export const runtime = "nodejs";
  * 3. Sync done-status from DevOps back to board
  */
 export async function POST(req: NextRequest) {
+    const denied = await requireTileAccess("dev-board");
+    if (denied) return denied;
+
     // Auth: session-based OR API key
     let userEmail: string | null = null;
     let accessToken: string | null = null;

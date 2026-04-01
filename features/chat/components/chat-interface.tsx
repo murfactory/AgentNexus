@@ -1,10 +1,9 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Send, Bot, User, Terminal, Loader2, CheckCircle, Github, 
-  ChevronRight, Play, Settings, Plus, Layout, History, 
-  ArrowRight, Download, Zap, X, BrainCircuit, Code, Globe, Database
+import {
+  Send, Bot, User, Terminal, Loader2, CheckCircle, Github,
+  Settings, ArrowRight, Zap, X, BrainCircuit
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Button } from "@/shared/components/ui/button";
@@ -25,6 +24,7 @@ interface TerminalLog {
     type: 'info' | 'error' | 'success' | 'warning' | 'file' | 'done';
     message: string;
     content?: string;
+    timestamp: string;
 }
 
 export function ChatInterface() {
@@ -96,21 +96,35 @@ export function ChatInterface() {
 
       if (!response.ok) throw new Error('Generation failed');
 
-      const data = await response.json();
-      
-      if (data.mode === 'proposal') {
-        setProposal(data.proposal);
-        setMessages(prev => [...prev, { 
-          role: 'assistant', 
-          content: data.message,
-          type: 'proposal',
-          data: data.proposal
-        }]);
+      const result = await response.json();
+
+      if (!result.success) throw new Error(result.error || 'Generation failed');
+
+      const mode = proposal ? 'code' : 'proposal';
+
+      if (mode === 'proposal') {
+        try {
+          const parsed = JSON.parse(result.data);
+          setProposal(parsed);
+          setMessages(prev => [...prev, {
+            role: 'assistant',
+            content: "I've created a technical proposal based on your requirements. Review it in the panel.",
+            type: 'proposal',
+            data: parsed
+          }]);
+        } catch {
+          // AI returned text instead of JSON - show as consultant message
+          setMessages(prev => [...prev, {
+            role: 'assistant',
+            content: result.data,
+            type: 'consultant'
+          }]);
+        }
       } else {
-        setMessages(prev => [...prev, { 
-            role: 'assistant', 
-            content: data.text,
-            type: data.mode === 'consultant' ? 'consultant' : 'text'
+        setMessages(prev => [...prev, {
+            role: 'assistant',
+            content: result.data,
+            type: 'text'
         }]);
       }
     } catch (e) {
@@ -166,7 +180,7 @@ export function ChatInterface() {
                 if (line.startsWith('data: ')) {
                     try {
                         const data = JSON.parse(line.substring(6));
-                        setTerminalLogs(prev => [...prev, { type: data.type, message: data.message }]);
+                        setTerminalLogs(prev => [...prev, { type: data.type, message: data.message, timestamp: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'}) }]);
                         
                         if (data.type === 'file') {
                             generatedFiles.push({ path: data.message, content: data.content });
@@ -196,7 +210,7 @@ export function ChatInterface() {
         }
 
     } catch (e: any) {
-        setTerminalLogs(prev => [...prev, { type: 'error', message: e.message }]);
+        setTerminalLogs(prev => [...prev, { type: 'error', message: e.message, timestamp: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'}) }]);
         setMessages(prev => [...prev, { role: 'assistant', content: `Error during development: ${e.message}` }]);
     }
   };
@@ -393,7 +407,7 @@ export function ChatInterface() {
                                   log.type === 'file' ? 'text-cyan-400' : 
                                   'text-slate-400'}
                             `}>
-                                <span className="text-slate-700 shrink-0">[{new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'})}]</span>
+                                <span className="text-slate-700 shrink-0">[{log.timestamp}]</span>
                                 <div className="flex-1">
                                     {log.type === 'file' ? (
                                         <div className="flex items-center gap-2">

@@ -967,6 +967,7 @@ export async function ensureIndexExists(
       { name: "metadata_repo_url", type: "Edm.String", filterable: true },
       { name: "metadata_line_start", type: "Edm.Int32", filterable: true },
       { name: "metadata_line_end", type: "Edm.Int32", filterable: true },
+      { name: "content_raw", type: "Edm.String", searchable: false, filterable: false, retrievable: true },
     ];
 
     let indexDef: SearchIndex;

@@ -131,32 +131,22 @@ export async function getSession(sessionId: string): Promise<AgentSession | null
 
 export async function saveSession(session: AgentSession): Promise<void> {
     const pool = await getPool();
-    // Upsert logic
-    const exists = await getSession(session.id);
-    
-    if (exists) {
-        await pool.request()
-            .input('id', sql.NVarChar, session.id)
-            .input('state', sql.NVarChar, session.state)
-            .input('currentAgentId', sql.NVarChar, session.currentAgentId)
-            .input('updatedAt', sql.DateTime2, new Date())
-            .query(`
-                UPDATE AgentSessions 
-                SET state = @state, currentAgentId = @currentAgentId, updatedAt = @updatedAt 
-                WHERE id = @id
-            `);
-    } else {
-        await pool.request()
-            .input('id', sql.NVarChar, session.id)
-            .input('userId', sql.NVarChar, session.userId)
-            .input('currentAgentId', sql.NVarChar, session.currentAgentId)
-            .input('title', sql.NVarChar, session.title || 'New Chat')
-            .input('state', sql.NVarChar, session.state)
-            .query(`
-                INSERT INTO AgentSessions (id, userId, currentAgentId, title, state)
-                VALUES (@id, @userId, @currentAgentId, @title, @state)
-            `);
-    }
+    await pool.request()
+        .input('id', sql.NVarChar, session.id)
+        .input('userId', sql.NVarChar, session.userId)
+        .input('currentAgentId', sql.NVarChar, session.currentAgentId)
+        .input('title', sql.NVarChar, session.title || 'New Chat')
+        .input('state', sql.NVarChar, session.state)
+        .query(`
+            MERGE AgentSessions AS target
+            USING (SELECT @id AS id) AS source
+            ON target.id = source.id
+            WHEN MATCHED THEN
+                UPDATE SET state = @state, currentAgentId = @currentAgentId, updatedAt = GETUTCDATE()
+            WHEN NOT MATCHED THEN
+                INSERT (id, userId, currentAgentId, title, state)
+                VALUES (@id, @userId, @currentAgentId, @title, @state);
+        `);
 }
 
 export async function addMessage(msg: AgentMessage): Promise<void> {

@@ -263,9 +263,8 @@ export async function generateCompletionWithTools(
  */
 export function getAvailableModels() {
   return [
-    { value: 'glm-5.1', label: 'GLM-5.1 (Z.ai - Latest)' },
-    { value: 'glm-5', label: 'GLM-5 (Z.ai - Flagship)' },
-    { value: 'glm-5-turbo', label: 'GLM-5-Turbo (Z.ai - Fast)' },
+    { value: 'glm-5', label: 'GLM-5 (Z.ai - Flagship, 200K)' },
+    { value: 'glm-5-turbo', label: 'GLM-5-Turbo (Z.ai - Agent-optimiert, 200K)' },
     { value: 'glm-4.7', label: 'GLM-4.7 (Z.ai - Standard)' },
     { value: 'glm-4.5-air', label: 'GLM-4.5-air (Z.ai - Fast)' },
     { value: 'gpt-4o', label: 'GPT-4o (Azure/Z.ai)' },

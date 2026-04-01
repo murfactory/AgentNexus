@@ -61,7 +61,7 @@ export function SetupWizard({ onLaunch, onBack }: SetupWizardProps) {
     });
     const [settings, setSettings] = useState<SwarmSettings>({
         missionType: 'research',
-        modelId: 'glm-5.1',
+        modelId: 'glm-5-turbo',
         maxRuntimeMinutes: 30,
         repoUrl: '',
         localRepoPath: '',
@@ -325,9 +325,8 @@ export function SetupWizard({ onLaunch, onBack }: SetupWizardProps) {
                                 className="w-full bg-[#1a1d21] border border-[#2d3136] rounded-lg px-3 py-2.5 text-sm text-slate-200
                                     focus:outline-none focus:border-cyan-500/50"
                             >
-                                <option value="glm-5.1">GLM-5.1 (Z.ai - Latest)</option>
-                                <option value="glm-5">GLM-5 (Z.ai - Flagship)</option>
-                                <option value="glm-5-turbo">GLM-5-Turbo (Z.ai - Fast)</option>
+                                <option value="glm-5">GLM-5 (Z.ai - Flagship, 200K)</option>
+                                <option value="glm-5-turbo">GLM-5-Turbo (Z.ai - Agent-optimiert, 200K)</option>
                                 <option value="glm-4.7">GLM-4.7 (Z.ai - Standard)</option>
                                 <option value="glm-4.5-air">GLM-4.5-air (Z.ai - Fast)</option>
                                 <option value="gpt-4o">GPT-4o</option>

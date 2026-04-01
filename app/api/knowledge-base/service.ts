@@ -315,7 +315,7 @@ export async function indexContent(
   // --- INCREMENTAL SYNC (COST CONTROL) ---
   // We include a version suffix so that if we change chunking logic/parsing code,
   // we can increment this version to force re-indexing of all files.
-  const INGESTION_VERSION = "v3_semantic_boost";
+  const INGESTION_VERSION = "v4_raw_content_code_chunker";
 
   const crypto = require("crypto");
   const contentHash = crypto

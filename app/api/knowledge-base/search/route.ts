@@ -8,14 +8,11 @@ const SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT!;
 const SEARCH_KEY = process.env.AZURE_SEARCH_KEY!;
 const INDEX_NAME = process.env.AZURE_SEARCH_INDEX || "bc-expert-index";
 
-/**
- * Knowledge Base Search API
- * 
- * Modes:
- * - list_sources: List all unique sources in the index
- * - filename: Search by filename pattern
- * - content: Get full content for a specific source
- */
+/** Escape single quotes for OData filter strings */
+function escapeOData(value: string): string {
+    return value.replace(/'/g, "''");
+}
+
 export async function POST(req: NextRequest) {
     const denied = await requireTileAccess("knowledge");
     if (denied) return denied;
@@ -30,7 +27,7 @@ export async function POST(req: NextRequest) {
             new AzureKeyCredential(SEARCH_KEY)
         );
 
-        // MODE: LIST_SOURCES - Get all unique sources
+        // MODE: LIST_SOURCES
         if (mode === "list_sources") {
             const results = await searchClient.search("*", {
                 facets: ["metadata_source,count:1000"],
@@ -42,23 +39,22 @@ export async function POST(req: NextRequest) {
                 count: f.count
             })) || [];
 
-            return NextResponse.json({ 
+            return NextResponse.json({
                 success: true,
                 sources,
                 totalSources: sources.length
             });
         }
 
-        // MODE: FILENAME - Search by filename pattern
+        // MODE: FILENAME
         if (mode === "filename") {
             if (!query) {
                 return NextResponse.json({ error: "Query required for filename search" }, { status: 400 });
             }
 
-            // Use OData filter for filename matching
-            // Support wildcard patterns by using search.ismatch
+            const escaped = escapeOData(query);
             const searchResults = await searchClient.search("*", {
-                filter: `search.ismatch('*${query}*', 'metadata_source')`,
+                filter: `search.ismatch('*${escaped}*', 'metadata_source')`,
                 select: ["id", "content", "metadata_source", "metadata_object", "metadata_type", "metadata_line_start", "metadata_line_end"],
                 top: 20
             });
@@ -84,31 +80,34 @@ export async function POST(req: NextRequest) {
             });
         }
 
-        // MODE: CONTENT - Get full content for a specific source
+        // MODE: CONTENT — Get full content for a specific source
         if (mode === "content") {
             if (!query) {
                 return NextResponse.json({ error: "Source name required" }, { status: 400 });
             }
 
-            // Get all chunks for this source, prioritizing full_file type
+            const escaped = escapeOData(query);
             const searchResults = await searchClient.search("*", {
-                filter: `metadata_source eq '${query}' or search.ismatch('${query}', 'metadata_source')`,
-                select: ["content", "metadata_source", "metadata_type", "metadata_line_start", "metadata_line_end"],
-                orderBy: ["metadata_type asc"], // full_file comes first alphabetically
-                top: 50
+                filter: `metadata_source eq '${escaped}'`,
+                select: ["content", "content_raw", "metadata_source", "metadata_type", "metadata_line_start", "metadata_line_end"],
+                orderBy: ["metadata_type asc"],
+                top: 100
             });
 
             const chunks = [];
             let fullFileContent = null;
+            let rawContent = null;
 
             for await (const result of searchResults.results) {
                 const doc = result.document as any;
-                
-                // If we find a full_file chunk, prioritize it
+
                 if (doc.metadata_type === "full_file") {
                     fullFileContent = doc.content;
+                    if (doc.content_raw) {
+                        rawContent = doc.content_raw;
+                    }
                 }
-                
+
                 chunks.push({
                     type: doc.metadata_type,
                     content: doc.content,
@@ -121,6 +120,7 @@ export async function POST(req: NextRequest) {
                 success: true,
                 source: query,
                 fullContent: fullFileContent,
+                rawContent,
                 chunks,
                 totalChunks: chunks.length
             });

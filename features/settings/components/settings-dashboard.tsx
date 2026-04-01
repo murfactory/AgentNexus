@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
-import { Loader2, Save, ArrowLeft } from "lucide-react";
+import { Loader2, Save, ArrowLeft, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { TooltipProvider } from "@/shared/components/ui/tooltip";
 import { SettingInput } from "@/features/settings/components/setting-input";
@@ -15,13 +15,23 @@ export function SettingsDashboard() {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [showSecrets, setShowSecrets] = useState<Record<string, boolean>>({});
+    const [accessDenied, setAccessDenied] = useState(false);
 
     useEffect(() => {
         fetch("/api/settings")
-            .then(res => res.json())
+            .then(res => {
+                if (res.status === 401 || res.status === 403) {
+                    setAccessDenied(true);
+                    setLoading(false);
+                    return null;
+                }
+                return res.json();
+            })
             .then(data => {
-                setSettings(data);
-                setLoading(false);
+                if (data) {
+                    setSettings(data);
+                    setLoading(false);
+                }
             })
             .catch(err => {
                 console.error(err);
@@ -64,6 +74,19 @@ export function SettingsDashboard() {
     }, []);
 
     if (loading) return <div className="flex h-screen items-center justify-center bg-[#0B1120] text-white"><Loader2 className="animate-spin w-8 h-8" /></div>;
+
+    if (accessDenied) return (
+        <div className="flex flex-col h-screen items-center justify-center bg-[#0B1120] text-white gap-4">
+            <ShieldAlert className="w-16 h-16 text-red-400" />
+            <h1 className="text-2xl font-bold">Zugriff verweigert</h1>
+            <p className="text-slate-400 max-w-md text-center">Nur Administratoren können die Systemkonfiguration einsehen und bearbeiten.</p>
+            <Link href="/">
+                <Button variant="outline" className="mt-4 border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700">
+                    <ArrowLeft className="w-4 h-4 mr-2" /> Zurück zum Dashboard
+                </Button>
+            </Link>
+        </div>
+    );
 
     return (
         <TooltipProvider>

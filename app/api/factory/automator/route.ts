@@ -6,12 +6,12 @@ import { githubService } from "@/shared/lib/services/github-service";
 
 /**
  * POST /api/factory/automator
- * 
+ *
  * Orchestrates the "Self-Healing Pipeline":
  * 1. Checks build status
  * 2. If failed, invokes Debug Agent
- * 3. Applies fixes
- * 4. Triggers new build (via push)
+ * 3. Applies fixes via PR (not direct main commit)
+ * 4. Triggers new build
  */
 export async function POST(req: NextRequest) {
     const denied = await requireTileAccess("factory");
@@ -57,6 +57,7 @@ export async function POST(req: NextRequest) {
         });
 
     } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+        console.error('Automator error:', e);
+        return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
     }
 }

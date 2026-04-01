@@ -1,5 +1,3 @@
-import { Session } from "next-auth";
-
 const ADO_API_VERSION = "7.1";
 
 export interface ADOProject {
@@ -76,9 +74,8 @@ export class AzureDevOpsService {
     }
 
     async getWorkItemsFromWeb(projectId: string): Promise<ADOWorkItem[]> {
-        // WIQL to get all items in the project
         const wiql = {
-            query: `SELECT [System.Id], [System.Title], [System.WorkItemType], [System.State] FROM WorkItems WHERE [System.TeamProject] = '${projectId}' AND [System.State] <> 'Removed' ORDER BY [System.Id]`
+            query: `SELECT [System.Id], [System.Title], [System.WorkItemType], [System.State] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.State] <> 'Removed' ORDER BY [System.Id]`
         };
         
         const result = await this.fetch(`${projectId}/_apis/wit/wiql?api-version=${ADO_API_VERSION}`, {
@@ -89,9 +86,7 @@ export class AzureDevOpsService {
         const workItems = result.workItems as { id: number, url: string }[];
         if (workItems.length === 0) return [];
 
-        // Batch get details
-        const ids = workItems.map(wi => wi.id).join(",");
-        // Max batch size is usually 200, need to chunk if large
+        // Batch get details (max 200 per request)
         const chunks = this.chunkArray(workItems.map(wi => wi.id), 200);
         let allItems: ADOWorkItem[] = [];
 
@@ -128,7 +123,7 @@ export class AzureDevOpsService {
         });
     }
 
-    async getUsers(): Promise<{ descriptor: string, displayName: string, mailAddress: string }[]> {
+    async getUsers(): Promise<{ descriptor: string, displayName: string, mailAddress: string, origin?: string }[]> {
         // Using vssps.dev.azure.com for Graph
         // The base URL for Graph is different: https://vssps.dev.azure.com/{organization}/_apis/graph/users
         
@@ -328,10 +323,10 @@ export class AzureDevOpsService {
         throw new Error("Project creation timed out");
     }
 
-    private chunkArray(myArray: any[], chunk_size: number) {
-        const results = [];
-        while (myArray.length) {
-            results.push(myArray.splice(0, chunk_size));
+    private chunkArray<T>(array: T[], chunkSize: number): T[][] {
+        const results: T[][] = [];
+        for (let i = 0; i < array.length; i += chunkSize) {
+            results.push(array.slice(i, i + chunkSize));
         }
         return results;
     }

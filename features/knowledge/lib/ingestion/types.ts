@@ -1,5 +1,5 @@
 export type SourceType = 'github_al' | 'documentation_pdf' | 'bc_standard' | 'supporting_doc';
-export type ChunkType = 'raw_code' | 'semantic_summary' | 'procedure_logic' | 'documentation_text';
+export type ChunkType = 'raw_code' | 'semantic_summary' | 'procedure_logic' | 'documentation_text' | 'full_file' | 'function' | 'class' | 'module_header';
 
 export interface IngestionMetadata {
   repoUrl?: string;

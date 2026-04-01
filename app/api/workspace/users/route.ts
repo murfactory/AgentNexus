@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { listUsers, getUserByEmail, updateUserRole, getTilePermissions, setTilePermissions } from "@/shared/lib/db/workspace-client";
+import { listUsers, getUserByEmail, updateUserRole, updateUserActive, getTilePermissions, setTilePermissions } from "@/shared/lib/db/workspace-client";
 
 // GET /api/workspace/users — list all users (admin only)
 export async function GET() {
@@ -40,12 +40,25 @@ export async function PATCH(req: NextRequest) {
         return NextResponse.json({ error: "Forbidden: Admin only" }, { status: 403 });
     }
 
-    const { userId, role } = await req.json();
+    const body = await req.json();
+    const { userId } = body;
 
-    if (!userId || !role || !["admin", "manager", "employee"].includes(role)) {
-        return NextResponse.json({ error: "Invalid userId or role" }, { status: 400 });
+    if (!userId) {
+        return NextResponse.json({ error: "userId is required" }, { status: 400 });
     }
 
-    await updateUserRole(userId, role);
+    // Update role
+    if (body.role !== undefined) {
+        if (!["admin", "manager", "employee"].includes(body.role)) {
+            return NextResponse.json({ error: "Invalid role" }, { status: 400 });
+        }
+        await updateUserRole(userId, body.role);
+    }
+
+    // Update active status
+    if (body.is_active !== undefined) {
+        await updateUserActive(userId, body.is_active);
+    }
+
     return NextResponse.json({ success: true });
 }

@@ -656,23 +656,30 @@ export async function upsertUser(email: string, displayName: string): Promise<Wo
         .input('email', sql.NVarChar, email)
         .query('SELECT * FROM WorkspaceUsers WHERE email = @email');
 
+    // Check if this email should be auto-promoted to admin
+    const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
+    const isAdminEmail = adminEmails.includes(email.toLowerCase());
+
     if (existing.recordset.length > 0) {
-        // Update last_login and display_name
+        const currentRole = existing.recordset[0].role;
+        const newRole = isAdminEmail && currentRole !== 'admin' ? 'admin' : currentRole;
         await pool.request()
             .input('email', sql.NVarChar, email)
             .input('displayName', sql.NVarChar, displayName)
-            .query('UPDATE WorkspaceUsers SET last_login = GETUTCDATE(), display_name = @displayName WHERE email = @email');
-        return { ...existing.recordset[0], display_name: displayName };
+            .input('role', sql.NVarChar, newRole)
+            .query('UPDATE WorkspaceUsers SET last_login = GETUTCDATE(), display_name = @displayName, role = @role WHERE email = @email');
+        return { ...existing.recordset[0], display_name: displayName, role: newRole };
     }
 
     // Create new user
     const insertResult = await pool.request()
         .input('email', sql.NVarChar, email)
         .input('displayName', sql.NVarChar, displayName)
+        .input('role', sql.NVarChar, isAdminEmail ? 'admin' : 'employee')
         .query(`
             INSERT INTO WorkspaceUsers (email, display_name, role, is_active, last_login)
             OUTPUT INSERTED.*
-            VALUES (@email, @displayName, 'employee', 1, GETUTCDATE())
+            VALUES (@email, @displayName, @role, 1, GETUTCDATE())
         `);
 
     const newUser = insertResult.recordset[0];
@@ -701,6 +708,14 @@ export async function listUsers(): Promise<WorkspaceUser[]> {
     const result = await pool.request()
         .query('SELECT * FROM WorkspaceUsers ORDER BY display_name');
     return result.recordset;
+}
+
+export async function updateUserActive(userId: number, isActive: boolean): Promise<void> {
+    const pool = await getPool();
+    await pool.request()
+        .input('id', sql.Int, userId)
+        .input('isActive', sql.Bit, isActive ? 1 : 0)
+        .query('UPDATE WorkspaceUsers SET is_active = @isActive WHERE id = @id');
 }
 
 export async function updateUserRole(userId: number, role: string): Promise<void> {

@@ -1,8 +1,12 @@
 import { auth } from "@/auth";
 import { AzureDevOpsService } from "@/shared/lib/services/azure-devops-service";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { NextResponse } from "next/server";
 
 export async function GET() {
+    const denied = await requireTileAccess("devops");
+    if (denied) return denied;
+
     const session = await auth();
     if (!session || !session.accessToken) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

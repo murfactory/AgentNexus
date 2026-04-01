@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import AdmZip from "adm-zip";
 import { SearchClient, AzureKeyCredential } from "@azure/search-documents";
 import { indexContent, ensureIndexExists } from "../service";
@@ -11,6 +12,9 @@ const INDEX_NAME = process.env.AZURE_SEARCH_INDEX || "bc-expert-index";
 const VALID_EXTENSIONS = [".al", ".md", ".txt", ".json", ".xml", ".ts", ".js", ".html", ".css", ".yaml", ".yml", ".pdf"];
 
 export async function POST(req: NextRequest) {
+    const denied = await requireTileAccess("knowledge");
+    if (denied) return denied;
+
     try {
         const body = await req.json();
         const { githubUrl, useSemanticAnalysis = false, targetIndex = INDEX_NAME } = body;

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { getPool } from "@/shared/lib/db/sql-client";
 import sql from "mssql";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 
 export async function GET(req: NextRequest) {
     const session = await auth();
@@ -10,6 +11,9 @@ export async function GET(req: NextRequest) {
     }
 
     try {
+        const denied = await requireTileAccess("agents");
+        if (denied) return denied;
+
         const pool = await getPool();
         const result = await pool.request()
             .input("userId", sql.NVarChar, session.user.email)
@@ -28,6 +32,9 @@ export async function POST(req: NextRequest) {
     }
 
     try {
+        const denied = await requireTileAccess("agents");
+        if (denied) return denied;
+
         const { id, title, agentId } = await req.json();
 
         const pool = await getPool();

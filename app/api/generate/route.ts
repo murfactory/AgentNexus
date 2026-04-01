@@ -6,16 +6,20 @@ import {
   getProposalSystemPrompt,
   getBlueprintRefinementSystemPrompt
 } from '@/features/chat/lib/prompts';
+import { requireTileAccess } from '@/shared/lib/auth/tile-access';
 
 /**
  * POST /api/generate
- * 
+ *
  * Handles AI interactions for different modes:
  * 1. 'consultant': Chat with the user to gather requirements.
  * 2. 'proposal': Generate a structured JSON technical proposal.
  * 3. 'code': Generate AL code based on the approved proposal.
  */
 export async function POST(request: NextRequest) {
+  const denied = await requireTileAccess("factory");
+  if (denied) return denied;
+
   try {
     const body = await request.json();
     const { messages, mode, model, blueprint } = body;
@@ -100,15 +104,12 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Error in generation API:', error);
     
-    // Help identify 404s from upstream
     const errorMessage = error.message || 'Failed to generate response';
-    const errorDetails = error.response?.data || error.stack || 'No further details';
 
     return NextResponse.json(
       {
         success: false,
         error: errorMessage,
-        details: errorDetails
       },
       { status: 500 }
     );

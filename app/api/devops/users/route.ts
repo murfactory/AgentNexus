@@ -1,21 +1,14 @@
-import { auth } from "@/auth";
-import { AzureDevOpsService } from "@/shared/lib/services/azure-devops-service";
+import { getAuthenticatedDevOpsService, isErrorResponse } from "@/shared/lib/services/devops-auth";
 import { NextResponse } from "next/server";
 
 export async function GET() {
-    const session = await auth();
-    if (!session || !session.accessToken) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const org = process.env.AZURE_DEVOPS_ORG || "rsmesmicrosoft";
-    const service = new AzureDevOpsService(session.accessToken, org);
+    const result = await getAuthenticatedDevOpsService();
+    if (isErrorResponse(result)) return result;
+    const { service } = result;
 
     try {
         const users = await service.getUsers();
-        // Filter out system users/groups if needed, usually we want 'aad' origin users
-        // descriptor usually starts with 'aad.' for Azure AD users.
-        const humanUsers = users.filter((u: any) => u.origin === "aad" || u.origin === "ad");
+        const humanUsers = users.filter((u) => u.origin === "aad" || u.origin === "ad");
         return NextResponse.json(humanUsers);
     } catch (error) {
         console.error("Failed to fetch users:", error);
@@ -24,15 +17,19 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-    const session = await auth();
-    if (!session || !session.accessToken) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    
+    const result = await getAuthenticatedDevOpsService();
+    if (isErrorResponse(result)) return result;
+    const { service } = result;
+
     const { projectName, userDescriptors } = await req.json();
-     const org = process.env.AZURE_DEVOPS_ORG || "rsmesmicrosoft";
-    const service = new AzureDevOpsService(session.accessToken, org);
-    
+
+    if (!projectName || typeof projectName !== "string") {
+        return NextResponse.json({ error: "projectName is required" }, { status: 400 });
+    }
+    if (!Array.isArray(userDescriptors) || userDescriptors.length === 0) {
+        return NextResponse.json({ error: "userDescriptors must be a non-empty array" }, { status: 400 });
+    }
+
     try {
         await service.addUsersToProject(projectName, userDescriptors);
         return NextResponse.json({ success: true });

@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { createAgentGraph } from "@/features/agents/lib/langgraph-engine";
 import { SqlCheckpointer } from "@/features/agents/lib/sql-checkpointer";
 import { HumanMessage, BaseMessage } from "@langchain/core/messages";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 
 export const runtime = "nodejs";
 
@@ -13,6 +14,9 @@ export async function POST(req: NextRequest) {
     }
 
     try {
+        const denied = await requireTileAccess("agents");
+        if (denied) return denied;
+
         const { message, agentId, context, sessionId } = await req.json();
 
         if (!message) return NextResponse.json({ error: "Message is required" }, { status: 400 });

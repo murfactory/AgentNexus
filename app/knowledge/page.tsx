@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui
 import { Switch } from "@/shared/components/ui/switch"; 
 import { Label } from "@/shared/components/ui/label";
 import { Upload, FileText, Trash2, Loader2, CheckCircle, XCircle, RefreshCw, Server, Search, MessageSquare, Send, Bot, ArrowLeft, Github, BrainCircuit, Settings, User, Sparkles, Copy, Check, ThumbsUp, ThumbsDown, Coins } from "lucide-react";
+import { TileGuard } from "@/shared/components/tile-guard";
 import Link from "next/link";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/components/ui/dialog";
 
@@ -429,6 +430,7 @@ export default function KnowledgeBasePage() {
     }, []);
 
     return (
+        <TileGuard tileKey="knowledge">
         <div className="min-h-screen bg-[#0B1120] text-slate-100 p-4 md:p-8 transition-all duration-500">
             <div className={`mx-auto space-y-8 transition-all duration-500 ease-in-out ${tab === 'chat' ? 'max-w-[1800px]' : 'max-w-6xl'}`}>
                 
@@ -1037,6 +1039,7 @@ export default function KnowledgeBasePage() {
                 </DialogContent>
             </Dialog>
         </div>
+        </TileGuard>
     );
 }
 

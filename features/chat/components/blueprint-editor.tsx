@@ -54,6 +54,8 @@ export function BlueprintEditor({ blueprint, onUpdate, onApprove, onClose, model
                 })
             });
 
+            if (!response.ok) throw new Error('Request failed');
+
             const data = await response.json();
 
             if (data.success) {

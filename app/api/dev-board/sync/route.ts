@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { auth } from "@/auth";
 import { AzureDevOpsService } from "@/shared/lib/services/azure-devops-service";
 import { upsertDevBoardCard, getDevBoardCards, getDevBoardConfig } from "@/shared/lib/db/dev-board-client";
@@ -6,6 +7,9 @@ import { upsertDevBoardCard, getDevBoardCards, getDevBoardConfig } from "@/share
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
+    const denied = await requireTileAccess("dev-board");
+    if (denied) return denied;
+
     const session = await auth();
     if (!session?.user?.email || !session.accessToken) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

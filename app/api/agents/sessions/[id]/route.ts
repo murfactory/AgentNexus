@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { getPool } from "@/shared/lib/db/sql-client";
 import sql from "mssql";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const session = await auth();
@@ -10,6 +11,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }
 
     try {
+        const denied = await requireTileAccess("agents");
+        if (denied) return denied;
+
         const { id } = await params;
         const pool = await getPool();
 
@@ -47,6 +51,9 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     }
 
     try {
+        const denied = await requireTileAccess("agents");
+        if (denied) return denied;
+
         const { id } = await params;
         const pool = await getPool();
 

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { auth } from "@/auth";
 import { moveCard, type BoardLane } from "@/shared/lib/db/dev-board-client";
 
@@ -7,6 +8,9 @@ export const runtime = "nodejs";
 const VALID_LANES: BoardLane[] = ['inbox', 'analysis', 'ready', 'in_progress', 'review', 'done'];
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+    const denied = await requireTileAccess("dev-board");
+    if (denied) return denied;
+
     const session = await auth();
     if (!session?.user?.email) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

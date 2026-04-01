@@ -292,7 +292,7 @@ REGELN:
 
 export function getBlueprintRefinementSystemPrompt(currentBlueprint: any): string {
   return `You are a Technical Architect for Business Central.
-Your task is to REFERINE and UPDATE an existing Technical Proposal (JSON) based on user requests.
+Your task is to REFINE and UPDATE an existing Technical Proposal (JSON) based on user requests.
 
 CURRENT BLUEPRINT JSON:
 ${JSON.stringify(currentBlueprint, null, 2)}

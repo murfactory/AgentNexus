@@ -200,7 +200,7 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
 
         const searchOptions = {
             filter,
-            select: ["content", "metadata_source", "metadata_object", "metadata_type", "metadata_repo_url", "metadata_line_start", "metadata_line_end"],
+            select: ["content", "content_raw", "metadata_source", "metadata_object", "metadata_type", "metadata_repo_url", "metadata_line_start", "metadata_line_end"],
             top: thinkingLevel === "high" ? 8 : (thinkingLevel === "low" ? 2 : 4) // Adjust retrieval count by thinking level
         };
 
@@ -235,7 +235,7 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
                          // We use simple search query to leverage Azure Search tokenizer on these fields
                          const smartResults = await searchClient.search(term, {
                              searchFields: ["metadata_object", "metadata_source"], 
-                             select: ["content", "metadata_source", "metadata_object", "metadata_type", "metadata_repo_url", "metadata_line_start", "metadata_line_end"],
+                             select: ["content", "content_raw", "metadata_source", "metadata_object", "metadata_type", "metadata_repo_url", "metadata_line_start", "metadata_line_end"],
                              top: 3
                          });
                          
@@ -275,7 +275,7 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
                         const cleanPattern = pattern.replace(/\./g, '');
                         const filenameResults = await searchClient.search("*", {
                             filter: `search.ismatch('*${cleanPattern}*', 'metadata_source')`,
-                            select: ["content", "metadata_source", "metadata_object", "metadata_type"],
+                            select: ["content", "content_raw", "metadata_source", "metadata_object", "metadata_type"],
                             top: 10
                         });
                         for await (const result of filenameResults.results) {
@@ -307,22 +307,47 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
              );
         }
 
-        // 5. Context Assembly
+        // 5. Context Assembly — prefer raw content for code, deduplicate by source
         let context = "";
         let sources = new Set<string>();
+        const seenSources = new Map<string, boolean>();
 
-        for (const result of resultsArray) {
+        // Sort: full_file chunks first for complete code availability
+        const sortedResults = [...resultsArray].sort((a, b) => {
+            const aType = (a.document as any).metadata_type;
+            const bType = (b.document as any).metadata_type;
+            if (aType === "full_file" && bType !== "full_file") return -1;
+            if (bType === "full_file" && aType !== "full_file") return 1;
+            return 0;
+        });
+
+        for (const result of sortedResults) {
             const doc = result.document as any;
-            
-            let citation = `[Source: ${doc.metadata_source}]`;
+            const source = doc.metadata_source;
+
+            let citation = `[Source: ${source}]`;
             if (doc.metadata_repo_url && doc.metadata_line_start) {
-                 citation = `[Source: ${doc.metadata_source}](${doc.metadata_repo_url}#L${doc.metadata_line_start}-L${doc.metadata_line_end})`;
+                 citation = `[Source: ${source}](${doc.metadata_repo_url}#L${doc.metadata_line_start}-L${doc.metadata_line_end})`;
             } else if (doc.metadata_repo_url) {
-                 citation = `[Source: ${doc.metadata_source}](${doc.metadata_repo_url})`;
+                 citation = `[Source: ${source}](${doc.metadata_repo_url})`;
             }
 
-            context += `${citation}\n${doc.content}\n\n`;
-            sources.add(citation); 
+            // For full_file chunks, use raw content if available (untruncated ground truth)
+            const displayContent = (doc.metadata_type === "full_file" && doc.content_raw)
+                ? doc.content_raw
+                : doc.content;
+
+            // If we already have a full_file for this source, skip procedure chunks from same file
+            if (doc.metadata_type === "procedure_logic" && seenSources.get(source)) {
+                continue;
+            }
+
+            if (doc.metadata_type === "full_file") {
+                seenSources.set(source, true);
+            }
+
+            context += `${citation}\n\`\`\`\n${displayContent}\n\`\`\`\n\n`;
+            sources.add(citation);
         }
         
         // Add available sources if no results found
@@ -331,23 +356,24 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
         }
 
         // 6. System Prompt Construction (IMPROVED)
-        const systemPrompt = `You are a Principal AI Architect for Business Central (AL).
+        const systemPrompt = `You are a Principal AI Architect for Business Central (AL) and general software development.
         Current Mode: ${intent === 'technical_code' ? 'Code Expert' : 'Solutions Architect'}
         Deep Research: ${isDeepResearchNeeded ? 'ON' : 'OFF'}
         ${fallbackUsed ? `Search Method: ${fallbackUsed}` : ''}
         Results Found: ${resultsArray.length}
 
-        CONTEXT:
+        CONTEXT (Retrieved from Knowledge Base):
         ${context}
 
-        CRITICAL INSTRUCTIONS:
-        1. Answer using ONLY the provided context - do NOT make up code.
-        2. NEVER say "I don't have access" or "I cannot access files" - instead say "This file/content was NOT FOUND in the indexed knowledge base."
-        3. If asked for a specific file and it's in context, show the EXACT code from context.
-        4. If no results found, show the user the list of available sources and ask them to specify which file they need.
-        5. Cite sources explicitly: [Source: Filename.al]
-        6. If "Deep Research" is ON, explain business logic and data flow.
-        7. Only generate NEW code if user explicitly asks for generation/creation.
+        STRICT GROUNDING RULES — VIOLATION IS UNACCEPTABLE:
+        1. When showing code, you MUST copy it EXACTLY from the CONTEXT above. Character-for-character. Do not modify, reformat, or "improve" retrieved code.
+        2. NEVER generate, fabricate, or hallucinate code that is not in the CONTEXT. If the code isn't there, say "This code was not found in the knowledge base."
+        3. If the user asks for a specific file and it appears in CONTEXT, show the COMPLETE code from the retrieved content. Do not truncate or summarize code unless the user asks for a summary.
+        4. If no results were found, show the user available sources and ask them to specify which file they need. Do NOT make up content.
+        5. Cite sources explicitly using the [Source: Filename] notation from the context.
+        6. If "Deep Research" is ON, explain business logic and data flow IN ADDITION to showing the actual code.
+        7. Only generate NEW code if the user explicitly asks for code generation/creation (e.g., "write me a function that..."). Clearly label generated code as "[Generated — not from knowledge base]".
+        8. When the user asks "show me" or "what does X look like", always prefer showing the raw code over describing it.
         `;
 
         // 7. Stream Response & Log

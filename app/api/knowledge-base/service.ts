@@ -8,6 +8,7 @@ import { AzureOpenAI } from "openai";
 import { v4 as uuidv4 } from "uuid";
 import AdmZip from "adm-zip";
 import { parseALFile, enrichChunk } from "@/features/knowledge/lib/ingestion/al-parser";
+import { chunkCodeFile, isCodeFile } from "@/features/knowledge/lib/ingestion/code-chunker";
 import { parseAppJson } from "@/features/knowledge/lib/ingestion/app-parser";
 import { scrubPII } from "@/features/knowledge/lib/ingestion/file-processor";
 import { checkQuota, trackUsage } from "@/shared/lib/cost/quota-manager";
@@ -314,7 +315,7 @@ export async function indexContent(
   // --- INCREMENTAL SYNC (COST CONTROL) ---
   // We include a version suffix so that if we change chunking logic/parsing code,
   // we can increment this version to force re-indexing of all files.
-  const INGESTION_VERSION = "v3_semantic_boost";
+  const INGESTION_VERSION = "v4_raw_content_code_chunker";
 
   const crypto = require("crypto");
   const contentHash = crypto
@@ -327,7 +328,7 @@ export async function indexContent(
   );
   try {
     const existingDocs = await searchClient.search("*", {
-      filter: `metadata_source eq '${file.name}' and metadata_hash eq '${contentHash}'`,
+      filter: `metadata_source eq '${file.name.replace(/'/g, "''")}' and metadata_hash eq '${contentHash}'`,
       top: 1,
       select: ["id"],
     });
@@ -355,7 +356,7 @@ export async function indexContent(
     const docsToDelete: any[] = [];
     // Ensure we find ALL chunks for this source
     const oldDocs = await searchClient.search("*", {
-      filter: `metadata_source eq '${file.name}'`,
+      filter: `metadata_source eq '${file.name.replace(/'/g, "''")}'`,
       select: ["id"],
       top: 5000,
     });
@@ -411,10 +412,6 @@ export async function indexContent(
           model: EMBEDDING_DEPLOYMENT,
           input: overviewText,
         }),
-      );
-      await trackUsage(
-        EMBEDDING_DEPLOYMENT,
-        Math.ceil(overviewText.length / 4),
       );
       await trackUsage(
         EMBEDDING_DEPLOYMENT,
@@ -576,6 +573,7 @@ export async function indexContent(
         addMeta({
           id: uuidv4(),
           content: contentToStore,
+          content_raw: chunk.type === "full_file" ? chunk.code : undefined,
           content_vector: embRes.data[0].embedding,
           metadata_source: file.name,
           metadata_object: alData.objectInfo?.name || "Unknown",
@@ -614,73 +612,136 @@ export async function indexContent(
       }
     }
   } else if (!isAppJson) {
-    // 6. Generic Files (Text, PDF context, etc.)
+    // 6. Generic Files (Text, PDF, Code, etc.)
 
-    // CLEANUP moved to start of function
-
-    // Check if we have valid text to process (from PDF extraction or text file)
     if (!rawText || rawText.trim().length === 0) {
       sendLog(`  > [Skipped] No text content extracted for ${file.name}.`);
       return;
     }
 
-    const texts = chunkText(scrubbedText, 1500, 200);
-    sendLog(
-      `  > [Generic] Chunking complete. ${texts.length} chunks to process.`,
-    );
+    // Route code files to language-aware chunker
+    if (isCodeFile(file.name)) {
+      sendLog(`  > [Code] Using language-aware chunker for ${file.name}`);
+      const codeChunks = chunkCodeFile(scrubbedText, file.name);
+      sendLog(`  > [Code] ${codeChunks.length} chunks (${codeChunks.filter(c => c.type === 'function').length} functions, ${codeChunks.filter(c => c.type === 'class').length} classes)`);
 
-    const BATCH_SIZE = 50;
-    let batchBuffer: any[] = [];
+      for (const [idx, chunk] of codeChunks.entries()) {
+        let contentToEmbed = chunk.code;
+        let contentToStore = chunk.code;
 
-    for (const [idx, t] of texts.entries()) {
-      const combinedText = `File: ${file.name}\n\n${t}`;
+        if (chunk.type === "full_file") {
+          const header = `COMPLETE CODE FILE: ${file.name}\nLanguage: ${chunk.language}\nTotal Lines: ${chunk.lineEnd}\n\n`;
+          contentToStore = header + chunk.code;
+          contentToEmbed = header + chunk.code.slice(0, 6000);
+        } else {
+          const header = `// File: ${file.name} (${chunk.language})\n// ${chunk.signature || ""}\n\n`;
+          contentToStore = header + chunk.code;
+          contentToEmbed = contentToStore;
+        }
 
-      // Log progress every 20 chunks so user sees movement
-      if (idx % 20 === 0) {
-        sendLog(`  > [Generic] Processing chunk ${idx + 1}/${texts.length}...`);
-      }
-
-      try {
+        const embInput = contentToEmbed.slice(0, 8000);
         const embRes = await withRetry(() =>
           openai.embeddings.create({
             model: EMBEDDING_DEPLOYMENT,
-            input: combinedText,
+            input: embInput,
           }),
         );
-        await trackUsage(
-          EMBEDDING_DEPLOYMENT,
-          Math.ceil(combinedText.length / 4),
-        );
+        await trackUsage(EMBEDDING_DEPLOYMENT, Math.ceil(embInput.length / 4));
 
-        batchBuffer.push(
+        chunksToUpload.push(
           addMeta({
             id: uuidv4(),
-            content: combinedText,
+            content: contentToStore,
+            content_raw: chunk.type === "full_file" ? chunk.code : undefined,
             content_vector: embRes.data[0].embedding,
             metadata_source: file.name,
-            metadata_object: "Document",
-            metadata_type: "documentation_text",
-            metadata_pii_scrubbed: hygiene.piiScrubbed,
+            metadata_object: chunk.signature?.split("(")[0]?.split(" ").pop() || "Code",
+            metadata_type: chunk.type === "function" ? "procedure_logic" : chunk.type,
+            metadata_line_start: chunk.lineStart,
+            metadata_line_end: chunk.lineEnd,
           }),
         );
-
-        // Flush batch periodically
-        if (batchBuffer.length >= BATCH_SIZE) {
-          await uploadInBatches(searchClient, batchBuffer, BATCH_SIZE, sendLog);
-          batchBuffer = []; // Clear buffer
-        }
-      } catch (e: any) {
-        sendLog(`  x [Generic] Error embedding chunk ${idx}: ${e.message}`);
-        console.error("Embedding failed", e);
       }
-    }
+    } else {
+      // Non-code generic files (text, PDF, markdown, etc.)
+      const texts = chunkText(scrubbedText, 1500, 200);
+      sendLog(
+        `  > [Generic] Chunking complete. ${texts.length} chunks to process.`,
+      );
 
-    // Flush remaining
-    if (batchBuffer.length > 0) {
-      await uploadInBatches(searchClient, batchBuffer, BATCH_SIZE, sendLog);
-    }
+      // Also store a full_file chunk for complete retrieval
+      const fullFileEmb = await withRetry(() =>
+        openai.embeddings.create({
+          model: EMBEDDING_DEPLOYMENT,
+          input: `File: ${file.name}\n\n${scrubbedText.slice(0, 6000)}`,
+        }),
+      );
+      await trackUsage(EMBEDDING_DEPLOYMENT, Math.ceil(Math.min(scrubbedText.length, 6000) / 4));
 
-    sendLog(`  > [Generic] All chunks prepared and uploaded.`);
+      chunksToUpload.push(
+        addMeta({
+          id: uuidv4(),
+          content: `COMPLETE FILE: ${file.name}\n\n${scrubbedText}`,
+          content_raw: scrubbedText,
+          content_vector: fullFileEmb.data[0].embedding,
+          metadata_source: file.name,
+          metadata_object: "Document",
+          metadata_type: "full_file",
+          metadata_line_start: 1,
+          metadata_line_end: scrubbedText.split("\n").length,
+        }),
+      );
+
+      const BATCH_SIZE = 50;
+      let batchBuffer: any[] = [];
+
+      for (const [idx, t] of texts.entries()) {
+        const combinedText = `File: ${file.name}\n\n${t}`;
+
+        if (idx % 20 === 0) {
+          sendLog(`  > [Generic] Processing chunk ${idx + 1}/${texts.length}...`);
+        }
+
+        try {
+          const embRes = await withRetry(() =>
+            openai.embeddings.create({
+              model: EMBEDDING_DEPLOYMENT,
+              input: combinedText,
+            }),
+          );
+          await trackUsage(
+            EMBEDDING_DEPLOYMENT,
+            Math.ceil(combinedText.length / 4),
+          );
+
+          batchBuffer.push(
+            addMeta({
+              id: uuidv4(),
+              content: combinedText,
+              content_vector: embRes.data[0].embedding,
+              metadata_source: file.name,
+              metadata_object: "Document",
+              metadata_type: "documentation_text",
+              metadata_pii_scrubbed: hygiene.piiScrubbed,
+            }),
+          );
+
+          if (batchBuffer.length >= BATCH_SIZE) {
+            await uploadInBatches(searchClient, batchBuffer, BATCH_SIZE, sendLog);
+            batchBuffer = [];
+          }
+        } catch (e: any) {
+          sendLog(`  x [Generic] Error embedding chunk ${idx}: ${e.message}`);
+          console.error("Embedding failed", e);
+        }
+      }
+
+      if (batchBuffer.length > 0) {
+        await uploadInBatches(searchClient, batchBuffer, BATCH_SIZE, sendLog);
+      }
+
+      sendLog(`  > [Generic] All chunks prepared and uploaded.`);
+    }
   }
 
   // Upload
@@ -967,6 +1028,7 @@ export async function ensureIndexExists(
       { name: "metadata_repo_url", type: "Edm.String", filterable: true },
       { name: "metadata_line_start", type: "Edm.Int32", filterable: true },
       { name: "metadata_line_end", type: "Edm.Int32", filterable: true },
+      { name: "content_raw", type: "Edm.String", searchable: false, filterable: false, retrievable: true },
     ];
 
     let indexDef: SearchIndex;

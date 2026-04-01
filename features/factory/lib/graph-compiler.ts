@@ -28,6 +28,7 @@ interface WorkflowGraph {
  * Compiles a visual workflow (React Flow API) into a runnable LangGraph
  */
 export async function compileGraph(workflowData: WorkflowGraph) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const workflow = new StateGraph<AgentState>({
         channels: {
             messages: {
@@ -41,8 +42,12 @@ export async function compileGraph(workflowData: WorkflowGraph) {
             context: {
                  value: (x: any, y: any) => ({ ...x, ...y }),
                  default: () => ({}),
-            }
-        }
+            },
+            iterations: {
+                value: (x: number, y: number) => y,
+                default: () => 0,
+            },
+        } as any
     });
 
     const nodes = workflowData.nodes;

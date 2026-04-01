@@ -1,5 +1,6 @@
 
 import { NextResponse } from 'next/server';
+import { auth } from '@/auth';
 import { ProposalBlueprint } from '@/features/chat/components/proposal-viewer';
 import { ALGenerator } from '@/features/chat/lib/al-generator';
 import { githubService } from '@/shared/lib/services/github-service';
@@ -63,6 +64,11 @@ function buildClaudePrompt(blueprint: ProposalBlueprint, context: string[], skil
 
 
 export async function POST(req: Request) {
+    const session = await auth();
+    if (!session?.user?.email) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const encoder = new TextEncoder();
 
     const stream = new ReadableStream({

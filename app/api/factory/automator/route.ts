@@ -1,18 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/auth";
 import { debugAgent } from "@/features/agents/lib/specialized/debug-agent";
 import { buildMonitor } from "@/shared/lib/github/build-monitor";
 import { githubService } from "@/shared/lib/services/github-service";
 
 /**
  * POST /api/factory/automator
- * 
+ *
  * Orchestrates the "Self-Healing Pipeline":
  * 1. Checks build status
  * 2. If failed, invokes Debug Agent
- * 3. Applies fixes
- * 4. Triggers new build (via push)
+ * 3. Applies fixes via PR (not direct main commit)
+ * 4. Triggers new build
  */
 export async function POST(req: NextRequest) {
+    const session = await auth();
+    if (!session?.user?.email) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     try {
         const { owner, repo } = await req.json();
         
@@ -53,6 +59,7 @@ export async function POST(req: NextRequest) {
         });
 
     } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+        console.error('Automator error:', e);
+        return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
     }
 }

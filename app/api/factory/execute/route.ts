@@ -1,17 +1,28 @@
 
 import { NextResponse } from 'next/server';
+import { auth } from '@/auth';
 import { resolveItems } from '@/features/factory/lib/expression-engine';
 
+const ALLOWED_NODE_TYPES = [
+    'http_request', 'ms_business_central', 'ms_github',
+    'ms_teams', 'ms_outlook', 'ms_excel',
+    'ms_code', 'split_in_batches', 'binary_to_json'
+] as const;
+
+type NodeType = typeof ALLOWED_NODE_TYPES[number];
+
 export async function POST(req: Request) {
+    const session = await auth();
+    if (!session?.user?.email) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     try {
         const body = await req.json();
-        // n8n style: array of items as input
         const { nodeType, data: nodeConfig, context = {}, items = [{}] } = body;
 
-        console.log(`Executing node type: ${nodeType} for ${items.length} items`);
-
-        if (!nodeType) {
-            return NextResponse.json({ error: 'Node type is required' }, { status: 400 });
+        if (!nodeType || !ALLOWED_NODE_TYPES.includes(nodeType)) {
+            return NextResponse.json({ error: 'Invalid or missing node type' }, { status: 400 });
         }
 
         const results = [];
@@ -80,19 +91,61 @@ export async function POST(req: Request) {
 
     } catch (error: any) {
         console.error('Execution error:', error);
-        return NextResponse.json({ 
-            error: 'Internal Server Error', 
-            details: error.message,
-            stack: error.stack 
+        return NextResponse.json({
+            error: 'Internal Server Error',
         }, { status: 500 });
+    }
+}
+
+/**
+ * Validates a URL to prevent SSRF attacks.
+ * Blocks localhost, private IPs, link-local, and cloud metadata endpoints.
+ */
+function validateRequestUrl(url: string): void {
+    let parsed: URL;
+    try {
+        parsed = new URL(url);
+    } catch {
+        throw new Error('Invalid URL');
+    }
+
+    const hostname = parsed.hostname.toLowerCase();
+
+    // Block non-HTTP(S) protocols
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+        throw new Error('Only HTTP and HTTPS protocols are allowed');
+    }
+
+    // Block localhost
+    if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]') {
+        throw new Error('Requests to localhost are not allowed');
+    }
+
+    // Block private/internal IP ranges
+    const ipParts = hostname.split('.').map(Number);
+    if (ipParts.length === 4 && ipParts.every(p => !isNaN(p))) {
+        const [a, b] = ipParts;
+        if (
+            a === 10 ||                           // 10.0.0.0/8
+            (a === 172 && b >= 16 && b <= 31) ||  // 172.16.0.0/12
+            (a === 192 && b === 168) ||            // 192.168.0.0/16
+            (a === 169 && b === 254) ||            // 169.254.0.0/16 (link-local / cloud metadata)
+            a === 0                                // 0.0.0.0/8
+        ) {
+            throw new Error('Requests to private/internal IP ranges are not allowed');
+        }
+    }
+
+    // Block common cloud metadata endpoints
+    if (hostname === 'metadata.google.internal' || hostname === 'metadata.google.com') {
+        throw new Error('Requests to cloud metadata endpoints are not allowed');
     }
 }
 
 async function executeHttpRequest(data: any) {
     const { method, url, headers, body } = data;
-    
-    // Safety check: Prevent calls to localhost or sensitive internal IPs if needed
-    // For this dev tool, we allow it.
+
+    validateRequestUrl(url);
 
     const options: RequestInit = {
         method: method || 'GET',
@@ -362,26 +415,84 @@ async function executeBusinessCentralRequest(data: any) {
 }
 
 /**
- * Handle custom JavaScript execution
+ * Blocked patterns in user-supplied JavaScript code.
+ * Prevents access to filesystem, child processes, network primitives,
+ * environment variables, and dynamic code evaluation.
+ */
+const BLOCKED_CODE_PATTERNS = [
+    /\brequire\s*\(/,
+    /\bimport\s*\(/,
+    /\bprocess\b/,
+    /\bglobal\b/,
+    /\bglobalThis\b/,
+    /\b__dirname\b/,
+    /\b__filename\b/,
+    /\beval\s*\(/,
+    /\bFunction\s*\(/,
+    /\bchild_process\b/,
+    /\bexecSync\b/,
+    /\bexecFile\b/,
+    /\bspawnSync\b/,
+    /\bfs\b/,
+    /\bnet\b/,
+    /\bdns\b/,
+    /\bhttp\b/,
+    /\bhttps\b/,
+];
+
+const MAX_CODE_LENGTH = 10_000;
+const CODE_EXECUTION_TIMEOUT_MS = 5_000;
+
+function validateUserCode(code: string): void {
+    if (!code || typeof code !== 'string') {
+        throw new Error('Code must be a non-empty string');
+    }
+    if (code.length > MAX_CODE_LENGTH) {
+        throw new Error(`Code exceeds maximum length of ${MAX_CODE_LENGTH} characters`);
+    }
+    for (const pattern of BLOCKED_CODE_PATTERNS) {
+        if (pattern.test(code)) {
+            throw new Error(`Code contains blocked pattern: ${pattern.source}`);
+        }
+    }
+}
+
+/**
+ * Handle custom JavaScript execution with restricted sandbox.
+ * User code cannot access Node.js built-ins, filesystem, or network.
  */
 async function executeCodeNode(resolvedData: any, currentItem: any, allItems: any[], context: any) {
     const { js_code } = resolvedData;
-    
-    // We create a sandbox function
-    // access via $json, $items, $binary, $context
-    // must return an object (json) or an array of objects
+
+    validateUserCode(js_code);
+
     try {
         const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
-        const script = new AsyncFunction('$json', '$items', '$binary', '$context', js_code);
-        
-        const result = await script(
-            currentItem.json || currentItem, 
-            allItems.map(i => i.json || i),
-            currentItem.binary || {},
-            context
+        const script = new AsyncFunction(
+            '$json', '$items', '$binary', '$context',
+            // Shadow dangerous globals inside the function scope
+            `"use strict";
+            const process = undefined;
+            const require = undefined;
+            const global = undefined;
+            const globalThis = undefined;
+            const fetch = undefined;
+            const XMLHttpRequest = undefined;
+            ${js_code}`
         );
 
-        // Normalize result to n8n item format
+        const result = await Promise.race([
+            script(
+                currentItem.json || currentItem,
+                allItems.map(i => i.json || i),
+                currentItem.binary || {},
+                context
+            ),
+            new Promise((_, reject) =>
+                setTimeout(() => reject(new Error('Code execution timed out')), CODE_EXECUTION_TIMEOUT_MS)
+            )
+        ]);
+
         if (Array.isArray(result)) {
             return result.map(r => ({
                 json: r.json || r,
@@ -418,6 +529,52 @@ async function executeSplitInBatches(resolvedData: any, allItems: any[], context
 }
 
 /**
+ * RFC 4180-compliant CSV parser.
+ * Handles quoted fields, embedded commas, newlines in quotes, and escaped quotes.
+ */
+function parseCsvText(text: string): string[][] {
+    const rows: string[][] = [];
+    let row: string[] = [];
+    let field = '';
+    let inQuotes = false;
+
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (inQuotes) {
+            if (ch === '"' && next === '"') {
+                field += '"';
+                i++; // skip escaped quote
+            } else if (ch === '"') {
+                inQuotes = false;
+            } else {
+                field += ch;
+            }
+        } else {
+            if (ch === '"' && field.length === 0) {
+                inQuotes = true;
+            } else if (ch === ',') {
+                row.push(field.trim());
+                field = '';
+            } else if (ch === '\n' || (ch === '\r' && next === '\n')) {
+                row.push(field.trim());
+                field = '';
+                if (row.some(f => f !== '')) rows.push(row);
+                row = [];
+                if (ch === '\r') i++; // skip \n after \r
+            } else {
+                field += ch;
+            }
+        }
+    }
+    // Last field/row
+    row.push(field.trim());
+    if (row.some(f => f !== '')) rows.push(row);
+    return rows;
+}
+
+/**
  * Handle Binary to JSON conversion (CSV/JSON/Text)
  */
 async function executeBinaryToJson(resolvedData: any, currentItem: any) {
@@ -442,17 +599,15 @@ async function executeBinaryToJson(resolvedData: any, currentItem: any) {
     }
 
     if (format === 'csv') {
-        // Simple CSV parser
-        const lines = text.split('\n');
-        const headers = lines[0].split(',').map(h => h.trim());
+        const rows = parseCsvText(text);
+        if (rows.length === 0) return { json: {}, binary: currentItem.binary };
+        const headers = rows[0];
         const results = [];
 
-        for (let i = 1; i < lines.length; i++) {
-            if (!lines[i].trim()) continue;
-            const values = lines[i].split(',');
-            const obj: any = {};
+        for (let i = 1; i < rows.length; i++) {
+            const obj: Record<string, string> = {};
             headers.forEach((header, idx) => {
-                obj[header] = values[idx]?.trim();
+                obj[header] = rows[i][idx] ?? '';
             });
             results.push({ json: obj, binary: currentItem.binary });
         }

@@ -57,7 +57,10 @@ export async function compileGraph(workflowData: WorkflowGraph) {
                 const systemPrompt = node.data.systemPrompt || "You are a helpful assistant.";
                 // We could also mix in static agent definitions if 'role' matches a known agent
                 
-                const model = new ChatOpenAI({ model: "gpt-4o", temperature: 0.7 });
+                const model = new ChatOpenAI({
+                    model: node.data.model || process.env.FACTORY_DEFAULT_MODEL || "gpt-4o",
+                    temperature: node.data.temperature ?? 0.7
+                });
                 // TODO: proper tool binding if configured in visual editor
                 
                 const response = await model.invoke([

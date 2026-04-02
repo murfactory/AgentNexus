@@ -1,4 +1,5 @@
 import { generateCompletionWithTools } from '@/shared/lib/ai/ai-service';
+import { DEFAULT_AGENT_MODEL } from '@/shared/config/defaults';
 import {
     addSwarmMessage,
     updateSwarmAgent,
@@ -87,7 +88,7 @@ export async function runScoutAgent(
         isCoding ? 'Starting codebase reconnaissance...' : 'Starting research & intelligence gathering...'
     );
 
-    const modelId = ctx.settings.modelId || 'gpt-4o';
+    const modelId = ctx.settings.modelId || DEFAULT_AGENT_MODEL;
     const tools = { ...getToolsForRole('scout'), ...createSwarmTools(ctx.swarmId, scout.id) };
 
     try {

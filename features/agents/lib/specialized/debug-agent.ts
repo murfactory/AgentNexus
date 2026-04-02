@@ -2,6 +2,7 @@ import { ChatOpenAI } from "@langchain/openai";
 import { SystemMessage, HumanMessage } from "@langchain/core/messages";
 import { buildMonitor } from "@/shared/lib/github/build-monitor";
 import { searchCodebase } from "@/shared/lib/tools/search-codebase"; // Hypothetical RAG tool, we might need to verify if implemented
+import { DEFAULT_AGENT_MODEL, TEMPERATURE_DEBUG } from '@/shared/config/defaults';
 
 interface CompilerError {
     code: string;
@@ -15,8 +16,8 @@ export class DebugAgent {
 
     constructor() {
         this.llm = new ChatOpenAI({
-            model: "gpt-4o",
-            temperature: 0.1, // Low temp for precise code fixes
+            model: DEFAULT_AGENT_MODEL,
+            temperature: TEMPERATURE_DEBUG,
         });
     }
 

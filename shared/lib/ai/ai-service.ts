@@ -2,6 +2,8 @@ import OpenAI from 'openai';
 import { createAzure } from '@ai-sdk/azure';
 import { createOpenAI } from '@ai-sdk/openai';
 import { generateText, stepCountIs, type ToolSet, type StepResult } from 'ai';
+import { AVAILABLE_MODELS } from '@/shared/config/models';
+import { DEFAULT_CHAT_MODEL } from '@/shared/config/defaults';
 
 /**
  * AI Model Configuration Interface
@@ -39,7 +41,7 @@ export function getAIModel(modelId: string) {
       resourceName: extractResourceName(process.env.AZURE_OPENAI_ENDPOINT || ''),
     });
 
-    return azure.chat(process.env.AZURE_OPENAI_DEPLOYMENT || 'gpt-4o');
+    return azure.chat(process.env.AZURE_OPENAI_DEPLOYMENT || DEFAULT_CHAT_MODEL);
   } else {
     // Configure standard OpenAI provider (pointing to Z.ai or OpenAI)
     let baseURL = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
@@ -194,7 +196,7 @@ export function getVercelAIModel(modelId: string) {
       apiKey: process.env.AZURE_OPENAI_API_KEY || '',
       resourceName: extractResourceName(process.env.AZURE_OPENAI_ENDPOINT || ''),
     });
-    return azure.chat(process.env.AZURE_OPENAI_DEPLOYMENT || 'gpt-4o');
+    return azure.chat(process.env.AZURE_OPENAI_DEPLOYMENT || DEFAULT_CHAT_MODEL);
   }
 
   let baseURL = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
@@ -261,17 +263,13 @@ export async function generateCompletionWithTools(
  * Get available AI models for the UI selector
  * @returns Array of available model options
  */
+export { AVAILABLE_MODELS } from '@/shared/config/models';
+
+/**
+ * Get available AI models for the UI selector
+ * @returns Array of available model options
+ * @deprecated Use AVAILABLE_MODELS from '@/shared/config/models' directly
+ */
 export function getAvailableModels() {
-  return [
-    { value: 'glm-5', label: 'GLM-5 (Z.ai - Flagship, 200K)' },
-    { value: 'glm-5-turbo', label: 'GLM-5-Turbo (Z.ai - Agent-optimiert, 200K)' },
-    { value: 'glm-4.7', label: 'GLM-4.7 (Z.ai - Standard)' },
-    { value: 'glm-4.5-air', label: 'GLM-4.5-air (Z.ai - Fast)' },
-    { value: 'gpt-4o', label: 'GPT-4o (Azure/Z.ai)' },
-    { value: 'gpt-5.2-preview', label: 'GPT-5.2 Preview (Azure)' },
-    { value: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Z.ai)' },
-    { value: 'claude-sonnet-4.5', label: 'Claude Sonnet 4.5 (Z.ai)' },
-    { value: 'claude-opus-4.5', label: 'Claude Opus 4.5 (Z.ai)' },
-    { value: 'azure-openai', label: 'Azure OpenAI (Enterprise)' },
-  ];
+  return AVAILABLE_MODELS;
 }

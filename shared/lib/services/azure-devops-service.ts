@@ -1,4 +1,4 @@
-const ADO_API_VERSION = "7.1";
+import { ADO_API_VERSION } from '@/shared/config/defaults';
 
 export interface ADOProject {
     id: string;

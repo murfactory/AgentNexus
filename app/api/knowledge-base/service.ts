@@ -19,18 +19,17 @@ import fs from "fs";
 // ... (existing imports)
 import pLimit from "p-limit";
 
+import { DEFAULT_EMBEDDING_MODEL, DEFAULT_ANALYSIS_MODEL, AZURE_OPENAI_API_VERSION } from '@/shared/config/defaults';
+
 // Configuration
 const SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT!;
 const SEARCH_KEY = process.env.AZURE_SEARCH_KEY!;
 const INDEX_NAME = process.env.AZURE_SEARCH_INDEX || "bc-expert-index";
 const AZURE_OPENAI_ENDPOINT = process.env.AZURE_OPENAI_ENDPOINT!;
 const AZURE_OPENAI_KEY = process.env.AZURE_OPENAI_API_KEY!;
-const EMBEDDING_DEPLOYMENT =
-  process.env.AZURE_OPENAI_EMBEDDING_DEPLOYMENT || "text-embedding-3-large";
-// User requested specific model for Deep Research
-const ANALYSIS_DEPLOYMENT = "gpt-5.2-chat";
-const API_VERSION =
-  process.env.AZURE_OPENAI_API_VERSION || "2024-02-15-preview";
+const EMBEDDING_DEPLOYMENT = DEFAULT_EMBEDDING_MODEL;
+const ANALYSIS_DEPLOYMENT = DEFAULT_ANALYSIS_MODEL;
+const API_VERSION = AZURE_OPENAI_API_VERSION;
 
 const VALID_EXTENSIONS = [
   ".al",

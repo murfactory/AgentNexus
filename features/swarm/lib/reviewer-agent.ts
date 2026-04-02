@@ -1,4 +1,5 @@
 import { generateCompletionWithTools } from '@/shared/lib/ai/ai-service';
+import { DEFAULT_AGENT_MODEL } from '@/shared/config/defaults';
 import {
     addSwarmMessage,
     updateSwarmAgent,
@@ -86,7 +87,7 @@ export async function runReviewerAgent(
 
     const missionType = ctx.settings.missionType || 'coding';
     const isCoding = missionType === 'coding';
-    const modelId = ctx.settings.modelId || 'gpt-4o';
+    const modelId = ctx.settings.modelId || DEFAULT_AGENT_MODEL;
     const tools = { ...getToolsForRole('reviewer'), ...createSwarmTools(ctx.swarmId, reviewer.id) };
 
     try {

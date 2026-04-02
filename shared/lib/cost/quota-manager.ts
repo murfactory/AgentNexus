@@ -1,8 +1,8 @@
 import fs from 'fs/promises';
 import path from 'path';
+import { MAX_DAILY_TOKENS } from '@/shared/config/defaults';
 
 const USAGE_FILE = path.join(process.cwd(), '.next', 'token_usage.json');
-const MAX_DAILY_TOKENS = parseInt(process.env.MAX_DAILY_TOKENS || "100000"); // Default 100k tokens
 
 interface DailyUsage {
     date: string;

@@ -5,6 +5,7 @@ import { AgentState } from "@/features/agents/lib/langgraph-engine";
 import { SystemMessage, AIMessage, BaseMessage } from "@langchain/core/messages";
 import { ChatOpenAI } from "@langchain/openai";
 import { getToolsForAgent } from "@/shared/lib/tools/registry";
+import { DEFAULT_AGENT_MODEL, TEMPERATURE_AGENT } from '@/shared/config/defaults';
 
 // Types for React Flow Data
 interface WorkflowNode {
@@ -63,8 +64,8 @@ export async function compileGraph(workflowData: WorkflowGraph) {
                 // We could also mix in static agent definitions if 'role' matches a known agent
                 
                 const model = new ChatOpenAI({
-                    model: node.data.model || process.env.FACTORY_DEFAULT_MODEL || "gpt-4o",
-                    temperature: node.data.temperature ?? 0.7
+                    model: node.data.model || DEFAULT_AGENT_MODEL,
+                    temperature: node.data.temperature ?? TEMPERATURE_AGENT
                 });
                 // TODO: proper tool binding if configured in visual editor
                 

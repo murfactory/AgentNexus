@@ -1,4 +1,5 @@
 import { generateCompletionWithTools } from '@/shared/lib/ai/ai-service';
+import { DEFAULT_AGENT_MODEL } from '@/shared/config/defaults';
 import {
     addSwarmMessage,
     updateSwarmAgent,
@@ -102,7 +103,7 @@ export async function runBuilderAgent(
         `Starting task: ${task.title}`
     );
 
-    const modelId = ctx.settings.modelId || 'gpt-4o';
+    const modelId = ctx.settings.modelId || DEFAULT_AGENT_MODEL;
     const tools = { ...getToolsForRole('builder'), ...createSwarmTools(ctx.swarmId, builder.id) };
 
     try {

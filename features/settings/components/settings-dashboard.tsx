@@ -9,6 +9,7 @@ import { TooltipProvider } from "@/shared/components/ui/tooltip";
 import { SettingInput } from "@/features/settings/components/setting-input";
 import { SettingSelect } from "@/features/settings/components/setting-select";
 import { SettingTextAreaWithFile } from "@/features/settings/components/setting-textarea-with-file";
+import { AVAILABLE_MODELS } from "@/shared/config/models";
 
 export function SettingsDashboard() {
     const [settings, setSettings] = useState<Record<string, string>>({});
@@ -128,16 +129,7 @@ export function SettingsDashboard() {
                             <SettingSelect
                                 label="Default AI Model"
                                 confKey="AGENT_DEFAULT_MODEL"
-                                options={[
-                                    { value: "glm-5", label: "GLM-5 (Z.ai - Flagship)" },
-                                    { value: "glm-4.7", label: "GLM-4.7 (Z.ai - Standard)" },
-                                    { value: "glm-4.5-air", label: "GLM-4.5-air (Z.ai - Fast)" },
-                                    { value: "gpt-4o", label: "GPT-4o (Azure)" },
-                                    { value: "gpt-5.2-preview", label: "GPT-5.2 Preview (Azure)" },
-                                    { value: "claude-3-5-sonnet", label: "Claude 3.5 Sonnet (Z.ai)" },
-                                    { value: "claude-opus-4.5", label: "Claude Opus 4.5 (Z.ai)" },
-                                    { value: "claude-sonnet-4.5", label: "Claude Sonnet 4.5 (Z.ai)" },
-                                ]}
+                                options={AVAILABLE_MODELS}
                                 description="The default intelligence engine used for coding."
                                 tooltip="Some models like GPT-5.2 or Opus 4.5 require specific Azure deployments."
                                 settings={settings} handleChange={handleChange}

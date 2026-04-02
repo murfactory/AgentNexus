@@ -1,4 +1,5 @@
 import { AzureOpenAI } from "openai";
+import { DEFAULT_INTENT_MODEL, TEMPERATURE_INTENT } from '@/shared/config/defaults';
 
 export type UserIntent = "technical_code" | "process_doc" | "hybrid" | "general_chat";
 
@@ -19,10 +20,10 @@ export async function classifyIntent(query: string, client: AzureOpenAI): Promis
 
     try {
         const res = await client.chat.completions.create({
-            model: "gpt-4o", // Use fast model for Intent
+            model: DEFAULT_INTENT_MODEL,
             messages: [{ role: "system", content: "You are a classifier. Respond in JSON." }, { role: "user", content: prompt }],
             response_format: { type: "json_object" },
-            temperature: 0
+            temperature: TEMPERATURE_INTENT
         });
 
         return JSON.parse(res.choices[0].message.content || '{"intent": "hybrid", "entities": [], "isDeepResearchNeeded": false}');

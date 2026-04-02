@@ -11,6 +11,7 @@ import { indexManager, KNOWN_INDICES } from "@/shared/lib/azure/index-manager";
 import { logRagInteraction } from "@/features/knowledge/lib/ragas/evaluation";
 import { v4 as uuidv4 } from "uuid";
 import { checkQuota, trackUsage } from "@/shared/lib/cost/quota-manager";
+import { DEFAULT_EMBEDDING_MODEL, DEFAULT_CHAT_MODEL, DEFAULT_CLAUDE_MODEL, MAX_TOKENS_CHAT_FALLBACK, AZURE_OPENAI_API_VERSION, AZURE_OPENAI_EMBEDDING_API_VERSION, TEMPERATURE_SEARCH } from '@/shared/config/defaults';
 
 // --- CONFIGURATION ---
 const AZURE_SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT;
@@ -19,9 +20,9 @@ const INDEX_NAME = process.env.AZURE_SEARCH_INDEX || "bc-expert-index";
 
 const AZURE_OPENAI_ENDPOINT = process.env.AZURE_OPENAI_ENDPOINT;
 const AZURE_OPENAI_KEY = process.env.AZURE_OPENAI_API_KEY;
-const EMBEDDING_DEPLOYMENT = process.env.AZURE_OPENAI_EMBEDDING_DEPLOYMENT || "text-embedding-3-large";
-const CHAT_DEPLOYMENT = process.env.AZURE_OPENAI_CHAT_DEPLOYMENT || "gpt-4o";
-const API_VERSION = process.env.AZURE_OPENAI_API_VERSION || "2024-02-15-preview"; 
+const EMBEDDING_DEPLOYMENT = DEFAULT_EMBEDDING_MODEL;
+const CHAT_DEPLOYMENT = DEFAULT_CHAT_MODEL;
+const API_VERSION = AZURE_OPENAI_API_VERSION;
 
 // Soft check - allow running without RAG config
 const isRagConfigured = AZURE_SEARCH_ENDPOINT && AZURE_SEARCH_KEY && AZURE_OPENAI_ENDPOINT && AZURE_OPENAI_KEY;
@@ -66,8 +67,8 @@ export async function POST(req: NextRequest) {
                                 'anthropic-version': '2023-06-01'
                             },
                             body: JSON.stringify({
-                                model: 'claude-3-5-sonnet-20241022',
-                                max_tokens: 4000,
+                                model: DEFAULT_CLAUDE_MODEL,
+                                max_tokens: MAX_TOKENS_CHAT_FALLBACK,
                                 stream: true,
                                 messages: messages.map((m: any) => ({
                                     role: m.role === 'system' ? 'user' : m.role, // Claude doesn't like system in messages usually
@@ -136,7 +137,7 @@ export async function POST(req: NextRequest) {
         const openai = new AzureOpenAI({
             apiKey: AZURE_OPENAI_KEY!,
             endpoint: AZURE_OPENAI_ENDPOINT!,
-            apiVersion: "2023-05-15"
+            apiVersion: AZURE_OPENAI_EMBEDDING_API_VERSION
         });
 
         const chatClient = new AzureOpenAI({
@@ -220,7 +221,7 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
                          { role: "system", content: "You are a specialized search optimizer for Dynamics 365 Business Central (AL). Analyze the user's query and generate a list of likely technical object names, file names, and English translations for German concepts. \n\nGoal: Map vague or German functional terms to concrete AL object names.\n\nExample:\nUser: 'Was steht in der Verkaufseinrichtung?'\nOutput: [\"Sales & Receivables Setup\", \"SalesSetup.Table.al\", \"SalesSetup.Page.al\", \"Verkaufseinrichtung\"]\n\nUser: 'Tabellenerweiterung für Debitoren'\nOutput: [\"Customer\", \"Customer.TableExt.al\", \"TableExtension\", \"Debitor\"]\n\nReturn ONLY a JSON array of strings." },
                          { role: "user", content: lastUserMessage }
                      ],
-                     temperature: 0.2
+                     temperature: TEMPERATURE_SEARCH
                  });
                  
                  const termsContent = extraction.choices[0].message.content || "[]";

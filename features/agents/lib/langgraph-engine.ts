@@ -4,6 +4,7 @@ import { ChatOpenAI } from "@langchain/openai";
 import { AGENTS, AgentDefinition } from "./agent-definitions";
 import { getToolsForAgent, TOOL_REGISTRY } from "@/shared/lib/tools/registry";
 import { getCustomAgent } from "@/shared/lib/db/sql-client";
+import { DEFAULT_AGENT_MODEL, TEMPERATURE_AGENT, MAX_AGENT_ITERATIONS } from '@/shared/config/defaults';
 
 // --- State Definition ---
 export interface AgentState {
@@ -13,9 +14,9 @@ export interface AgentState {
     iterations: number;
 }
 
-// --- Configuration ---
-const MODEL_NAME = "gpt-4o";
-const MAX_ITERATIONS = 10;
+// --- Configuration (from central defaults) ---
+const MODEL_NAME = DEFAULT_AGENT_MODEL;
+const MAX_ITERATIONS = MAX_AGENT_ITERATIONS;
 
 // --- Resolve agent definition (static or custom from DB) ---
 async function resolveAgent(agentId: string): Promise<AgentDefinition | null> {
@@ -102,7 +103,7 @@ async function dynamicAgentNode(state: AgentState): Promise<Partial<AgentState>>
     }
 
     const tools = getToolsForAgent(agentDef.tools);
-    let model = new ChatOpenAI({ model: MODEL_NAME, temperature: 0.7 });
+    let model = new ChatOpenAI({ model: MODEL_NAME, temperature: TEMPERATURE_AGENT });
     if (tools.length > 0) {
         model = model.bindTools(tools) as any;
     }

@@ -1,4 +1,5 @@
 import { generateCompletion } from '@/shared/lib/ai/ai-service';
+import { DEFAULT_BC_ANALYZER_MODEL } from '@/shared/config/defaults';
 
 /**
  * BC Development Task Analyzer
@@ -110,7 +111,7 @@ export interface BCTaskAnalysis {
     devopsComment: string;              // Kommentar der in DevOps gepostet wird
 }
 
-const CLAUDE_MODEL = 'claude-sonnet-4.5';
+const CLAUDE_MODEL = DEFAULT_BC_ANALYZER_MODEL;
 
 const SYSTEM_PROMPT = `Du bist ein Senior Microsoft Business Central Entwickler und Analyst bei einem BC-Beratungshaus.
 

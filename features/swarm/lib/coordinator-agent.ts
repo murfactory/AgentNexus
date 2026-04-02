@@ -1,4 +1,5 @@
 import { generateCompletion, generateCompletionWithTools } from '@/shared/lib/ai/ai-service';
+import { DEFAULT_AGENT_MODEL } from '@/shared/config/defaults';
 import {
     createSwarmTask,
     addSwarmMessage,
@@ -90,7 +91,7 @@ export async function runCoordinatorDecomposition(
         `Starting mission decomposition: "${ctx.mission}"`
     );
 
-    const modelId = ctx.settings.modelId || 'gpt-4o';
+    const modelId = ctx.settings.modelId || DEFAULT_AGENT_MODEL;
 
     const intelligenceLabel = isCoding ? 'CODEBASE INTELLIGENCE' : 'RESEARCH INTELLIGENCE';
     const userPrompt = `MISSION: ${ctx.mission}
@@ -206,7 +207,7 @@ export async function runCoordinatorSynthesis(
     const tasks = await getSwarmTasks(ctx.swarmId);
     const completedTasks = tasks.filter(t => t.status === 'complete');
 
-    const modelId = ctx.settings.modelId || 'gpt-4o';
+    const modelId = ctx.settings.modelId || DEFAULT_AGENT_MODEL;
     const tools = getToolsForRole('coordinator');
 
     const systemPrompt = missionType === 'coding'

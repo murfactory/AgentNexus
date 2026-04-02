@@ -1,6 +1,7 @@
 import { spawn } from 'child_process';
 import path from 'path';
 import fs from 'fs';
+import { DEFAULT_CLAUDE_MODEL, MAX_TOKENS_CLAUDE_CODE } from '@/shared/config/defaults';
 
 /**
  * Claude Code CLI Service
@@ -52,10 +53,10 @@ export async function executeClaudeCode(options: ClaudeCodeOptions): Promise<Cla
 
         // Standardize model name for Z.ai mapping
         // Z.ai maps these to GLM models. If we pass something else, the proxy might 404.
-        let model = options.model || 'claude-3-5-sonnet-20241022';
+        let model = options.model || DEFAULT_CLAUDE_MODEL;
         if (!model.toLowerCase().includes('claude')) {
-            logs.push(`Non-Claude model detected (${model}). Defaulting to claude-3-5-sonnet-20241022 for Z.ai compatibility.`);
-            model = 'claude-3-5-sonnet-20241022';
+            logs.push(`Non-Claude model detected (${model}). Defaulting to ${DEFAULT_CLAUDE_MODEL} for Z.ai compatibility.`);
+            model = DEFAULT_CLAUDE_MODEL;
         }
 
         logs.push('Initializing Claude Code generation...');
@@ -84,7 +85,7 @@ export async function executeClaudeCode(options: ClaudeCodeOptions): Promise<Cla
             },
             body: JSON.stringify({
                 model: model,
-                max_tokens: 8000,
+                max_tokens: MAX_TOKENS_CLAUDE_CODE,
                 messages: [{
                     role: 'user',
                     content: options.prompt

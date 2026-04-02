@@ -87,7 +87,7 @@ export async function runReviewerAgent(
     const missionType = ctx.settings.missionType || 'coding';
     const isCoding = missionType === 'coding';
     const modelId = ctx.settings.modelId || 'gpt-4o';
-    const tools = [...getToolsForRole('reviewer'), ...createSwarmTools(ctx.swarmId, reviewer.id)];
+    const tools = { ...getToolsForRole('reviewer'), ...createSwarmTools(ctx.swarmId, reviewer.id) };
 
     try {
         const userPrompt = `TASK TO REVIEW: ${task.title}

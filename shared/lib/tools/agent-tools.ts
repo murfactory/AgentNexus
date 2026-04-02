@@ -1,4 +1,4 @@
-import { tool, zodSchema } from 'ai';
+import { tool, zodSchema, type ToolSet } from 'ai';
 import { z } from 'zod';
 import { promises as fs } from 'fs';
 import path from 'path';
@@ -369,7 +369,7 @@ export const generateMarkdownTool = tool({
 /**
  * Returns tools appropriate for each agent role.
  */
-export function getToolsForRole(role: 'coordinator' | 'builder' | 'scout' | 'reviewer') {
+export function getToolsForRole(role: 'coordinator' | 'builder' | 'scout' | 'reviewer'): ToolSet {
     const baseTools = {
         web_search: webSearchTool,
         web_read: webReadTool,

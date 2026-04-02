@@ -103,7 +103,7 @@ export async function runBuilderAgent(
     );
 
     const modelId = ctx.settings.modelId || 'gpt-4o';
-    const tools = [...getToolsForRole('builder'), ...createSwarmTools(ctx.swarmId, builder.id)];
+    const tools = { ...getToolsForRole('builder'), ...createSwarmTools(ctx.swarmId, builder.id) };
 
     try {
         let userPrompt: string;

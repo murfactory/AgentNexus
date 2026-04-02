@@ -88,7 +88,7 @@ export async function runScoutAgent(
     );
 
     const modelId = ctx.settings.modelId || 'gpt-4o';
-    const tools = [...getToolsForRole('scout'), ...createSwarmTools(ctx.swarmId, scout.id)];
+    const tools = { ...getToolsForRole('scout'), ...createSwarmTools(ctx.swarmId, scout.id) };
 
     try {
         let userPrompt: string;

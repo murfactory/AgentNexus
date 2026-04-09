@@ -2,24 +2,27 @@
 
 import { useState, useEffect, memo } from "react";
 import { UniverseBackground } from "@/features/landing/components/universe-background";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { Settings, Users, Shield, Loader2 } from "lucide-react";
 import { useSession } from "next-auth/react";
+import { useTranslations } from "next-intl";
+import { LanguageSwitcher } from "@/shared/components/language-switcher";
 
-// Tile definitions
+// Tile config (text comes from translations)
 const ALL_TILES = [
-    { key: "workspace", href: "/workspace", title: "Workspace", icon: "\ud83d\udccb", description: "Pers\u00f6nliche & gemeinsame Todos, Notizen, Zeiterfassung und Projektverwaltung.", cta: "Workspace \u00f6ffnen", color: "amber" },
-    { key: "chat", href: "/chat", title: "AL-App Factory", icon: "\ud83c\udfed", description: "AI-powered implementation of Business Central Apps. Create proposals and buildable code instantly.", cta: "Enter Factory", color: "cyan" },
-    { key: "devops", href: "/devops", title: "DevOps & Project", icon: "\ud83d\ude80", description: "Manage lifecycle, clone project templates, sync iterations, and orchestrate work items.", cta: "Manage Projects", color: "blue" },
-    { key: "factory", href: "/factory", title: "Swarm Command Center", icon: "\u26a1", description: "Multi-Agent Orchestrierung. Koordinierte KI-Teams arbeiten parallel an komplexen Missionen.", cta: "Open Command Center", color: "emerald" },
-    { key: "knowledge", href: "/knowledge", title: "Knowledge Base", icon: "\ud83d\udcda", description: "Make our AI Agents smarter. Upload PDFs to the central Azure AI knowledge store.", cta: "Manage Knowledge", color: "orange" },
-    { key: "agents", href: "/agents", title: "Agent Squad", icon: "\ud83e\udde0", description: "Major Pain & The Squad. Orchestrating specialized agents for complex estimations.", cta: "Open Command Center", color: "purple" },
-    { key: "dev-board", href: "/dev-board", title: "Dev Board", icon: "\ud83c\udfaf", description: "Kanban Board f\u00fcr Entwickler. DevOps-Tickets synchronisieren, AI-Analyse und Claude Code Automatisierung.", cta: "Board \u00f6ffnen", color: "cyan" },
-    { key: "doc-generator", href: "/doc-generator", title: "Doc Generator", icon: "\ud83d\udcc4", description: "KI-gest\u00fctzte Erstellung von Business Requirements Documents und Solution Verification Documents aus DevOps Work Items.", cta: "Dokumente erstellen", color: "rose" },
+    { key: "workspace", href: "/workspace", icon: "\ud83d\udccb", tileKey: "workspace", color: "amber" },
+    { key: "chat", href: "/chat", icon: "\ud83c\udfed", tileKey: "chat", color: "cyan" },
+    { key: "devops", href: "/devops", icon: "\ud83d\ude80", tileKey: "devops", color: "blue" },
+    { key: "factory", href: "/factory", icon: "\u26a1", tileKey: "factory", color: "emerald" },
+    { key: "knowledge", href: "/knowledge", icon: "\ud83d\udcda", tileKey: "knowledge", color: "orange" },
+    { key: "agents", href: "/agents", icon: "\ud83e\udde0", tileKey: "agents", color: "purple" },
+    { key: "dev-board", href: "/dev-board", icon: "\ud83c\udfaf", tileKey: "devBoard", color: "cyan" },
+    { key: "doc-generator", href: "/doc-generator", icon: "\ud83d\udcc4", tileKey: "docGenerator", color: "rose" },
 ];
 
 export function LandingPage() {
     const { data: session } = useSession();
+    const t = useTranslations();
     const [tiles, setTiles] = useState<Record<string, boolean>>({});
     const [role, setRole] = useState<string>("employee");
     const [loading, setLoading] = useState(true);
@@ -32,7 +35,6 @@ export function LandingPage() {
                     setTiles(data.tiles || {});
                     setRole(data.role || "employee");
                 } else {
-                    // Graceful fallback: show all tiles if API fails
                     const all: Record<string, boolean> = {};
                     ALL_TILES.forEach(t => all[t.key] = true);
                     setTiles(all);
@@ -59,19 +61,20 @@ export function LandingPage() {
 
                 {/* Header Section */}
                 <div className="absolute top-6 right-6 z-50 flex items-center gap-2">
+                    <LanguageSwitcher />
                     <Link href="/admin" className={`flex items-center gap-2 px-4 py-2 rounded-full transition-all text-sm font-medium backdrop-blur-sm ${
                         role === "admin"
                             ? "bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:text-amber-300 hover:bg-amber-500/20 hover:border-amber-400/50"
                             : "bg-slate-900/50 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 hover:border-slate-500"
                     }`}>
                         <Users className="w-4 h-4" />
-                        <span>Benutzer verwalten</span>
+                        <span>{t("Common.ManageUsers")}</span>
                     </Link>
                     {role === "admin" && (
                         <Link href="/settings">
                             <button className="flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900/50 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 hover:border-slate-500 transition-all text-sm font-medium backdrop-blur-sm">
                                 <Settings className="w-4 h-4" />
-                                <span>Configure System</span>
+                                <span>{t("Common.ConfigureSystem")}</span>
                             </button>
                         </Link>
                     )}
@@ -82,10 +85,10 @@ export function LandingPage() {
                     <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-cyan-900/20 rounded-full blur-[80px] -z-10" />
 
                     <h1 className="text-5xl md:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-600 animate-in fade-in slide-in-from-bottom-5 duration-700 pb-2">
-                        RSM Solution Nexus
+                        {t("Landing.title")}
                     </h1>
                     <p className="text-slate-200 text-xl max-w-2xl mx-auto animate-in fade-in slide-in-from-bottom-8 duration-700 delay-100 font-light tracking-wide">
-                        The Operating System for Digital Solutions. <span className="text-slate-400 font-normal">Orchestrating Code, DevOps, and Intelligence.</span>
+                        {t("Landing.subtitle")}
                     </p>
                 </div>
 
@@ -93,31 +96,34 @@ export function LandingPage() {
                 {loading ? (
                     <div className="flex items-center gap-3 text-slate-500">
                         <Loader2 className="w-5 h-5 animate-spin" />
-                        <span>Lade Dashboard...</span>
+                        <span>{t("Common.LoadingDashboard")}</span>
                     </div>
                 ) : visibleTiles.length === 0 ? (
                     <div className="text-center text-slate-500 bg-slate-900/50 border border-slate-800 rounded-xl px-8 py-12 max-w-md">
                         <Shield className="w-12 h-12 mx-auto mb-4 text-slate-600" />
-                        <h3 className="text-white font-semibold mb-2">Keine Module freigeschaltet</h3>
-                        <p className="text-sm">Bitte wende dich an einen Administrator, um Zugang zu erhalten.</p>
+                        <h3 className="text-white font-semibold mb-2">{t("Common.NoModulesUnlocked")}</h3>
+                        <p className="text-sm">{t("Common.ContactAdmin")}</p>
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full max-w-7xl px-4">
-                        {visibleTiles.map((tile) => (
-                            <SpotlightCard
-                                key={tile.key}
-                                href={tile.href}
-                                title={tile.title}
-                                icon={tile.icon}
-                                description={tile.description}
-                                cta={tile.cta}
-                                color={tile.color}
-                            />
-                        ))}
+                        {visibleTiles.map((tile) => {
+                            const msgKey = tile.tileKey;
+                            return (
+                                <SpotlightCard
+                                    key={tile.key}
+                                    href={tile.href}
+                                    title={t(`Tiles.${msgKey}.title`)}
+                                    icon={tile.icon}
+                                    description={t(`Tiles.${msgKey}.description`)}
+                                    cta={t(`Tiles.${msgKey}.cta`)}
+                                    color={tile.color}
+                                />
+                            );
+                        })}
                     </div>
                 )}
 
-                <p className="mt-20 text-slate-500 text-sm font-mono animate-in fade-in duration-1000">RSM Solution Nexus v1.3 &bull; Digital Solutions</p>
+                <p className="mt-20 text-slate-500 text-sm font-mono animate-in fade-in duration-1000">{t("Landing.footer")}</p>
             </main>
         </div>
     );

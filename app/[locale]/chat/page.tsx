@@ -4,12 +4,15 @@ import { useState } from "react";
 import { ChatInterface } from "@/features/chat/components/chat-interface";
 import { Button } from "@/shared/components/ui/button";
 import { Plus, MessageSquare, Menu, Settings, ArrowLeft } from "lucide-react";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { TileGuard } from "@/shared/components/tile-guard";
+import { useTranslations } from "next-intl";
+import { LanguageSwitcher } from "@/shared/components/language-switcher";
 
 export default function ChatPage() {
     const [sidebarOpen, setSidebarOpen] = useState(true);
-    const [projectTitle, setProjectTitle] = useState("Untitled App");
+    const [projectTitle, setProjectTitle] = useState("");
+    const t = useTranslations();
 
     return (
         <TileGuard tileKey="chat">
@@ -20,22 +23,22 @@ export default function ChatPage() {
             >
                 <div className="p-4 border-b border-white/10 flex items-center gap-3">
                     <Link href="/">
-                        <Button variant="ghost" size="icon" className="-ml-2 text-slate-400 hover:text-white" title="Back to Home">
+                        <Button variant="ghost" size="icon" className="-ml-2 text-slate-400 hover:text-white" title={t("Common.BackToHome")}>
                             <ArrowLeft className="w-5 h-5" />
                         </Button>
                     </Link>
-                    <span className="font-semibold text-lg tracking-tight">App Factory</span>
+                    <span className="font-semibold text-lg tracking-tight">{t("Chat.title")}</span>
                 </div>
 
                 <div className="p-3">
                     <Button variant="outline" className="w-full justify-start gap-2 border-white/10 hover:bg-white/5 text-gray-300">
                         <Plus className="w-4 h-4" />
-                        New Chat
+                        {t("Chat.newChat")}
                     </Button>
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-3 space-y-2">
-                    <div className="text-xs font-medium text-gray-500 px-2 mb-2 uppercase tracking-wider">Recent</div>
+                    <div className="text-xs font-medium text-gray-500 px-2 mb-2 uppercase tracking-wider">{t("Chat.recent")}</div>
                     <Button variant="ghost" className="w-full justify-start gap-2 text-gray-400 hover:text-white hover:bg-white/5 truncate">
                         <MessageSquare className="w-4 h-4" />
                         <span>Article Color Extension</span>
@@ -56,23 +59,27 @@ export default function ChatPage() {
                             <Menu className="w-5 h-5" />
                         </Button>
                         <div className="flex items-center gap-2">
-                            <span className="text-gray-400 text-sm">Project:</span>
+                            <span className="text-gray-400 text-sm">{t("Chat.project")}:</span>
                             <input
                                 type="text"
                                 value={projectTitle}
                                 onChange={(e) => setProjectTitle(e.target.value)}
+                                placeholder={t("Chat.untitledApp")}
                                 className="bg-transparent text-cyan-400 font-medium focus:outline-none focus:ring-1 focus:ring-cyan-500/50 rounded px-2 py-0.5 w-48 hover:bg-white/5 transition-colors"
                             />
                         </div>
                     </div>
-                    
+
                     {/* Top Right Configure Button */}
-                    <Link href="/settings?from=/chat">
-                        <button className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/50 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 hover:border-slate-500 transition-all text-xs font-medium backdrop-blur-sm">
-                            <Settings className="w-3.5 h-3.5" />
-                            <span>Configure System</span>
-                        </button>
-                    </Link>
+                    <div className="flex items-center gap-2">
+                        <LanguageSwitcher />
+                        <Link href="/settings">
+                            <button className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/50 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 hover:border-slate-500 transition-all text-xs font-medium backdrop-blur-sm">
+                                <Settings className="w-3.5 h-3.5" />
+                                <span>{t("Common.ConfigureSystem")}</span>
+                            </button>
+                        </Link>
+                    </div>
                 </div>
 
                 {/* Chat Area - Full Height & Centered Content */}

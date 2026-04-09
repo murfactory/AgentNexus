@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { Settings, ArrowLeft } from "lucide-react";
 import { TodosPanel } from "@/features/workspace/components/todos-panel";
 import { NotesPanel } from "@/features/workspace/components/notes-panel";
@@ -10,18 +9,22 @@ import { TimeTrackingPanel } from "@/features/workspace/components/time-tracking
 import { DashboardPanel } from "@/features/workspace/components/dashboard-panel";
 import { TeamPanel } from "@/features/workspace/components/team-panel";
 import { TileGuard } from "@/shared/components/tile-guard";
+import { Link } from "@/i18n/navigation";
+import { useTranslations } from "next-intl";
+import { LanguageSwitcher } from "@/shared/components/language-switcher";
 
-const tabs = [
-    { id: "todos", label: "📋 Aufgaben" },
-    { id: "notes", label: "📝 Notizen" },
-    { id: "projects", label: "📁 Projekte" },
-    { id: "time", label: "⏱️ Zeiterfassung" },
-    { id: "dashboard", label: "📊 Dashboard" },
-    { id: "team", label: "👥 Team & Kapazität" },
-];
+const TAB_IDS = ["todos", "notes", "projects", "time", "dashboard", "team"] as const;
+const TAB_ICONS = ["\ud83d\udccb", "\ud83d\udcdd", "\ud83d\udcc1", "\u23f1\ufe0f", "\ud83d\udcca", "\ud83d\udc65"];
+const TAB_KEYS = ["tasks", "notes", "projects", "timeTracking", "dashboard", "team"] as const;
 
 export default function WorkspacePage() {
     const [activeTab, setActiveTab] = useState("todos");
+    const t = useTranslations();
+
+    const tabs = TAB_IDS.map((id, i) => ({
+        id,
+        label: `${TAB_ICONS[i]} ${t(`Workspace.tabs.${TAB_KEYS[i]}`)}`,
+    }));
 
     return (
         <TileGuard tileKey="workspace">
@@ -33,18 +36,21 @@ export default function WorkspacePage() {
                     className="flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors"
                 >
                     <ArrowLeft className="h-4 w-4" />
-                    Back to Home
+                    {t("Common.BackToHome")}
                 </Link>
                 <h1 className="text-lg font-bold tracking-tight">
-                    <span className="text-amber-400">📋</span> Workspace
+                    <span className="text-amber-400">{"\ud83d\udccb"}</span> Workspace
                 </h1>
-                <Link
-                    href="/settings"
-                    className="flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors"
-                >
-                    <Settings className="h-4 w-4" />
-                    Configure System
-                </Link>
+                <div className="flex items-center gap-3">
+                    <LanguageSwitcher />
+                    <Link
+                        href="/settings"
+                        className="flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors"
+                    >
+                        <Settings className="h-4 w-4" />
+                        {t("Common.ConfigureSystem")}
+                    </Link>
+                </div>
             </div>
 
             {/* Tabs */}

@@ -1,0 +1,140 @@
+{
+    "Common": {
+        "SignOut": "Abmelden",
+        "ManageUsers": "Benutzer verwalten",
+        "ConfigureSystem": "System konfigurieren",
+        "SignedInAs": "Angemeldet als",
+        "AzureConnected": "Azure verbunden",
+        "LoadingDashboard": "Lade Dashboard...",
+        "BackToHome": "Zurück zur Startseite",
+        "NoModulesUnlocked": "Keine Module freigeschaltet",
+        "ContactAdmin": "Bitte wende dich an einen Administrator, um Zugang zu erhalten.",
+        "AccessDenied": "Zugriff verweigert",
+        "BackToDashboard": "Zurück zum Dashboard",
+        "UnknownUser": "Unbekannter Benutzer",
+        "SwitchToEnglish": "Switch to English",
+        "SwitchToGerman": "Auf Deutsch wechseln"
+    },
+    "Landing": {
+        "title": "RSM Solution Nexus",
+        "subtitle": "Das Betriebssystem für Digital Solutions. Orchestrierung von Code, DevOps und Intelligenz.",
+        "footer": "RSM Solution Nexus v1.3 • Digital Solutions"
+    },
+    "Tiles": {
+        "workspace": {
+            "title": "Workspace",
+            "description": "Persönliche & gemeinsame Todos, Notizen, Zeiterfassung und Projektverwaltung.",
+            "cta": "Workspace öffnen"
+        },
+        "chat": {
+            "title": "AL-App Factory",
+            "description": "KI-gestützte Implementierung von Business Central Apps. Erstellen Sie Angebote und direkt lauffähigen Code.",
+            "cta": "Factory betreten"
+        },
+        "devops": {
+            "title": "DevOps & Project",
+            "description": "Lebenszyklus verwalten, Projektvorlagen klonen, Iterationen synchronisieren und Work Items orchestrieren.",
+            "cta": "Projekte verwalten"
+        },
+        "factory": {
+            "title": "Swarm Command Center",
+            "description": "Multi-Agent Orchestrierung. Koordinierte KI-Teams arbeiten parallel an komplexen Missionen.",
+            "cta": "Command Center öffnen"
+        },
+        "knowledge": {
+            "title": "Knowledge Base",
+            "description": "Machen Sie unsere KI-Agenten schlauer. Laden Sie PDFs in den zentralen Azure AI Wissensspeicher hoch.",
+            "cta": "Wissen verwalten"
+        },
+        "agents": {
+            "title": "Agent Squad",
+            "description": "Major Pain & The Squad. Orchestrierung spezialisierter Agenten für komplexe Schätzungen.",
+            "cta": "Squad öffnen"
+        },
+        "devBoard": {
+            "title": "Dev Board",
+            "description": "Kanban Board für Entwickler. DevOps-Tickets synchronisieren, AI-Analyse und Claude Code Automatisierung.",
+            "cta": "Board öffnen"
+        },
+        "docGenerator": {
+            "title": "Doc Generator",
+            "description": "KI-gestützte Erstellung von Business Requirements Documents und Solution Verification Documents aus DevOps Work Items.",
+            "cta": "Dokumente erstellen"
+        }
+    },
+    "Hero": {
+        "heading": "Business Central Apps erstellen. Sofort. Native AL.",
+        "subtitle": "Idee → Chat → Fertige App",
+        "selectModel": "KI-Modell auswählen"
+    },
+    "Workspace": {
+        "tabs": {
+            "tasks": "Aufgaben",
+            "notes": "Notizen",
+            "projects": "Projekte",
+            "timeTracking": "Zeiterfassung",
+            "dashboard": "Dashboard",
+            "team": "Team & Kapazität"
+        }
+    },
+    "Chat": {
+        "title": "App Factory",
+        "newChat": "Neuer Chat",
+        "recent": "Zuletzt",
+        "project": "Projekt",
+        "untitledApp": "Unbenannte App",
+        "greeting": "Hallo! Ich bin Ihr Business Central Architekt. Was für eine Lösung bauen wir heute?",
+        "proposalCreated": "Ich habe einen technischen Vorschlag basierend auf Ihren Anforderungen erstellt. Prüfen Sie ihn im Panel.",
+        "building": "Wird erstellt...",
+        "error": "Bei der Verarbeitung Ihrer Anfrage ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.",
+        "selectModel": "KI-Modell auswählen"
+    },
+    "DevOps": {
+        "title": "DevOps Management",
+        "subtitle": "Work Items klonen und Projektvorlagen verwalten."
+    },
+    "DevBoard": {
+        "title": "Dev Board",
+        "subtitle": "Kanban Board mit DevOps-Integration und Claude Code Automatisierung."
+    },
+    "Admin": {
+        "userManagement": "Benutzerverwaltung",
+        "loadingUsers": "Lade Benutzer...",
+        "noUsersFound": "Keine Benutzer gefunden",
+        "lastLogin": "Letzter Login",
+        "role": "Rolle",
+        "roles": {
+            "admin": "Admin",
+            "manager": "Manager",
+            "employee": "Mitarbeiter"
+        }
+    },
+    "Swarm": {
+        "title": "Swarm Command Center",
+        "subtitle": "Multi-Agent Orchestrierung mit koordinierten KI-Teams",
+        "backToMain": "Zurück zum Hauptmenü",
+        "missionType": "Missions-Typ",
+        "swarmName": "Swarm Name",
+        "mission": "Mission",
+        "types": {
+            "coding": "Coding",
+            "codingDesc": "Code schreiben, Repos bearbeiten, Features implementieren",
+            "research": "Recherche & Dokumente",
+            "researchDesc": "Web-Recherche, Dokumente erstellen, Analysen, Reports",
+            "general": "Allgemein",
+            "generalDesc": "Kombination aus allem – flexibel einsetzbar"
+        },
+        "confirmDelete": "Swarm Workspace wirklich löschen?",
+        "timeAgo": {
+            "justNow": "gerade eben",
+            "minutes": "vor {count}m",
+            "hours": "vor {count}h",
+            "days": "vor {count}d"
+        }
+    },
+    "LanguageSwitcher": {
+        "label": "Sprache",
+        "de": "DE",
+        "en": "EN"
+    }
+}

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Loader2, Save, ArrowLeft, ShieldAlert } from "lucide-react";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { TooltipProvider } from "@/shared/components/ui/tooltip";
 import { SettingInput } from "@/features/settings/components/setting-input";
 import { SettingSelect } from "@/features/settings/components/setting-select";

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import type { SwarmWorkspace } from '@/features/swarm/lib/types';
 import { SWARM_ROLES } from '@/features/swarm/lib/types';
 import { Loader2, Plus, Trash2, Clock, Users, Zap, ArrowLeft } from 'lucide-react';
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 import type { SwarmAgentRole } from '@/features/swarm/lib/types';
 
 const ROLE_PILL_STYLES: Record<SwarmAgentRole, string> = {

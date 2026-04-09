@@ -10,7 +10,7 @@ import { LiveActivityFeed } from './live-activity-feed';
 import { TaskBoard } from './task-board';
 import type { SwarmAgent } from '@/features/swarm/lib/types';
 import { ArrowLeft, Pause, Play, Wifi, WifiOff, Clock, Zap, Home, LayoutGrid, Network } from 'lucide-react';
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 
 interface SwarmDashboardProps {
     swarmId: string;

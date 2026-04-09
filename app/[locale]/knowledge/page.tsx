@@ -14,7 +14,7 @@ import { Switch } from "@/shared/components/ui/switch";
 import { Label } from "@/shared/components/ui/label";
 import { Upload, FileText, Trash2, Loader2, CheckCircle, XCircle, RefreshCw, Server, Search, MessageSquare, Send, Bot, ArrowLeft, Github, BrainCircuit, Settings, User, Sparkles, Copy, Check, ThumbsUp, ThumbsDown, Coins } from "lucide-react";
 import { TileGuard } from "@/shared/components/tile-guard";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/components/ui/dialog";
 
 export default function KnowledgeBasePage() {

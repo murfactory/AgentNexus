@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import type { TeamConfig, SwarmSettings, SwarmAgentRole, SwarmMissionType } from '@/features/swarm/lib/types';
 import { SWARM_ROLES } from '@/features/swarm/lib/types';
 import { ArrowLeft, ArrowRight, Rocket, Minus, Plus, Loader2, Home, Code, Search, Sparkles } from 'lucide-react';
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 
 const ROLE_CARD_STYLES: Record<SwarmAgentRole, { activeBorder: string; activeColor: string }> = {
     coordinator: { activeBorder: 'border-purple-500/30 shadow-lg shadow-purple-900/10', activeColor: 'text-purple-400' },

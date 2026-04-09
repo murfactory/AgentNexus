@@ -1,0 +1,140 @@
+{
+    "Common": {
+        "SignOut": "Sign Out",
+        "ManageUsers": "Manage Users",
+        "ConfigureSystem": "Configure System",
+        "SignedInAs": "Signed in as",
+        "AzureConnected": "Azure Connected",
+        "LoadingDashboard": "Loading Dashboard...",
+        "BackToHome": "Back to Home",
+        "NoModulesUnlocked": "No modules unlocked",
+        "ContactAdmin": "Please contact an administrator to get access.",
+        "AccessDenied": "Access Denied",
+        "BackToDashboard": "Back to Dashboard",
+        "UnknownUser": "Unknown User",
+        "SwitchToEnglish": "Switch to English",
+        "SwitchToGerman": "Auf Deutsch wechseln"
+    },
+    "Landing": {
+        "title": "RSM Solution Nexus",
+        "subtitle": "The Operating System for Digital Solutions. Orchestrating Code, DevOps, and Intelligence.",
+        "footer": "RSM Solution Nexus v1.3 • Digital Solutions"
+    },
+    "Tiles": {
+        "workspace": {
+            "title": "Workspace",
+            "description": "Personal & shared todos, notes, time tracking, and project management.",
+            "cta": "Open Workspace"
+        },
+        "chat": {
+            "title": "AL-App Factory",
+            "description": "AI-powered implementation of Business Central Apps. Create proposals and buildable code instantly.",
+            "cta": "Enter Factory"
+        },
+        "devops": {
+            "title": "DevOps & Project",
+            "description": "Manage lifecycle, clone project templates, sync iterations, and orchestrate work items.",
+            "cta": "Manage Projects"
+        },
+        "factory": {
+            "title": "Swarm Command Center",
+            "description": "Multi-agent orchestration. Coordinated AI teams working in parallel on complex missions.",
+            "cta": "Open Command Center"
+        },
+        "knowledge": {
+            "title": "Knowledge Base",
+            "description": "Make our AI Agents smarter. Upload PDFs to the central Azure AI knowledge store.",
+            "cta": "Manage Knowledge"
+        },
+        "agents": {
+            "title": "Agent Squad",
+            "description": "Major Pain & The Squad. Orchestrating specialized agents for complex estimations.",
+            "cta": "Open Squad"
+        },
+        "devBoard": {
+            "title": "Dev Board",
+            "description": "Kanban Board for developers. Sync DevOps tickets, AI analysis, and Claude Code automation.",
+            "cta": "Open Board"
+        },
+        "docGenerator": {
+            "title": "Doc Generator",
+            "description": "AI-powered creation of Business Requirements Documents and Solution Verification Documents from DevOps Work Items.",
+            "cta": "Generate Documents"
+        }
+    },
+    "Hero": {
+        "heading": "Build Business Central Apps. Instantly. Native AL.",
+        "subtitle": "Idea → Chat → Ready-to-Deploy App",
+        "selectModel": "Select AI Model"
+    },
+    "Workspace": {
+        "tabs": {
+            "tasks": "Tasks",
+            "notes": "Notes",
+            "projects": "Projects",
+            "timeTracking": "Time Tracking",
+            "dashboard": "Dashboard",
+            "team": "Team & Capacity"
+        }
+    },
+    "Chat": {
+        "title": "App Factory",
+        "newChat": "New Chat",
+        "recent": "Recent",
+        "project": "Project",
+        "untitledApp": "Untitled App",
+        "greeting": "Hello! I'm your Business Central Architect. What kind of solution are we building today?",
+        "proposalCreated": "I've created a technical proposal based on your requirements. Review it in the panel.",
+        "building": "Building...",
+        "error": "I encountered an error while processing your request. Please try again.",
+        "selectModel": "Select AI Model"
+    },
+    "DevOps": {
+        "title": "DevOps Management",
+        "subtitle": "Clone work items and manage project templates."
+    },
+    "DevBoard": {
+        "title": "Dev Board",
+        "subtitle": "Kanban Board with DevOps integration and Claude Code automation."
+    },
+    "Admin": {
+        "userManagement": "User Management",
+        "loadingUsers": "Loading users...",
+        "noUsersFound": "No users found",
+        "lastLogin": "Last Login",
+        "role": "Role",
+        "roles": {
+            "admin": "Admin",
+            "manager": "Manager",
+            "employee": "Employee"
+        }
+    },
+    "Swarm": {
+        "title": "Swarm Command Center",
+        "subtitle": "Multi-agent orchestration with coordinated AI teams",
+        "backToMain": "Back to Main Menu",
+        "missionType": "Mission Type",
+        "swarmName": "Swarm Name",
+        "mission": "Mission",
+        "types": {
+            "coding": "Coding",
+            "codingDesc": "Write code, edit repos, implement features",
+            "research": "Research & Docs",
+            "researchDesc": "Web research, create documents, analyses, reports",
+            "general": "General",
+            "generalDesc": "Combination of everything – flexibly deployable"
+        },
+        "confirmDelete": "Really delete Swarm Workspace?",
+        "timeAgo": {
+            "justNow": "just now",
+            "minutes": "{count}m ago",
+            "hours": "{count}h ago",
+            "days": "{count}d ago"
+        }
+    },
+    "LanguageSwitcher": {
+        "label": "Language",
+        "de": "DE",
+        "en": "EN"
+    }
+}

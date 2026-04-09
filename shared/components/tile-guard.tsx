@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { Shield, Loader2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 interface TileGuardProps {
     tileKey: string;
@@ -15,6 +16,7 @@ interface TileGuardProps {
  */
 export function TileGuard({ tileKey, children }: TileGuardProps) {
     const router = useRouter();
+    const t = useTranslations("Common");
     const [status, setStatus] = useState<"loading" | "granted" | "denied">("loading");
 
     useEffect(() => {
@@ -53,15 +55,15 @@ export function TileGuard({ tileKey, children }: TileGuardProps) {
             <div className="min-h-screen bg-[#0B1120] flex items-center justify-center px-4">
                 <div className="text-center bg-slate-900/50 border border-slate-800 px-8 py-12 max-w-md">
                     <Shield className="w-12 h-12 mx-auto mb-4 text-slate-600" />
-                    <h2 className="text-white font-bold text-lg mb-2">Zugriff verweigert</h2>
+                    <h2 className="text-white font-bold text-lg mb-2">{t("AccessDenied")}</h2>
                     <p className="text-slate-400 text-sm mb-6">
-                        Du hast keine Berechtigung für dieses Modul. Bitte wende dich an einen Administrator.
+                        {t("ContactAdmin")}
                     </p>
                     <button
                         onClick={() => router.push("/")}
                         className="px-6 py-2 bg-[#009cde] text-white text-sm font-medium hover:bg-[#007eb4] transition-colors"
                     >
-                        Zurück zum Dashboard
+                        {t("BackToDashboard")}
                     </button>
                 </div>
             </div>

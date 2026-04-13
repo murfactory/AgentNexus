@@ -15,7 +15,7 @@ on:
           - production
 
 env:
-  NODE_VERSION: '22'
+  NODE_VERSION: '24'
   STAGING_APP: rsm-nxs-stg-4q7
   PROD_APP: rsm-nxs-prd-8r2
   RESOURCE_GROUP: rsm-solution-nexus

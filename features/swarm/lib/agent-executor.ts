@@ -1,0 +1,392 @@
+// =============================================
+// Agent Swarm V2 – Agent Executor
+// =============================================
+// Handles actual execution of agent nodes in the flow graph.
+// Called by the graph engine for each node via runAgentNode().
+// =============================================
+
+import { generateCompletionWithTools } from '@/shared/lib/ai/ai-service';
+import { DEFAULT_AGENT_MODEL } from '@/shared/config/defaults';
+import { updateSwarmAgent } from '@/shared/lib/db/swarm-client';
+import { addSwarmMessageV2, getAgentRole, getAgentSkill } from '@/shared/lib/db/swarm-v2-client';
+import { buildToolsForAgent } from './tool-registry';
+import type {
+    SwarmExecutionContextV2,
+    FlowNode,
+    SwarmAgentV2,
+    AgentRole,
+    AgentSkill,
+    EffortLevel,
+} from './types-v2';
+
+// =============================================
+// CONSTANTS
+// =============================================
+
+/** Max LLM tool-loop steps per effort level */
+const EFFORT_MAX_STEPS: Record<EffortLevel, number> = {
+    quick: 5,
+    standard: 15,
+    thorough: 25,
+    max: 50,
+};
+
+// =============================================
+// PUBLIC API
+// =============================================
+
+/**
+ * Execute an agent node in the flow graph.
+ *
+ * If the node has a single agent, runs it directly.
+ * If the node has multiple agents (dynamic pool), runs them all in parallel
+ * and returns an aggregated result array.
+ */
+export async function runAgentNode(
+    ctx: SwarmExecutionContextV2,
+    node: FlowNode,
+    agents: SwarmAgentV2[],
+): Promise<unknown> {
+    if (agents.length === 0) {
+        throw new Error(`No agents assigned to node "${node.id}" (${node.label})`);
+    }
+
+    if (agents.length === 1) {
+        return runSingleAgent(ctx, node, agents[0]);
+    }
+
+    // Dynamic pool — run all agents in parallel
+    const results = await Promise.all(
+        agents.map(agent => runSingleAgent(ctx, node, agent)),
+    );
+
+    return results;
+}
+
+// =============================================
+// SINGLE AGENT EXECUTION
+// =============================================
+
+/**
+ * Run a single agent within a node:
+ * 1. Resolve role and skills
+ * 2. Build system prompt, tools, and user prompt
+ * 3. Call LLM with tool loop
+ * 4. Parse supervisor result if applicable
+ */
+async function runSingleAgent(
+    ctx: SwarmExecutionContextV2,
+    node: FlowNode,
+    agent: SwarmAgentV2,
+): Promise<unknown> {
+    const startTime = Date.now();
+
+    // ── 1. Resolve role ───────────────────────────
+    const role = await resolveRole(ctx, agent.role_id);
+    if (!role) {
+        throw new Error(`Role "${agent.role_id}" not found for agent "${agent.agent_name}"`);
+    }
+
+    // ── 2. Resolve skills ─────────────────────────
+    const skills = await resolveSkills(ctx, agent.skill_ids);
+
+    // ── 3. Build system prompt ────────────────────
+    const systemPrompt = buildSystemPrompt(ctx, role, skills, agent);
+
+    // ── 4. Build tools ────────────────────────────
+    const tools = buildToolsForAgent(ctx, node, agent, role);
+
+    // ── 5. Build user prompt ──────────────────────
+    const userPrompt = buildUserPrompt(ctx, node, agent);
+
+    // ── 6. Determine max steps ────────────────────
+    const maxSteps = EFFORT_MAX_STEPS[agent.effort_level] ?? EFFORT_MAX_STEPS.standard;
+
+    // ── 7. Update agent status to running ─────────
+    await updateSwarmAgent(agent.id, {
+        status: 'running',
+        current_task: `Starting execution (max ${maxSteps} steps)`,
+        last_activity: new Date().toISOString(),
+    });
+
+    // ── 8. Build messages array ───────────────────
+    const messages: { role: 'user' | 'assistant'; content: string }[] = [];
+
+    // If agent has context_summary from a previous run, prepend as exchange
+    if (agent.context_summary) {
+        messages.push(
+            { role: 'user', content: 'Here is a summary of your previous work and context:' },
+            { role: 'assistant', content: agent.context_summary },
+        );
+    }
+
+    messages.push({ role: 'user', content: userPrompt });
+
+    // ── 9. Call LLM ───────────────────────────────
+    const modelId = ctx.modelId || DEFAULT_AGENT_MODEL;
+
+    try {
+        const result = await generateCompletionWithTools(
+            modelId,
+            messages,
+            systemPrompt,
+            tools,
+            {
+                maxSteps,
+                onStepFinish: async (step: any) => {
+                    // Update agent's current_task with tool names from this step
+                    const toolNames = step?.toolCalls
+                        ?.map((tc: any) => tc.toolName || 'unknown')
+                        ?.join(', ');
+
+                    if (toolNames) {
+                        await updateSwarmAgent(agent.id, {
+                            current_task: `Using tools: ${toolNames}`,
+                            last_activity: new Date().toISOString(),
+                        });
+                    }
+                },
+            },
+        );
+
+        // ── 10. On success ────────────────────────
+        const runtimeSeconds = Math.floor((Date.now() - startTime) / 1000);
+
+        await updateSwarmAgent(agent.id, {
+            status: 'done',
+            current_task: null,
+            last_output: result.text.slice(0, 4000), // Truncate for DB storage
+            runtime_seconds: runtimeSeconds,
+            last_activity: new Date().toISOString(),
+        });
+
+        await addSwarmMessageV2(ctx.swarmId, agent.id, null, 'done',
+            `Agent "${agent.agent_name}" completed in ${runtimeSeconds}s (${result.steps} step(s), ${result.toolCalls.length} tool call(s)).`,
+        );
+
+        // ── 11. Parse supervisor result if applicable ──
+        if (node.config.is_supervisor) {
+            return parseSupervisorResult(result.text);
+        }
+
+        return result.text;
+
+    } catch (error: any) {
+        // ── 12. On error ──────────────────────────
+        const runtimeSeconds = Math.floor((Date.now() - startTime) / 1000);
+
+        await updateSwarmAgent(agent.id, {
+            status: 'error',
+            current_task: null,
+            last_output: `Error: ${error?.message ?? 'Unknown error'}`,
+            runtime_seconds: runtimeSeconds,
+            last_activity: new Date().toISOString(),
+        });
+
+        await addSwarmMessageV2(ctx.swarmId, agent.id, null, 'err',
+            `Agent "${agent.agent_name}" failed after ${runtimeSeconds}s: ${error?.message}`,
+        );
+
+        throw error;
+    }
+}
+
+// =============================================
+// ROLE & SKILL RESOLUTION
+// =============================================
+
+/**
+ * Resolve an AgentRole — first from in-memory ctx.roles, then from DB.
+ */
+async function resolveRole(
+    ctx: SwarmExecutionContextV2,
+    roleId: string,
+): Promise<AgentRole | null> {
+    // Check in-memory cache first
+    const cached = ctx.roles.find(r => r.id === roleId);
+    if (cached) return cached;
+
+    // Fall back to DB lookup
+    const role = await getAgentRole(roleId);
+    if (role) {
+        ctx.roles.push(role); // Cache for future lookups
+    }
+    return role;
+}
+
+/**
+ * Resolve multiple AgentSkills — first from in-memory ctx.skills, then from DB.
+ */
+async function resolveSkills(
+    ctx: SwarmExecutionContextV2,
+    skillIds: string[],
+): Promise<AgentSkill[]> {
+    if (!skillIds || skillIds.length === 0) return [];
+
+    const resolved: AgentSkill[] = [];
+
+    for (const skillId of skillIds) {
+        // Check in-memory cache
+        const cached = ctx.skills.find(s => s.id === skillId);
+        if (cached) {
+            resolved.push(cached);
+            continue;
+        }
+
+        // Fall back to DB lookup
+        const skill = await getAgentSkill(skillId);
+        if (skill) {
+            ctx.skills.push(skill); // Cache for future lookups
+            resolved.push(skill);
+        }
+    }
+
+    return resolved;
+}
+
+// =============================================
+// PROMPT BUILDERS
+// =============================================
+
+/**
+ * Build the complete system prompt for an agent.
+ *
+ * Composed of:
+ * 1. Role system prompt (with placeholder substitution)
+ * 2. Active skill snippets
+ * 3. Agent-to-agent communication instructions
+ */
+function buildSystemPrompt(
+    ctx: SwarmExecutionContextV2,
+    role: AgentRole,
+    skills: AgentSkill[],
+    agent: SwarmAgentV2,
+): string {
+    // Start with role prompt, replace placeholders
+    let prompt = role.system_prompt
+        .replace(/\{mission\}/g, ctx.mission)
+        .replace(/\{effort_level\}/g, agent.effort_level)
+        .replace(/\{context\}/g, '');
+
+    // Append skill snippets
+    if (skills.length > 0) {
+        prompt += '\n\n--- ACTIVE SKILLS ---\n';
+        for (const skill of skills) {
+            prompt += `\n### ${skill.name}\n${skill.prompt_snippet}\n`;
+        }
+    }
+
+    // Append A2A communication instructions
+    prompt += '\n\n--- COMMUNICATION ---\n';
+    prompt += 'You can communicate with other agents in the swarm using these tools:\n';
+    prompt += '- send_message: Send a direct message to another agent\n';
+    prompt += '- broadcast_message: Send a message to all agents\n';
+    prompt += '- read_messages: Read messages from the shared mailbox\n';
+    prompt += '\nUse communication to coordinate work, ask questions, or report findings.\n';
+
+    return prompt;
+}
+
+/**
+ * Build the user prompt that frames the agent's task.
+ *
+ * Includes mission, role, effort level, iteration info, and working directory.
+ */
+function buildUserPrompt(
+    ctx: SwarmExecutionContextV2,
+    node: FlowNode,
+    agent: SwarmAgentV2,
+): string {
+    const parts: string[] = [];
+
+    // Mission
+    parts.push(`## MISSION\n${ctx.mission}`);
+
+    // Role
+    parts.push(`## YOUR ROLE\n${node.label}`);
+
+    // Effort level
+    parts.push(`## EFFORT LEVEL\n${agent.effort_level} — adjust your depth and thoroughness accordingly.`);
+
+    // Iteration info (for loop re-runs)
+    const nodeState = ctx.flowState.node_states[node.id];
+    const iteration = nodeState?.iteration ?? 0;
+
+    if (iteration > 0) {
+        parts.push(
+            `## ITERATION ${iteration}\n` +
+            `This is a re-run (iteration ${iteration}). ` +
+            `Check messages for feedback from the previous round and address any issues raised.`,
+        );
+    }
+
+    // Working directory
+    if (ctx.gitRepoPath) {
+        parts.push(`## WORKING DIRECTORY\n${ctx.gitRepoPath}`);
+    }
+
+    // Git branch
+    if (ctx.gitBranch) {
+        parts.push(`## GIT BRANCH\n${ctx.gitBranch}`);
+    }
+
+    // General instructions
+    parts.push(
+        '## INSTRUCTIONS\n' +
+        'Use the tools available to you to accomplish your role in this mission. ' +
+        'Communicate with other agents when you need information or want to share findings. ' +
+        'Be thorough but efficient — focus on delivering high-quality results.',
+    );
+
+    return parts.join('\n\n');
+}
+
+// =============================================
+// SUPERVISOR RESULT PARSING
+// =============================================
+
+/**
+ * Parse a supervisor agent's text output into a structured verdict.
+ *
+ * Attempts to find JSON with `verdict` or `approved` fields.
+ * Falls back to keyword-based detection.
+ */
+function parseSupervisorResult(
+    text: string,
+): { approved: boolean; feedback: string; text: string } {
+    // Try to extract JSON from the response
+    const jsonMatch = text.match(/\{[\s\S]*?"(?:verdict|approved)"[\s\S]*?\}/);
+
+    if (jsonMatch) {
+        try {
+            const parsed = JSON.parse(jsonMatch[0]);
+
+            // Handle { "verdict": "approve" | "reject", ... }
+            if (parsed.verdict !== undefined) {
+                const approved = parsed.verdict === 'approve' || parsed.verdict === 'approved';
+                const feedback = parsed.feedback || parsed.reason || parsed.comments || '';
+                return { approved, feedback: String(feedback), text };
+            }
+
+            // Handle { "approved": true | false, ... }
+            if (parsed.approved !== undefined) {
+                const approved = !!parsed.approved;
+                const feedback = parsed.feedback || parsed.reason || parsed.comments || '';
+                return { approved, feedback: String(feedback), text };
+            }
+        } catch {
+            // JSON parse failed — fall through to keyword detection
+        }
+    }
+
+    // Fallback: keyword-based detection
+    const lowerText = text.toLowerCase();
+    const rejectKeywords = ['reject', 'not approved', 'request_changes', 'request changes', 'needs revision'];
+    const isRejected = rejectKeywords.some(keyword => lowerText.includes(keyword));
+
+    return {
+        approved: !isRejected,
+        feedback: text,
+        text,
+    };
+}

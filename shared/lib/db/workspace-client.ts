@@ -647,7 +647,7 @@ export interface WorkspaceUser {
 }
 
 // Default tiles granted to all new users
-const DEFAULT_TILES = ['workspace', 'chat', 'devops'];
+const DEFAULT_TILES = ['workspace', 'al-app-factory', 'devops'];
 
 export async function upsertUser(email: string, displayName: string): Promise<WorkspaceUser> {
     const pool = await getPool();

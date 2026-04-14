@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { generateCompletion } from "@/shared/lib/ai/ai-service";
-import { getBRDSystemPrompt, getSVDSystemPrompt } from "@/features/chat/lib/prompts";
+import { getBRDSystemPrompt, getSVDSystemPrompt } from "@/features/doc-generator/lib/prompts";
 import type { DocGeneratorRequest } from "@/features/doc-generator/lib/types";
 
 /**

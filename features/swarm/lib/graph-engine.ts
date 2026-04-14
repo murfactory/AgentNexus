@@ -1,0 +1,492 @@
+// =============================================
+// Agent Swarm V2 – Graph Execution Engine
+// =============================================
+// Core engine that walks a FlowGraph (directed graph with loop edges),
+// replacing the hardcoded 5-phase pipeline from V1.
+// =============================================
+
+import pLimit from 'p-limit';
+import {
+    updateFlowState,
+    addSwarmMessageV2,
+    createSwarmAgentV2,
+} from '@/shared/lib/db/swarm-v2-client';
+import {
+    updateSwarmStatus,
+    getSwarmWorkspace,
+} from '@/shared/lib/db/swarm-client';
+import type {
+    SwarmExecutionContextV2,
+    FlowGraph,
+    FlowState,
+    FlowNodeState,
+    SwarmAgentV2,
+} from './types-v2';
+import { runAgentNode } from './agent-executor';
+
+// =============================================
+// CONSTANTS
+// =============================================
+
+const CONCURRENCY_LIMIT = 3;
+const LOOP_SLEEP_MS = 2_000;
+const MAX_STALL_ITERATIONS = 100;
+const MAX_RUNTIME_MS = 60 * 60 * 1000; // 60 minutes
+
+// =============================================
+// HELPERS
+// =============================================
+
+async function isSwarmPaused(swarmId: string): Promise<boolean> {
+    const workspace = await getSwarmWorkspace(swarmId);
+    return workspace?.status === 'paused';
+}
+
+function sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function formatRuntime(seconds: number): string {
+    if (seconds < 60) return `${seconds}s`;
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m}m ${s}s`;
+}
+
+// =============================================
+// FLOW STATE INITIALIZATION
+// =============================================
+
+/**
+ * Creates the initial FlowState from a FlowGraph.
+ * Nodes with no incoming edges (ignoring loop-back edges) start as 'ready'.
+ * All others start as 'pending'.
+ */
+export function initializeFlowState(graph: FlowGraph): FlowState {
+    // Collect node IDs that have at least one incoming non-loop edge
+    const nodesWithIncoming = new Set<string>();
+    for (const edge of graph.edges) {
+        if (edge.target && edge.edge_type !== 'loop') {
+            nodesWithIncoming.add(edge.target);
+        }
+    }
+
+    const nodeStates: Record<string, FlowNodeState> = {};
+    for (const node of graph.nodes) {
+        const hasIncoming = nodesWithIncoming.has(node.id);
+        nodeStates[node.id] = {
+            node_id: node.id,
+            status: hasIncoming ? 'pending' : 'ready',
+            iteration: 0,
+            result: null,
+            agent_ids: [],
+            started_at: null,
+            completed_at: null,
+        };
+    }
+
+    return {
+        node_states: nodeStates,
+        current_iteration: 0,
+        started_at: new Date().toISOString(),
+    };
+}
+
+// =============================================
+// NODE QUERIES
+// =============================================
+
+/**
+ * Returns IDs of all nodes currently in 'ready' status.
+ */
+export function findReadyNodes(graph: FlowGraph, state: FlowState): string[] {
+    return graph.nodes
+        .map(n => n.id)
+        .filter(id => state.node_states[id]?.status === 'ready');
+}
+
+// =============================================
+// EDGE PROCESSING / COMPLETION
+// =============================================
+
+/**
+ * After a node completes, evaluate its outgoing edges and advance the graph.
+ * Handles standard, conditional, loop, and terminal edge types.
+ */
+export async function processCompletedNode(
+    ctx: SwarmExecutionContextV2,
+    nodeId: string,
+    result: unknown,
+): Promise<void> {
+    const { flowGraph, flowState, swarmId, maxIterations } = ctx;
+
+    // Get all outgoing edges from this node
+    const outgoingEdges = flowGraph.edges.filter(e => e.source === nodeId);
+
+    for (const edge of outgoingEdges) {
+        // Terminal edge — no target to advance
+        if (!edge.target) continue;
+
+        // Conditional edge — check if condition is met
+        if (edge.condition) {
+            if (!evaluateCondition(edge.condition, result)) continue;
+        }
+
+        // Loop edge — handle iteration logic
+        if (edge.edge_type === 'loop') {
+            flowState.current_iteration += 1;
+
+            // Determine max iterations: node config takes priority, then ctx default
+            const sourceNode = flowGraph.nodes.find(n => n.id === nodeId);
+            const nodeMaxIterations = sourceNode?.config?.max_iterations ?? maxIterations;
+
+            if (flowState.current_iteration < nodeMaxIterations) {
+                // Under limit — reset downstream chain and loop back
+                resetNodeChain(flowGraph, flowState, edge.target);
+                await addSwarmMessageV2(swarmId, null, null, 'info',
+                    `Loop iteration ${flowState.current_iteration}/${nodeMaxIterations} — resetting from node "${edge.target}"`
+                );
+            } else {
+                // At or over limit — force-approve, do not loop
+                await addSwarmMessageV2(swarmId, null, null, 'warn',
+                    `Max iterations (${nodeMaxIterations}) reached on loop edge from "${nodeId}" to "${edge.target}". Force-approving.`
+                );
+                continue;
+            }
+        } else {
+            // Standard / conditional edge — mark target as ready
+            const targetState = flowState.node_states[edge.target];
+            if (targetState) {
+                targetState.status = 'ready';
+            }
+        }
+    }
+}
+
+/**
+ * Evaluates a simple condition against a node result.
+ * Supports basic field-value matching.
+ */
+function evaluateCondition(
+    condition: { type: string; field: string; value: unknown },
+    result: unknown,
+): boolean {
+    if (!result || typeof result !== 'object') return false;
+    const actual = (result as Record<string, unknown>)[condition.field];
+
+    switch (condition.type) {
+        case 'equals':
+            return actual === condition.value;
+        case 'not_equals':
+            return actual !== condition.value;
+        case 'contains':
+            return typeof actual === 'string' && typeof condition.value === 'string'
+                && actual.includes(condition.value);
+        case 'truthy':
+            return !!actual;
+        case 'falsy':
+            return !actual;
+        default:
+            // Unknown condition type — default to passing
+            return true;
+    }
+}
+
+// =============================================
+// NODE CHAIN RESET (for loops)
+// =============================================
+
+/**
+ * BFS from startNodeId following non-loop outgoing edges.
+ * Resets all visited nodes to 'pending', increments their iteration counter.
+ * Sets startNodeId itself to 'ready'.
+ */
+export function resetNodeChain(
+    graph: FlowGraph,
+    state: FlowState,
+    startNodeId: string,
+): void {
+    const visited = new Set<string>();
+    const queue = [startNodeId];
+
+    while (queue.length > 0) {
+        const current = queue.shift()!;
+        if (visited.has(current)) continue;
+        visited.add(current);
+
+        const nodeState = state.node_states[current];
+        if (nodeState) {
+            nodeState.status = 'pending';
+            nodeState.iteration += 1;
+            nodeState.result = null;
+            nodeState.started_at = null;
+            nodeState.completed_at = null;
+        }
+
+        // Follow non-loop outgoing edges
+        const outgoing = graph.edges.filter(
+            e => e.source === current && e.target && e.edge_type !== 'loop'
+        );
+        for (const edge of outgoing) {
+            if (edge.target && !visited.has(edge.target)) {
+                queue.push(edge.target);
+            }
+        }
+    }
+
+    // The start node itself becomes ready (not just pending)
+    const startState = state.node_states[startNodeId];
+    if (startState) {
+        startState.status = 'ready';
+    }
+}
+
+// =============================================
+// AGENT CREATION FROM FLOW
+// =============================================
+
+/**
+ * Creates SwarmAgentV2 records in the DB for each non-dynamic-pool node.
+ * Stores created agent IDs in the corresponding FlowNodeState.
+ */
+export async function createAgentsFromFlow(
+    ctx: SwarmExecutionContextV2,
+): Promise<SwarmAgentV2[]> {
+    const { flowGraph, flowState, swarmId, roles, effortLevel } = ctx;
+    const allAgents: SwarmAgentV2[] = [];
+
+    for (const node of flowGraph.nodes) {
+        // Dynamic pool nodes spawn agents at runtime — skip here
+        if (node.type === 'dynamic_pool') continue;
+
+        // Look up role by node.role_id
+        const role = roles.find(r => r.id === node.role_id);
+        if (!role) {
+            console.warn(`[GraphEngine] Role "${node.role_id}" not found for node "${node.id}" — skipping agent creation`);
+            continue;
+        }
+
+        const agent = await createSwarmAgentV2({
+            swarmId,
+            roleId: node.role_id,
+            agentName: node.label || role.name,
+            agentIndex: allAgents.length,
+            skillIds: node.skill_ids ?? [],
+            effortLevel: node.config?.effort_level ?? effortLevel,
+            flowNodeId: node.id,
+            isDynamic: false,
+        });
+
+        allAgents.push(agent);
+
+        // Store agent ID in flow state
+        const nodeState = flowState.node_states[node.id];
+        if (nodeState) {
+            nodeState.agent_ids.push(agent.id);
+        }
+    }
+
+    return allAgents;
+}
+
+// =============================================
+// MAIN ORCHESTRATION
+// =============================================
+
+/**
+ * Main V2 swarm orchestration function.
+ * Runs as fire-and-forget from the API route.
+ *
+ * Walks the FlowGraph: finds READY nodes, executes them in parallel,
+ * processes outgoing edges, handles loops/deadlocks, and finalizes
+ * when all nodes are done.
+ */
+export async function runSwarmV2(ctx: SwarmExecutionContextV2): Promise<void> {
+    const startTime = Date.now();
+
+    try {
+        // ── Mark workspace as running ──────────────────
+        await updateSwarmStatus(ctx.swarmId, 'running', { started_at: new Date() });
+        await addSwarmMessageV2(ctx.swarmId, null, null, 'info',
+            `Swarm V2 started. Mission: "${ctx.mission}"`
+        );
+
+        // ── Initialize flow state if empty ─────────────
+        if (!ctx.flowState || Object.keys(ctx.flowState.node_states).length === 0) {
+            ctx.flowState = initializeFlowState(ctx.flowGraph);
+        }
+
+        // ── Create agents from flow nodes ──────────────
+        if (ctx.agents.length === 0) {
+            const agents = await createAgentsFromFlow(ctx);
+            ctx.agents = agents;
+        }
+
+        // Persist initial flow state
+        await updateFlowState(ctx.swarmId, ctx.flowState);
+
+        // ── Main execution loop ────────────────────────
+        const limit = pLimit(CONCURRENCY_LIMIT);
+        let stallCounter = 0;
+
+        while (true) {
+            // Hard timeout check
+            if (Date.now() - startTime > MAX_RUNTIME_MS) {
+                throw new Error(`Swarm exceeded maximum runtime of 60 minutes`);
+            }
+
+            // Pause check
+            if (await isSwarmPaused(ctx.swarmId)) {
+                await addSwarmMessageV2(ctx.swarmId, null, null, 'info', 'Swarm paused — execution suspended.');
+                return;
+            }
+
+            // Find nodes ready for execution
+            const readyNodeIds = findReadyNodes(ctx.flowGraph, ctx.flowState);
+            const runningNodeIds = Object.values(ctx.flowState.node_states)
+                .filter(ns => ns.status === 'running')
+                .map(ns => ns.node_id);
+
+            // ── Completion check ───────────────────────
+            const pendingNodes = Object.values(ctx.flowState.node_states)
+                .filter(ns => ns.status !== 'completed' && ns.status !== 'failed');
+
+            if (pendingNodes.length === 0 && readyNodeIds.length === 0 && runningNodeIds.length === 0) {
+                // All nodes are done
+                break;
+            }
+
+            // ── Deadlock detection ─────────────────────
+            if (readyNodeIds.length === 0 && runningNodeIds.length === 0) {
+                // No nodes ready and no nodes running — deadlock
+                const stuckNodes = Object.values(ctx.flowState.node_states)
+                    .filter(ns => ns.status === 'pending' || ns.status === 'blocked');
+
+                if (stuckNodes.length > 0) {
+                    await addSwarmMessageV2(ctx.swarmId, null, null, 'warn',
+                        `Deadlock detected: ${stuckNodes.length} node(s) stuck. Force-completing.`
+                    );
+                    for (const stuck of stuckNodes) {
+                        stuck.status = 'completed';
+                        stuck.completed_at = new Date().toISOString();
+                        stuck.result = { forced: true, reason: 'deadlock' };
+                    }
+                    await updateFlowState(ctx.swarmId, ctx.flowState);
+                    continue;
+                }
+                // Nothing left to do
+                break;
+            }
+
+            // ── Stall detection ────────────────────────
+            if (readyNodeIds.length === 0) {
+                // No ready nodes but some are running — wait
+                stallCounter++;
+                if (stallCounter >= MAX_STALL_ITERATIONS) {
+                    await addSwarmMessageV2(ctx.swarmId, null, null, 'warn',
+                        `Stall detected: no progress for ${MAX_STALL_ITERATIONS} iterations. Breaking.`
+                    );
+                    break;
+                }
+                await sleep(LOOP_SLEEP_MS);
+                continue;
+            }
+
+            // Reset stall counter — we have work to do
+            stallCounter = 0;
+
+            // ── Execute ready nodes in parallel ────────
+            const executionPromises = readyNodeIds.map(nodeId => limit(async () => {
+                const node = ctx.flowGraph.nodes.find(n => n.id === nodeId);
+                if (!node) return;
+
+                // Mark node as running
+                const nodeState = ctx.flowState.node_states[nodeId];
+                if (nodeState) {
+                    nodeState.status = 'running';
+                    nodeState.started_at = new Date().toISOString();
+                }
+                await updateFlowState(ctx.swarmId, ctx.flowState);
+
+                try {
+                    // Get agents assigned to this node
+                    const nodeAgents = ctx.agents.filter(a => a.flow_node_id === nodeId);
+
+                    // Execute the node
+                    const result = await runAgentNode(ctx, node, nodeAgents);
+
+                    // Mark node as completed
+                    if (nodeState) {
+                        nodeState.status = 'completed';
+                        nodeState.completed_at = new Date().toISOString();
+                        nodeState.result = result;
+                    }
+
+                    // Process outgoing edges
+                    await processCompletedNode(ctx, nodeId, result);
+
+                } catch (error: any) {
+                    console.error(`[GraphEngine] Node "${nodeId}" failed:`, error);
+
+                    if (nodeState) {
+                        nodeState.status = 'failed';
+                        nodeState.completed_at = new Date().toISOString();
+                        nodeState.result = { error: error?.message ?? 'Unknown error' };
+                    }
+
+                    await addSwarmMessageV2(ctx.swarmId, null, null, 'err',
+                        `Node "${node.label || nodeId}" failed: ${error?.message}`
+                    );
+                }
+            }));
+
+            await Promise.all(executionPromises);
+
+            // Persist state after batch
+            await updateFlowState(ctx.swarmId, ctx.flowState);
+
+            // Small delay to avoid tight spinning
+            await sleep(LOOP_SLEEP_MS);
+        }
+
+        // ── Completion ─────────────────────────────────
+        const runtimeSeconds = Math.floor((Date.now() - startTime) / 1000);
+        await updateSwarmStatus(ctx.swarmId, 'completed', {
+            result_summary: buildResultSummary(ctx.flowState),
+            finished_at: new Date(),
+        });
+        await addSwarmMessageV2(ctx.swarmId, null, null, 'done',
+            `Swarm V2 completed in ${formatRuntime(runtimeSeconds)}. All nodes finished.`
+        );
+
+    } catch (error: any) {
+        console.error(`[GraphEngine] Swarm ${ctx.swarmId} fatal error:`, error);
+
+        await updateSwarmStatus(ctx.swarmId, 'failed', {
+            result_summary: `Error: ${error?.message}`,
+            finished_at: new Date(),
+        });
+        await addSwarmMessageV2(ctx.swarmId, null, null, 'err',
+            `Swarm V2 failed: ${error?.message}`
+        );
+    }
+}
+
+// =============================================
+// RESULT SUMMARY
+// =============================================
+
+/**
+ * Builds a short summary string from the final flow state.
+ */
+function buildResultSummary(state: FlowState): string {
+    const nodeStates = Object.values(state.node_states);
+    const completed = nodeStates.filter(ns => ns.status === 'completed').length;
+    const failed = nodeStates.filter(ns => ns.status === 'failed').length;
+    const total = nodeStates.length;
+
+    let summary = `${completed}/${total} nodes completed`;
+    if (failed > 0) summary += `, ${failed} failed`;
+    if (state.current_iteration > 0) summary += `, ${state.current_iteration} loop iteration(s)`;
+    return summary;
+}

@@ -69,6 +69,62 @@ class GitHubService {
       return null;
     }
   }
+
+  async downloadWorkflowLogs(owner: string, repo: string, runId: number): Promise<string> {
+    const octokit = this.getOctokit();
+    try {
+      const jobs = await octokit.rest.actions.listJobsForWorkflowRun({ owner, repo, run_id: runId });
+      const failedJob = jobs.data.jobs.find(j => j.conclusion === 'failure');
+      if (!failedJob) return '';
+
+      const logResponse = await octokit.rest.actions.downloadJobLogsForWorkflowRun({
+        owner,
+        repo,
+        job_id: failedJob.id,
+      });
+      return typeof logResponse.data === 'string' ? logResponse.data : '';
+    } catch (e) {
+      console.error('Failed to download workflow logs:', e);
+      return '';
+    }
+  }
+
+  async createBranch(owner: string, repo: string, branchName: string): Promise<void> {
+    const octokit = this.getOctokit();
+    const { data: ref } = await octokit.rest.git.getRef({ owner, repo, ref: 'heads/main' });
+    await octokit.rest.git.createRef({
+      owner,
+      repo,
+      ref: `refs/heads/${branchName}`,
+      sha: ref.object.sha,
+    });
+  }
+
+  async createPullRequest(owner: string, repo: string, title: string, body: string, head: string, base: string = 'main') {
+    const octokit = this.getOctokit();
+    const { data } = await octokit.rest.pulls.create({ owner, repo, title, body, head, base });
+    return data;
+  }
+
+  async pushFilesToBranch(owner: string, repo: string, branch: string, files: Array<{ path: string; content: string }>, message: string) {
+    const octokit = this.getOctokit();
+    for (const file of files) {
+      let sha: string | undefined;
+      try {
+        const { data } = await octokit.rest.repos.getContent({ owner, repo, path: file.path, ref: branch });
+        if (!Array.isArray(data) && data.type === 'file') sha = data.sha;
+      } catch { /* file doesn't exist yet */ }
+
+      await octokit.rest.repos.createOrUpdateFileContents({
+        owner, repo,
+        path: file.path,
+        message: `${message} - ${file.path}`,
+        content: Buffer.from(file.content).toString('base64'),
+        branch,
+        ...(sha ? { sha } : {}),
+      });
+    }
+  }
 }
 
 export const githubService = new GitHubService();

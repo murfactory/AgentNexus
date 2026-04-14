@@ -11,7 +11,7 @@ import { LanguageSwitcher } from "@/shared/components/language-switcher";
 // Tile config (text comes from translations)
 const ALL_TILES = [
     { key: "workspace", href: "/workspace", icon: "\ud83d\udccb", tileKey: "workspace", color: "amber" },
-    { key: "chat", href: "/chat", icon: "\ud83c\udfed", tileKey: "chat", color: "cyan" },
+    { key: "al-app-factory", href: "/al-app-factory", icon: "\ud83c\udfed", tileKey: "al-app-factory", color: "cyan" },
     { key: "devops", href: "/devops", icon: "\ud83d\ude80", tileKey: "devops", color: "blue" },
     { key: "factory", href: "/factory", icon: "\u26a1", tileKey: "factory", color: "emerald" },
     { key: "knowledge", href: "/knowledge", icon: "\ud83d\udcda", tileKey: "knowledge", color: "orange" },

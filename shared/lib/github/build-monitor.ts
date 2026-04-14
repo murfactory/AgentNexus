@@ -1,27 +1,18 @@
 import { githubService } from "@/shared/lib/services/github-service";
 
 interface BuildStatus {
-    status: string; // 'queued', 'in_progress', 'completed'
-    conclusion: string | null; // 'success', 'failure', 'cancelled'
+    status: string;
+    conclusion: string | null;
     runUrl: string;
     errors: string[];
 }
 
 export class BuildMonitor {
-    
-    /**
-     * Checks the latest build for a repo and extracts errors if failed.
-     */
     async checkBuild(owner: string, repo: string): Promise<BuildStatus> {
         const run = await githubService.getLatestWorkflowRun(owner, repo);
-        
+
         if (!run) {
-            return {
-                status: 'unknown',
-                conclusion: null,
-                runUrl: '',
-                errors: []
-            };
+            return { status: 'unknown', conclusion: null, runUrl: '', errors: [] };
         }
 
         const status: BuildStatus = {
@@ -32,15 +23,29 @@ export class BuildMonitor {
         };
 
         if (run.conclusion === 'failure') {
-            // TODO: In a real scenario, we would download the logs using Octokit
-            // const logs = await githubService.downloadLogs(owner, repo, run.id);
-            // const errors = parseCompilerErrors(logs);
-            
-            // Mocking error extraction for now as log parsing requires streaming/zip handling
-            status.errors = ["Mock Error: AL0666: Syntax error in file 'CustomerExt.al'"];
+            const logs = await githubService.downloadWorkflowLogs(owner, repo, run.id);
+            status.errors = this.parseCompilerErrors(logs);
         }
 
         return status;
+    }
+
+    private parseCompilerErrors(logs: string): string[] {
+        if (!logs) return ['Build failed but logs could not be retrieved'];
+
+        const errors: string[] = [];
+        const pattern = /(.+?\.\w+)\((\d+),(\d+)\):\s*error\s+(AL\d+):\s*(.+)/g;
+        let match;
+        while ((match = pattern.exec(logs)) !== null) {
+            errors.push(`${match[1]}(${match[2]},${match[3]}): error ${match[4]}: ${match[5]}`);
+        }
+
+        if (errors.length === 0 && logs.includes('error')) {
+            const lines = logs.split('\n').filter(l => /error/i.test(l) && !l.includes('##['));
+            errors.push(...lines.slice(0, 10));
+        }
+
+        return errors.length > 0 ? errors : ['Build failed — check GitHub Actions logs for details'];
     }
 }
 

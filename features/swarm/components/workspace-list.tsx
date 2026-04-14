@@ -17,6 +17,8 @@ const ROLE_PILL_STYLES: Record<SwarmAgentRole, string> = {
 interface WorkspaceListProps {
     onSelect: (swarmId: string) => void;
     onNew: () => void;
+    onManageRoles?: () => void;
+    onManageSkills?: () => void;
 }
 
 const STATUS_STYLES: Record<string, { bg: string; text: string; dot: string }> = {
@@ -27,7 +29,7 @@ const STATUS_STYLES: Record<string, { bg: string; text: string; dot: string }> =
     failed: { bg: 'bg-red-500/10', text: 'text-red-400', dot: 'bg-red-400' },
 };
 
-export function WorkspaceList({ onSelect, onNew }: WorkspaceListProps) {
+export function WorkspaceList({ onSelect, onNew, onManageRoles, onManageSkills }: WorkspaceListProps) {
     const [workspaces, setWorkspaces] = useState<(SwarmWorkspace & { agent_count?: number; task_count?: number })[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -99,18 +101,44 @@ export function WorkspaceList({ onSelect, onNew }: WorkspaceListProps) {
                             </p>
                         </div>
                     </div>
-                    <button
-                        onClick={onNew}
-                        className="flex items-center gap-2 px-5 py-2.5 rounded-xl
-                            bg-gradient-to-r from-purple-600 to-cyan-600
-                            hover:from-purple-500 hover:to-cyan-500
-                            text-white font-medium text-sm
-                            shadow-lg shadow-purple-900/20
-                            transition-all duration-200 hover:scale-[1.02]"
-                    >
-                        <Plus className="w-4 h-4" />
-                        Neuer Swarm
-                    </button>
+                    <div className="flex items-center gap-2">
+                        {onManageRoles && (
+                            <button
+                                onClick={onManageRoles}
+                                className="flex items-center gap-2 px-4 py-2.5 rounded-xl
+                                    bg-slate-800/50 hover:bg-slate-700/50
+                                    text-slate-400 hover:text-white text-sm
+                                    border border-white/5 hover:border-white/10
+                                    transition-all duration-200"
+                            >
+                                Rollen
+                            </button>
+                        )}
+                        {onManageSkills && (
+                            <button
+                                onClick={onManageSkills}
+                                className="flex items-center gap-2 px-4 py-2.5 rounded-xl
+                                    bg-slate-800/50 hover:bg-slate-700/50
+                                    text-slate-400 hover:text-white text-sm
+                                    border border-white/5 hover:border-white/10
+                                    transition-all duration-200"
+                            >
+                                Skills
+                            </button>
+                        )}
+                        <button
+                            onClick={onNew}
+                            className="flex items-center gap-2 px-5 py-2.5 rounded-xl
+                                bg-gradient-to-r from-purple-600 to-cyan-600
+                                hover:from-purple-500 hover:to-cyan-500
+                                text-white font-medium text-sm
+                                shadow-lg shadow-purple-900/20
+                                transition-all duration-200 hover:scale-[1.02]"
+                        >
+                            <Plus className="w-4 h-4" />
+                            Neuer Swarm
+                        </button>
+                    </div>
                 </div>
             </div>
 

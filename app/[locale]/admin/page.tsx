@@ -17,7 +17,7 @@ interface UserWithTiles {
 
 const ALL_TILE_KEYS = [
     { key: "workspace", label: "Workspace", icon: "📋" },
-    { key: "chat", label: "AL-App Factory", icon: "🏭" },
+    { key: "al-app-factory", label: "AL-App Factory", icon: "🏭" },
     { key: "devops", label: "DevOps & Project", icon: "🚀" },
     { key: "factory", label: "Swarm Command Center", icon: "⚡" },
     { key: "knowledge", label: "Knowledge Base", icon: "📚" },

@@ -7,9 +7,8 @@ import { getUserByEmail, getTilePermissions } from "@/shared/lib/db/workspace-cl
  */
 const ROUTE_TILE_MAP: Record<string, string> = {
     "/api/workspace": "workspace",
-    "/api/chat": "chat",
+    "/api/al-app-factory": "al-app-factory",
     "/api/devops": "devops",
-    "/api/factory": "factory",
     "/api/swarm": "factory",
     "/api/knowledge-base": "knowledge",
     "/api/agents": "agents",

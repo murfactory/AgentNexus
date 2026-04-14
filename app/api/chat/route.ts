@@ -30,7 +30,7 @@ const isRagConfigured = AZURE_SEARCH_ENDPOINT && AZURE_SEARCH_KEY && AZURE_OPENA
 export const runtime = "nodejs"; 
 
 export async function POST(req: NextRequest) {
-    const denied = await requireTileAccess("chat");
+    const denied = await requireTileAccess("knowledge");
     if (denied) return denied;
 
     try {

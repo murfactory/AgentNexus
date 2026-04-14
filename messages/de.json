@@ -26,7 +26,7 @@
             "description": "Persönliche & gemeinsame Todos, Notizen, Zeiterfassung und Projektverwaltung.",
             "cta": "Workspace öffnen"
         },
-        "chat": {
+        "al-app-factory": {
             "title": "AL-App Factory",
             "description": "KI-gestützte Implementierung von Business Central Apps. Erstellen Sie Angebote und direkt lauffähigen Code.",
             "cta": "Factory betreten"
@@ -77,7 +77,7 @@
             "team": "Team & Kapazität"
         }
     },
-    "Chat": {
+    "ALAppFactory": {
         "title": "App Factory",
         "newChat": "Neuer Chat",
         "recent": "Zuletzt",

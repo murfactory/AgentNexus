@@ -26,7 +26,7 @@
             "description": "Personal & shared todos, notes, time tracking, and project management.",
             "cta": "Open Workspace"
         },
-        "chat": {
+        "al-app-factory": {
             "title": "AL-App Factory",
             "description": "AI-powered implementation of Business Central Apps. Create proposals and buildable code instantly.",
             "cta": "Enter Factory"
@@ -77,7 +77,7 @@
             "team": "Team & Capacity"
         }
     },
-    "Chat": {
+    "ALAppFactory": {
         "title": "App Factory",
         "newChat": "New Chat",
         "recent": "Recent",

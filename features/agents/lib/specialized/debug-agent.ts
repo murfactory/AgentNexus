@@ -1,7 +1,6 @@
 import { ChatOpenAI } from "@langchain/openai";
 import { SystemMessage, HumanMessage } from "@langchain/core/messages";
 import { buildMonitor } from "@/shared/lib/github/build-monitor";
-import { searchCodebase } from "@/shared/lib/tools/search-codebase"; // Hypothetical RAG tool, we might need to verify if implemented
 import { DEFAULT_AGENT_MODEL, TEMPERATURE_DEBUG } from '@/shared/config/defaults';
 
 interface CompilerError {
@@ -37,11 +36,20 @@ export class DebugAgent {
         for (const error of errors) {
             console.log(`Analyzing error: ${error.code} in ${error.file}`);
             
-            // 1. Search Knowledge Base for specific AL error codes
-            // We assume searchCodebase returns strings of relevant docs
-            // If strictly not implemented yet, we skip or mock
-            // const knowledge = await searchCodebase(`AL error ${error.code}: ${error.message}`); 
-            const knowledge = ""; // Placeholder
+            // 1. Fetch the failing file's content from the repo for context
+            let knowledge = "";
+            try {
+                const { githubService } = await import("@/shared/lib/services/github-service");
+                const octokit = (githubService as any).getOctokit();
+                const { data } = await octokit.rest.repos.getContent({
+                    owner, repo, path: error.file
+                });
+                if (!Array.isArray(data) && data.type === 'file') {
+                    knowledge = Buffer.from(data.content, 'base64').toString('utf-8');
+                }
+            } catch {
+                // File not found or access error — continue without context
+            }
 
             // 2. Ask LLM for a fix
             const prompt = `
@@ -125,15 +133,13 @@ export class DebugAgent {
                     message: match[5]
                 });
             } else {
-                 // Mocking a fallback if format differs or for the mock data in monitor
-                 if (raw.includes("Mock Error")) {
-                     parsed.push({
-                         file: "CustomerExt.al",
-                         line: 1,
-                         code: "AL0666",
-                         message: raw
-                     });
-                 }
+                // Unparseable error — pass through as-is
+                parsed.push({
+                    file: "unknown",
+                    line: 0,
+                    code: "UNKNOWN",
+                    message: raw.trim()
+                });
             }
         }
         return parsed;

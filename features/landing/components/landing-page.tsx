@@ -62,21 +62,19 @@ export function LandingPage() {
                 {/* Header Section */}
                 <div className="absolute top-6 right-6 z-50 flex items-center gap-2">
                     <LanguageSwitcher />
-                    <Link href="/admin" className={`flex items-center gap-2 px-4 py-2 rounded-full transition-all text-sm font-medium backdrop-blur-sm ${
-                        role === "admin"
-                            ? "bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:text-amber-300 hover:bg-amber-500/20 hover:border-amber-400/50"
-                            : "bg-slate-900/50 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 hover:border-slate-500"
-                    }`}>
-                        <Users className="w-4 h-4" />
-                        <span>{t("Common.ManageUsers")}</span>
-                    </Link>
                     {role === "admin" && (
-                        <Link href="/settings">
-                            <button className="flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900/50 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 hover:border-slate-500 transition-all text-sm font-medium backdrop-blur-sm">
-                                <Settings className="w-4 h-4" />
-                                <span>{t("Common.ConfigureSystem")}</span>
-                            </button>
-                        </Link>
+                        <>
+                            <Link href="/admin" className="flex items-center gap-2 px-4 py-2 rounded-full transition-all text-sm font-medium backdrop-blur-sm bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:text-amber-300 hover:bg-amber-500/20 hover:border-amber-400/50">
+                                <Users className="w-4 h-4" />
+                                <span>{t("Common.ManageUsers")}</span>
+                            </Link>
+                            <Link href="/settings">
+                                <button className="flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900/50 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 hover:border-slate-500 transition-all text-sm font-medium backdrop-blur-sm">
+                                    <Settings className="w-4 h-4" />
+                                    <span>{t("Common.ConfigureSystem")}</span>
+                                </button>
+                            </Link>
+                        </>
                     )}
                 </div>
 

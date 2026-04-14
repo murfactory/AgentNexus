@@ -85,23 +85,33 @@ export default function AdminPage() {
 
     const changeRole = async (userId: number, role: string) => {
         setSaving(userId);
-        await fetch("/api/workspace/users", {
+        const res = await fetch("/api/workspace/users", {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ userId, role }),
         });
-        setUsers(prev => prev.map(u => u.id === userId ? { ...u, role } : u));
+        if (res.ok) {
+            setUsers(prev => prev.map(u => u.id === userId ? { ...u, role } : u));
+        } else {
+            const data = await res.json().catch(() => ({}));
+            alert(data.error || "Fehler beim Ändern der Rolle.");
+        }
         setSaving(null);
     };
 
     const toggleActive = async (userId: number, isActive: boolean) => {
         setSaving(userId);
-        await fetch("/api/workspace/users", {
+        const res = await fetch("/api/workspace/users", {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ userId, is_active: isActive }),
         });
-        setUsers(prev => prev.map(u => u.id === userId ? { ...u, is_active: isActive } : u));
+        if (res.ok) {
+            setUsers(prev => prev.map(u => u.id === userId ? { ...u, is_active: isActive } : u));
+        } else {
+            const data = await res.json().catch(() => ({}));
+            alert(data.error || "Fehler beim Ändern des Status.");
+        }
         setSaving(null);
     };
 

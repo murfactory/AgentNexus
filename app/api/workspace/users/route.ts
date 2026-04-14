@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { listUsers, getUserByEmail, updateUserRole, updateUserActive, getTilePermissions, setTilePermissions } from "@/shared/lib/db/workspace-client";
+import { listUsers, getUserByEmail, getUserById, updateUserRole, updateUserActive, getTilePermissions, setTilePermissions, countActiveAdmins } from "@/shared/lib/db/workspace-client";
 
 // GET /api/workspace/users — list all users (admin only)
 export async function GET() {
@@ -47,16 +47,44 @@ export async function PATCH(req: NextRequest) {
         return NextResponse.json({ error: "userId is required" }, { status: 400 });
     }
 
+    const targetUser = await getUserById(userId);
+    if (!targetUser) {
+        return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
     // Update role
     if (body.role !== undefined) {
         if (!["admin", "manager", "employee"].includes(body.role)) {
             return NextResponse.json({ error: "Invalid role" }, { status: 400 });
         }
+
+        // Prevent removing admin if it would leave fewer than 2 admins
+        if (targetUser.role === "admin" && body.role !== "admin") {
+            const adminCount = await countActiveAdmins();
+            if (adminCount <= 2) {
+                return NextResponse.json(
+                    { error: "Es müssen mindestens 2 Admins vorhanden sein. Bitte ernenne zuerst einen weiteren Admin." },
+                    { status: 409 }
+                );
+            }
+        }
+
         await updateUserRole(userId, body.role);
     }
 
     // Update active status
     if (body.is_active !== undefined) {
+        // Prevent deactivating an admin if it would leave fewer than 2 active admins
+        if (!body.is_active && targetUser.role === "admin") {
+            const adminCount = await countActiveAdmins();
+            if (adminCount <= 2) {
+                return NextResponse.json(
+                    { error: "Es müssen mindestens 2 aktive Admins vorhanden sein. Bitte ernenne zuerst einen weiteren Admin." },
+                    { status: 409 }
+                );
+            }
+        }
+
         await updateUserActive(userId, body.is_active);
     }
 

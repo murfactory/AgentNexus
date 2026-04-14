@@ -703,6 +703,14 @@ export async function getUserByEmail(email: string): Promise<WorkspaceUser | nul
     return result.recordset[0] || null;
 }
 
+export async function getUserById(userId: number): Promise<WorkspaceUser | null> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('id', sql.Int, userId)
+        .query('SELECT * FROM WorkspaceUsers WHERE id = @id');
+    return result.recordset[0] || null;
+}
+
 export async function listUsers(): Promise<WorkspaceUser[]> {
     const pool = await getPool();
     const result = await pool.request()
@@ -715,6 +723,13 @@ export async function hasAnyAdmin(): Promise<boolean> {
     const result = await pool.request()
         .query("SELECT TOP 1 id FROM WorkspaceUsers WHERE role = 'admin'");
     return result.recordset.length > 0;
+}
+
+export async function countActiveAdmins(): Promise<number> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .query("SELECT COUNT(*) as cnt FROM WorkspaceUsers WHERE role = 'admin' AND is_active = 1");
+    return result.recordset[0].cnt;
 }
 
 export async function updateUserActive(userId: number, isActive: boolean): Promise<void> {

@@ -42,12 +42,17 @@ export function AdminPanel({ onClose }: { onClose: () => void }) {
 
     const changeRole = async (userId: number, role: string) => {
         setSaving(userId);
-        await fetch("/api/workspace/users", {
+        const res = await fetch("/api/workspace/users", {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ userId, role }),
         });
-        setUsers(prev => prev.map(u => u.id === userId ? { ...u, role } : u));
+        if (res.ok) {
+            setUsers(prev => prev.map(u => u.id === userId ? { ...u, role } : u));
+        } else {
+            const data = await res.json().catch(() => ({}));
+            alert(data.error || "Fehler beim Ändern der Rolle.");
+        }
         setSaving(null);
     };
 

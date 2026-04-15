@@ -33,6 +33,8 @@ export interface DevBoardCard {
     automation_finished: string | null;
     pr_url: string | null;
     reviewer_email: string | null;
+    auto_development: boolean;
+    devops_state: string | null;
     last_synced_at: string | null;
     created_at: string;
     updated_at: string;
@@ -104,6 +106,8 @@ export async function upsertDevBoardCard(
         if (fields.area_path !== undefined) { request.input('areaPath', sql.NVarChar, fields.area_path); setClauses.push('area_path = @areaPath'); }
         if (fields.iteration_path !== undefined) { request.input('iterationPath', sql.NVarChar, fields.iteration_path); setClauses.push('iteration_path = @iterationPath'); }
         if (fields.lane !== undefined) { request.input('lane', sql.NVarChar, fields.lane); setClauses.push('lane = @lane'); }
+        if (fields.auto_development !== undefined) { request.input('autoDev', sql.Bit, fields.auto_development); setClauses.push('auto_development = @autoDev'); }
+        if (fields.devops_state !== undefined) { request.input('devopsState', sql.NVarChar, fields.devops_state); setClauses.push('devops_state = @devopsState'); }
         if (fields.last_synced_at !== undefined) { setClauses.push('last_synced_at = GETUTCDATE()'); }
 
         const result = await request.query(`UPDATE DevBoardCards SET ${setClauses.join(', ')} OUTPUT INSERTED.* WHERE id = @cardId`);
@@ -122,10 +126,12 @@ export async function upsertDevBoardCard(
             .input('areaPath', sql.NVarChar, fields.area_path || null)
             .input('iterationPath', sql.NVarChar, fields.iteration_path || null)
             .input('lane', sql.NVarChar, fields.lane || 'inbox')
+            .input('autoDev', sql.Bit, fields.auto_development || false)
+            .input('devopsState', sql.NVarChar, fields.devops_state || null)
             .query(`
-                INSERT INTO DevBoardCards (user_id, devops_project, work_item_id, title, description, work_item_type, priority, assigned_to, area_path, iteration_path, lane, last_synced_at)
+                INSERT INTO DevBoardCards (user_id, devops_project, work_item_id, title, description, work_item_type, priority, assigned_to, area_path, iteration_path, lane, auto_development, devops_state, last_synced_at)
                 OUTPUT INSERTED.*
-                VALUES (@userId, @project, @wiId, @title, @description, @wiType, @priority, @assignedTo, @areaPath, @iterationPath, @lane, GETUTCDATE())
+                VALUES (@userId, @project, @wiId, @title, @description, @wiType, @priority, @assignedTo, @areaPath, @iterationPath, @lane, @autoDev, @devopsState, GETUTCDATE())
             `);
         return result.recordset[0];
     }

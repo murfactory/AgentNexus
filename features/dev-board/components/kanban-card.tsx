@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Badge } from "@/shared/components/ui/badge";
-import { Brain, Play, Trash2, Loader2, ExternalLink } from "lucide-react";
+import { Brain, Play, Trash2, Loader2, ExternalLink, Zap } from "lucide-react";
 import type { BoardCard } from "./kanban-board";
 
 const TYPE_COLORS: Record<string, string> = {
@@ -78,7 +78,7 @@ export function KanbanCard({
             onClick={onClick}
             className="group p-3 rounded-lg bg-slate-900/60 border border-white/5 hover:border-white/15 hover:bg-slate-900/80 cursor-pointer transition-all"
         >
-            {/* Header: Type + Priority + WI ID */}
+            {/* Header: Type + Priority + WI ID + Auto-Dev */}
             <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-1.5">
                     <span className={`text-[10px] px-1.5 py-0.5 rounded border ${typeColor}`}>
@@ -87,6 +87,11 @@ export function KanbanCard({
                     <span className={`text-[10px] font-mono ${priority.color}`}>
                         #{card.work_item_id}
                     </span>
+                    {card.auto_development && (
+                        <span className="text-[10px] px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" title="Auto-Development aktiviert">
+                            <Zap className="h-2.5 w-2.5 inline" />
+                        </span>
+                    )}
                 </div>
                 <button
                     onClick={handleDelete}
@@ -101,9 +106,15 @@ export function KanbanCard({
                 {card.title || "Untitled"}
             </p>
 
-            {/* Project + Iteration */}
+            {/* Project + Iteration + DevOps State */}
             <div className="flex items-center gap-2 mb-2 text-[10px] text-slate-500">
-                <span className="truncate max-w-[120px]">{card.devops_project}</span>
+                <span className="truncate max-w-[100px]">{card.devops_project}</span>
+                {card.devops_state && (
+                    <>
+                        <span>·</span>
+                        <span className="truncate text-slate-400">{card.devops_state}</span>
+                    </>
+                )}
                 {card.iteration_path && (
                     <>
                         <span>/</span>

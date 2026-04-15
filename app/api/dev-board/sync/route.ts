@@ -8,7 +8,11 @@ import { upsertDevBoardCard, getDevBoardCards, getDevBoardConfig, type BoardLane
 function devopsStateToLane(state: string): BoardLane {
     switch (state) {
         case 'Design':
+            return 'inbox';
+        case 'Analysis':
+            return 'analysis';
         case 'Pending approval':
+            return 'pending_approval';
         case 'Not approved':
             return 'inbox';
         case 'Ready':
@@ -16,12 +20,13 @@ function devopsStateToLane(state: string): BoardLane {
         case 'Active':
             return 'in_progress';
         case 'Code Review':
-            return 'review';
+            return 'code_review';
         case 'Testing / In QA':
-        case 'Testing':
-            return 'review';
+            return 'testing';
+        case 'UAT':
+            return 'uat';
         case 'Failed':
-            return 'inbox';
+            return 'in_progress';
         case 'Closed':
         case 'Done':
         case 'Removed':

@@ -5,7 +5,7 @@ import { moveCard, type BoardLane } from "@/shared/lib/db/dev-board-client";
 
 export const runtime = "nodejs";
 
-const VALID_LANES: BoardLane[] = ['inbox', 'analysis', 'ready', 'in_progress', 'review', 'done'];
+const VALID_LANES: BoardLane[] = ['inbox', 'analysis', 'pending_approval', 'ready', 'in_progress', 'code_review', 'testing', 'uat', 'done'];
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const denied = await requireTileAccess("dev-board");

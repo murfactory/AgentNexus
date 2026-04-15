@@ -6,9 +6,12 @@ import type { BoardCard } from "./kanban-board";
 const COLOR_MAP: Record<string, { bg: string; border: string; text: string; count: string }> = {
     slate: { bg: "bg-slate-900/40", border: "border-slate-700/40", text: "text-slate-300", count: "bg-slate-700 text-slate-300" },
     amber: { bg: "bg-amber-900/10", border: "border-amber-700/30", text: "text-amber-300", count: "bg-amber-700/50 text-amber-200" },
+    orange: { bg: "bg-orange-900/10", border: "border-orange-700/30", text: "text-orange-300", count: "bg-orange-700/50 text-orange-200" },
     emerald: { bg: "bg-emerald-900/10", border: "border-emerald-700/30", text: "text-emerald-300", count: "bg-emerald-700/50 text-emerald-200" },
     cyan: { bg: "bg-cyan-900/10", border: "border-cyan-700/30", text: "text-cyan-300", count: "bg-cyan-700/50 text-cyan-200" },
+    indigo: { bg: "bg-indigo-900/10", border: "border-indigo-700/30", text: "text-indigo-300", count: "bg-indigo-700/50 text-indigo-200" },
     purple: { bg: "bg-purple-900/10", border: "border-purple-700/30", text: "text-purple-300", count: "bg-purple-700/50 text-purple-200" },
+    pink: { bg: "bg-pink-900/10", border: "border-pink-700/30", text: "text-pink-300", count: "bg-pink-700/50 text-pink-200" },
     green: { bg: "bg-green-900/10", border: "border-green-700/30", text: "text-green-300", count: "bg-green-700/50 text-green-200" },
 };
 
@@ -81,7 +84,7 @@ export function KanbanLane({
                         onDragStart={() => onDragStart(card.id)}
                         onDragEnd={onDragEnd}
                         showAnalyzeButton={card.lane === 'inbox' || card.lane === 'analysis'}
-                        showAutomateButton={card.lane === 'ready'}
+                        showAutomateButton={card.lane === 'ready' || card.lane === 'in_progress'}
                     />
                 ))}
             </div>

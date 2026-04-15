@@ -7,10 +7,13 @@ import type { BoardCard } from "./kanban-board";
 
 const LANE_LABELS: Record<string, string> = {
     inbox: "Inbox",
-    analysis: "Analysis",
+    analysis: "Analyse",
+    pending_approval: "Pending Approval",
     ready: "Ready to Code",
     in_progress: "In Progress",
-    review: "In Review",
+    code_review: "Code Review",
+    testing: "Berater Test",
+    uat: "Kunden Test (UAT)",
     done: "Done",
 };
 

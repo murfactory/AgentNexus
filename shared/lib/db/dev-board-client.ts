@@ -5,7 +5,7 @@ import { getPool } from './sql-client';
 // TYPES
 // =============================================
 
-export type BoardLane = 'inbox' | 'analysis' | 'ready' | 'in_progress' | 'review' | 'done';
+export type BoardLane = 'inbox' | 'analysis' | 'pending_approval' | 'ready' | 'in_progress' | 'code_review' | 'testing' | 'uat' | 'done';
 
 export interface DevBoardCard {
     id: string;

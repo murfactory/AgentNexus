@@ -51,12 +51,15 @@ export interface BoardConfig {
 }
 
 const LANES = [
-    { id: "inbox", title: "Inbox", color: "slate", description: "Neue Tickets aus DevOps" },
-    { id: "analysis", title: "Analysis", color: "amber", description: "AI prüft Vollständigkeit" },
+    { id: "inbox", title: "Inbox", color: "slate", description: "Neue Tickets (Design)" },
+    { id: "analysis", title: "Analyse", color: "amber", description: "KI prüft Vollständigkeit" },
+    { id: "pending_approval", title: "Pending Approval", color: "orange", description: "Kunde gibt Freigabe" },
     { id: "ready", title: "Ready to Code", color: "emerald", description: "Bereit zur Entwicklung" },
-    { id: "in_progress", title: "In Progress", color: "cyan", description: "Claude Code arbeitet" },
-    { id: "review", title: "In Review", color: "purple", description: "Berater testet" },
-    { id: "done", title: "Done", color: "green", description: "Abgeschlossen" },
+    { id: "in_progress", title: "In Progress", color: "cyan", description: "Wird programmiert" },
+    { id: "code_review", title: "Code Review", color: "indigo", description: "PR wird geprüft" },
+    { id: "testing", title: "Berater Test", color: "purple", description: "Berater testet" },
+    { id: "uat", title: "Kunden Test", color: "pink", description: "Kunde testet in UAT" },
+    { id: "done", title: "Done", color: "green", description: "Live / Abgeschlossen" },
 ] as const;
 
 export function KanbanBoard() {
@@ -338,7 +341,7 @@ export function KanbanBoard() {
 
             {/* Kanban Board */}
             {cards.length > 0 && (
-                <div className="grid grid-cols-6 gap-3 pb-4 -mx-4 px-4">
+                <div className="grid grid-cols-9 gap-2 pb-4 -mx-4 px-4">
                     {LANES.map(lane => (
                         <KanbanLane
                             key={lane.id}

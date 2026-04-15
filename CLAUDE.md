@@ -1,0 +1,58 @@
+# RSM Solution Nexus — Projekt-Instruktionen
+
+## Git-Workflow
+
+**IMMER auf einem Feature-Branch arbeiten, NIE direkt auf main committen.**
+
+1. Zu Beginn jeder Aufgabe: `git checkout -b <branch-name>` von aktuellem `main`
+2. Branch-Namenskonvention:
+   - Features: `feature/<feature-name>`
+   - Fixes: `fix/<beschreibung>`
+   - Verbesserungen: `improve/<feature-name>`
+3. Alle Commits auf dem Feature-Branch
+4. Am Ende: PR erstellen, mergen, zurück auf main
+
+## Projekt-Struktur
+
+- **App Router**: `app/[locale]/` — Next.js 15 mit i18n (next-intl, Locales: de/en)
+- **Features**: `features/<name>/` — Jedes Feature hat eigene `components/`, `lib/`, ggf. `types/`
+- **Shared**: `shared/` — Geteilte Libs (`db/`, `ai/`, `tools/`, `hooks/`, `services/`), UI-Komponenten (`components/ui/`)
+- **API Routes**: `app/api/` — REST-Endpoints
+- **DB**: Azure SQL (MSSQL), Migrationen in `shared/lib/db/migrations/` (nummeriert)
+
+## Features
+
+| Feature | Pfad | Route | Beschreibung |
+|---|---|---|---|
+| Swarm Command Center | `features/swarm/` | `/factory` | Multi-Agent Orchestrierung (V1 + V2) |
+| AL-App Factory | `features/al-app-factory/` | `/al-app-factory` | BC AL-App Generator |
+| DevOps | `features/devops/` | `/devops` | Azure DevOps Integration |
+| Dev Board | `features/dev-board/` | `/dev-board` | Kanban Board |
+| Knowledge Base | `features/knowledge/` | `/knowledge` | RAG-basierte Wissensdatenbank |
+| Doc Generator | `features/doc-generator/` | `/doc-generator` | BRD/SVD Dokument-Generator |
+| Agents | `features/agents/` | `/agents` | LangGraph Agent Sessions |
+| Workspace | `features/workspace/` | `/workspace` | Workspace/Tenant-Verwaltung |
+
+## Tech Stack
+
+- **Framework**: Next.js 15 (App Router, TypeScript, Tailwind CSS v4)
+- **Auth**: NextAuth v5 mit Microsoft Entra ID
+- **DB**: Azure SQL via `mssql` npm package, Singleton Pool (`shared/lib/db/sql-client.ts`)
+- **AI**: Vercel AI SDK (`ai` package), Multi-Provider (Azure OpenAI, OpenAI, Z.ai/GLM, Claude)
+- **UI**: Tailwind CSS, Radix UI Primitives (`shared/components/ui/`), Lucide Icons
+- **Hosting**: Azure App Service
+- **i18n**: next-intl (de/en)
+
+## Konventionen
+
+- Alle UI-Texte auf Deutsch (User-facing), Code/Kommentare auf Englisch
+- Dark Theme: `bg-[#0B1120]` (Hintergrund), `bg-[#1a1d21]` (Cards), `border-[#2d3136]` (Borders)
+- API Routes: Auth-Check via `auth()` aus `@/auth`, Tile-Access via `requireTileAccess()`
+- DB JSON-Spalten: `NVARCHAR(MAX)`, immer mit `parseJson()` Helper parsen
+- Keine Test-Suite vorhanden — Verifikation via Dev Server und manuelle Tests
+
+## Arbeitsweise
+
+- Vor dem Coden: Feature-Verzeichnis lesen und den aktuellen Stand verstehen
+- Scope einhalten: Nur das angefragte Feature bearbeiten, keine ungefragten Refactorings
+- Bei umfangreichen Aufgaben: Erst einen Plan erstellen und bestätigen lassen

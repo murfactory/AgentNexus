@@ -336,7 +336,7 @@ export function KanbanBoard() {
 
             {/* Kanban Board */}
             {cards.length > 0 && (
-                <div className="flex gap-3 overflow-x-auto pb-4 -mx-4 px-4">
+                <div className="grid grid-cols-6 gap-3 pb-4 -mx-4 px-4">
                     {LANES.map(lane => (
                         <KanbanLane
                             key={lane.id}

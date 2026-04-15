@@ -53,7 +53,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             }, { status: 400 });
         }
 
-        const branchName = `feature/WI-${card.work_item_id}-${slugify(card.title || 'task')}`;
+        const branchName = `feature/AB#${card.work_item_id}-${slugify(card.title || 'task')}`;
         const org = process.env.AZURE_DEVOPS_ORG || "rsmesmicrosoft";
 
         // Mark as running + move to in_progress immediately

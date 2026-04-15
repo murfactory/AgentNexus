@@ -125,7 +125,7 @@ function buildClaudePrompt(ctx: AutomationContext): string {
     const analysis = ctx.card.ai_analysis ? JSON.parse(ctx.card.ai_analysis) : null;
     const brief = analysis?.implementationBrief || ctx.implementationBrief;
 
-    return `# Entwicklungsaufgabe: WI-${ctx.card.work_item_id}
+    return `# Entwicklungsaufgabe: AB#${ctx.card.work_item_id}
 
 ## Ticket
 - **Titel:** ${ctx.card.title}
@@ -171,9 +171,9 @@ async function createPullRequest(
     ctx: AutomationContext,
     log: LogFn
 ): Promise<string | null> {
-    const title = `feat(WI-${ctx.card.work_item_id}): ${ctx.card.title?.substring(0, 60)}`;
+    const title = `feat(AB#${ctx.card.work_item_id}): ${ctx.card.title?.substring(0, 60)}`;
     const body = `## Work Item
-[WI-${ctx.card.work_item_id}] ${ctx.card.title}
+AB#${ctx.card.work_item_id} — ${ctx.card.title}
 Projekt: ${ctx.card.devops_project}
 
 ## Automatisch erstellt
@@ -297,7 +297,7 @@ export async function runAutomation(ctx: AutomationContext): Promise<AutomationR
             log(`${changedFiles} Datei(en) geändert.`);
 
             await runGit('add -A', ctx.localRepoPath, log);
-            const commitMsg = `feat(WI-${ctx.card.work_item_id}): ${ctx.card.title}\n\nAutomated implementation by Dev Board.\nWork Item: ${ctx.card.work_item_id}\nProject: ${ctx.card.devops_project}`;
+            const commitMsg = `feat(AB#${ctx.card.work_item_id}): ${ctx.card.title}\n\nAutomated implementation by Dev Board.\nWork Item: AB#${ctx.card.work_item_id}\nProject: ${ctx.card.devops_project}`;
             await runGit(`commit -m "${commitMsg.replace(/"/g, '\\"')}"`, ctx.localRepoPath, log);
             await runGit(`push -u origin ${ctx.branchName}`, ctx.localRepoPath, log);
 
@@ -361,7 +361,7 @@ export async function runAutomation(ctx: AutomationContext): Promise<AutomationR
         // Update state to Testing/Review
         try {
             // Try common state names (depends on process template)
-            const testStates = ['Testing', 'Ready for Test', 'In Review', 'Resolved'];
+            const testStates = ['Test', 'Testing', 'Ready for Test', 'In Review', 'Resolved'];
             let stateSet = false;
 
             for (const state of testStates) {

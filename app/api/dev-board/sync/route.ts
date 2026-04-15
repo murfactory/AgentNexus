@@ -37,6 +37,13 @@ export async function POST(req: NextRequest) {
         const org = process.env.AZURE_DEVOPS_ORG || "rsmesmicrosoft";
         const service = new AzureDevOpsService(session.accessToken, org);
 
+        // Load work item type filter from config
+        let typeFilter: string[] = [];
+        try {
+            const cfg = await getDevBoardConfig(session.user.email);
+            typeFilter = cfg?.watched_work_item_types || [];
+        } catch {}
+
         const results: { project: string; synced: number; errors: string[] }[] = [];
 
         for (const project of projectsToSync) {
@@ -44,10 +51,15 @@ export async function POST(req: NextRequest) {
             let synced = 0;
 
             try {
-                // WIQL: Get work items assigned to current user
-                const wiqlBody = {
-                    query: `SELECT [System.Id] FROM WorkItems WHERE [System.AssignedTo] = @Me AND [System.State] NOT IN ('Closed', 'Removed', 'Done') AND [System.TeamProject] = '${project}' ORDER BY [Microsoft.VSTS.Common.Priority] ASC, [System.ChangedDate] DESC`
-                };
+                // WIQL: Get work items assigned to current user, optionally filtered by type
+                let wiqlQuery = `SELECT [System.Id] FROM WorkItems WHERE [System.AssignedTo] = @Me AND [System.State] NOT IN ('Closed', 'Removed', 'Done') AND [System.TeamProject] = '${project}'`;
+                if (typeFilter.length > 0) {
+                    const typeList = typeFilter.map(t => `'${t.replace(/'/g, "''")}'`).join(', ');
+                    wiqlQuery += ` AND [System.WorkItemType] IN (${typeList})`;
+                }
+                wiqlQuery += ` ORDER BY [Microsoft.VSTS.Common.Priority] ASC, [System.ChangedDate] DESC`;
+
+                const wiqlBody = { query: wiqlQuery };
 
                 const wiqlResult = await service['fetch'](`${project}/_apis/wit/wiql?api-version=7.1`, {
                     method: "POST",

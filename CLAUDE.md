@@ -51,6 +51,41 @@
 - DB JSON-Spalten: `NVARCHAR(MAX)`, immer mit `parseJson()` Helper parsen
 - Keine Test-Suite vorhanden — Verifikation via Dev Server und manuelle Tests
 
+## Testing im Browser
+
+### Umgebungen
+
+| Umgebung | URL | DB |
+|---|---|---|
+| Lokal | `http://localhost:3000` | nexus-prod (via .env.local) |
+| Staging | `https://rsm-nxs-stg-4q7.azurewebsites.net` | nexus-staging |
+| Production | `https://rsm-nxs-prd-8r2.azurewebsites.net` | nexus-prod |
+
+### Auth-Modi
+
+- **Lokal (`SKIP_AUTH=true`):** Kein Login nötig, Auth wird übersprungen
+- **Test-Account:** Email `test@rsm-nexus.dev`, Passwort aus `TEST_ACCOUNT_PASSWORD` Env-Variable (Standard: `NexusTest2026!`). Login via `/api/auth/signin` → "Sign in with Test Account". Der Test-Account bekommt automatisch die Rolle `admin`.
+- **Entra ID:** Produktiver Login über Microsoft Entra ID
+
+### Automatisierte Screenshots (Playwright)
+
+```bash
+# Lokal (dev server muss laufen)
+node test-login.mjs http://localhost:3000
+
+# Gegen Staging
+node test-login.mjs https://rsm-nxs-stg-4q7.azurewebsites.net
+
+# Mit custom Passwort
+node test-login.mjs http://localhost:3000 MeinPasswort123
+```
+
+Screenshots landen in `screenshots/`. Getestete Routen: Dashboard, Factory, Knowledge, Dev Board, Agents, DevOps, AL-App Factory.
+
+### DB-Migrationen
+
+Migrationen in `shared/lib/db/migrations/` müssen manuell auf der Ziel-DB ausgeführt werden (kein Auto-Runner). Verbindung via Azure SQL Management Studio, Azure Data Studio oder `sqlcmd`.
+
 ## Arbeitsweise
 
 - Vor dem Coden: Feature-Verzeichnis lesen und den aktuellen Stand verstehen

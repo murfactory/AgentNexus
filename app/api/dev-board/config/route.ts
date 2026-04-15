@@ -7,6 +7,7 @@ export const runtime = "nodejs";
 
 const DEFAULT_CONFIG = {
     watched_projects: [],
+    watched_work_item_types: [],
     project_repo_map: {},
     cron_enabled: false,
     cron_interval_min: 15,

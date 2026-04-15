@@ -3,7 +3,7 @@
 import { useState, useEffect, memo } from "react";
 import { UniverseBackground } from "@/features/landing/components/universe-background";
 import { Link } from "@/i18n/navigation";
-import { Shield, Loader2 } from "lucide-react";
+import { Settings, Shield, Loader2 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { LanguageSwitcher } from "@/shared/components/language-switcher";
@@ -75,6 +75,14 @@ export function LandingPage() {
                 {/* Header Section */}
                 <div className="absolute top-6 right-6 z-50 flex items-center gap-2">
                     <LanguageSwitcher />
+                    {role === "admin" && (
+                        <Link href="/settings">
+                            <button className="flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900/50 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 hover:border-slate-500 transition-all text-sm font-medium backdrop-blur-sm">
+                                <Settings className="w-4 h-4" />
+                                <span>{t("Common.ConfigureSystem")}</span>
+                            </button>
+                        </Link>
+                    )}
                 </div>
 
                 <div className="text-center mb-16 space-y-4 relative pt-10">

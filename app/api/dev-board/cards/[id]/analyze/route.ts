@@ -40,18 +40,29 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         // Save full analysis result
         await updateCardAnalysis(id, JSON.stringify(analysis));
 
-        // Move card to analysis lane if still in inbox
-        if (card.lane === 'inbox') {
-            await moveCard(id, 'analysis');
+        // Move card based on analysis result
+        if (card.lane === 'inbox' || card.lane === 'analysis') {
+            if (analysis.score >= 95) {
+                // Fully specified → Pending Approval (Kunde gibt Freigabe)
+                await moveCard(id, 'pending_approval');
+                try {
+                    await service.updateWorkItem(card.devops_project, card.work_item_id, {
+                        "System.State": "Pending approval",
+                    });
+                } catch {}
+            } else {
+                // Needs work → stay in Analysis
+                await moveCard(id, 'analysis');
+                try {
+                    await service.updateWorkItem(card.devops_project, card.work_item_id, {
+                        "System.State": "Analysis",
+                    });
+                } catch {}
+            }
         }
 
-        // Auto-move to ready if score >= 80
-        if (analysis.status === 'ready') {
-            await moveCard(id, 'ready');
-        }
-
-        // Post comment to DevOps if analysis found issues (score < 80)
-        if (postComment && analysis.status !== 'ready' && analysis.devopsComment) {
+        // Post comment to DevOps if analysis found issues (score < 95)
+        if (postComment && analysis.score < 95 && analysis.devopsComment) {
             try {
                 await service.addWorkItemComment(card.devops_project, card.work_item_id, analysis.devopsComment);
             } catch (err) {

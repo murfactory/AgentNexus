@@ -21,7 +21,11 @@ export const runtime = "nodejs";
 function devopsStateToLane(state: string): BoardLane {
     switch (state) {
         case 'Design':
+            return 'inbox';
+        case 'Analysis':
+            return 'analysis';
         case 'Pending approval':
+            return 'pending_approval';
         case 'Not approved':
             return 'inbox';
         case 'Ready':
@@ -29,12 +33,13 @@ function devopsStateToLane(state: string): BoardLane {
         case 'Active':
             return 'in_progress';
         case 'Code Review':
-            return 'review';
+            return 'code_review';
         case 'Testing / In QA':
-        case 'Testing':
-            return 'review';
+            return 'testing';
+        case 'UAT':
+            return 'uat';
         case 'Failed':
-            return 'inbox';
+            return 'in_progress';
         case 'Closed':
         case 'Done':
         case 'Removed':
@@ -187,15 +192,25 @@ export async function POST(req: NextRequest) {
                     const analysis = await analyzeWorkItemWithClaude(workItem, commentsData.comments);
                     await updateCardAnalysis(card.id, JSON.stringify(analysis));
 
-                    // Move based on analysis
-                    if (analysis.status === 'ready') {
-                        await moveCard(card.id, 'ready');
+                    // Move based on analysis score
+                    if (analysis.score >= 95) {
+                        await moveCard(card.id, 'pending_approval');
+                        try {
+                            await service.updateWorkItem(card.devops_project, card.work_item_id, {
+                                "System.State": "Pending approval",
+                            });
+                        } catch {}
                     } else {
                         await moveCard(card.id, 'analysis');
+                        try {
+                            await service.updateWorkItem(card.devops_project, card.work_item_id, {
+                                "System.State": "Analysis",
+                            });
+                        } catch {}
                     }
 
-                    // Post comment if issues found
-                    if (analysis.devopsComment) {
+                    // Post comment if issues found (score < 95)
+                    if (analysis.score < 95 && analysis.devopsComment) {
                         try {
                             await service.addWorkItemComment(card.devops_project, card.work_item_id, analysis.devopsComment);
                         } catch {}
@@ -230,7 +245,7 @@ export async function POST(req: NextRequest) {
             c.ai_analysis &&
             c.automation_status !== 'running' &&
             c.automation_status !== 'success' &&
-            (c.lane === 'ready' || c.lane === 'analysis')
+            c.lane === 'ready'
         );
 
         for (const card of autoDevCandidates) {

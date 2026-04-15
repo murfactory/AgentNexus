@@ -3,13 +3,22 @@
 import { useState, useEffect, memo } from "react";
 import { UniverseBackground } from "@/features/landing/components/universe-background";
 import { Link } from "@/i18n/navigation";
-import { Settings, Users, Shield, Loader2 } from "lucide-react";
+import { Shield, Loader2 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { LanguageSwitcher } from "@/shared/components/language-switcher";
 
+interface TileConfig {
+    key: string;
+    href: string;
+    icon: string;
+    tileKey: string;
+    color: string;
+    adminOnly?: boolean;
+}
+
 // Tile config (text comes from translations)
-const ALL_TILES = [
+const ALL_TILES: TileConfig[] = [
     { key: "workspace", href: "/workspace", icon: "\ud83d\udccb", tileKey: "workspace", color: "amber" },
     { key: "al-app-factory", href: "/al-app-factory", icon: "\ud83c\udfed", tileKey: "al-app-factory", color: "cyan" },
     { key: "devops", href: "/devops", icon: "\ud83d\ude80", tileKey: "devops", color: "blue" },
@@ -18,6 +27,7 @@ const ALL_TILES = [
     { key: "agents", href: "/agents", icon: "\ud83e\udde0", tileKey: "agents", color: "purple" },
     { key: "dev-board", href: "/dev-board", icon: "\ud83c\udfaf", tileKey: "devBoard", color: "cyan" },
     { key: "doc-generator", href: "/doc-generator", icon: "\ud83d\udcc4", tileKey: "docGenerator", color: "rose" },
+    { key: "admin", href: "/admin", icon: "\ud83d\udee1\ufe0f", tileKey: "admin", color: "amber", adminOnly: true },
 ];
 
 export function LandingPage() {
@@ -48,7 +58,10 @@ export function LandingPage() {
             .finally(() => setLoading(false));
     }, []);
 
-    const visibleTiles = ALL_TILES.filter(t => role === "admin" || tiles[t.key] === true);
+    const visibleTiles = ALL_TILES.filter(t => {
+        if (t.adminOnly) return role === "admin";
+        return role === "admin" || tiles[t.key] === true;
+    });
 
     return (
         <div className="min-h-screen bg-[#0B1120] relative overflow-hidden selection:bg-cyan-500/30">
@@ -62,20 +75,6 @@ export function LandingPage() {
                 {/* Header Section */}
                 <div className="absolute top-6 right-6 z-50 flex items-center gap-2">
                     <LanguageSwitcher />
-                    {role === "admin" && (
-                        <>
-                            <Link href="/admin" className="flex items-center gap-2 px-4 py-2 rounded-full transition-all text-sm font-medium backdrop-blur-sm bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:text-amber-300 hover:bg-amber-500/20 hover:border-amber-400/50">
-                                <Users className="w-4 h-4" />
-                                <span>{t("Common.ManageUsers")}</span>
-                            </Link>
-                            <Link href="/settings">
-                                <button className="flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900/50 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 hover:border-slate-500 transition-all text-sm font-medium backdrop-blur-sm">
-                                    <Settings className="w-4 h-4" />
-                                    <span>{t("Common.ConfigureSystem")}</span>
-                                </button>
-                            </Link>
-                        </>
-                    )}
                 </div>
 
                 <div className="text-center mb-16 space-y-4 relative pt-10">

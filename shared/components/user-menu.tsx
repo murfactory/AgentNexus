@@ -3,7 +3,6 @@
 import { useState, useRef, useEffect } from "react";
 import { User, LogOut } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { LanguageSwitcher } from "@/shared/components/language-switcher";
 
 interface UserMenuProps {
     user: {
@@ -60,8 +59,6 @@ export function UserMenu({ user, onSignOut }: UserMenuProps) {
                     </div>
                 </div>
             </button>
-
-            <LanguageSwitcher />
 
             {/* Menu dropdown */}
             {isOpen && (

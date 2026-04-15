@@ -649,6 +649,12 @@ export interface WorkspaceUser {
 // Default tiles granted to all new users
 const DEFAULT_TILES = ['workspace', 'al-app-factory', 'devops'];
 
+// Default admin emails (used as fallback when ADMIN_EMAILS env var is not set)
+const DEFAULT_ADMIN_EMAILS = [
+    'thosemann@rsmmicrosoft.com',
+    'jmerfeld@rsmmicrosoft.com',
+];
+
 export async function upsertUser(email: string, displayName: string): Promise<WorkspaceUser> {
     const pool = await getPool();
     // Try to find existing user
@@ -657,7 +663,8 @@ export async function upsertUser(email: string, displayName: string): Promise<Wo
         .query('SELECT * FROM WorkspaceUsers WHERE email = @email');
 
     // Check if this email should be auto-promoted to admin
-    const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
+    const envAdminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
+    const adminEmails = envAdminEmails.length > 0 ? envAdminEmails : DEFAULT_ADMIN_EMAILS.map(e => e.toLowerCase());
     const isAdminEmail = adminEmails.includes(email.toLowerCase());
 
     if (existing.recordset.length > 0) {

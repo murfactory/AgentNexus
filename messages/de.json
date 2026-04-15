@@ -60,6 +60,11 @@
             "title": "Doc Generator",
             "description": "KI-gestützte Erstellung von Business Requirements Documents und Solution Verification Documents aus DevOps Work Items.",
             "cta": "Dokumente erstellen"
+        },
+        "admin": {
+            "title": "Administration",
+            "description": "Benutzerverwaltung, Rollenzuweisung und Modulfreischaltung. Steuern Sie, wer auf welche Funktionen zugreifen darf.",
+            "cta": "Administration öffnen"
         }
     },
     "Hero": {

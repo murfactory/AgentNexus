@@ -60,6 +60,11 @@
             "title": "Doc Generator",
             "description": "AI-powered creation of Business Requirements Documents and Solution Verification Documents from DevOps Work Items.",
             "cta": "Generate Documents"
+        },
+        "admin": {
+            "title": "Administration",
+            "description": "User management, role assignment, and module access control. Manage who can access which features.",
+            "cta": "Open Administration"
         }
     },
     "Hero": {

@@ -119,10 +119,9 @@ function RoleCard({ role }: { role: AgentRole }) {
             {/* Badges */}
             <div className="flex items-center gap-1 flex-shrink-0">
                 {isSupervisor && (
-                    <RefreshCcw
-                        className="w-3 h-3 text-slate-500"
-                        title="Supervisor (loop)"
-                    />
+                    <span title="Supervisor (loop)">
+                        <RefreshCcw className="w-3 h-3 text-slate-500" />
+                    </span>
                 )}
                 {role.is_system && (
                     <span className="text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-slate-500 font-medium">

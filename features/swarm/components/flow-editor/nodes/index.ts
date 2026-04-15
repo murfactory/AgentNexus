@@ -1,6 +1,8 @@
-export { AgentNode } from './agent-node';
-export { DynamicPoolNode } from './dynamic-pool-node';
-export { SupervisorNode } from './supervisor-node';
+import { AgentNode } from './agent-node';
+import { DynamicPoolNode } from './dynamic-pool-node';
+import { SupervisorNode } from './supervisor-node';
+
+export { AgentNode, DynamicPoolNode, SupervisorNode };
 
 export type { AgentNodeData } from './agent-node';
 export type { DynamicPoolNodeData } from './dynamic-pool-node';

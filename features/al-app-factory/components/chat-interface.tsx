@@ -170,6 +170,7 @@ export function ChatInterface() {
   const handleDevelopApp = async () => {
     if (isLoading || showTerminal) return;
 
+    if (!proposal) return;
     const validationErrors = validateBlueprint(proposal);
     if (validationErrors.length > 0) {
         const errorList = validationErrors.map(e => `- ${e.message}`).join('\n');

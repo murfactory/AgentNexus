@@ -48,10 +48,18 @@ const nextAuth = NextAuth({
         async jwt({ token, account, profile }) {
             if (account) {
                 token.accessToken = account.access_token
-                // Test account: set admin role directly
+                // Test account: upsert as admin in DB
                 if (account.provider === "test-account") {
                     token.role = "admin";
                     token.accessToken = "test-token";
+                    try {
+                        const { upsertUser } = await import('./shared/lib/db/workspace-client');
+                        const email = (token.email || "test@rsm-nexus.dev") as string;
+                        const user = await upsertUser(email, "Test User");
+                        token.dbUserId = user.id;
+                    } catch (err) {
+                        console.warn("[auth] Test account DB sync failed:", (err as Error).message);
+                    }
                 }
             }
             if (profile) {

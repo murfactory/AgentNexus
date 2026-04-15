@@ -25,8 +25,6 @@ const testProvider = Credentials({
     },
 });
 
-const isProduction = process.env.NODE_ENV === 'production';
-
 const nextAuth = NextAuth({
     providers: [
         MicrosoftEntraID({
@@ -40,8 +38,8 @@ const nextAuth = NextAuth({
                 }
             }
         }),
-        // Test account only available in non-production when TEST_ACCOUNT_PASSWORD is set
-        ...(!isProduction && process.env.TEST_ACCOUNT_PASSWORD ? [testProvider] : []),
+        // Test account only available when TEST_ACCOUNT_PASSWORD env var is set
+        ...(process.env.TEST_ACCOUNT_PASSWORD ? [testProvider] : []),
     ],
     callbacks: {
         async signIn() {

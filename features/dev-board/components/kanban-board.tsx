@@ -32,6 +32,8 @@ export interface BoardCard {
     automation_finished: string | null;
     pr_url: string | null;
     reviewer_email: string | null;
+    auto_development: boolean;
+    devops_state: string | null;
     last_synced_at: string | null;
     created_at: string;
     updated_at: string;

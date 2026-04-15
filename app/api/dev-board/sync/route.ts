@@ -2,7 +2,34 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { auth } from "@/auth";
 import { AzureDevOpsService } from "@/shared/lib/services/azure-devops-service";
-import { upsertDevBoardCard, getDevBoardCards, getDevBoardConfig } from "@/shared/lib/db/dev-board-client";
+import { upsertDevBoardCard, getDevBoardCards, getDevBoardConfig, type BoardLane } from "@/shared/lib/db/dev-board-client";
+
+// Map DevOps states to Board lanes
+function devopsStateToLane(state: string): BoardLane {
+    switch (state) {
+        case 'Design':
+        case 'Pending approval':
+        case 'Not approved':
+            return 'inbox';
+        case 'Ready':
+            return 'ready';
+        case 'Active':
+            return 'in_progress';
+        case 'Code Review':
+            return 'review';
+        case 'Testing / In QA':
+        case 'Testing':
+            return 'review';
+        case 'Failed':
+            return 'inbox';
+        case 'Closed':
+        case 'Done':
+        case 'Removed':
+            return 'done';
+        default:
+            return 'inbox';
+    }
+}
 
 export const runtime = "nodejs";
 
@@ -85,7 +112,8 @@ export async function POST(req: NextRequest) {
                         fields: [
                             "System.Id", "System.Title", "System.WorkItemType", "System.State",
                             "System.AssignedTo", "Microsoft.VSTS.Common.Priority",
-                            "System.Description", "System.AreaPath", "System.IterationPath"
+                            "System.Description", "System.AreaPath", "System.IterationPath",
+                            "Custom.Auto_Development"
                         ]
                     };
 
@@ -96,6 +124,9 @@ export async function POST(req: NextRequest) {
 
                     for (const wi of batchResult.value) {
                         try {
+                            const devopsState = wi.fields["System.State"] || "";
+                            const autoDev = wi.fields["Custom.Auto_Development"] === true;
+
                             await upsertDevBoardCard(session.user.email, project, wi.id, {
                                 title: wi.fields["System.Title"],
                                 description: wi.fields["System.Description"] || null,
@@ -104,6 +135,9 @@ export async function POST(req: NextRequest) {
                                 assigned_to: wi.fields["System.AssignedTo"]?.displayName || null,
                                 area_path: wi.fields["System.AreaPath"] || null,
                                 iteration_path: wi.fields["System.IterationPath"] || null,
+                                auto_development: autoDev,
+                                devops_state: devopsState,
+                                lane: devopsStateToLane(devopsState),
                                 last_synced_at: new Date().toISOString(),
                             });
                             synced++;

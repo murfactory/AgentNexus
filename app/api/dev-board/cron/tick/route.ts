@@ -9,10 +9,49 @@ import {
     moveCard,
     getDevBoardCardById,
     updateCardAnalysis,
+    updateCardAutomation,
+    type BoardLane,
 } from "@/shared/lib/db/dev-board-client";
 import { analyzeWorkItemWithClaude } from "@/features/dev-board/lib/bc-task-analyzer";
+import { runAutomation, type AutomationContext } from "@/features/dev-board/lib/automation-engine";
 
 export const runtime = "nodejs";
+
+// Map DevOps states to Board lanes
+function devopsStateToLane(state: string): BoardLane {
+    switch (state) {
+        case 'Design':
+        case 'Pending approval':
+        case 'Not approved':
+            return 'inbox';
+        case 'Ready':
+            return 'ready';
+        case 'Active':
+            return 'in_progress';
+        case 'Code Review':
+            return 'review';
+        case 'Testing / In QA':
+        case 'Testing':
+            return 'review';
+        case 'Failed':
+            return 'inbox';
+        case 'Closed':
+        case 'Done':
+        case 'Removed':
+            return 'done';
+        default:
+            return 'inbox';
+    }
+}
+
+function slugify(text: string): string {
+    return text
+        .toLowerCase()
+        .replace(/[äöüß]/g, (c) => ({ 'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'ß': 'ss' }[c] || c))
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .substring(0, 40);
+}
 
 /**
  * Cron Tick Endpoint
@@ -102,12 +141,16 @@ export async function POST(req: NextRequest) {
                             fields: [
                                 "System.Id", "System.Title", "System.WorkItemType", "System.State",
                                 "System.AssignedTo", "Microsoft.VSTS.Common.Priority",
-                                "System.Description", "System.AreaPath", "System.IterationPath"
+                                "System.Description", "System.AreaPath", "System.IterationPath",
+                                "Custom.Auto_Development"
                             ]
                         })
                     });
 
                     for (const wi of batchResult.value) {
+                        const devopsState = wi.fields["System.State"] || "";
+                        const autoDev = wi.fields["Custom.Auto_Development"] === true;
+
                         await upsertDevBoardCard(userEmail, project, wi.id, {
                             title: wi.fields["System.Title"],
                             description: wi.fields["System.Description"] || null,
@@ -116,6 +159,9 @@ export async function POST(req: NextRequest) {
                             assigned_to: wi.fields["System.AssignedTo"]?.displayName || null,
                             area_path: wi.fields["System.AreaPath"] || null,
                             iteration_path: wi.fields["System.IterationPath"] || null,
+                            auto_development: autoDev,
+                            devops_state: devopsState,
+                            lane: devopsStateToLane(devopsState),
                             last_synced_at: new Date().toISOString(),
                         });
                         totalSynced++;
@@ -176,10 +222,85 @@ export async function POST(req: NextRequest) {
             } catch {} // silently skip errors in status sync
         }
 
+        // ═══ STEP 4: Auto-Development — trigger automation for eligible cards ═══
+        let totalAutoStarted = 0;
+        const refreshedCards = await getDevBoardCards(userEmail);
+        const autoDevCandidates = refreshedCards.filter(c =>
+            c.auto_development &&
+            c.ai_analysis &&
+            c.automation_status !== 'running' &&
+            c.automation_status !== 'success' &&
+            (c.lane === 'ready' || c.lane === 'analysis')
+        );
+
+        for (const card of autoDevCandidates) {
+            try {
+                const analysis = JSON.parse(card.ai_analysis!);
+                if (analysis.score < 95) continue; // Not ready enough
+
+                // Get repo config
+                const repoMapping = config.project_repo_map?.[card.devops_project];
+                const localRepoPath = card.local_repo_path || repoMapping?.localPath;
+                if (!localRepoPath) continue; // No repo configured
+
+                const branchName = `feature/AB#${card.work_item_id}-${slugify(card.title || 'task')}`;
+                const baseBranch = card.base_branch || repoMapping?.baseBranch || 'main';
+                const repoUrl = card.repo_url || repoMapping?.repoUrl || '';
+
+                // Set Definition of Ready = Confirmed in DevOps
+                try {
+                    await service.updateWorkItem(card.devops_project, card.work_item_id, {
+                        "Custom.DefinitionOfReady": "Confirmed",
+                        "System.State": "Active",
+                    });
+                } catch {}
+
+                // Mark card as running
+                await updateCardAutomation(card.id, {
+                    automation_status: 'running',
+                    automation_started: new Date(),
+                    target_branch: branchName,
+                    local_repo_path: localRepoPath,
+                    repo_url: repoUrl,
+                    base_branch: baseBranch,
+                });
+                await moveCard(card.id, 'in_progress');
+
+                // Post DevOps comment
+                try {
+                    await service.addWorkItemComment(card.devops_project, card.work_item_id,
+                        `**Dev Board Auto-Development gestartet**\n\nScore: ${analysis.score}/100 ✓\nBranch: \`${branchName}\`\n\nClaude Code implementiert die Änderungen automatisch...`
+                    );
+                } catch {}
+
+                // Run automation in background
+                const automationCtx: AutomationContext = {
+                    card,
+                    localRepoPath,
+                    repoUrl,
+                    baseBranch,
+                    branchName,
+                    reviewerEmail: config.default_reviewer || null,
+                    implementationBrief: analysis.implementationBrief || card.description || '',
+                    accessToken: accessToken!,
+                    devopsOrg: org,
+                };
+
+                runAutomation(automationCtx).catch(err => {
+                    console.error(`[Auto-Dev] Background execution failed for card ${card.id}:`, err);
+                });
+
+                totalAutoStarted++;
+            } catch (err: any) {
+                errors.push(`Auto-Dev ${card.work_item_id}: ${err.message}`);
+            }
+        }
+
         return NextResponse.json({
             ok: true,
             synced: totalSynced,
             analyzed: totalAnalyzed,
+            autoStarted: totalAutoStarted,
             errors: errors.length > 0 ? errors : undefined,
             timestamp: new Date().toISOString(),
         });

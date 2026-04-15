@@ -66,13 +66,19 @@ export async function POST(req: NextRequest) {
         let totalSynced = 0;
         let totalAnalyzed = 0;
         const errors: string[] = [];
+        const typeFilter = config.watched_work_item_types || [];
 
         // ═══ STEP 1: Sync new work items ═══
         for (const project of config.watched_projects) {
             try {
-                const wiqlBody = {
-                    query: `SELECT [System.Id] FROM WorkItems WHERE [System.AssignedTo] = @Me AND [System.State] NOT IN ('Closed', 'Removed', 'Done') AND [System.TeamProject] = '${project}' ORDER BY [Microsoft.VSTS.Common.Priority] ASC, [System.ChangedDate] DESC`
-                };
+                let wiqlQuery = `SELECT [System.Id] FROM WorkItems WHERE [System.AssignedTo] = @Me AND [System.State] NOT IN ('Closed', 'Removed', 'Done') AND [System.TeamProject] = '${project}'`;
+                if (typeFilter.length > 0) {
+                    const typeList = typeFilter.map((t: string) => `'${t.replace(/'/g, "''")}'`).join(', ');
+                    wiqlQuery += ` AND [System.WorkItemType] IN (${typeList})`;
+                }
+                wiqlQuery += ` ORDER BY [Microsoft.VSTS.Common.Priority] ASC, [System.ChangedDate] DESC`;
+
+                const wiqlBody = { query: wiqlQuery };
 
                 const wiqlResult = await service['fetch'](`${project}/_apis/wit/wiql?api-version=7.1`, {
                     method: "POST",

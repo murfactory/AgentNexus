@@ -42,6 +42,7 @@ export interface DevBoardConfig {
     id: string;
     user_id: string;
     watched_projects: string[];
+    watched_work_item_types: string[];
     project_repo_map: Record<string, { repoUrl: string; localPath: string; baseBranch?: string }>;
     cron_enabled: boolean;
     cron_interval_min: number;
@@ -216,6 +217,7 @@ export async function getDevBoardConfig(userId: string): Promise<DevBoardConfig 
     return {
         ...row,
         watched_projects: row.watched_projects ? JSON.parse(row.watched_projects) : [],
+        watched_work_item_types: row.watched_work_item_types ? JSON.parse(row.watched_work_item_types) : [],
         project_repo_map: row.project_repo_map ? JSON.parse(row.project_repo_map) : {},
     };
 }
@@ -224,6 +226,7 @@ export async function upsertDevBoardConfig(userId: string, config: Partial<Omit<
     const pool = await getPool();
 
     const watchedProjects = config.watched_projects ? JSON.stringify(config.watched_projects) : null;
+    const watchedWorkItemTypes = config.watched_work_item_types ? JSON.stringify(config.watched_work_item_types) : null;
     const projectRepoMap = config.project_repo_map ? JSON.stringify(config.project_repo_map) : null;
 
     const existing = await pool.request()
@@ -235,6 +238,7 @@ export async function upsertDevBoardConfig(userId: string, config: Partial<Omit<
         const request = pool.request().input('userId', sql.NVarChar, userId);
 
         if (watchedProjects !== null) { request.input('wp', sql.NVarChar, watchedProjects); setClauses.push('watched_projects = @wp'); }
+        if (watchedWorkItemTypes !== null) { request.input('wwit', sql.NVarChar, watchedWorkItemTypes); setClauses.push('watched_work_item_types = @wwit'); }
         if (projectRepoMap !== null) { request.input('prm', sql.NVarChar, projectRepoMap); setClauses.push('project_repo_map = @prm'); }
         if (config.cron_enabled !== undefined) { request.input('ce', sql.Bit, config.cron_enabled); setClauses.push('cron_enabled = @ce'); }
         if (config.cron_interval_min !== undefined) { request.input('ci', sql.Int, config.cron_interval_min); setClauses.push('cron_interval_min = @ci'); }
@@ -244,11 +248,12 @@ export async function upsertDevBoardConfig(userId: string, config: Partial<Omit<
 
         const result = await request.query(`UPDATE DevBoardConfig SET ${setClauses.join(', ')} OUTPUT INSERTED.* WHERE user_id = @userId`);
         const row = result.recordset[0];
-        return { ...row, watched_projects: row.watched_projects ? JSON.parse(row.watched_projects) : [], project_repo_map: row.project_repo_map ? JSON.parse(row.project_repo_map) : {} };
+        return { ...row, watched_projects: row.watched_projects ? JSON.parse(row.watched_projects) : [], watched_work_item_types: row.watched_work_item_types ? JSON.parse(row.watched_work_item_types) : [], project_repo_map: row.project_repo_map ? JSON.parse(row.project_repo_map) : {} };
     } else {
         const result = await pool.request()
             .input('userId', sql.NVarChar, userId)
             .input('wp', sql.NVarChar, watchedProjects || '[]')
+            .input('wwit', sql.NVarChar, watchedWorkItemTypes || '[]')
             .input('prm', sql.NVarChar, projectRepoMap || '{}')
             .input('ce', sql.Bit, config.cron_enabled ?? false)
             .input('ci', sql.Int, config.cron_interval_min ?? 15)
@@ -256,11 +261,11 @@ export async function upsertDevBoardConfig(userId: string, config: Partial<Omit<
             .input('as', sql.Bit, config.auto_start ?? false)
             .input('dr', sql.NVarChar, config.default_reviewer || null)
             .query(`
-                INSERT INTO DevBoardConfig (user_id, watched_projects, project_repo_map, cron_enabled, cron_interval_min, auto_analyze, auto_start, default_reviewer)
+                INSERT INTO DevBoardConfig (user_id, watched_projects, watched_work_item_types, project_repo_map, cron_enabled, cron_interval_min, auto_analyze, auto_start, default_reviewer)
                 OUTPUT INSERTED.*
-                VALUES (@userId, @wp, @prm, @ce, @ci, @aa, @as, @dr)
+                VALUES (@userId, @wp, @wwit, @prm, @ce, @ci, @aa, @as, @dr)
             `);
         const row = result.recordset[0];
-        return { ...row, watched_projects: row.watched_projects ? JSON.parse(row.watched_projects) : [], project_repo_map: row.project_repo_map ? JSON.parse(row.project_repo_map) : {} };
+        return { ...row, watched_projects: row.watched_projects ? JSON.parse(row.watched_projects) : [], watched_work_item_types: row.watched_work_item_types ? JSON.parse(row.watched_work_item_types) : [], project_repo_map: row.project_repo_map ? JSON.parse(row.project_repo_map) : {} };
     }
 }

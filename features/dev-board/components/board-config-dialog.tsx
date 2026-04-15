@@ -10,8 +10,20 @@ interface BoardConfigDialogProps {
     onClose: () => void;
 }
 
+const KNOWN_WORK_ITEM_TYPES = [
+    "Development",
+    "Bug",
+    "Task",
+    "User Story",
+    "Feature",
+    "Epic",
+    "Issue",
+    "Requirement",
+];
+
 export function BoardConfigDialog({ config, onSave, onClose }: BoardConfigDialogProps) {
     const [watchedProjects, setWatchedProjects] = useState<string[]>(config?.watched_projects || []);
+    const [watchedWorkItemTypes, setWatchedWorkItemTypes] = useState<string[]>(config?.watched_work_item_types || []);
     const [newProject, setNewProject] = useState("");
     const [repoMap, setRepoMap] = useState<Record<string, { repoUrl: string; localPath: string; baseBranch?: string }>>(config?.project_repo_map || {});
     const [cronEnabled, setCronEnabled] = useState(config?.cron_enabled || false);
@@ -21,6 +33,7 @@ export function BoardConfigDialog({ config, onSave, onClose }: BoardConfigDialog
     const [defaultReviewer, setDefaultReviewer] = useState(config?.default_reviewer || "");
     const [availableProjects, setAvailableProjects] = useState<string[]>([]);
     const [loadingProjects, setLoadingProjects] = useState(false);
+    const [customType, setCustomType] = useState("");
 
     useEffect(() => {
         // Fetch available ADO projects
@@ -63,9 +76,24 @@ export function BoardConfigDialog({ config, onSave, onClose }: BoardConfigDialog
         });
     };
 
+    const toggleWorkItemType = (type: string) => {
+        setWatchedWorkItemTypes(prev =>
+            prev.includes(type) ? prev.filter(t => t !== type) : [...prev, type]
+        );
+    };
+
+    const addCustomType = () => {
+        const t = customType.trim();
+        if (t && !watchedWorkItemTypes.includes(t)) {
+            setWatchedWorkItemTypes([...watchedWorkItemTypes, t]);
+        }
+        setCustomType("");
+    };
+
     const handleSave = () => {
         onSave({
             watched_projects: watchedProjects,
+            watched_work_item_types: watchedWorkItemTypes,
             project_repo_map: repoMap,
             cron_enabled: cronEnabled,
             cron_interval_min: cronInterval,
@@ -215,6 +243,63 @@ export function BoardConfigDialog({ config, onSave, onClose }: BoardConfigDialog
                                 </div>
                             ))}
                         </div>
+                    </div>
+
+                    {/* Work Item Type Filter */}
+                    <div>
+                        <h3 className="text-sm font-semibold text-slate-300 mb-3">Work Item Types</h3>
+                        <p className="text-xs text-slate-500 mb-3">
+                            Welche Typen sollen synchronisiert werden? Wenn nichts ausgewählt ist, werden alle Typen geholt.
+                        </p>
+                        <div className="flex flex-wrap gap-1.5 mb-3">
+                            {KNOWN_WORK_ITEM_TYPES.map(type => {
+                                const isSelected = watchedWorkItemTypes.includes(type);
+                                return (
+                                    <button
+                                        key={type}
+                                        onClick={() => toggleWorkItemType(type)}
+                                        className={`px-2.5 py-1 rounded text-xs transition-all ${
+                                            isSelected
+                                                ? 'bg-cyan-600/20 border border-cyan-500/30 text-cyan-300'
+                                                : 'bg-slate-800/50 border border-white/5 text-slate-400 hover:text-white hover:bg-slate-700/50'
+                                        }`}
+                                    >
+                                        {isSelected ? '✓ ' : '+ '}{type}
+                                    </button>
+                                );
+                            })}
+                            {/* Show custom types that aren't in KNOWN list */}
+                            {watchedWorkItemTypes.filter(t => !KNOWN_WORK_ITEM_TYPES.includes(t)).map(type => (
+                                <button
+                                    key={type}
+                                    onClick={() => toggleWorkItemType(type)}
+                                    className="px-2.5 py-1 rounded text-xs bg-cyan-600/20 border border-cyan-500/30 text-cyan-300 transition-all"
+                                >
+                                    ✓ {type}
+                                </button>
+                            ))}
+                        </div>
+                        <div className="flex gap-2">
+                            <input
+                                type="text"
+                                value={customType}
+                                onChange={(e) => setCustomType(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && addCustomType()}
+                                placeholder="Eigenen Typ hinzufügen..."
+                                className="flex-1 px-3 py-2 rounded-lg bg-slate-900 border border-white/10 text-sm text-white placeholder-slate-600 focus:border-cyan-500/50 focus:outline-none"
+                            />
+                            <button
+                                onClick={addCustomType}
+                                className="px-3 py-2 rounded-lg bg-slate-800 border border-white/10 text-slate-400 hover:text-white transition-all"
+                            >
+                                <Plus className="h-4 w-4" />
+                            </button>
+                        </div>
+                        {watchedWorkItemTypes.length > 0 && (
+                            <p className="text-[10px] text-cyan-400/60 mt-2">
+                                Filter aktiv: {watchedWorkItemTypes.join(', ')}
+                            </p>
+                        )}
                     </div>
 
                     {/* Automation Settings */}

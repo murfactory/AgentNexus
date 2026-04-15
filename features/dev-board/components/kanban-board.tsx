@@ -39,6 +39,7 @@ export interface BoardCard {
 
 export interface BoardConfig {
     watched_projects: string[];
+    watched_work_item_types: string[];
     project_repo_map: Record<string, { repoUrl: string; localPath: string; baseBranch?: string }>;
     cron_enabled: boolean;
     cron_interval_min: number;
@@ -91,6 +92,7 @@ export function KanbanBoard() {
             console.warn("Config fetch failed, using defaults:", err.message);
             setConfig({
                 watched_projects: [],
+                watched_work_item_types: [],
                 project_repo_map: {},
                 cron_enabled: false,
                 cron_interval_min: 15,

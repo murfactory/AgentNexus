@@ -267,7 +267,7 @@ export function buildToolsForAgent(
     agent: SwarmAgentV2,
     role: AgentRole,
     node: FlowNode
-): Record<string, unknown> {
+): ToolSet {
     // --- 1. Collect allowed tool IDs ---
     const allowedIds = new Set<string>(role.tool_ids);
 

@@ -94,7 +94,7 @@ async function runSingleAgent(
     const systemPrompt = buildSystemPrompt(ctx, role, skills, agent);
 
     // ── 4. Build tools ────────────────────────────
-    const tools = buildToolsForAgent(ctx, node, agent, role);
+    const tools = buildToolsForAgent(ctx, agent, role, node);
 
     // ── 5. Build user prompt ──────────────────────
     const userPrompt = buildUserPrompt(ctx, node, agent);

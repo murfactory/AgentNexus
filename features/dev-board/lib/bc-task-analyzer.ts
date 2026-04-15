@@ -337,8 +337,8 @@ function fallbackAnalysis(workItem: any, comments: any[]): BCTaskAnalysis {
         estimatedComplexity: 'medium',
         estimatedObjects: [],
         riskAreas: ['Fallback-Analyse — keine AI-gestützte Risikoeinschätzung verfügbar'],
-        devopsComment: sections.filter(s => s.status === 'missing').length > 4
-            ? `**Automatische Analyse (Dev Board)**\n\nScore: ${finalScore}/100\n\nMehrere Pflichtinformationen fehlen. Bitte ergänze mindestens: ${sections.filter(s => s.status === 'missing').slice(0, 5).map(s => s.label).join(', ')}.`
+        devopsComment: finalScore < 80
+            ? `**Automatische Analyse (Dev Board)**\n\nScore: ${finalScore}/100\n\nFolgende Informationen fehlen oder sind unvollständig: ${sections.filter(s => s.status === 'missing' || s.status === 'partial').slice(0, 6).map(s => s.label).join(', ')}.\n\nBitte ergänze die fehlenden Angaben, damit die Aufgabe automatisiert umgesetzt werden kann.`
             : '',
     };
 }

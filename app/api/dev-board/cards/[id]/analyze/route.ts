@@ -50,8 +50,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             await moveCard(id, 'ready');
         }
 
-        // Post comment to DevOps if analysis found issues
-        if (postComment && analysis.devopsComment) {
+        // Post comment to DevOps if analysis found issues (score < 80)
+        if (postComment && analysis.status !== 'ready' && analysis.devopsComment) {
             try {
                 await service.addWorkItemComment(card.devops_project, card.work_item_id, analysis.devopsComment);
             } catch (err) {

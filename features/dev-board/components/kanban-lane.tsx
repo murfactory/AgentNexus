@@ -47,7 +47,7 @@ export function KanbanLane({
 
     return (
         <div
-            className={`flex-shrink-0 w-72 rounded-xl ${colors.bg} border ${colors.border} flex flex-col max-h-[calc(100vh-220px)] transition-all ${isDragTarget ? 'ring-2 ring-cyan-500/30' : ''}`}
+            className={`min-w-0 rounded-xl ${colors.bg} border ${colors.border} flex flex-col max-h-[calc(100vh-220px)] transition-all ${isDragTarget ? 'ring-2 ring-cyan-500/30' : ''}`}
             onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('ring-2', 'ring-cyan-400/50'); }}
             onDragLeave={(e) => { e.currentTarget.classList.remove('ring-2', 'ring-cyan-400/50'); }}
             onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove('ring-2', 'ring-cyan-400/50'); onDrop(id); }}

@@ -38,7 +38,7 @@ export function BoardConfigDialog({ config, onSave, onClose }: BoardConfigDialog
     useEffect(() => {
         // Fetch available ADO projects
         setLoadingProjects(true);
-        fetch("/api/devops/projects")
+        fetch("/api/dev-board/projects")
             .then(res => res.json())
             .then(data => {
                 // API returns array directly (not wrapped in { projects: [] })

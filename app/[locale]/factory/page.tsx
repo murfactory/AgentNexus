@@ -4,18 +4,31 @@ import React, { useState } from 'react';
 import { WorkspaceList } from '@/features/swarm/components/workspace-list';
 import { SetupWizard } from '@/features/swarm/components/setup-wizard';
 import { SwarmDashboard } from '@/features/swarm/components/swarm-dashboard';
+import { SwarmDashboardV2 } from '@/features/swarm/components/swarm-dashboard-v2';
 import { FlowEditor } from '@/features/swarm/components/flow-editor/flow-editor';
 import { RoleList } from '@/features/swarm/components/role-management';
 import { SkillList } from '@/features/swarm/components/skill-management';
 import { TileGuard } from '@/shared/components/tile-guard';
 
-type SwarmView = 'workspace-list' | 'setup-wizard' | 'flow-editor' | 'dashboard' | 'role-management' | 'skill-management';
+type SwarmView = 'workspace-list' | 'setup-wizard' | 'flow-editor' | 'dashboard' | 'dashboard-v2' | 'role-management' | 'skill-management';
 
 export default function SwarmCommandCenter() {
     const [view, setView] = useState<SwarmView>('workspace-list');
     const [activeSwarmId, setActiveSwarmId] = useState<string | null>(null);
 
-    const handleOpenSwarm = (swarmId: string) => {
+    const handleOpenSwarm = async (swarmId: string) => {
+        // Check if this is a V2 swarm (has flow_graph)
+        try {
+            const res = await fetch(`/api/swarm/v2/${swarmId}`);
+            const data = await res.json();
+            if (data?.workspace?.flow_graph) {
+                setActiveSwarmId(swarmId);
+                setView('dashboard-v2');
+                return;
+            }
+        } catch {
+            // Fallback to V1 on any error
+        }
         setActiveSwarmId(swarmId);
         setView('dashboard');
     };
@@ -26,7 +39,8 @@ export default function SwarmCommandCenter() {
 
     const handleLaunch = (swarmId: string) => {
         setActiveSwarmId(swarmId);
-        setView('dashboard');
+        // Swarms launched from FlowEditor are always V2
+        setView('dashboard-v2');
     };
 
     const handleBack = () => {
@@ -40,6 +54,10 @@ export default function SwarmCommandCenter() {
 
     if (view === 'setup-wizard') {
         return <TileGuard tileKey="factory"><SetupWizard onLaunch={handleLaunch} onBack={handleBack} /></TileGuard>;
+    }
+
+    if (view === 'dashboard-v2' && activeSwarmId) {
+        return <TileGuard tileKey="factory"><SwarmDashboardV2 swarmId={activeSwarmId} onBack={handleBack} /></TileGuard>;
     }
 
     if (view === 'dashboard' && activeSwarmId) {

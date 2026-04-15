@@ -1,7 +1,33 @@
 import NextAuth from "next-auth"
 import MicrosoftEntraID from "next-auth/providers/microsoft-entra-id"
+import Credentials from "next-auth/providers/credentials"
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+// Dev-only: mock session for localhost testing without Entra ID
+const skipAuth = process.env.SKIP_AUTH === 'true';
+
+// Test credentials provider for non-production environments
+const testProvider = Credentials({
+    id: "test-account",
+    name: "Test Account",
+    credentials: {
+        email: { label: "Email", type: "email", placeholder: "test@rsm-nexus.dev" },
+        password: { label: "Password", type: "password" },
+    },
+    async authorize(credentials) {
+        const testPassword = process.env.TEST_ACCOUNT_PASSWORD;
+        if (!testPassword) return null;
+        if (credentials?.password !== testPassword) return null;
+        return {
+            id: "test-user",
+            name: "Test User",
+            email: (credentials?.email as string) || "test@rsm-nexus.dev",
+        };
+    },
+});
+
+const isProduction = process.env.NODE_ENV === 'production';
+
+const nextAuth = NextAuth({
     providers: [
         MicrosoftEntraID({
             clientId: process.env.AUTH_MICROSOFT_ENTRA_ID_ID,
@@ -13,7 +39,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                         || "openid profile email offline_access"
                 }
             }
-        })
+        }),
+        // Test account only available in non-production when TEST_ACCOUNT_PASSWORD is set
+        ...(!isProduction && process.env.TEST_ACCOUNT_PASSWORD ? [testProvider] : []),
     ],
     callbacks: {
         async signIn() {
@@ -22,6 +50,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         async jwt({ token, account, profile }) {
             if (account) {
                 token.accessToken = account.access_token
+                // Test account: set admin role directly
+                if (account.provider === "test-account") {
+                    token.role = "admin";
+                    token.accessToken = "test-token";
+                }
             }
             if (profile) {
                 // DB-based RBAC: upsert user, read role from DB
@@ -54,3 +87,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         },
     },
 })
+
+// Mock auth for local testing
+const mockSession = {
+    user: { name: 'Dev User', email: 'dev@localhost', role: 'admin' },
+    accessToken: 'mock-token',
+    expires: new Date(Date.now() + 86400000).toISOString(),
+};
+
+export const handlers = nextAuth.handlers;
+export const signIn = nextAuth.signIn;
+export const signOut = nextAuth.signOut;
+export const auth = skipAuth
+    ? (async () => mockSession) as unknown as typeof nextAuth.auth
+    : nextAuth.auth;

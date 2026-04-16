@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { X, Brain, Play, ChevronRight, ExternalLink, Clock, GitBranch, MessageSquare, CheckCircle, AlertTriangle, XCircle, FileText, Shield, Zap } from "lucide-react";
+import { useState, useEffect } from "react";
+import { X, Brain, Play, ChevronRight, ExternalLink, Clock, GitBranch, MessageSquare, CheckCircle, AlertTriangle, XCircle, FileText, Shield, Zap, History, RefreshCw } from "lucide-react";
 import { Badge } from "@/shared/components/ui/badge";
 import type { BoardCard } from "./kanban-board";
 
@@ -27,11 +27,66 @@ interface CardDetailDrawerProps {
     onRefresh: () => void;
 }
 
+interface CardEvent {
+    id: string;
+    event_type: string;
+    field_name: string | null;
+    from_value: string | null;
+    to_value: string | null;
+    source: string | null;
+    actor: string | null;
+    message: string | null;
+    metadata: string | null;
+    created_at: string;
+}
+
+const EVENT_TYPE_LABELS: Record<string, string> = {
+    state_change: 'Status geändert',
+    lane_change: 'Spalte gewechselt',
+    field_change: 'Feld geändert',
+    analysis: 'KI-Analyse',
+    automation: 'Automation',
+    comment_posted: 'Kommentar gepostet',
+    reminder: 'Erinnerung',
+    optimizing_started: 'Optimizing gestartet',
+    uat_triggered: 'UAT Deploy',
+    prod_triggered: 'PROD Deploy',
+    auto_dev_triggered: 'Auto-Development',
+};
+
+const SOURCE_LABELS: Record<string, string> = {
+    devops: 'DevOps',
+    board: 'Board',
+    claude: 'Claude',
+    cron: 'Cron',
+    user: 'User',
+};
+
 export function CardDetailDrawer({ card, onClose, onAnalyze, onAutomate, onMove, onRefresh }: CardDetailDrawerProps) {
-    const [activeTab, setActiveTab] = useState<'details' | 'analysis' | 'brief' | 'automation'>('details');
+    const [activeTab, setActiveTab] = useState<'details' | 'analysis' | 'brief' | 'automation' | 'history'>('details');
     const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
+    const [events, setEvents] = useState<CardEvent[]>([]);
+    const [eventsLoading, setEventsLoading] = useState(false);
     const analysis = card.ai_analysis ? JSON.parse(card.ai_analysis) : null;
     const automationLogs = card.automation_log ? JSON.parse(card.automation_log) : [];
+
+    const loadEvents = async () => {
+        setEventsLoading(true);
+        try {
+            const res = await fetch(`/api/dev-board/cards/${card.id}/events`);
+            const data = await res.json();
+            setEvents(data.events || []);
+        } catch {
+            setEvents([]);
+        } finally {
+            setEventsLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        if (activeTab === 'history') loadEvents();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [activeTab, card.id]);
 
     const toggleSection = (key: string) => {
         setExpandedSections(prev => {
@@ -75,8 +130,9 @@ export function CardDetailDrawer({ card, onClose, onAnalyze, onAutomate, onMove,
                     {([
                         { id: 'details', label: 'Details' },
                         { id: 'analysis', label: 'BC-Analyse' },
-                        { id: 'brief', label: 'Implementation Brief' },
+                        { id: 'brief', label: 'Brief' },
                         { id: 'automation', label: 'Automation' },
+                        { id: 'history', label: 'History' },
                     ] as const).map(tab => (
                         <button
                             key={tab.id}
@@ -399,7 +455,7 @@ export function CardDetailDrawer({ card, onClose, onAnalyze, onAutomate, onMove,
                             )}
 
                             {/* Start Button */}
-                            {card.lane === 'ready' && (
+                            {card.lane === 'coding' && (
                                 <button
                                     onClick={() => onAutomate(card.id)}
                                     className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-cyan-600/20 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-600/30 transition-all text-sm font-medium"
@@ -407,6 +463,79 @@ export function CardDetailDrawer({ card, onClose, onAnalyze, onAutomate, onMove,
                                     <Play className="h-4 w-4" />
                                     Automation starten
                                 </button>
+                            )}
+                        </>
+                    )}
+
+                    {activeTab === 'history' && (
+                        <>
+                            <div className="flex items-center justify-between mb-3">
+                                <h4 className="text-xs font-semibold text-slate-400 uppercase flex items-center gap-1">
+                                    <History className="h-3 w-3" /> Änderungshistorie
+                                </h4>
+                                <button
+                                    onClick={loadEvents}
+                                    disabled={eventsLoading}
+                                    className="text-[10px] px-2 py-1 rounded bg-slate-800 border border-white/5 text-slate-400 hover:text-white transition-all flex items-center gap-1"
+                                >
+                                    <RefreshCw className={`h-3 w-3 ${eventsLoading ? 'animate-spin' : ''}`} />
+                                    Aktualisieren
+                                </button>
+                            </div>
+
+                            {eventsLoading && events.length === 0 && (
+                                <div className="text-center py-8 text-slate-500 text-xs">Lade Events...</div>
+                            )}
+
+                            {!eventsLoading && events.length === 0 && (
+                                <div className="text-center py-8 text-slate-500">
+                                    <History className="h-8 w-8 text-slate-700 mx-auto mb-2" />
+                                    <p className="text-xs">Noch keine Events erfasst</p>
+                                </div>
+                            )}
+
+                            {events.length > 0 && (
+                                <div className="space-y-2">
+                                    {events.map(ev => {
+                                        const evLabel = EVENT_TYPE_LABELS[ev.event_type] || ev.event_type;
+                                        const srcLabel = ev.source ? SOURCE_LABELS[ev.source] || ev.source : '';
+                                        const time = new Date(ev.created_at).toLocaleString('de-DE');
+                                        const iconColor =
+                                            ev.event_type === 'state_change' ? 'text-cyan-400' :
+                                            ev.event_type === 'analysis' ? 'text-amber-400' :
+                                            ev.event_type === 'automation' || ev.event_type === 'auto_dev_triggered' ? 'text-emerald-400' :
+                                            ev.event_type === 'reminder' ? 'text-yellow-400' :
+                                            ev.event_type === 'optimizing_started' ? 'text-rose-400' :
+                                            ev.event_type === 'uat_triggered' || ev.event_type === 'prod_triggered' ? 'text-purple-400' :
+                                            'text-slate-400';
+
+                                        return (
+                                            <div key={ev.id} className="p-3 rounded-lg bg-slate-900/50 border border-white/5">
+                                                <div className="flex items-center justify-between mb-1">
+                                                    <span className={`text-xs font-medium ${iconColor}`}>{evLabel}</span>
+                                                    <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
+                                                        {srcLabel && <Badge variant="outline" className="text-[9px]">{srcLabel}</Badge>}
+                                                        <span>{time}</span>
+                                                    </div>
+                                                </div>
+                                                {ev.message && (
+                                                    <p className="text-xs text-slate-300">{ev.message}</p>
+                                                )}
+                                                {ev.field_name && (ev.from_value || ev.to_value) && (
+                                                    <div className="mt-1.5 text-[11px] text-slate-400">
+                                                        <span className="text-slate-500">{ev.field_name}:</span>{' '}
+                                                        {ev.from_value && <span className="line-through text-slate-500">{ev.from_value}</span>}
+                                                        {ev.from_value && ev.to_value && <span className="mx-1">→</span>}
+                                                        {ev.to_value && <span className="text-slate-200">{ev.to_value}</span>}
+                                                    </div>
+                                                )}
+                                                {ev.actor && ev.actor !== 'system' && (
+                                                    <p className="text-[10px] text-slate-500 mt-1">von {ev.actor}</p>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
                             )}
                         </>
                     )}

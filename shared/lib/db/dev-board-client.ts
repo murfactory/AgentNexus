@@ -185,6 +185,85 @@ export async function incrementIterationCount(cardId: string): Promise<void> {
         .query('UPDATE DevBoardCards SET iteration_count = ISNULL(iteration_count, 0) + 1 WHERE id = @id');
 }
 
+// =============================================
+// EVENTS (Change Log)
+// =============================================
+
+export type CardEventType =
+    | 'state_change'
+    | 'field_change'
+    | 'analysis'
+    | 'automation'
+    | 'comment_posted'
+    | 'reminder'
+    | 'optimizing_started'
+    | 'uat_triggered'
+    | 'prod_triggered'
+    | 'auto_dev_triggered'
+    | 'lane_change';
+
+export interface CardEvent {
+    id: string;
+    card_id: string;
+    event_type: CardEventType;
+    field_name: string | null;
+    from_value: string | null;
+    to_value: string | null;
+    source: string | null;
+    actor: string | null;
+    message: string | null;
+    metadata: string | null;
+    created_at: string;
+}
+
+export interface LogEventInput {
+    cardId: string;
+    eventType: CardEventType;
+    fieldName?: string;
+    fromValue?: string | null;
+    toValue?: string | null;
+    source?: 'devops' | 'board' | 'claude' | 'cron' | 'user';
+    actor?: string;
+    message?: string;
+    metadata?: any;
+}
+
+export async function logCardEvent(input: LogEventInput): Promise<void> {
+    try {
+        const pool = await getPool();
+        await pool.request()
+            .input('cardId', sql.UniqueIdentifier, input.cardId)
+            .input('eventType', sql.NVarChar, input.eventType)
+            .input('fieldName', sql.NVarChar, input.fieldName || null)
+            .input('fromValue', sql.NVarChar, input.fromValue ?? null)
+            .input('toValue', sql.NVarChar, input.toValue ?? null)
+            .input('source', sql.NVarChar, input.source || null)
+            .input('actor', sql.NVarChar, input.actor || null)
+            .input('message', sql.NVarChar, input.message || null)
+            .input('metadata', sql.NVarChar, input.metadata ? JSON.stringify(input.metadata) : null)
+            .query(`
+                INSERT INTO DevBoardCardEvents (card_id, event_type, field_name, from_value, to_value, source, actor, message, metadata)
+                VALUES (@cardId, @eventType, @fieldName, @fromValue, @toValue, @source, @actor, @message, @metadata)
+            `);
+    } catch (err: any) {
+        // Don't crash the caller if logging fails
+        console.warn('[logCardEvent] failed:', err.message);
+    }
+}
+
+export async function getCardEvents(cardId: string, limit: number = 100): Promise<CardEvent[]> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('cardId', sql.UniqueIdentifier, cardId)
+        .input('limit', sql.Int, limit)
+        .query(`
+            SELECT TOP (@limit) * FROM DevBoardCardEvents
+            WHERE card_id = @cardId
+            ORDER BY created_at DESC
+        `);
+    return result.recordset;
+}
+
 export async function updateCardAutomation(
     cardId: string,
     fields: {

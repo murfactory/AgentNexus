@@ -1,6 +1,6 @@
 import { exec } from 'child_process';
 import { promisify } from 'util';
-import { updateCardAutomation, moveCard, getDevBoardCardById, type DevBoardCard } from '@/shared/lib/db/dev-board-client';
+import { updateCardAutomation, moveCard, getDevBoardCardById, incrementIterationCount, logCardEvent, type DevBoardCard } from '@/shared/lib/db/dev-board-client';
 import { AzureDevOpsService } from '@/shared/lib/services/azure-devops-service';
 
 const execAsync = promisify(exec);
@@ -151,9 +151,41 @@ Du bist ein Senior Business Central Code Reviewer. Ein anderer KI-Agent (Claude 
 `;
 }
 
-function buildClaudePrompt(ctx: AutomationContext): string {
+function buildClaudePrompt(ctx: AutomationContext, isRework: boolean = false, reworkFeedback?: string): string {
     const analysis = ctx.card.ai_analysis ? JSON.parse(ctx.card.ai_analysis) : null;
     const brief = analysis?.implementationBrief || ctx.implementationBrief;
+
+    if (isRework) {
+        return `# REWORK: AB#${ctx.card.work_item_id}
+
+Du hast dieses Ticket bereits bearbeitet. Der Berater oder Kunde hat Feedback gegeben — arbeite auf dem BESTEHENDEN Branch weiter.
+
+## Ticket
+- **Titel:** ${ctx.card.title}
+- **Typ:** ${ctx.card.work_item_type}
+
+## Ursprünglicher Implementation Brief
+${brief}
+
+## Feedback / Änderungswunsch
+${reworkFeedback || '(siehe DevOps-Kommentare der letzten Tage)'}
+
+## Deine Aufgaben
+
+1. Schau dir mit \`git log --oneline -20\` an was du bisher gemacht hast
+2. Lies die jüngsten Kommentare/Feedback und verstehe was geändert werden muss
+3. Implementiere NUR die Korrekturen — nimm keine umfassenden Änderungen vor
+4. Aktualisiere Tests entsprechend
+5. Committe NICHT selbst — das macht die Automation
+
+## Wichtig
+- KEIN revert. KEIN reset. Baue auf dem bestehenden Code auf.
+- Schreibe am Ende eine Datei \`DEVBOARD_REWORK.md\` mit:
+  - Was das Feedback war
+  - Was du geändert hast
+  - Warum diese Änderung das Problem löst
+`;
+    }
 
     return `# Entwicklungsaufgabe: AB#${ctx.card.work_item_id}
 
@@ -277,17 +309,23 @@ export async function runAutomation(ctx: AutomationContext): Promise<AutomationR
         await runGit(`checkout ${ctx.baseBranch}`, ctx.localRepoPath, log);
         await runGit(`pull origin ${ctx.baseBranch}`, ctx.localRepoPath, log);
 
-        // Create feature branch
+        // Create or reuse feature branch
+        let isRework = false;
         try {
             await runGit(`checkout -b ${ctx.branchName}`, ctx.localRepoPath, log);
+            log(`Branch ${ctx.branchName} neu erstellt.`);
         } catch {
-            // Branch might already exist locally
-            log('Branch existiert bereits, wechsle...');
+            // Branch exists — this is a Rework (e.g. after Failed Consultant/Customer)
+            isRework = true;
+            log('REWORK erkannt: Branch existiert bereits. Nehme bestehende Arbeit wieder auf.');
             await runGit(`checkout ${ctx.branchName}`, ctx.localRepoPath, log);
-            await runGit(`reset --hard ${ctx.baseBranch}`, ctx.localRepoPath, log);
+            // Pull latest remote changes for this branch (other commits from reviewer etc)
+            try {
+                await runGit(`pull origin ${ctx.branchName} --rebase`, ctx.localRepoPath, log);
+            } catch {
+                log('Keine Remote-Version des Branches — weiter mit lokal.');
+            }
         }
-
-        log(`Branch ${ctx.branchName} erstellt und ausgecheckt.`);
 
         // Save progress
         await updateCardAutomation(cardId, {
@@ -298,9 +336,22 @@ export async function runAutomation(ctx: AutomationContext): Promise<AutomationR
         // ═══════════════════════════════════════
         // PHASE 2: CLAUDE CODE
         // ═══════════════════════════════════════
-        log('═══ PHASE 2: Claude Code Implementierung ═══');
+        log(isRework ? '═══ PHASE 2: Claude Code REWORK ═══' : '═══ PHASE 2: Claude Code Implementierung ═══');
 
-        const prompt = buildClaudePrompt(ctx);
+        // For rework: fetch last 5 DevOps comments to give as feedback context
+        let reworkFeedback: string | undefined;
+        if (isRework) {
+            try {
+                const reviewService = new AzureDevOpsService(ctx.accessToken, ctx.devopsOrg);
+                const { comments } = await reviewService.getWorkItemComments(ctx.card.devops_project, ctx.card.work_item_id);
+                reworkFeedback = comments.slice(0, 5).map(c => `[${c.createdBy?.displayName || 'Unknown'} — ${c.createdDate}]:\n${c.text}`).join('\n\n---\n\n');
+                log(`Rework-Feedback aus ${comments.slice(0, 5).length} Kommentaren geladen.`);
+            } catch (err: any) {
+                log(`WARNUNG: Konnte Kommentare nicht laden: ${err.message}`);
+            }
+        }
+
+        const prompt = buildClaudePrompt(ctx, isRework, reworkFeedback);
         const claudeOutput = await runClaudeCode(prompt, ctx.localRepoPath, log);
 
         // Log first 500 chars of Claude's output
@@ -356,7 +407,9 @@ export async function runAutomation(ctx: AutomationContext): Promise<AutomationR
             log(`${changedFiles} Datei(en) geändert.`);
 
             await runGit('add -A', ctx.localRepoPath, log);
-            const commitMsg = `feat(AB#${ctx.card.work_item_id}): ${ctx.card.title}\n\nAutomated implementation by Dev Board.\nWork Item: AB#${ctx.card.work_item_id}\nProject: ${ctx.card.devops_project}`;
+            const prefix = isRework ? 'fix' : 'feat';
+            const suffix = isRework ? ' (rework)' : '';
+            const commitMsg = `${prefix}(AB#${ctx.card.work_item_id})${suffix}: ${ctx.card.title}\n\n${isRework ? 'Rework based on consultant/customer feedback' : 'Automated implementation by Dev Board'}.\nWork Item: AB#${ctx.card.work_item_id}\nProject: ${ctx.card.devops_project}`;
             await runGit(`commit -m "${commitMsg.replace(/"/g, '\\"')}"`, ctx.localRepoPath, log);
             await runGit(`push -u origin ${ctx.branchName}`, ctx.localRepoPath, log);
 
@@ -375,7 +428,12 @@ export async function runAutomation(ctx: AutomationContext): Promise<AutomationR
 
         let prUrl: string | null = null;
         if (changes) {
-            prUrl = await createPullRequest(ctx, log);
+            if (isRework) {
+                log('Rework — PR existiert bereits, wurde durch neuen Commit aktualisiert.');
+                prUrl = ctx.card.pr_url;
+            } else {
+                prUrl = await createPullRequest(ctx, log);
+            }
         } else {
             log('Kein PR — keine Änderungen vorhanden.');
         }
@@ -480,6 +538,17 @@ export async function runAutomation(ctx: AutomationContext): Promise<AutomationR
             automation_log: JSON.stringify(logs),
             pr_url: prUrl || undefined,
         });
+        if (isRework) {
+            await incrementIterationCount(cardId);
+            await logCardEvent({
+                cardId,
+                eventType: 'automation',
+                source: 'claude',
+                actor: 'system',
+                message: `Rework-Iteration abgeschlossen (${logs.length} Log-Einträge)`,
+                metadata: { isRework: true, branchName: ctx.branchName },
+            });
+        }
         await moveCard(cardId, 'consultant_test');
 
         return {

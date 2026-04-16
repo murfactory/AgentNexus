@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useSession } from "next-auth/react";
 import { KanbanLane } from "./kanban-lane";
 import { CardDetailDrawer } from "./card-detail-drawer";
 import { BoardConfigDialog } from "./board-config-dialog";
-import { RefreshCw, Settings, Loader2, AlertCircle, Clock } from "lucide-react";
+import { RefreshCw, Settings, Loader2, AlertCircle, Clock, User } from "lucide-react";
 
 export interface BoardCard {
     id: string;
@@ -67,6 +68,7 @@ const LANES = [
 ] as const;
 
 export function KanbanBoard() {
+    const { data: session } = useSession();
     const [cards, setCards] = useState<BoardCard[]>([]);
     const [config, setConfig] = useState<BoardConfig | null>(null);
     const [selectedCard, setSelectedCard] = useState<BoardCard | null>(null);
@@ -75,6 +77,33 @@ export function KanbanBoard() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [draggedCard, setDraggedCard] = useState<string | null>(null);
+    const [onlyMyTickets, setOnlyMyTickets] = useState(false);
+
+    const myEmail = session?.user?.email?.toLowerCase() || "";
+    const myName = (session?.user?.name || "").toLowerCase();
+
+    const isMyCard = (card: BoardCard) => {
+        if (!myEmail && !myName) return false;
+        const fields = [
+            card.assigned_to,
+            card.consultant_contact,
+            card.developer_contact,
+            card.customer_contact,
+            card.reviewer_email,
+        ].filter(Boolean).map(v => (v || "").toLowerCase());
+        return fields.some(f =>
+            (myEmail && f.includes(myEmail)) ||
+            (myName && myName.length > 2 && f.includes(myName))
+        );
+    };
+
+    const filteredCards = useMemo(() =>
+        onlyMyTickets ? cards.filter(isMyCard) : cards,
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [cards, onlyMyTickets, myEmail, myName]
+    );
+
+    const myCardCount = useMemo(() => cards.filter(isMyCard).length, [cards, myEmail, myName]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const fetchCards = useCallback(async () => {
         try {
@@ -298,10 +327,25 @@ export function KanbanBoard() {
                             {config.watched_projects.length} Projekt(e) überwacht
                         </span>
                     )}
+                    <button
+                        onClick={() => setOnlyMyTickets(v => !v)}
+                        className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-all text-sm ${
+                            onlyMyTickets
+                                ? 'bg-emerald-600/20 border-emerald-500/30 text-emerald-300'
+                                : 'bg-slate-800/50 border-white/5 text-slate-400 hover:text-white hover:bg-slate-700/50'
+                        }`}
+                        title="Nur Tickets wo du als Berater, Entwickler, Kunde oder Reviewer beteiligt bist"
+                    >
+                        <User className="h-4 w-4" />
+                        {onlyMyTickets ? 'Meine Tickets' : 'Alle Tickets'}
+                        {myCardCount > 0 && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-900/50">{myCardCount}</span>
+                        )}
+                    </button>
                 </div>
                 <div className="flex items-center gap-2">
                     <span className="text-xs text-slate-500">
-                        {cards.length} Karte(n)
+                        {filteredCards.length} Karte(n){onlyMyTickets && ` / ${cards.length}`}
                     </span>
                     <button
                         onClick={() => setShowConfig(true)}
@@ -353,7 +397,7 @@ export function KanbanBoard() {
                             title={lane.title}
                             color={lane.color}
                             description={lane.description}
-                            cards={cards.filter(c => c.lane === lane.id)}
+                            cards={filteredCards.filter(c => c.lane === lane.id)}
                             onCardClick={setSelectedCard}
                             onAnalyze={handleAnalyze}
                             onAutomate={handleAutomate}

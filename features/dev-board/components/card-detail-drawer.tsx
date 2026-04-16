@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { X, Brain, Play, ChevronRight, ExternalLink, Clock, GitBranch, MessageSquare, CheckCircle, AlertTriangle, XCircle, FileText, Shield, Zap, History, RefreshCw } from "lucide-react";
+import { X, Brain, Play, ChevronRight, ExternalLink, Clock, GitBranch, MessageSquare, CheckCircle, AlertTriangle, XCircle, FileText, Shield, Zap, History, RefreshCw, Trash2 } from "lucide-react";
 import { Badge } from "@/shared/components/ui/badge";
 import type { BoardCard } from "./kanban-board";
 
@@ -87,6 +87,32 @@ export function CardDetailDrawer({ card, onClose, onAnalyze, onAutomate, onMove,
         if (activeTab === 'history') loadEvents();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeTab, card.id]);
+
+    const [cancelling, setCancelling] = useState(false);
+    const handleCancel = async () => {
+        const reason = window.prompt("Grund für das Verwerfen des Tickets?");
+        if (reason === null) return;
+        if (!confirm(`Ticket AB#${card.work_item_id} wirklich verwerfen?\n\nBranch wird gelöscht, PR geschlossen, State → Out of Scope.`)) return;
+        setCancelling(true);
+        try {
+            const res = await fetch(`/api/dev-board/cards/${card.id}/cancel`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reason }),
+            });
+            if (!res.ok) {
+                const data = await res.json();
+                alert(`Fehler: ${data.error || 'unbekannt'}`);
+            } else {
+                onRefresh();
+                onClose();
+            }
+        } catch (err: any) {
+            alert(`Fehler: ${err.message}`);
+        } finally {
+            setCancelling(false);
+        }
+    };
 
     const toggleSection = (key: string) => {
         setExpandedSections(prev => {
@@ -180,6 +206,20 @@ export function CardDetailDrawer({ card, onClose, onAnalyze, onAutomate, onMove,
                                     <p className="text-sm text-slate-200">{card.last_synced_at ? new Date(card.last_synced_at).toLocaleString('de-DE') : '-'}</p>
                                 </div>
                             </div>
+
+                            {/* Cancel / Out of Scope */}
+                            {card.lane !== 'done' && (
+                                <div>
+                                    <button
+                                        onClick={handleCancel}
+                                        disabled={cancelling}
+                                        className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-red-600/10 border border-red-500/20 text-red-300 hover:bg-red-600/20 hover:border-red-500/40 transition-all text-xs disabled:opacity-50"
+                                    >
+                                        {cancelling ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
+                                        Ticket verwerfen (Branch löschen, PR schließen, Out of Scope)
+                                    </button>
+                                </div>
+                            )}
 
                             {/* Quick Actions */}
                             <div>

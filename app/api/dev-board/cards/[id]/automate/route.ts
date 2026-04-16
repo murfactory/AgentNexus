@@ -28,6 +28,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     try {
         const { id } = await params;
         const body = await req.json().catch(() => ({}));
+        const useWorker = body.useWorker !== false; // default true — use Azure VM worker
 
         const card = await getDevBoardCardById(id);
         if (!card) {
@@ -84,10 +85,38 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             );
         } catch {}
 
-        // Build automation context
+        if (useWorker) {
+            // Worker-Modus: Ticket auf "pending" setzen, Azure VM Worker greift es ab
+            await updateCardAutomation(id, {
+                automation_status: 'pending',
+                target_branch: branchName,
+                repo_url: repoUrl,
+                local_repo_path: localRepoPath,
+                base_branch: baseBranch,
+                automation_log: JSON.stringify([`[${new Date().toISOString().substring(11, 19)}] Ticket auf pending — wartet auf Worker`]),
+            });
+
+            await logCardEvent({
+                cardId: id,
+                eventType: 'automation',
+                source: 'board',
+                actor: session.user.email,
+                message: `Automation queued — Worker wird Ticket aufnehmen`,
+                metadata: { branchName, localRepoPath, baseBranch, useWorker: true },
+            });
+
+            return NextResponse.json({
+                ok: true,
+                mode: 'worker',
+                message: "Ticket in die Worker-Queue gestellt. Ein Azure VM Worker wird die Automation ausführen.",
+                card: await getDevBoardCardById(id),
+            });
+        }
+
+        // Local-Modus (Fallback für lokale Dev-Umgebung): führt direkt lokal aus
         const analysis = card.ai_analysis ? JSON.parse(card.ai_analysis) : null;
         const automationCtx: AutomationContext = {
-            card: { ...card, id }, // ensure id is set
+            card: { ...card, id },
             localRepoPath,
             repoUrl,
             baseBranch,
@@ -98,26 +127,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             devopsOrg: org,
         };
 
-        // Log automation event
         await logCardEvent({
             cardId: id,
             eventType: 'automation',
             source: 'board',
             actor: session.user.email,
-            message: `Automation manuell gestartet, Branch ${branchName}`,
-            metadata: { branchName, localRepoPath, baseBranch },
+            message: `Automation manuell gestartet (local mode), Branch ${branchName}`,
+            metadata: { branchName, localRepoPath, baseBranch, useWorker: false },
         });
 
-        // Run automation in background (don't await — return immediately)
-        // The engine updates the DB as it progresses
         runAutomation(automationCtx).catch(err => {
             console.error(`[Automation] Background execution failed for card ${id}:`, err);
         });
 
-        // Return immediately with running status
         return NextResponse.json({
             ok: true,
-            message: "Automation gestartet. Fortschritt wird im Board angezeigt.",
+            mode: 'local',
+            message: "Automation lokal gestartet.",
             card: await getDevBoardCardById(id),
         });
     } catch (error: any) {

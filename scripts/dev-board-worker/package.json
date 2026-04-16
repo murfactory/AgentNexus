@@ -1,0 +1,14 @@
+{
+  "name": "@rsm/dev-board-worker",
+  "version": "0.1.0",
+  "description": "Polling worker that picks up Dev Board tickets and runs Claude Code automation",
+  "private": true,
+  "main": "worker.mjs",
+  "scripts": {
+    "start": "node worker.mjs",
+    "dev": "node --watch worker.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

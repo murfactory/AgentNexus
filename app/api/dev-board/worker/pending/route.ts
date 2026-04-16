@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPendingCards, getDevBoardConfig } from "@/shared/lib/db/dev-board-client";
+import { decryptSecret } from "@/shared/lib/crypto/secret-encryption";
 
 export const runtime = "nodejs";
 
@@ -29,7 +30,7 @@ export async function GET(req: NextRequest) {
                     repoUrl: repoMapping.repoUrl,
                     localPath: repoMapping.localPath,
                     baseBranch: repoMapping.baseBranch || 'main',
-                    patSecret: repoMapping.patSecret || null,
+                    patSecret: repoMapping.patSecret ? decryptSecret(repoMapping.patSecret) : null,
                 } : null,
                 _isRework: !!card.pr_url, // rework if PR already exists
             };

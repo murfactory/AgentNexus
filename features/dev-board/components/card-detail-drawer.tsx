@@ -6,14 +6,15 @@ import { Badge } from "@/shared/components/ui/badge";
 import type { BoardCard } from "./kanban-board";
 
 const LANE_LABELS: Record<string, string> = {
-    inbox: "Inbox",
+    design: "Design",
     analysis: "Analyse",
-    pending_approval: "Pending Approval",
-    ready: "Ready to Code",
-    in_progress: "In Progress",
+    approval: "Approval",
+    coding: "Coding",
     code_review: "Code Review",
-    testing: "Berater Test",
-    uat: "Kunden Test (UAT)",
+    optimizing: "Optimizing",
+    consultant_test: "Berater Test",
+    customer_test: "Kunden Test (UAT)",
+    go_live: "Go Live",
     done: "Done",
 };
 

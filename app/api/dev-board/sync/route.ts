@@ -7,32 +7,47 @@ import { upsertDevBoardCard, getDevBoardCards, getDevBoardConfig, type BoardLane
 // Map DevOps states to Board lanes
 function devopsStateToLane(state: string): BoardLane {
     switch (state) {
+        // Proposed
         case 'Design':
-            return 'inbox';
+            return 'design';
         case 'Analysis':
             return 'analysis';
         case 'Pending approval':
-            return 'pending_approval';
+            return 'approval';
+        case 'Approved by Customer':
+            return 'approval';
         case 'Not approved':
-            return 'inbox';
-        case 'Ready':
-            return 'ready';
-        case 'Active':
-            return 'in_progress';
+            return 'design';
+        // In Progress
+        case 'Coding':
+            return 'coding';
         case 'Code Review':
             return 'code_review';
-        case 'Testing / In QA':
-            return 'testing';
-        case 'UAT':
-            return 'uat';
-        case 'Failed':
-            return 'in_progress';
+        case 'Optimizing':
+            return 'optimizing';
+        // Resolved
+        case 'Consultant Test':
+            return 'consultant_test';
+        case 'Ready for Customer Test':
+            return 'customer_test';
+        case 'Customer Test':
+            return 'customer_test';
+        case 'Failed Consultant':
+            return 'optimizing';
+        case 'Failed Customer':
+            return 'optimizing';
+        case 'Ready to Go Live':
+            return 'go_live';
+        case 'Live Deployment Done':
+            return 'go_live';
+        // Completed
         case 'Closed':
-        case 'Done':
-        case 'Removed':
+            return 'done';
+        // Removed
+        case 'Out of Scope':
             return 'done';
         default:
-            return 'inbox';
+            return 'design';
     }
 }
 
@@ -118,7 +133,10 @@ export async function POST(req: NextRequest) {
                             "System.Id", "System.Title", "System.WorkItemType", "System.State",
                             "System.AssignedTo", "Microsoft.VSTS.Common.Priority",
                             "System.Description", "System.AreaPath", "System.IterationPath",
-                            "Custom.Auto_Development"
+                            "Custom.Auto_Development",
+                            "Custom.CustomerContactPerson",
+                            "Custom.ConsultantContactPerson",
+                            "Custom.DeveloperContactPerson"
                         ]
                     };
 
@@ -142,6 +160,9 @@ export async function POST(req: NextRequest) {
                                 iteration_path: wi.fields["System.IterationPath"] || null,
                                 auto_development: autoDev,
                                 devops_state: devopsState,
+                                customer_contact: wi.fields["Custom.CustomerContactPerson"]?.displayName || wi.fields["Custom.CustomerContactPerson"] || null,
+                                consultant_contact: wi.fields["Custom.ConsultantContactPerson"]?.displayName || wi.fields["Custom.ConsultantContactPerson"] || null,
+                                developer_contact: wi.fields["Custom.DeveloperContactPerson"]?.displayName || wi.fields["Custom.DeveloperContactPerson"] || null,
                                 lane: devopsStateToLane(devopsState),
                                 last_synced_at: new Date().toISOString(),
                             });

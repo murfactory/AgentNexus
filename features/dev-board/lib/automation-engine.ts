@@ -361,7 +361,7 @@ export async function runAutomation(ctx: AutomationContext): Promise<AutomationR
         // Update state to Testing/Review
         try {
             // Try common state names (depends on process template)
-            const testStates = ['Code Review'];
+            const testStates = ['Consultant Test'];
             let stateSet = false;
 
             for (const state of testStates) {
@@ -421,7 +421,7 @@ export async function runAutomation(ctx: AutomationContext): Promise<AutomationR
             automation_log: JSON.stringify(logs),
             pr_url: prUrl || undefined,
         });
-        await moveCard(cardId, 'code_review');
+        await moveCard(cardId, 'consultant_test');
 
         return {
             success: true,

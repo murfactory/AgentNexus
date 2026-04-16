@@ -20,32 +20,24 @@ export const runtime = "nodejs";
 // Map DevOps states to Board lanes
 function devopsStateToLane(state: string): BoardLane {
     switch (state) {
-        case 'Design':
-            return 'inbox';
-        case 'Analysis':
-            return 'analysis';
-        case 'Pending approval':
-            return 'pending_approval';
-        case 'Not approved':
-            return 'inbox';
-        case 'Ready':
-            return 'ready';
-        case 'Active':
-            return 'in_progress';
-        case 'Code Review':
-            return 'code_review';
-        case 'Testing / In QA':
-            return 'testing';
-        case 'UAT':
-            return 'uat';
-        case 'Failed':
-            return 'in_progress';
-        case 'Closed':
-        case 'Done':
-        case 'Removed':
-            return 'done';
-        default:
-            return 'inbox';
+        case 'Design': return 'design';
+        case 'Analysis': return 'analysis';
+        case 'Pending approval': return 'approval';
+        case 'Approved by Customer': return 'approval';
+        case 'Not approved': return 'design';
+        case 'Coding': return 'coding';
+        case 'Code Review': return 'code_review';
+        case 'Optimizing': return 'optimizing';
+        case 'Consultant Test': return 'consultant_test';
+        case 'Ready for Customer Test': return 'customer_test';
+        case 'Customer Test': return 'customer_test';
+        case 'Failed Consultant': return 'optimizing';
+        case 'Failed Customer': return 'optimizing';
+        case 'Ready to Go Live': return 'go_live';
+        case 'Live Deployment Done': return 'go_live';
+        case 'Closed': return 'done';
+        case 'Out of Scope': return 'done';
+        default: return 'design';
     }
 }
 
@@ -147,7 +139,10 @@ export async function POST(req: NextRequest) {
                                 "System.Id", "System.Title", "System.WorkItemType", "System.State",
                                 "System.AssignedTo", "Microsoft.VSTS.Common.Priority",
                                 "System.Description", "System.AreaPath", "System.IterationPath",
-                                "Custom.Auto_Development"
+                                "Custom.Auto_Development",
+                                "Custom.CustomerContactPerson",
+                                "Custom.ConsultantContactPerson",
+                                "Custom.DeveloperContactPerson"
                             ]
                         })
                     });
@@ -166,6 +161,9 @@ export async function POST(req: NextRequest) {
                             iteration_path: wi.fields["System.IterationPath"] || null,
                             auto_development: autoDev,
                             devops_state: devopsState,
+                            customer_contact: wi.fields["Custom.CustomerContactPerson"]?.displayName || wi.fields["Custom.CustomerContactPerson"] || null,
+                            consultant_contact: wi.fields["Custom.ConsultantContactPerson"]?.displayName || wi.fields["Custom.ConsultantContactPerson"] || null,
+                            developer_contact: wi.fields["Custom.DeveloperContactPerson"]?.displayName || wi.fields["Custom.DeveloperContactPerson"] || null,
                             lane: devopsStateToLane(devopsState),
                             last_synced_at: new Date().toISOString(),
                         });
@@ -180,7 +178,7 @@ export async function POST(req: NextRequest) {
         // ═══ STEP 2: Auto-analyze inbox cards ═══
         if (config.auto_analyze) {
             const cards = await getDevBoardCards(userEmail);
-            const inboxCards = cards.filter(c => c.lane === 'inbox' && !c.ai_analysis);
+            const inboxCards = cards.filter(c => (c.lane === 'design' || c.lane === 'analysis') && !c.ai_analysis);
 
             for (const card of inboxCards.slice(0, 5)) { // Max 5 per tick to avoid timeouts
                 try {
@@ -194,7 +192,7 @@ export async function POST(req: NextRequest) {
 
                     // Move based on analysis score
                     if (analysis.score >= 95) {
-                        await moveCard(card.id, 'pending_approval');
+                        await moveCard(card.id, 'approval');
                         try {
                             await service.updateWorkItem(card.devops_project, card.work_item_id, {
                                 "System.State": "Pending approval",
@@ -225,7 +223,7 @@ export async function POST(req: NextRequest) {
 
         // ═══ STEP 3: Sync closed items from DevOps ═══
         const allCards = await getDevBoardCards(userEmail);
-        const activeCards = allCards.filter(c => c.lane !== 'done' && c.lane !== 'inbox');
+        const activeCards = allCards.filter(c => c.lane !== 'done' && c.lane !== 'design');
 
         for (const card of activeCards) {
             try {
@@ -245,7 +243,7 @@ export async function POST(req: NextRequest) {
             c.ai_analysis &&
             c.automation_status !== 'running' &&
             c.automation_status !== 'success' &&
-            c.lane === 'ready'
+            c.lane === 'approval' && c.devops_state === 'Approved by Customer'
         );
 
         for (const card of autoDevCandidates) {
@@ -262,11 +260,10 @@ export async function POST(req: NextRequest) {
                 const baseBranch = card.base_branch || repoMapping?.baseBranch || 'main';
                 const repoUrl = card.repo_url || repoMapping?.repoUrl || '';
 
-                // Set Definition of Ready = Confirmed in DevOps
+                // Set state to Coding in DevOps
                 try {
                     await service.updateWorkItem(card.devops_project, card.work_item_id, {
-                        "Custom.DefinitionOfReady": "Confirmed",
-                        "System.State": "Active",
+                        "System.State": "Coding",
                     });
                 } catch {}
 
@@ -279,7 +276,7 @@ export async function POST(req: NextRequest) {
                     repo_url: repoUrl,
                     base_branch: baseBranch,
                 });
-                await moveCard(card.id, 'in_progress');
+                await moveCard(card.id, 'coding');
 
                 // Post DevOps comment
                 try {

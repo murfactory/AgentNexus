@@ -34,6 +34,9 @@ export interface BoardCard {
     reviewer_email: string | null;
     auto_development: boolean;
     devops_state: string | null;
+    customer_contact: string | null;
+    consultant_contact: string | null;
+    developer_contact: string | null;
     last_synced_at: string | null;
     created_at: string;
     updated_at: string;
@@ -51,15 +54,16 @@ export interface BoardConfig {
 }
 
 const LANES = [
-    { id: "inbox", title: "Inbox", color: "slate", description: "Neue Tickets (Design)" },
+    { id: "design", title: "Design", color: "slate", description: "Konzeption & Anforderungen" },
     { id: "analysis", title: "Analyse", color: "amber", description: "KI prüft Vollständigkeit" },
-    { id: "pending_approval", title: "Pending Approval", color: "orange", description: "Kunde gibt Freigabe" },
-    { id: "ready", title: "Ready to Code", color: "emerald", description: "Bereit zur Entwicklung" },
-    { id: "in_progress", title: "In Progress", color: "cyan", description: "Wird programmiert" },
-    { id: "code_review", title: "Code Review", color: "indigo", description: "PR wird geprüft" },
-    { id: "testing", title: "Berater Test", color: "purple", description: "Berater testet" },
-    { id: "uat", title: "Kunden Test", color: "pink", description: "Kunde testet in UAT" },
-    { id: "done", title: "Done", color: "green", description: "Live / Abgeschlossen" },
+    { id: "approval", title: "Approval", color: "orange", description: "Kunde gibt Freigabe" },
+    { id: "coding", title: "Coding", color: "cyan", description: "Claude Code programmiert" },
+    { id: "code_review", title: "Code Review", color: "indigo", description: "Review Agent prüft" },
+    { id: "optimizing", title: "Optimizing", color: "rose", description: "Fehleranalyse im Dialog" },
+    { id: "consultant_test", title: "Berater Test", color: "purple", description: "Berater testet in TEST" },
+    { id: "customer_test", title: "Kunden Test", color: "pink", description: "Kunde testet in UAT" },
+    { id: "go_live", title: "Go Live", color: "emerald", description: "Deployment auf PROD" },
+    { id: "done", title: "Done", color: "green", description: "Abgeschlossen" },
 ] as const;
 
 export function KanbanBoard() {
@@ -341,7 +345,7 @@ export function KanbanBoard() {
 
             {/* Kanban Board */}
             {cards.length > 0 && (
-                <div className="grid grid-cols-9 gap-2 pb-4 -mx-4 px-4">
+                <div className="grid grid-cols-10 gap-2 pb-4 -mx-4 px-4">
                     {LANES.map(lane => (
                         <KanbanLane
                             key={lane.id}

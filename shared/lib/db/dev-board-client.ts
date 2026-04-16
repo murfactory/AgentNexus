@@ -38,6 +38,9 @@ export interface DevBoardCard {
     customer_contact: string | null;
     consultant_contact: string | null;
     developer_contact: string | null;
+    state_changed_at: string | null;
+    last_reminder_at: string | null;
+    iteration_count: number;
     last_synced_at: string | null;
     created_at: string;
     updated_at: string;
@@ -110,7 +113,11 @@ export async function upsertDevBoardCard(
         if (fields.iteration_path !== undefined) { request.input('iterationPath', sql.NVarChar, fields.iteration_path); setClauses.push('iteration_path = @iterationPath'); }
         if (fields.lane !== undefined) { request.input('lane', sql.NVarChar, fields.lane); setClauses.push('lane = @lane'); }
         if (fields.auto_development !== undefined) { request.input('autoDev', sql.Bit, fields.auto_development); setClauses.push('auto_development = @autoDev'); }
-        if (fields.devops_state !== undefined) { request.input('devopsState', sql.NVarChar, fields.devops_state); setClauses.push('devops_state = @devopsState'); }
+        if (fields.devops_state !== undefined) {
+            request.input('devopsState', sql.NVarChar, fields.devops_state);
+            setClauses.push('devops_state = @devopsState');
+            setClauses.push(`state_changed_at = CASE WHEN devops_state <> @devopsState OR state_changed_at IS NULL THEN GETUTCDATE() ELSE state_changed_at END`);
+        }
         if (fields.customer_contact !== undefined) { request.input('custContact', sql.NVarChar, fields.customer_contact); setClauses.push('customer_contact = @custContact'); }
         if (fields.consultant_contact !== undefined) { request.input('consContact', sql.NVarChar, fields.consultant_contact); setClauses.push('consultant_contact = @consContact'); }
         if (fields.developer_contact !== undefined) { request.input('devContact', sql.NVarChar, fields.developer_contact); setClauses.push('developer_contact = @devContact'); }
@@ -154,11 +161,28 @@ export async function moveCard(cardId: string, lane: BoardLane, laneOrder?: numb
         .input('laneOrder', sql.Int, laneOrder ?? 0)
         .query(`
             UPDATE DevBoardCards
-            SET lane = @lane, lane_order = @laneOrder, updated_at = GETUTCDATE()
+            SET lane = @lane,
+                lane_order = @laneOrder,
+                state_changed_at = CASE WHEN lane <> @lane THEN GETUTCDATE() ELSE state_changed_at END,
+                updated_at = GETUTCDATE()
             OUTPUT INSERTED.*
             WHERE id = @id
         `);
     return result.recordset[0] || null;
+}
+
+export async function updateCardReminder(cardId: string): Promise<void> {
+    const pool = await getPool();
+    await pool.request()
+        .input('id', sql.UniqueIdentifier, cardId)
+        .query('UPDATE DevBoardCards SET last_reminder_at = GETUTCDATE() WHERE id = @id');
+}
+
+export async function incrementIterationCount(cardId: string): Promise<void> {
+    const pool = await getPool();
+    await pool.request()
+        .input('id', sql.UniqueIdentifier, cardId)
+        .query('UPDATE DevBoardCards SET iteration_count = ISNULL(iteration_count, 0) + 1 WHERE id = @id');
 }
 
 export async function updateCardAutomation(

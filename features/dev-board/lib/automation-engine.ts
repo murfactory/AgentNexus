@@ -121,6 +121,36 @@ async function runClaudeCode(prompt: string, cwd: string, log: LogFn): Promise<s
     }
 }
 
+function buildReviewPrompt(ctx: AutomationContext): string {
+    return `# Code Review: AB#${ctx.card.work_item_id}
+
+Du bist ein Senior Business Central Code Reviewer. Ein anderer KI-Agent (Claude Code) hat gerade an diesem Work Item gearbeitet. Deine Aufgabe ist es, die Änderungen unabhängig zu prüfen.
+
+## Work Item
+- **Titel:** ${ctx.card.title}
+- **Typ:** ${ctx.card.work_item_type}
+
+## Deine Aufgaben
+
+1. Schau dir mit \`git diff ${ctx.baseBranch}...HEAD\` alle Änderungen an
+2. Prüfe:
+   - **Code-Qualität**: BC Best Practices, XML-Doku, Event-basierte Architektur, Naming
+   - **Test-Abdeckung**: Sind Tests vorhanden? GIVEN-WHEN-THEN Pattern? Happy Path UND Edge Cases?
+   - **Permissions**: Wurden Permission Sets aktualisiert bei neuen Objekten?
+   - **Vollständigkeit**: Ist die Anforderung vollständig umgesetzt?
+   - **Sicherheit**: Keine SQL-Injection, XSS o.ä.
+
+3. Wenn du Mängel findest: **Behebe sie SELBST** (keine weitere KI-Iteration)
+4. Wenn alles OK ist: Schreibe am Ende eine Datei \`REVIEW_APPROVED.md\` mit einer kurzen Zusammenfassung deiner Prüfung
+
+## Wichtig
+- Committe NICHT selbst
+- Fokus auf Qualität und Test-Abdeckung
+- Wenn Tests fehlen → schreibe sie
+- Wenn Permission Sets fehlen → ergänze sie
+`;
+}
+
 function buildClaudePrompt(ctx: AutomationContext): string {
     const analysis = ctx.card.ai_analysis ? JSON.parse(ctx.card.ai_analysis) : null;
     const brief = analysis?.implementationBrief || ctx.implementationBrief;
@@ -279,6 +309,35 @@ export async function runAutomation(ctx: AutomationContext): Promise<AutomationR
         }
 
         // Save progress
+        await updateCardAutomation(cardId, {
+            automation_log: JSON.stringify(logs),
+        });
+
+        // ═══════════════════════════════════════
+        // PHASE 2.5: REVIEW AGENT
+        // ═══════════════════════════════════════
+        log('═══ PHASE 2.5: Review Agent ═══');
+
+        // Set DevOps state to Code Review during review
+        try {
+            const service = new AzureDevOpsService(ctx.accessToken, ctx.devopsOrg);
+            await service.updateWorkItem(ctx.card.devops_project, ctx.card.work_item_id, {
+                "System.State": "Code Review",
+            });
+            await moveCard(cardId, 'code_review');
+        } catch {}
+
+        const reviewPrompt = buildReviewPrompt(ctx);
+        try {
+            const reviewOutput = await runClaudeCode(reviewPrompt, ctx.localRepoPath, log);
+            if (reviewOutput) {
+                log(`Review Output (Auszug): ${reviewOutput.substring(0, 500)}...`);
+            }
+        } catch (err: any) {
+            log(`WARNUNG: Review Agent fehlgeschlagen: ${err.message?.substring(0, 200)}`);
+            // Continue — we have the code from Phase 2
+        }
+
         await updateCardAutomation(cardId, {
             automation_log: JSON.stringify(logs),
         });

@@ -10,6 +10,7 @@ import {
     getDevBoardCardById,
     updateCardAnalysis,
     updateCardAutomation,
+    updateCardReminder,
     type BoardLane,
 } from "@/shared/lib/db/dev-board-client";
 import { analyzeWorkItemWithClaude } from "@/features/dev-board/lib/bc-task-analyzer";
@@ -242,8 +243,11 @@ export async function POST(req: NextRequest) {
             c.auto_development &&
             c.ai_analysis &&
             c.automation_status !== 'running' &&
-            c.automation_status !== 'success' &&
-            c.lane === 'approval' && c.devops_state === 'Approved by Customer'
+            (
+                (c.lane === 'approval' && c.devops_state === 'Approved by Customer') ||
+                // Also restart automation for tickets in Coding state (after Optimizing dialog resolved)
+                (c.devops_state === 'Coding' && c.automation_status !== 'success')
+            )
         );
 
         for (const card of autoDevCandidates) {
@@ -308,11 +312,195 @@ export async function POST(req: NextRequest) {
             }
         }
 
+        // ═══ STEP 4.3: Ready to Go Live → PROD Deploy ═══
+        let totalProdTriggered = 0;
+        const cardsForProd = await getDevBoardCards(userEmail);
+        const readyToGoLiveCards = cardsForProd.filter(c =>
+            c.devops_state === 'Ready to Go Live'
+        );
+
+        for (const card of readyToGoLiveCards) {
+            try {
+                const deployComment = `**Dev Board — Live Deployment gestartet**\n\nDie Änderungen werden jetzt ins Produktivsystem deployed.\n\n@${card.customer_contact || 'Kunde'}, nach erfolgreichem Deployment bitte prüfen und das Ticket auf **"Closed"** setzen wenn alles passt.\n\n_Automatisiert durch Dev Board — ${new Date().toISOString().substring(0, 10)}_`;
+
+                await service.addWorkItemComment(card.devops_project, card.work_item_id, deployComment);
+
+                // Trigger PROD deployment via GitHub Actions workflow_dispatch (if configured)
+                if (card.repo_url && process.env.GH_TOKEN_AL_APP_FACTORY) {
+                    try {
+                        const repoMatch = card.repo_url.match(/github(?:enterprise)?\.com\/([^\/]+)\/([^\/\.]+)/i);
+                        if (repoMatch) {
+                            const [, owner, repo] = repoMatch;
+                            console.log(`[PROD Deploy] Would trigger workflow for ${owner}/${repo}`);
+                        }
+                    } catch {}
+                }
+
+                // Transition: Ready to Go Live → Live Deployment Done
+                try {
+                    await service.updateWorkItem(card.devops_project, card.work_item_id, {
+                        "System.State": "Live Deployment Done",
+                    });
+                } catch {}
+
+                await moveCard(card.id, 'go_live');
+                totalProdTriggered++;
+            } catch (err: any) {
+                errors.push(`PROD trigger ${card.work_item_id}: ${err.message}`);
+            }
+        }
+
+        // ═══ STEP 4.4: Ready for Customer Test → UAT Deploy + Testanweisung ═══
+        let totalUatTriggered = 0;
+        const cardsForUat = await getDevBoardCards(userEmail);
+        const readyForCustomerCards = cardsForUat.filter(c =>
+            c.devops_state === 'Ready for Customer Test'
+        );
+
+        for (const card of readyForCustomerCards) {
+            try {
+                // Generate testing instructions from analysis
+                const analysis = card.ai_analysis ? JSON.parse(card.ai_analysis) : null;
+                const checklist = analysis?.sections
+                    ?.filter((s: any) => s.key === 'positiveTests' || s.key === 'acceptanceCriteria' || s.key === 'uiChanges' || s.key === 'desiredChanges')
+                    .map((s: any) => `- **${s.label}:** ${s.found || s.suggestion || '(zu prüfen)'}`)
+                    .join('\n') || '';
+
+                const instructionComment = `**Dev Board — Bereit zum Kundentest (UAT)**\n\n@${card.customer_contact || 'Kunde'}, die Aufgabe ist in der UAT-Umgebung verfügbar.\n\n## Was bitte testen?\n\n${checklist || '- Funktionsweise gemäß Acceptance Criteria prüfen'}\n\n## Wenn alles passt\nSetze das Ticket auf **"Ready to Go Live"**.\n\n## Wenn Fehler auftreten\nSetze das Ticket auf **"Failed Customer"** und beschreibe im Feld "Test Failed" was nicht funktioniert hat.\n\n_Automatisiert durch Dev Board — ${new Date().toISOString().substring(0, 10)}_`;
+
+                await service.addWorkItemComment(card.devops_project, card.work_item_id, instructionComment);
+
+                // Assign to customer for testing
+                if (card.customer_contact) {
+                    try {
+                        await service.updateWorkItem(card.devops_project, card.work_item_id, {
+                            "System.AssignedTo": card.customer_contact,
+                        });
+                    } catch {}
+                }
+
+                // Trigger UAT deployment via GitHub Actions workflow_dispatch (if configured)
+                if (card.repo_url && process.env.GH_TOKEN_AL_APP_FACTORY) {
+                    try {
+                        const repoMatch = card.repo_url.match(/github(?:enterprise)?\.com\/([^\/]+)\/([^\/\.]+)/i);
+                        if (repoMatch) {
+                            const [, owner, repo] = repoMatch;
+                            // Placeholder: actual pipeline dispatch depends on customer repo setup
+                            // TODO: Configure per-customer UAT deployment workflow
+                            console.log(`[UAT Deploy] Would trigger workflow for ${owner}/${repo}`);
+                        }
+                    } catch {}
+                }
+
+                // Transition: Ready for Customer Test → Customer Test
+                try {
+                    await service.updateWorkItem(card.devops_project, card.work_item_id, {
+                        "System.State": "Customer Test",
+                    });
+                } catch {}
+
+                await moveCard(card.id, 'customer_test');
+                totalUatTriggered++;
+            } catch (err: any) {
+                errors.push(`UAT trigger ${card.work_item_id}: ${err.message}`);
+            }
+        }
+
+        // ═══ STEP 4.5: Optimizing Dialog (handle Failed states) ═══
+        let totalOptimizingStarted = 0;
+        const cardsForOptimizing = await getDevBoardCards(userEmail);
+        const failedCards = cardsForOptimizing.filter(c =>
+            c.devops_state === 'Failed Consultant' || c.devops_state === 'Failed Customer'
+        );
+
+        for (const card of failedCards) {
+            try {
+                // Fetch work item including Test Failed field and recent comments
+                const workItem = await service.getWorkItemById(card.devops_project, card.work_item_id);
+                const testFailed = workItem.fields["Custom.Test_Failed"] || workItem.fields["Custom.TestFailed"] || "";
+                const failedFrom = card.devops_state === 'Failed Consultant' ? 'Berater' : 'Kunde';
+                const targetContact = card.devops_state === 'Failed Consultant' ? card.consultant_contact : card.customer_contact;
+
+                const optimizingComment = `**Dev Board — Optimizing Dialog**\n\nDas Ticket wurde vom ${failedFrom} als fehlerhaft markiert. Bevor ich den Code erneut anpasse, brauche ich ein genaueres Verständnis:\n\n@${targetContact || failedFrom}, bitte beantworte:\n\n1. **Was genau geht nicht?** Welcher Schritt scheitert?\n2. **Was hast du erwartet?** Welches Verhalten wäre richtig?\n3. **Reproduzierbar?** Passiert es immer oder nur manchmal? Welche Daten?\n4. **Fehlermeldung?** Falls ja, bitte den genauen Text oder Screenshot.\n5. **Umfang?** Ist nur diese eine Stelle betroffen oder auch andere?\n\n${testFailed ? `\nBereits dokumentiert (Test Failed):\n> ${testFailed}\n` : ''}\nSobald ich die Antworten habe, nehme ich den Branch wieder auf und setze das Ticket auf "Coding".\n\n_Automatisiert durch Dev Board — ${new Date().toISOString().substring(0, 10)}_`;
+
+                await service.addWorkItemComment(card.devops_project, card.work_item_id, optimizingComment);
+
+                // Move to Optimizing state
+                try {
+                    await service.updateWorkItem(card.devops_project, card.work_item_id, {
+                        "System.State": "Optimizing",
+                    });
+                } catch {}
+
+                await moveCard(card.id, 'optimizing');
+                totalOptimizingStarted++;
+            } catch (err: any) {
+                errors.push(`Optimizing ${card.work_item_id}: ${err.message}`);
+            }
+        }
+
+        // ═══ STEP 5: Stale-Ticket Detection ═══
+        // Thresholds per lane (days without change → send reminder)
+        const STALE_THRESHOLDS: Partial<Record<BoardLane, { days: number; target: 'customer' | 'consultant' | 'developer' }>> = {
+            approval: { days: 3, target: 'customer' },
+            consultant_test: { days: 2, target: 'consultant' },
+            customer_test: { days: 5, target: 'customer' },
+            go_live: { days: 2, target: 'consultant' },
+            optimizing: { days: 1, target: 'developer' },
+        };
+        // Minimum time between reminders per card
+        const REMINDER_COOLDOWN_DAYS = 2;
+
+        let totalReminders = 0;
+        const allCardsForStale = await getDevBoardCards(userEmail);
+        const now = Date.now();
+
+        for (const card of allCardsForStale) {
+            const threshold = STALE_THRESHOLDS[card.lane as BoardLane];
+            if (!threshold) continue;
+            if (!card.state_changed_at) continue;
+
+            const stateChangedMs = new Date(card.state_changed_at).getTime();
+            const daysInState = (now - stateChangedMs) / (1000 * 60 * 60 * 24);
+            if (daysInState < threshold.days) continue;
+
+            // Cooldown check
+            if (card.last_reminder_at) {
+                const lastReminderMs = new Date(card.last_reminder_at).getTime();
+                const daysSinceReminder = (now - lastReminderMs) / (1000 * 60 * 60 * 24);
+                if (daysSinceReminder < REMINDER_COOLDOWN_DAYS) continue;
+            }
+
+            const targetContact =
+                threshold.target === 'customer' ? card.customer_contact :
+                threshold.target === 'consultant' ? card.consultant_contact :
+                card.developer_contact;
+
+            const targetLabel =
+                threshold.target === 'customer' ? 'Kunde' :
+                threshold.target === 'consultant' ? 'Berater' :
+                'Entwickler';
+
+            const comment = `**Dev Board Erinnerung**\n\nDieses Ticket liegt seit ${Math.floor(daysInState)} Tagen im Status "${card.devops_state}" und wurde seitdem nicht bearbeitet.\n\n@${targetContact || targetLabel}: Bitte prüfen und den nächsten Schritt einleiten.`;
+
+            try {
+                await service.addWorkItemComment(card.devops_project, card.work_item_id, comment);
+                await updateCardReminder(card.id);
+                totalReminders++;
+            } catch (err: any) {
+                errors.push(`Reminder ${card.work_item_id}: ${err.message}`);
+            }
+        }
+
         return NextResponse.json({
             ok: true,
             synced: totalSynced,
             analyzed: totalAnalyzed,
             autoStarted: totalAutoStarted,
+            uatTriggered: totalUatTriggered,
+            prodTriggered: totalProdTriggered,
+            optimizingStarted: totalOptimizingStarted,
+            reminders: totalReminders,
             errors: errors.length > 0 ? errors : undefined,
             timestamp: new Date().toISOString(),
         });

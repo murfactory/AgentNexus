@@ -131,14 +131,29 @@ Du kennst dich aus mit:
 Antworte IMMER in gültigem JSON.`;
 
 function buildAnalysisPrompt(workItem: any, comments: any[]): string {
-    const title = workItem.fields?.["System.Title"] || "";
-    const type = workItem.fields?.["System.WorkItemType"] || "";
-    const state = workItem.fields?.["System.State"] || "";
-    const description = workItem.fields?.["System.Description"] || "";
-    const acceptanceCriteria = workItem.fields?.["Microsoft.VSTS.Common.AcceptanceCriteria"] || "";
-    const reproSteps = workItem.fields?.["Microsoft.VSTS.TCM.ReproSteps"] || "";
-    const areaPath = workItem.fields?.["System.AreaPath"] || "";
-    const tags = workItem.fields?.["System.Tags"] || "";
+    const f = workItem.fields || {};
+    const title = f["System.Title"] || "";
+    const type = f["System.WorkItemType"] || "";
+    const state = f["System.State"] || "";
+    const description = f["System.Description"] || "";
+    const acceptanceCriteria = f["Microsoft.VSTS.Common.AcceptanceCriteria"] || "";
+    const reproSteps = f["Microsoft.VSTS.TCM.ReproSteps"] || "";
+    const areaPath = f["System.AreaPath"] || "";
+    const tags = f["System.Tags"] || "";
+
+    // Structured Development work item fields (from RSM Development template)
+    const location = f["Custom.Location"] || "";
+    const goal = f["Custom.Goal"] || "";
+    const asIs = f["Custom.As_Is"] || f["Custom.AsIs"] || "";
+    const toBe = f["Custom.To_Be"] || f["Custom.ToBe"] || "";
+    const edgeCases = f["Custom.Edge_Cases"] || f["Custom.EdgeCases"] || "";
+    const outOfScope = f["Custom.Out_of_Scope"] || f["Custom.OutOfScope"] || "";
+    const bcTip = f["Custom.BC_Tip"] || f["Custom.BCTip"] || "";
+
+    // Persona fields (required)
+    const customerContact = f["Custom.CustomerContactPerson"]?.displayName || f["Custom.CustomerContactPerson"] || "";
+    const consultantContact = f["Custom.ConsultantContactPerson"]?.displayName || f["Custom.ConsultantContactPerson"] || "";
+    const developerContact = f["Custom.DeveloperContactPerson"]?.displayName || f["Custom.DeveloperContactPerson"] || "";
 
     const commentsText = comments.length > 0
         ? comments.map((c: any) => `[${c.createdBy?.displayName || 'Unknown'}]: ${c.text}`).join('\n')
@@ -157,7 +172,37 @@ function buildAnalysisPrompt(workItem: any, comments: any[]): string {
 - **Area Path:** ${areaPath}
 - **Tags:** ${tags}
 
-## Beschreibung
+## Verantwortliche (Pflichtfelder!)
+- **Kunde:** ${customerContact || "⚠️ FEHLT"}
+- **Berater:** ${consultantContact || "⚠️ FEHLT"}
+- **Entwickler:** ${developerContact || "⚠️ FEHLT"}
+
+**WICHTIG:** Wenn auch nur eine dieser drei Rollen fehlt, muss der Score deutlich reduziert werden (max. 70) und im devopsComment explizit darauf hingewiesen werden, dass vor der Bearbeitung alle drei Rollen zugewiesen werden müssen.
+
+## Strukturierte Beschreibung (Development Template)
+
+### Location — Wo stehen wir?
+${location || "(leer)"}
+
+### Goal — Das Ziel ("Warum?")
+${goal || "(leer)"}
+
+### As-Is — Aktueller Zustand
+${asIs || "(leer)"}
+
+### To-Be — Gewünschter Zustand
+${toBe || "(leer)"}
+
+### Edge Cases — Ausnahmen & Fehler
+${edgeCases || "(leer)"}
+
+### Out of Scope — Was NICHT passieren soll
+${outOfScope || "(leer)"}
+
+### BC Tip
+${bcTip || "(leer)"}
+
+## Zusätzliche Beschreibung
 ${description || "(leer)"}
 
 ## Acceptance Criteria

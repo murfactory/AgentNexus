@@ -51,7 +51,17 @@ export interface DevBoardConfig {
     user_id: string;
     watched_projects: string[];
     watched_work_item_types: string[];
-    project_repo_map: Record<string, { repoUrl: string; localPath: string; baseBranch?: string }>;
+    project_repo_map: Record<string, {
+        repoUrl: string;
+        localPath: string;
+        baseBranch?: string;
+        patSecret?: string;
+        environments?: {
+            test?: { branch: string; workflow?: string; url?: string };
+            uat?: { branch: string; workflow?: string; url?: string };
+            prod?: { branch: string; workflow?: string; url?: string };
+        };
+    }>;
     cron_enabled: boolean;
     cron_interval_min: number;
     auto_analyze: boolean;

@@ -1,0 +1,132 @@
+# Dev Board Automation Workflow — Template
+#
+# Kopiere diese Datei in das Kunden-Repo unter:
+#   .github/workflows/dev-board-automation.yml
+#
+# Erforderliche Repo-Secrets (Settings → Secrets and variables → Actions):
+#   - DEV_BOARD_PAT           — PAT mit repo + pull_request Scope
+#   - DEV_BOARD_WORKER_KEY    — API-Key für Callback (vom Dev Board ausgestellt)
+#   - ANTHROPIC_AUTH_TOKEN    — Claude API Token (oder OPENAI_API_KEY für GLM)
+#
+# Der Workflow wird vom Dev Board via workflow_dispatch getriggert.
+
+name: Dev Board Automation
+
+on:
+  workflow_dispatch:
+    inputs:
+      cardId:
+        description: 'Dev Board Card ID (UUID)'
+        required: true
+      workItemId:
+        description: 'Azure DevOps Work Item ID'
+        required: true
+      branchName:
+        description: 'Target branch (feature/AB#<ID>-...)'
+        required: true
+      baseBranch:
+        description: 'Base branch'
+        required: true
+        default: 'main'
+      isRework:
+        description: 'Rework existing branch?'
+        type: boolean
+        default: false
+      promptUrl:
+        description: 'URL to fetch the full Claude prompt'
+        required: true
+      callbackUrl:
+        description: 'Callback URL'
+        required: true
+
+jobs:
+  automate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.DEV_BOARD_PAT }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Configure Git
+        run: |
+          git config user.name "Dev Board Bot"
+          git config user.email "dev-board-bot@rsm"
+
+      - name: Fetch Prompt
+        run: |
+          curl -f -H "Authorization: Bearer ${{ secrets.DEV_BOARD_WORKER_KEY }}" \
+            "${{ inputs.promptUrl }}" > /tmp/prompt.md
+          echo "Prompt size: $(wc -c < /tmp/prompt.md) bytes"
+
+      - name: Branch Setup
+        run: |
+          git fetch origin
+          git checkout ${{ inputs.baseBranch }}
+          git pull origin ${{ inputs.baseBranch }}
+          if [ "${{ inputs.isRework }}" = "true" ]; then
+            git checkout ${{ inputs.branchName }}
+            git pull origin ${{ inputs.branchName }} --rebase || echo "No remote branch yet"
+          else
+            git checkout -b ${{ inputs.branchName }}
+          fi
+
+      - name: Run Claude Code
+        env:
+          ANTHROPIC_AUTH_TOKEN: ${{ secrets.ANTHROPIC_AUTH_TOKEN }}
+        run: |
+          claude -p "$(cat /tmp/prompt.md)" --output-format text | tee /tmp/claude-output.txt
+
+      - name: Commit & Push
+        id: commit
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A
+            PREFIX="feat"
+            SUFFIX=""
+            if [ "${{ inputs.isRework }}" = "true" ]; then
+              PREFIX="fix"
+              SUFFIX=" (rework)"
+            fi
+            git commit -m "${PREFIX}(AB#${{ inputs.workItemId }})${SUFFIX}: Automated change"
+            git push -u origin ${{ inputs.branchName }}
+            echo "pushed=true" >> $GITHUB_OUTPUT
+          else
+            echo "pushed=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Create PR (first time only)
+        if: ${{ steps.commit.outputs.pushed == 'true' && inputs.isRework == 'false' }}
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.DEV_BOARD_PAT }}
+        run: |
+          PR_URL=$(gh pr create \
+            --title "feat(AB#${{ inputs.workItemId }}): Dev Board Automation" \
+            --body "Automated by Dev Board. AB#${{ inputs.workItemId }}" \
+            --base ${{ inputs.baseBranch }})
+          echo "pr_url=$PR_URL" >> $GITHUB_OUTPUT
+
+      - name: Callback to Dev Board
+        if: always()
+        run: |
+          STATUS="success"
+          ERROR=""
+          if [ "${{ job.status }}" != "success" ]; then
+            STATUS="failed"
+            ERROR="Job failed — see run logs"
+          fi
+          curl -X POST \
+            -H "Authorization: Bearer ${{ secrets.DEV_BOARD_WORKER_KEY }}" \
+            -H "Content-Type: application/json" \
+            -d "{\"cardId\":\"${{ inputs.cardId }}\",\"status\":\"$STATUS\",\"branchName\":\"${{ inputs.branchName }}\",\"prUrl\":\"${{ steps.pr.outputs.pr_url }}\",\"runUrl\":\"${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\",\"error\":\"$ERROR\"}" \
+            "${{ inputs.callbackUrl }}"

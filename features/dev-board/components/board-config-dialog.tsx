@@ -279,16 +279,31 @@ export function BoardConfigDialog({ config, onSave, onClose }: BoardConfigDialog
                                         <div className="space-y-2 pl-2 border-l-2 border-slate-700/50">
                                             <div>
                                                 <label className="text-[10px] text-slate-500 uppercase flex items-center gap-1">
-                                                    <Key className="h-3 w-3" /> Personal Access Token (verschlüsselt)
+                                                    <Key className="h-3 w-3" /> Personal Access Token (AES-256 verschlüsselt)
                                                 </label>
-                                                <input
-                                                    type="password"
-                                                    value={repoMap[proj]?.patSecret || ""}
-                                                    onChange={(e) => updateRepoMap(proj, 'patSecret', e.target.value)}
-                                                    placeholder="ghp_... oder ghs_..."
-                                                    className="w-full px-2 py-1.5 rounded bg-slate-800 border border-white/5 text-xs text-slate-300 font-mono placeholder-slate-600 focus:border-cyan-500/50 focus:outline-none"
-                                                />
-                                                <p className="text-[10px] text-slate-600 mt-0.5">Optional. Pro Repo oder Org-PAT. Falls leer: globaler GH_TOKEN.</p>
+                                                <div className="flex gap-1.5">
+                                                    <input
+                                                        type="password"
+                                                        value={repoMap[proj]?.patSecret || ""}
+                                                        onChange={(e) => updateRepoMap(proj, 'patSecret', e.target.value)}
+                                                        placeholder={repoMap[proj]?.patSecret === '***encrypted***' ? '(PAT gespeichert — Feld leeren um zu ändern)' : "ghp_... oder ghs_..."}
+                                                        className="flex-1 px-2 py-1.5 rounded bg-slate-800 border border-white/5 text-xs text-slate-300 font-mono placeholder-slate-600 focus:border-cyan-500/50 focus:outline-none"
+                                                    />
+                                                    {repoMap[proj]?.patSecret === '***encrypted***' && (
+                                                        <button
+                                                            onClick={() => updateRepoMap(proj, 'patSecret', '')}
+                                                            className="px-2 py-1 rounded bg-slate-700 border border-white/5 text-[10px] text-slate-300 hover:text-white"
+                                                            title="PAT neu eingeben"
+                                                        >
+                                                            Ändern
+                                                        </button>
+                                                    )}
+                                                </div>
+                                                <p className="text-[10px] text-slate-600 mt-0.5">
+                                                    {repoMap[proj]?.patSecret === '***encrypted***'
+                                                        ? '✓ PAT gespeichert und verschlüsselt. Zum Ändern "Ändern" klicken.'
+                                                        : 'Optional. Pro Repo oder Org-PAT. Falls leer: globaler GH_TOKEN.'}
+                                                </p>
                                             </div>
 
                                             {(['test', 'uat', 'prod'] as const).map(env => {

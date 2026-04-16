@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { auth } from "@/auth";
-import { getDevBoardCardById, updateCardAutomation, moveCard, getDevBoardConfig } from "@/shared/lib/db/dev-board-client";
+import { getDevBoardCardById, updateCardAutomation, moveCard, getDevBoardConfig, logCardEvent } from "@/shared/lib/db/dev-board-client";
 import { AzureDevOpsService } from "@/shared/lib/services/azure-devops-service";
 import { runAutomation, type AutomationContext } from "@/features/dev-board/lib/automation-engine";
 
@@ -97,6 +97,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             accessToken: session.accessToken,
             devopsOrg: org,
         };
+
+        // Log automation event
+        await logCardEvent({
+            cardId: id,
+            eventType: 'automation',
+            source: 'board',
+            actor: session.user.email,
+            message: `Automation manuell gestartet, Branch ${branchName}`,
+            metadata: { branchName, localRepoPath, baseBranch },
+        });
 
         // Run automation in background (don't await — return immediately)
         // The engine updates the DB as it progresses

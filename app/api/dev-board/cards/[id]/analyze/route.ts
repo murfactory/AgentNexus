@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { auth } from "@/auth";
-import { getDevBoardCardById, updateCardAnalysis, moveCard } from "@/shared/lib/db/dev-board-client";
+import { getDevBoardCardById, updateCardAnalysis, moveCard, logCardEvent } from "@/shared/lib/db/dev-board-client";
 import { AzureDevOpsService } from "@/shared/lib/services/azure-devops-service";
 import { analyzeWorkItemWithClaude } from "@/features/dev-board/lib/bc-task-analyzer";
 
@@ -39,6 +39,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
         // Save full analysis result
         await updateCardAnalysis(id, JSON.stringify(analysis));
+
+        // Log analysis event
+        await logCardEvent({
+            cardId: id,
+            eventType: 'analysis',
+            source: 'claude',
+            actor: session.user.email,
+            message: `KI-Analyse: Score ${analysis.score}/100 (${analysis.status})`,
+            metadata: { score: analysis.score, status: analysis.status, summary: analysis.summary },
+        });
 
         // Move card based on analysis result
         if (card.lane === 'design' || card.lane === 'analysis') {

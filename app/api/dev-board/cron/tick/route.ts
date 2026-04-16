@@ -11,6 +11,7 @@ import {
     updateCardAnalysis,
     updateCardAutomation,
     updateCardReminder,
+    logCardEvent,
     type BoardLane,
 } from "@/shared/lib/db/dev-board-client";
 import { analyzeWorkItemWithClaude } from "@/features/dev-board/lib/bc-task-analyzer";
@@ -306,6 +307,15 @@ export async function POST(req: NextRequest) {
                     console.error(`[Auto-Dev] Background execution failed for card ${card.id}:`, err);
                 });
 
+                await logCardEvent({
+                    cardId: card.id,
+                    eventType: 'auto_dev_triggered',
+                    source: 'cron',
+                    actor: 'system',
+                    message: `Auto-Development gestartet (Score ${analysis.score}/100), Branch ${branchName}`,
+                    metadata: { score: analysis.score, branchName, localRepoPath },
+                });
+
                 totalAutoStarted++;
             } catch (err: any) {
                 errors.push(`Auto-Dev ${card.work_item_id}: ${err.message}`);
@@ -344,6 +354,13 @@ export async function POST(req: NextRequest) {
                 } catch {}
 
                 await moveCard(card.id, 'go_live');
+                await logCardEvent({
+                    cardId: card.id,
+                    eventType: 'prod_triggered',
+                    source: 'cron',
+                    actor: 'system',
+                    message: 'PROD Deployment getriggert',
+                });
                 totalProdTriggered++;
             } catch (err: any) {
                 errors.push(`PROD trigger ${card.work_item_id}: ${err.message}`);
@@ -400,6 +417,13 @@ export async function POST(req: NextRequest) {
                 } catch {}
 
                 await moveCard(card.id, 'customer_test');
+                await logCardEvent({
+                    cardId: card.id,
+                    eventType: 'uat_triggered',
+                    source: 'cron',
+                    actor: 'system',
+                    message: `UAT Deploy getriggert, Testanweisung an Kunde (${card.customer_contact || '?'}) gepostet`,
+                });
                 totalUatTriggered++;
             } catch (err: any) {
                 errors.push(`UAT trigger ${card.work_item_id}: ${err.message}`);
@@ -433,6 +457,14 @@ export async function POST(req: NextRequest) {
                 } catch {}
 
                 await moveCard(card.id, 'optimizing');
+                await logCardEvent({
+                    cardId: card.id,
+                    eventType: 'optimizing_started',
+                    source: 'cron',
+                    actor: 'system',
+                    message: `Optimizing Dialog gestartet (ausgelöst durch ${card.devops_state})`,
+                    metadata: { failedFrom, targetContact },
+                });
                 totalOptimizingStarted++;
             } catch (err: any) {
                 errors.push(`Optimizing ${card.work_item_id}: ${err.message}`);
@@ -486,6 +518,14 @@ export async function POST(req: NextRequest) {
             try {
                 await service.addWorkItemComment(card.devops_project, card.work_item_id, comment);
                 await updateCardReminder(card.id);
+                await logCardEvent({
+                    cardId: card.id,
+                    eventType: 'reminder',
+                    source: 'cron',
+                    actor: 'system',
+                    message: `Erinnerung an ${targetLabel} (${Math.floor(daysInState)} Tage im Status ${card.devops_state})`,
+                    metadata: { daysInState: Math.floor(daysInState), targetContact, lane: card.lane },
+                });
                 totalReminders++;
             } catch (err: any) {
                 errors.push(`Reminder ${card.work_item_id}: ${err.message}`);

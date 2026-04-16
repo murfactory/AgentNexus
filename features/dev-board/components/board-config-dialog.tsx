@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { X, Plus, Trash2, Save } from "lucide-react";
+import { X, Plus, Trash2, Save, ChevronDown, ChevronRight, Server, Key } from "lucide-react";
 import type { BoardConfig } from "./kanban-board";
 
 interface BoardConfigDialogProps {
@@ -25,7 +25,7 @@ export function BoardConfigDialog({ config, onSave, onClose }: BoardConfigDialog
     const [watchedProjects, setWatchedProjects] = useState<string[]>(config?.watched_projects || []);
     const [watchedWorkItemTypes, setWatchedWorkItemTypes] = useState<string[]>(config?.watched_work_item_types || []);
     const [newProject, setNewProject] = useState("");
-    const [repoMap, setRepoMap] = useState<Record<string, { repoUrl: string; localPath: string; baseBranch?: string }>>(config?.project_repo_map || {});
+    const [repoMap, setRepoMap] = useState<BoardConfig['project_repo_map']>(config?.project_repo_map || {});
     const [cronEnabled, setCronEnabled] = useState(config?.cron_enabled || false);
     const [cronInterval, setCronInterval] = useState(config?.cron_interval_min || 15);
     const [autoAnalyze, setAutoAnalyze] = useState(config?.auto_analyze ?? true);
@@ -73,6 +73,31 @@ export function BoardConfigDialog({ config, onSave, onClose }: BoardConfigDialog
         setRepoMap({
             ...repoMap,
             [proj]: { ...repoMap[proj], [field]: value },
+        });
+    };
+
+    const [expandedProjects, setExpandedProjects] = useState<Set<string>>(new Set());
+    const toggleProjectExpand = (proj: string) => {
+        setExpandedProjects(prev => {
+            const next = new Set(prev);
+            if (next.has(proj)) next.delete(proj); else next.add(proj);
+            return next;
+        });
+    };
+
+    const updateEnvironment = (proj: string, env: 'test' | 'uat' | 'prod', field: 'branch' | 'workflow' | 'url', value: string) => {
+        const current = repoMap[proj] || { repoUrl: '', localPath: '' };
+        const envs = current.environments || {};
+        const envObj = (envs as any)[env] || { branch: '' };
+        setRepoMap({
+            ...repoMap,
+            [proj]: {
+                ...current,
+                environments: {
+                    ...envs,
+                    [env]: { ...envObj, [field]: value },
+                },
+            },
         });
     };
 
@@ -240,6 +265,67 @@ export function BoardConfigDialog({ config, onSave, onClose }: BoardConfigDialog
                                             className="w-full px-2 py-1.5 rounded bg-slate-800 border border-white/5 text-xs text-slate-300 font-mono focus:border-cyan-500/50 focus:outline-none"
                                         />
                                     </div>
+
+                                    <button
+                                        onClick={() => toggleProjectExpand(proj)}
+                                        className="w-full flex items-center gap-1.5 px-2 py-1.5 rounded bg-slate-800/50 border border-white/5 text-xs text-slate-400 hover:text-white transition-all"
+                                    >
+                                        {expandedProjects.has(proj) ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                                        <Server className="h-3 w-3" />
+                                        Environments & PAT
+                                    </button>
+
+                                    {expandedProjects.has(proj) && (
+                                        <div className="space-y-2 pl-2 border-l-2 border-slate-700/50">
+                                            <div>
+                                                <label className="text-[10px] text-slate-500 uppercase flex items-center gap-1">
+                                                    <Key className="h-3 w-3" /> Personal Access Token (verschlüsselt)
+                                                </label>
+                                                <input
+                                                    type="password"
+                                                    value={repoMap[proj]?.patSecret || ""}
+                                                    onChange={(e) => updateRepoMap(proj, 'patSecret', e.target.value)}
+                                                    placeholder="ghp_... oder ghs_..."
+                                                    className="w-full px-2 py-1.5 rounded bg-slate-800 border border-white/5 text-xs text-slate-300 font-mono placeholder-slate-600 focus:border-cyan-500/50 focus:outline-none"
+                                                />
+                                                <p className="text-[10px] text-slate-600 mt-0.5">Optional. Pro Repo oder Org-PAT. Falls leer: globaler GH_TOKEN.</p>
+                                            </div>
+
+                                            {(['test', 'uat', 'prod'] as const).map(env => {
+                                                const envObj = repoMap[proj]?.environments?.[env];
+                                                const envColor = env === 'test' ? 'amber' : env === 'uat' ? 'purple' : 'red';
+                                                return (
+                                                    <div key={env} className={`p-2 rounded bg-${envColor}-900/10 border border-${envColor}-700/20`}>
+                                                        <p className={`text-[10px] font-semibold text-${envColor}-400 uppercase mb-1.5`}>{env.toUpperCase()}</p>
+                                                        <div className="grid grid-cols-2 gap-1.5">
+                                                            <input
+                                                                type="text"
+                                                                value={envObj?.branch || ""}
+                                                                onChange={(e) => updateEnvironment(proj, env, 'branch', e.target.value)}
+                                                                placeholder={env === 'test' ? 'test' : env === 'uat' ? 'uat' : 'main'}
+                                                                className="px-2 py-1 rounded bg-slate-800 border border-white/5 text-[11px] text-slate-300 font-mono placeholder-slate-600 focus:border-cyan-500/50 focus:outline-none"
+                                                            />
+                                                            <input
+                                                                type="text"
+                                                                value={envObj?.workflow || ""}
+                                                                onChange={(e) => updateEnvironment(proj, env, 'workflow', e.target.value)}
+                                                                placeholder={`deploy-${env}.yml`}
+                                                                className="px-2 py-1 rounded bg-slate-800 border border-white/5 text-[11px] text-slate-300 font-mono placeholder-slate-600 focus:border-cyan-500/50 focus:outline-none"
+                                                            />
+                                                        </div>
+                                                        <input
+                                                            type="url"
+                                                            value={envObj?.url || ""}
+                                                            onChange={(e) => updateEnvironment(proj, env, 'url', e.target.value)}
+                                                            placeholder={`https://${env}.kunde.de`}
+                                                            className="mt-1.5 w-full px-2 py-1 rounded bg-slate-800 border border-white/5 text-[11px] text-slate-300 font-mono placeholder-slate-600 focus:border-cyan-500/50 focus:outline-none"
+                                                        />
+                                                        <p className="text-[9px] text-slate-600 mt-0.5">Branch · Workflow · URL</p>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
                                 </div>
                             ))}
                         </div>

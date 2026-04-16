@@ -151,39 +151,50 @@ Du bist ein Senior Business Central Code Reviewer. Ein anderer KI-Agent (Claude 
 `;
 }
 
-function buildClaudePrompt(ctx: AutomationContext, isRework: boolean = false, reworkFeedback?: string): string {
+function buildClaudePrompt(ctx: AutomationContext, isRework: boolean = false, fullContext?: string): string {
     const analysis = ctx.card.ai_analysis ? JSON.parse(ctx.card.ai_analysis) : null;
     const brief = analysis?.implementationBrief || ctx.implementationBrief;
 
     if (isRework) {
         return `# REWORK: AB#${ctx.card.work_item_id}
 
-Du hast dieses Ticket bereits bearbeitet. Der Berater oder Kunde hat Feedback gegeben — arbeite auf dem BESTEHENDEN Branch weiter.
+Du hast dieses Ticket bereits bearbeitet. Der Berater oder Kunde hat Feedback gegeben oder neue Anforderungen ergänzt.
+
+**WICHTIG:** Du sollst das KOMPLETTE Ticket neu verstehen — nicht nur das letzte Feedback. Seit deinem letzten Durchlauf können sich die Anforderungen verändert haben, Kommentare mit Präzisierungen sind dazugekommen, oder Berater/Kunde haben konkretes Fehlverhalten beschrieben.
 
 ## Ticket
 - **Titel:** ${ctx.card.title}
 - **Typ:** ${ctx.card.work_item_type}
+- **Projekt:** ${ctx.card.devops_project}
 
-## Ursprünglicher Implementation Brief
+## Vollständiger Ticket-Kontext (Work Item, Felder, alle Kommentare)
+
+${fullContext || '(kein erweiterter Kontext verfügbar)'}
+
+## Ursprünglicher Implementation Brief (aus KI-Analyse)
+
 ${brief}
-
-## Feedback / Änderungswunsch
-${reworkFeedback || '(siehe DevOps-Kommentare der letzten Tage)'}
 
 ## Deine Aufgaben
 
-1. Schau dir mit \`git log --oneline -20\` an was du bisher gemacht hast
-2. Lies die jüngsten Kommentare/Feedback und verstehe was geändert werden muss
-3. Implementiere NUR die Korrekturen — nimm keine umfassenden Änderungen vor
-4. Aktualisiere Tests entsprechend
-5. Committe NICHT selbst — das macht die Automation
+1. **Gesamtes Ticket neu lesen** — vergleiche was sich seit dem ersten Durchlauf geändert hat
+2. **Branch-History prüfen:** \`git log --oneline -30\` und \`git diff ${ctx.baseBranch}...HEAD\` — verstehe was bereits umgesetzt ist
+3. **Lese DEVBOARD_SUMMARY.md** falls vorhanden — das ist was du beim letzten Durchlauf gemacht hast
+4. **Lese DEVBOARD_REWORK.md** falls vorhanden — das ist was bei früheren Rework-Iterationen gemacht wurde
+5. **Identifiziere Delta:** was muss geändert, ergänzt oder entfernt werden?
+6. **Implementiere die Änderungen** — nur was nötig ist, nicht alles neu
+7. **Aktualisiere Tests** entsprechend (neue Tests schreiben, kaputte korrigieren)
+8. **Committe NICHT selbst** — das macht die Automation
 
 ## Wichtig
-- KEIN revert. KEIN reset. Baue auf dem bestehenden Code auf.
-- Schreibe am Ende eine Datei \`DEVBOARD_REWORK.md\` mit:
-  - Was das Feedback war
-  - Was du geändert hast
-  - Warum diese Änderung das Problem löst
+- KEIN \`git reset\`, KEIN \`git revert\`, KEINE destruktiven Operationen.
+- Baue auf dem bestehenden Code auf — inkrementelle Verbesserung.
+- Wenn im Feedback steht dass etwas KOMPLETT falsch ist und neu gemacht werden muss, dann ersetze nur diese Teile, nicht die gesamte Implementation.
+- Schreibe am Ende \`DEVBOARD_REWORK.md\` (überschreibe die alte falls vorhanden) mit:
+  - **Was das neue Feedback war** (zitiere die relevanten Kommentare)
+  - **Was du geändert hast** (Dateien, Funktionen, Tests)
+  - **Warum** die Änderung das Problem löst
+  - **Offene Punkte** falls du etwas nicht ohne weitere Info lösen kannst
 `;
     }
 
@@ -338,20 +349,67 @@ export async function runAutomation(ctx: AutomationContext): Promise<AutomationR
         // ═══════════════════════════════════════
         log(isRework ? '═══ PHASE 2: Claude Code REWORK ═══' : '═══ PHASE 2: Claude Code Implementierung ═══');
 
-        // For rework: fetch last 5 DevOps comments to give as feedback context
-        let reworkFeedback: string | undefined;
+        // For rework: fetch full work item + all comments + structured fields as context
+        let fullContext: string | undefined;
         if (isRework) {
             try {
                 const reviewService = new AzureDevOpsService(ctx.accessToken, ctx.devopsOrg);
-                const { comments } = await reviewService.getWorkItemComments(ctx.card.devops_project, ctx.card.work_item_id);
-                reworkFeedback = comments.slice(0, 5).map(c => `[${c.createdBy?.displayName || 'Unknown'} — ${c.createdDate}]:\n${c.text}`).join('\n\n---\n\n');
-                log(`Rework-Feedback aus ${comments.slice(0, 5).length} Kommentaren geladen.`);
+                const [workItem, commentsData] = await Promise.all([
+                    reviewService.getWorkItemById(ctx.card.devops_project, ctx.card.work_item_id),
+                    reviewService.getWorkItemComments(ctx.card.devops_project, ctx.card.work_item_id),
+                ]);
+                const f = workItem.fields || {};
+                const parts: string[] = [];
+                parts.push(`### Status & Zuweisungen`);
+                parts.push(`- **State:** ${f["System.State"] || '-'}`);
+                parts.push(`- **Priorität:** ${f["Microsoft.VSTS.Common.Priority"] || '-'}`);
+                parts.push(`- **Area:** ${f["System.AreaPath"] || '-'} / Iteration: ${f["System.IterationPath"] || '-'}`);
+                parts.push(`- **Kunde:** ${f["Custom.CustomerContactPerson"]?.displayName || '-'}`);
+                parts.push(`- **Berater:** ${f["Custom.ConsultantContactPerson"]?.displayName || '-'}`);
+                parts.push(`- **Entwickler:** ${f["Custom.DeveloperContactPerson"]?.displayName || '-'}`);
+                parts.push(`- **Auto-Development:** ${f["Custom.Auto_Development"] === true ? 'Ja' : 'Nein'}`);
+
+                const structured: Record<string, string> = {
+                    Location: f["Custom.Location"] || '',
+                    Goal: f["Custom.Goal"] || '',
+                    'As-Is': f["Custom.As_Is"] || f["Custom.AsIs"] || '',
+                    'To-Be': f["Custom.To_Be"] || f["Custom.ToBe"] || '',
+                    'Edge Cases': f["Custom.Edge_Cases"] || f["Custom.EdgeCases"] || '',
+                    'Out of Scope': f["Custom.Out_of_Scope"] || f["Custom.OutOfScope"] || '',
+                    'BC Tip': f["Custom.BC_Tip"] || f["Custom.BCTip"] || '',
+                    'Test Failed': f["Custom.Test_Failed"] || f["Custom.TestFailed"] || '',
+                };
+                parts.push(`\n### Strukturierte Beschreibung`);
+                for (const [k, v] of Object.entries(structured)) {
+                    if (v) parts.push(`#### ${k}\n${v}`);
+                }
+
+                const desc = f["System.Description"] || '';
+                if (desc) parts.push(`\n### System.Description\n${desc}`);
+                const ac = f["Microsoft.VSTS.Common.AcceptanceCriteria"] || '';
+                if (ac) parts.push(`\n### Acceptance Criteria\n${ac}`);
+
+                parts.push(`\n### Alle Kommentare / Diskussion (chronologisch, ${commentsData.comments.length} total)`);
+                // Sort chronological (oldest first), limit to 30 to keep prompt manageable
+                const sortedComments = [...commentsData.comments].sort((a, b) =>
+                    new Date(a.createdDate).getTime() - new Date(b.createdDate).getTime()
+                );
+                const limited = sortedComments.slice(-30);
+                for (const c of limited) {
+                    parts.push(`\n**[${c.createdBy?.displayName || 'Unknown'} — ${c.createdDate}]**\n${c.text}`);
+                }
+                if (commentsData.comments.length > limited.length) {
+                    parts.push(`\n_(${commentsData.comments.length - limited.length} ältere Kommentare ausgeblendet)_`);
+                }
+
+                fullContext = parts.join('\n');
+                log(`Voller Ticket-Kontext geladen (${commentsData.comments.length} Kommentare, ${fullContext.length} Zeichen).`);
             } catch (err: any) {
-                log(`WARNUNG: Konnte Kommentare nicht laden: ${err.message}`);
+                log(`WARNUNG: Konnte Ticket-Kontext nicht vollständig laden: ${err.message}`);
             }
         }
 
-        const prompt = buildClaudePrompt(ctx, isRework, reworkFeedback);
+        const prompt = buildClaudePrompt(ctx, isRework, fullContext);
         const claudeOutput = await runClaudeCode(prompt, ctx.localRepoPath, log);
 
         // Log first 500 chars of Claude's output

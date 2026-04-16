@@ -89,21 +89,32 @@ export function CardDetailDrawer({ card, onClose, onAnalyze, onAutomate, onMove,
     }, [activeTab, card.id]);
 
     const [cancelling, setCancelling] = useState(false);
-    const handleCancel = async () => {
-        const reason = window.prompt("Grund für das Verwerfen des Tickets?");
+    const handleCancel = async (force: boolean = false) => {
+        const reason = window.prompt(force
+            ? "⚠️ FORCE-Cancel. Code kann in PROD sein! Grund eingeben:"
+            : "Grund für das Verwerfen des Tickets?");
         if (reason === null) return;
-        if (!confirm(`Ticket AB#${card.work_item_id} wirklich verwerfen?\n\nBranch wird gelöscht, PR geschlossen, State → Out of Scope.`)) return;
+        if (!confirm(`Ticket AB#${card.work_item_id} wirklich verwerfen?`)) return;
         setCancelling(true);
         try {
             const res = await fetch(`/api/dev-board/cards/${card.id}/cancel`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ reason }),
+                body: JSON.stringify({ reason, force }),
             });
+            const data = await res.json();
             if (!res.ok) {
-                const data = await res.json();
-                alert(`Fehler: ${data.error || 'unbekannt'}`);
+                // 409 = blocked — offer force option
+                if (res.status === 409 && !force) {
+                    if (confirm(`${data.strategyReason}\n\n${data.hint}\n\nTrotzdem verwerfen (Force)?`)) {
+                        await handleCancel(true);
+                        return;
+                    }
+                } else {
+                    alert(`Fehler: ${data.error || 'unbekannt'}`);
+                }
             } else {
+                alert(`Cancel erfolgreich (${data.strategy}).\n\n${data.strategyReason}\n\nLogs:\n${(data.logs || []).join('\n')}`);
                 onRefresh();
                 onClose();
             }
@@ -211,13 +222,16 @@ export function CardDetailDrawer({ card, onClose, onAnalyze, onAutomate, onMove,
                             {card.lane !== 'done' && (
                                 <div>
                                     <button
-                                        onClick={handleCancel}
+                                        onClick={() => handleCancel(false)}
                                         disabled={cancelling}
                                         className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-red-600/10 border border-red-500/20 text-red-300 hover:bg-red-600/20 hover:border-red-500/40 transition-all text-xs disabled:opacity-50"
                                     >
                                         {cancelling ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
-                                        Ticket verwerfen (Branch löschen, PR schließen, Out of Scope)
+                                        Ticket verwerfen
                                     </button>
+                                    <p className="text-[10px] text-slate-500 mt-1">
+                                        Strategie hängt von Lane ab: nur State / Branch+PR löschen / Revert TEST / Revert UAT / blockiert in Go-Live
+                                    </p>
                                 </div>
                             )}
 

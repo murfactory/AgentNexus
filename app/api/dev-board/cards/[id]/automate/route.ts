@@ -65,13 +65,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             local_repo_path: localRepoPath,
             base_branch: baseBranch,
         });
-        await moveCard(id, 'in_progress');
+        await moveCard(id, 'coding');
 
-        // Set DevOps state to Active
+        // Set DevOps state to Coding
         const service = new AzureDevOpsService(session.accessToken, org);
         try {
             await service.updateWorkItem(card.devops_project, card.work_item_id, {
-                "System.State": "Active"
+                "System.State": "Coding"
             });
         } catch {}
 

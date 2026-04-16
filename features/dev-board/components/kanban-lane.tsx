@@ -11,6 +11,7 @@ const COLOR_MAP: Record<string, { bg: string; border: string; text: string; coun
     cyan: { bg: "bg-cyan-900/10", border: "border-cyan-700/30", text: "text-cyan-300", count: "bg-cyan-700/50 text-cyan-200" },
     indigo: { bg: "bg-indigo-900/10", border: "border-indigo-700/30", text: "text-indigo-300", count: "bg-indigo-700/50 text-indigo-200" },
     purple: { bg: "bg-purple-900/10", border: "border-purple-700/30", text: "text-purple-300", count: "bg-purple-700/50 text-purple-200" },
+    rose: { bg: "bg-rose-900/10", border: "border-rose-700/30", text: "text-rose-300", count: "bg-rose-700/50 text-rose-200" },
     pink: { bg: "bg-pink-900/10", border: "border-pink-700/30", text: "text-pink-300", count: "bg-pink-700/50 text-pink-200" },
     green: { bg: "bg-green-900/10", border: "border-green-700/30", text: "text-green-300", count: "bg-green-700/50 text-green-200" },
 };
@@ -83,8 +84,8 @@ export function KanbanLane({
                         onDelete={() => onDelete(card.id)}
                         onDragStart={() => onDragStart(card.id)}
                         onDragEnd={onDragEnd}
-                        showAnalyzeButton={card.lane === 'inbox' || card.lane === 'analysis'}
-                        showAutomateButton={card.lane === 'ready' || card.lane === 'in_progress'}
+                        showAnalyzeButton={card.lane === 'design' || card.lane === 'analysis'}
+                        showAutomateButton={card.lane === 'coding'}
                     />
                 ))}
             </div>

@@ -5,7 +5,7 @@ import { getPool } from './sql-client';
 // TYPES
 // =============================================
 
-export type BoardLane = 'inbox' | 'analysis' | 'pending_approval' | 'ready' | 'in_progress' | 'code_review' | 'testing' | 'uat' | 'done';
+export type BoardLane = 'design' | 'analysis' | 'approval' | 'coding' | 'code_review' | 'optimizing' | 'consultant_test' | 'customer_test' | 'go_live' | 'done';
 
 export interface DevBoardCard {
     id: string;
@@ -35,6 +35,9 @@ export interface DevBoardCard {
     reviewer_email: string | null;
     auto_development: boolean;
     devops_state: string | null;
+    customer_contact: string | null;
+    consultant_contact: string | null;
+    developer_contact: string | null;
     last_synced_at: string | null;
     created_at: string;
     updated_at: string;
@@ -108,6 +111,9 @@ export async function upsertDevBoardCard(
         if (fields.lane !== undefined) { request.input('lane', sql.NVarChar, fields.lane); setClauses.push('lane = @lane'); }
         if (fields.auto_development !== undefined) { request.input('autoDev', sql.Bit, fields.auto_development); setClauses.push('auto_development = @autoDev'); }
         if (fields.devops_state !== undefined) { request.input('devopsState', sql.NVarChar, fields.devops_state); setClauses.push('devops_state = @devopsState'); }
+        if (fields.customer_contact !== undefined) { request.input('custContact', sql.NVarChar, fields.customer_contact); setClauses.push('customer_contact = @custContact'); }
+        if (fields.consultant_contact !== undefined) { request.input('consContact', sql.NVarChar, fields.consultant_contact); setClauses.push('consultant_contact = @consContact'); }
+        if (fields.developer_contact !== undefined) { request.input('devContact', sql.NVarChar, fields.developer_contact); setClauses.push('developer_contact = @devContact'); }
         if (fields.last_synced_at !== undefined) { setClauses.push('last_synced_at = GETUTCDATE()'); }
 
         const result = await request.query(`UPDATE DevBoardCards SET ${setClauses.join(', ')} OUTPUT INSERTED.* WHERE id = @cardId`);
@@ -125,13 +131,16 @@ export async function upsertDevBoardCard(
             .input('assignedTo', sql.NVarChar, fields.assigned_to || null)
             .input('areaPath', sql.NVarChar, fields.area_path || null)
             .input('iterationPath', sql.NVarChar, fields.iteration_path || null)
-            .input('lane', sql.NVarChar, fields.lane || 'inbox')
+            .input('lane', sql.NVarChar, fields.lane || 'design')
             .input('autoDev', sql.Bit, fields.auto_development || false)
             .input('devopsState', sql.NVarChar, fields.devops_state || null)
+            .input('custContact', sql.NVarChar, fields.customer_contact || null)
+            .input('consContact', sql.NVarChar, fields.consultant_contact || null)
+            .input('devContact', sql.NVarChar, fields.developer_contact || null)
             .query(`
-                INSERT INTO DevBoardCards (user_id, devops_project, work_item_id, title, description, work_item_type, priority, assigned_to, area_path, iteration_path, lane, auto_development, devops_state, last_synced_at)
+                INSERT INTO DevBoardCards (user_id, devops_project, work_item_id, title, description, work_item_type, priority, assigned_to, area_path, iteration_path, lane, auto_development, devops_state, customer_contact, consultant_contact, developer_contact, last_synced_at)
                 OUTPUT INSERTED.*
-                VALUES (@userId, @project, @wiId, @title, @description, @wiType, @priority, @assignedTo, @areaPath, @iterationPath, @lane, @autoDev, @devopsState, GETUTCDATE())
+                VALUES (@userId, @project, @wiId, @title, @description, @wiType, @priority, @assignedTo, @areaPath, @iterationPath, @lane, @autoDev, @devopsState, @custContact, @consContact, @devContact, GETUTCDATE())
             `);
         return result.recordset[0];
     }

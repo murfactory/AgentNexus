@@ -41,10 +41,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         await updateCardAnalysis(id, JSON.stringify(analysis));
 
         // Move card based on analysis result
-        if (card.lane === 'inbox' || card.lane === 'analysis') {
+        if (card.lane === 'design' || card.lane === 'analysis') {
             if (analysis.score >= 95) {
                 // Fully specified → Pending Approval (Kunde gibt Freigabe)
-                await moveCard(id, 'pending_approval');
+                await moveCard(id, 'approval');
                 try {
                     await service.updateWorkItem(card.devops_project, card.work_item_id, {
                         "System.State": "Pending approval",

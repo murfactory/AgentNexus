@@ -306,6 +306,22 @@ export function BoardConfigDialog({ config, onSave, onClose }: BoardConfigDialog
                                                 </p>
                                             </div>
 
+                                            <div>
+                                                <label className="text-[10px] text-slate-500 uppercase flex items-center gap-1">
+                                                    📚 Knowledge Index (Azure AI Search)
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={repoMap[proj]?.knowledgeIndex || ""}
+                                                    onChange={(e) => updateRepoMap(proj, 'knowledgeIndex', e.target.value)}
+                                                    placeholder={`customer-${proj.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
+                                                    className="w-full px-2 py-1.5 rounded bg-slate-800 border border-white/5 text-xs text-slate-300 font-mono placeholder-slate-600 focus:border-cyan-500/50 focus:outline-none"
+                                                />
+                                                <p className="text-[10px] text-slate-600 mt-0.5">
+                                                    Index-Name im Azure AI Search. Claude nutzt ihn als Kontext. Leer = kein Kunden-RAG.
+                                                </p>
+                                            </div>
+
                                             {(['test', 'uat', 'prod'] as const).map(env => {
                                                 const envObj = repoMap[proj]?.environments?.[env];
                                                 const envColor = env === 'test' ? 'amber' : env === 'uat' ? 'purple' : 'red';

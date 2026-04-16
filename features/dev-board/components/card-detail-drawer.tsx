@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { X, Brain, Play, ChevronRight, ExternalLink, Clock, GitBranch, MessageSquare, CheckCircle, AlertTriangle, XCircle, FileText, Shield, Zap, History, RefreshCw, Trash2 } from "lucide-react";
+import { X, Brain, Play, ChevronRight, ExternalLink, Clock, GitBranch, MessageSquare, CheckCircle, AlertTriangle, XCircle, FileText, Shield, Zap, History, RefreshCw, Trash2, Sparkles, TrendingUp } from "lucide-react";
 import { Badge } from "@/shared/components/ui/badge";
 import type { BoardCard } from "./kanban-board";
 
@@ -63,7 +63,7 @@ const SOURCE_LABELS: Record<string, string> = {
 };
 
 export function CardDetailDrawer({ card, onClose, onAnalyze, onAutomate, onMove, onRefresh }: CardDetailDrawerProps) {
-    const [activeTab, setActiveTab] = useState<'details' | 'analysis' | 'brief' | 'automation' | 'history'>('details');
+    const [activeTab, setActiveTab] = useState<'details' | 'insights' | 'analysis' | 'brief' | 'automation' | 'history'>('details');
     const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
     const [events, setEvents] = useState<CardEvent[]>([]);
     const [eventsLoading, setEventsLoading] = useState(false);
@@ -87,6 +87,26 @@ export function CardDetailDrawer({ card, onClose, onAnalyze, onAutomate, onMove,
         if (activeTab === 'history') loadEvents();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeTab, card.id]);
+
+    // AI Insights state
+    const [insights, setInsights] = useState<any>(null);
+    const [insightsLoading, setInsightsLoading] = useState(false);
+    const [insightsError, setInsightsError] = useState<string | null>(null);
+
+    const loadInsights = async () => {
+        setInsightsLoading(true);
+        setInsightsError(null);
+        try {
+            const res = await fetch(`/api/dev-board/cards/${card.id}/insights`, { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Insights generation failed');
+            setInsights(data);
+        } catch (err: any) {
+            setInsightsError(err.message);
+        } finally {
+            setInsightsLoading(false);
+        }
+    };
 
     const [cancelling, setCancelling] = useState(false);
     const handleCancel = async (force: boolean = false) => {
@@ -166,6 +186,7 @@ export function CardDetailDrawer({ card, onClose, onAnalyze, onAutomate, onMove,
                 <div className="flex border-b border-white/5 px-6">
                     {([
                         { id: 'details', label: 'Details' },
+                        { id: 'insights', label: '✨ Insights' },
                         { id: 'analysis', label: 'BC-Analyse' },
                         { id: 'brief', label: 'Brief' },
                         { id: 'automation', label: 'Automation' },
@@ -517,6 +538,171 @@ export function CardDetailDrawer({ card, onClose, onAnalyze, onAutomate, onMove,
                                     <Play className="h-4 w-4" />
                                     Automation starten
                                 </button>
+                            )}
+                        </>
+                    )}
+
+                    {activeTab === 'insights' && (
+                        <>
+                            {!insights && !insightsLoading && !insightsError && (
+                                <div className="text-center py-8">
+                                    <Sparkles className="h-10 w-10 text-cyan-400 mx-auto mb-3" />
+                                    <p className="text-slate-300 text-sm mb-2">AI Insights für dieses Ticket</p>
+                                    <p className="text-slate-500 text-xs mb-4 max-w-xs mx-auto">
+                                        Claude analysiert Status, Blockers, nächste Schritte, Risiken und Aufwand — mit Kunden-Kontext aus dem Knowledge-Index.
+                                    </p>
+                                    <button
+                                        onClick={loadInsights}
+                                        className="px-4 py-2 rounded-lg bg-cyan-600/20 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-600/30 transition-all text-sm"
+                                    >
+                                        <Sparkles className="h-4 w-4 inline mr-2" />
+                                        Insights generieren
+                                    </button>
+                                </div>
+                            )}
+
+                            {insightsLoading && (
+                                <div className="text-center py-8">
+                                    <RefreshCw className="h-8 w-8 text-cyan-400 mx-auto mb-3 animate-spin" />
+                                    <p className="text-slate-400 text-sm">Analysiere Ticket...</p>
+                                </div>
+                            )}
+
+                            {insightsError && (
+                                <div className="p-3 rounded-lg bg-red-900/20 border border-red-500/30 text-red-300 text-sm">
+                                    {insightsError}
+                                    <button onClick={loadInsights} className="ml-2 underline">Nochmal</button>
+                                </div>
+                            )}
+
+                            {insights?.insights && (
+                                <>
+                                    {/* Summary */}
+                                    <div className="p-4 rounded-lg bg-gradient-to-br from-cyan-900/20 to-indigo-900/10 border border-cyan-500/20">
+                                        <div className="flex items-start justify-between mb-2">
+                                            <div className="flex items-center gap-1.5 text-cyan-400 text-xs font-semibold uppercase">
+                                                <Sparkles className="h-3 w-3" /> Executive Summary
+                                            </div>
+                                            <span className={`text-2xl font-bold ${
+                                                insights.insights.healthScore >= 75 ? 'text-emerald-400' :
+                                                insights.insights.healthScore >= 50 ? 'text-amber-400' : 'text-red-400'
+                                            }`}>
+                                                {insights.insights.healthScore}
+                                                <span className="text-xs text-slate-500 ml-1">/100</span>
+                                            </span>
+                                        </div>
+                                        <p className="text-sm text-slate-200">{insights.insights.summary}</p>
+                                    </div>
+
+                                    {/* Status */}
+                                    <div className="p-3 rounded-lg bg-slate-800/30 border border-white/5">
+                                        <p className="text-[10px] text-slate-500 uppercase mb-1">Aktueller Status</p>
+                                        <p className="text-sm text-slate-200">{insights.insights.status}</p>
+                                    </div>
+
+                                    {/* Blockers */}
+                                    {insights.insights.blockers?.length > 0 && (
+                                        <div>
+                                            <h4 className="text-xs font-semibold text-red-400/80 uppercase mb-2 flex items-center gap-1">
+                                                <AlertTriangle className="h-3 w-3" /> Blockers
+                                            </h4>
+                                            <ul className="space-y-1">
+                                                {insights.insights.blockers.map((b: string, i: number) => (
+                                                    <li key={i} className="text-xs text-slate-300 p-2 rounded bg-red-900/10 border border-red-500/20">
+                                                        {b}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+
+                                    {/* Next Steps */}
+                                    {insights.insights.nextSteps?.length > 0 && (
+                                        <div>
+                                            <h4 className="text-xs font-semibold text-cyan-400/80 uppercase mb-2 flex items-center gap-1">
+                                                <TrendingUp className="h-3 w-3" /> Nächste Schritte
+                                            </h4>
+                                            <div className="space-y-2">
+                                                {insights.insights.nextSteps.map((s: any, i: number) => (
+                                                    <div key={i} className="p-2 rounded bg-slate-800/30 border border-white/5">
+                                                        <div className="flex items-center gap-2 mb-1">
+                                                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                                                                {s.role}
+                                                            </span>
+                                                            <span className="text-xs font-medium text-slate-200">{s.action}</span>
+                                                        </div>
+                                                        {s.reason && <p className="text-[11px] text-slate-400 italic">→ {s.reason}</p>}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Risks */}
+                                    {insights.insights.risks?.length > 0 && (
+                                        <div>
+                                            <h4 className="text-xs font-semibold text-amber-400/80 uppercase mb-2 flex items-center gap-1">
+                                                <Shield className="h-3 w-3" /> Risiken
+                                            </h4>
+                                            <div className="space-y-1">
+                                                {insights.insights.risks.map((r: any, i: number) => (
+                                                    <div key={i} className={`p-2 rounded border text-xs ${
+                                                        r.level === 'high' ? 'bg-red-900/10 border-red-500/30 text-red-300' :
+                                                        r.level === 'medium' ? 'bg-amber-900/10 border-amber-500/30 text-amber-300' :
+                                                        'bg-slate-800/30 border-white/5 text-slate-300'
+                                                    }`}>
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="text-[10px] uppercase font-bold">{r.level}</span>
+                                                            <span>{r.description}</span>
+                                                        </div>
+                                                        {r.mitigation && <p className="text-[11px] opacity-80 italic mt-1">↳ {r.mitigation}</p>}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Effort Estimate */}
+                                    {insights.insights.effortEstimate && (
+                                        <div className="p-3 rounded-lg bg-slate-800/30 border border-white/5">
+                                            <p className="text-[10px] text-slate-500 uppercase mb-1">Aufwand</p>
+                                            <div className="flex items-center gap-2 mb-1">
+                                                <span className="text-sm font-bold text-slate-200 uppercase">{insights.insights.effortEstimate.size}</span>
+                                                <span className="text-xs text-slate-400">· {insights.insights.effortEstimate.hours}</span>
+                                            </div>
+                                            <p className="text-[11px] text-slate-400">{insights.insights.effortEstimate.reasoning}</p>
+                                        </div>
+                                    )}
+
+                                    {/* Key Findings */}
+                                    {insights.insights.keyFindings?.length > 0 && (
+                                        <div>
+                                            <h4 className="text-xs font-semibold text-slate-400 uppercase mb-2">Wichtigste Erkenntnisse</h4>
+                                            <ul className="space-y-1">
+                                                {insights.insights.keyFindings.map((f: string, i: number) => (
+                                                    <li key={i} className="text-xs text-slate-300 flex gap-2">
+                                                        <span className="text-cyan-400">•</span>
+                                                        {f}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+
+                                    {/* Footer */}
+                                    <div className="flex items-center justify-between pt-2 border-t border-white/5">
+                                        <span className="text-[10px] text-slate-600">
+                                            {insights.usedKnowledgeIndex ? '✓ Mit Kunden-Kontext' : '○ Ohne Kunden-Kontext'} · {new Date(insights.generatedAt).toLocaleString('de-DE')}
+                                        </span>
+                                        <button
+                                            onClick={loadInsights}
+                                            disabled={insightsLoading}
+                                            className="text-[10px] px-2 py-1 rounded bg-slate-800 border border-white/5 text-slate-400 hover:text-white transition-all"
+                                        >
+                                            Neu generieren
+                                        </button>
+                                    </div>
+                                </>
                             )}
                         </>
                     )}

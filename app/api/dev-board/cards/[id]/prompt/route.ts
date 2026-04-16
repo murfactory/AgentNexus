@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDevBoardCardById } from "@/shared/lib/db/dev-board-client";
+import { getDevBoardCardById, getDevBoardConfig } from "@/shared/lib/db/dev-board-client";
 import { AzureDevOpsService } from "@/shared/lib/services/azure-devops-service";
+import { searchAndFormat } from "@/shared/lib/rag/rag-search";
+import { searchAndFormatMsLearn } from "@/shared/lib/rag/ms-learn-search";
 
 export const runtime = "nodejs";
 
@@ -117,6 +119,27 @@ ${card.description || '(keine Beschreibung)'}
 KEIN eigener commit — das macht die Automation.
 `;
         }
+
+        const ragQuery = `${card.title || ""} ${card.description || ""}`.substring(0, 2000);
+
+        // RAG: customer knowledge
+        try {
+            const cfg = await getDevBoardConfig(card.user_id);
+            const knowledgeIndex = cfg?.project_repo_map?.[card.devops_project]?.knowledgeIndex;
+            if (knowledgeIndex) {
+                const ragContext = await searchAndFormat(
+                    { indexName: knowledgeIndex, query: ragQuery, topK: 5, scoreThreshold: 0.6 },
+                    "Kunden-Wissen (Base-Code + Historie)"
+                );
+                if (ragContext) prompt += `\n\n${ragContext}\n`;
+            }
+        } catch {}
+
+        // MS Learn
+        try {
+            const msLearn = await searchAndFormatMsLearn(ragQuery, 3);
+            if (msLearn) prompt += `\n\n${msLearn}\n`;
+        } catch {}
 
         return new NextResponse(prompt, {
             headers: { 'Content-Type': 'text/markdown' },

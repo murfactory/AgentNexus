@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { auth } from "@/auth";
-import { getDevBoardCardById, updateCardAnalysis, moveCard, logCardEvent } from "@/shared/lib/db/dev-board-client";
+import { getDevBoardCardById, updateCardAnalysis, moveCard, logCardEvent, getDevBoardConfig } from "@/shared/lib/db/dev-board-client";
 import { AzureDevOpsService } from "@/shared/lib/services/azure-devops-service";
 import { analyzeWorkItemWithClaude } from "@/features/dev-board/lib/bc-task-analyzer";
 
@@ -34,8 +34,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             service.getWorkItemComments(card.devops_project, card.work_item_id),
         ]);
 
-        // Run Claude-powered BC analysis
-        const analysis = await analyzeWorkItemWithClaude(workItem, commentsData.comments);
+        // Lookup knowledge index from config for this project
+        let knowledgeIndex: string | undefined;
+        try {
+            const cfg = await getDevBoardConfig(session.user.email);
+            knowledgeIndex = cfg?.project_repo_map?.[card.devops_project]?.knowledgeIndex;
+        } catch {}
+
+        // Run Claude-powered BC analysis (with optional RAG context)
+        const analysis = await analyzeWorkItemWithClaude(workItem, commentsData.comments, knowledgeIndex);
 
         // Save full analysis result
         await updateCardAnalysis(id, JSON.stringify(analysis));

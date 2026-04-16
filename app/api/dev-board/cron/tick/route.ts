@@ -322,6 +322,38 @@ export async function POST(req: NextRequest) {
             }
         }
 
+        // ═══ STEP 4.1: Knowledge Index Auto-Refresh ═══
+        // Every N ticks, refresh customer repos into their knowledge indices.
+        // Hash-based dedup in the refresh endpoint ensures this is idempotent + cheap.
+        let totalReposSynced = 0;
+        const projectsToRefresh = Object.entries(config.project_repo_map || {})
+            .filter(([_, repo]: [string, any]) => repo.knowledgeIndex && repo.repoUrl);
+
+        for (const [projectName, repo] of projectsToRefresh) {
+            try {
+                const repoConfig = repo as any;
+                const refreshUrl = `${req.nextUrl.origin}/api/knowledge-base/refresh`;
+                const refreshRes = await fetch(refreshUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        // Use session cookie forwarded; if called via cron-API-key, we need a different path
+                        'Cookie': req.headers.get('cookie') || '',
+                    },
+                    body: JSON.stringify({
+                        githubUrl: repoConfig.repoUrl,
+                        targetIndex: repoConfig.knowledgeIndex,
+                        useSemanticAnalysis: false, // kostenbewusst, nur bei manueller Ingestion
+                    }),
+                });
+                if (refreshRes.ok) {
+                    totalReposSynced++;
+                }
+            } catch (err: any) {
+                errors.push(`Knowledge refresh ${projectName}: ${err.message}`);
+            }
+        }
+
         // ═══ STEP 4.3: Ready to Go Live → PROD Deploy ═══
         let totalProdTriggered = 0;
         const cardsForProd = await getDevBoardCards(userEmail);
@@ -539,6 +571,7 @@ export async function POST(req: NextRequest) {
             autoStarted: totalAutoStarted,
             uatTriggered: totalUatTriggered,
             prodTriggered: totalProdTriggered,
+            reposSynced: totalReposSynced,
             optimizingStarted: totalOptimizingStarted,
             reminders: totalReminders,
             errors: errors.length > 0 ? errors : undefined,

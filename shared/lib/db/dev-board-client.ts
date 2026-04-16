@@ -261,6 +261,66 @@ export async function logCardEvent(input: LogEventInput): Promise<void> {
     }
 }
 
+// =============================================
+// WORKER (claim/complete/fail)
+// =============================================
+
+export async function getPendingCards(userEmail?: string): Promise<DevBoardCard[]> {
+    const pool = await getPool();
+    const request = pool.request();
+    let where = `(automation_status = 'pending' OR (devops_state = 'Coding' AND automation_status IS NULL))`;
+    if (userEmail) {
+        request.input('userEmail', sql.NVarChar, userEmail);
+        where += ` AND user_id = @userEmail`;
+    }
+    const result = await request.query(`
+        SELECT * FROM DevBoardCards
+        WHERE ${where}
+        ORDER BY priority ASC, updated_at ASC
+    `);
+    return result.recordset;
+}
+
+/**
+ * Atomically claim a card for a worker. Returns null if already claimed.
+ */
+export async function claimCard(cardId: string, workerId: string): Promise<DevBoardCard | null> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('id', sql.UniqueIdentifier, cardId)
+        .input('workerId', sql.NVarChar, workerId)
+        .query(`
+            UPDATE DevBoardCards
+            SET automation_status = 'running',
+                automation_started = GETUTCDATE(),
+                worker_id = @workerId,
+                claimed_at = GETUTCDATE(),
+                updated_at = GETUTCDATE()
+            OUTPUT INSERTED.*
+            WHERE id = @id
+              AND (automation_status IN ('pending') OR automation_status IS NULL)
+              AND (worker_id IS NULL OR claimed_at < DATEADD(minute, -30, GETUTCDATE()))
+        `);
+    return result.recordset[0] || null;
+}
+
+export async function upsertWorker(workerId: string, hostname: string, metadata?: any): Promise<void> {
+    const pool = await getPool();
+    await pool.request()
+        .input('workerId', sql.NVarChar, workerId)
+        .input('hostname', sql.NVarChar, hostname)
+        .input('metadata', sql.NVarChar, metadata ? JSON.stringify(metadata) : null)
+        .query(`
+            MERGE DevBoardWorkers AS target
+            USING (SELECT @workerId AS worker_id) AS src
+            ON target.worker_id = src.worker_id
+            WHEN MATCHED THEN
+                UPDATE SET last_heartbeat = GETUTCDATE(), hostname = @hostname, metadata = @metadata
+            WHEN NOT MATCHED THEN
+                INSERT (worker_id, hostname, metadata) VALUES (@workerId, @hostname, @metadata);
+        `);
+}
+
 export async function getCardEvents(cardId: string, limit: number = 100): Promise<CardEvent[]> {
     const pool = await getPool();
     const result = await pool.request()

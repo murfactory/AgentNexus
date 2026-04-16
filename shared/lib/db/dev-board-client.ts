@@ -56,6 +56,7 @@ export interface DevBoardConfig {
         localPath: string;
         baseBranch?: string;
         patSecret?: string;
+        knowledgeIndex?: string; // Azure Search Index name for customer-specific knowledge
         environments?: {
             test?: { branch: string; workflow?: string; url?: string };
             uat?: { branch: string; workflow?: string; url?: string };

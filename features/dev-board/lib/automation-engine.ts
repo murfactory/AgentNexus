@@ -1,7 +1,9 @@
 import { exec } from 'child_process';
 import { promisify } from 'util';
-import { updateCardAutomation, moveCard, getDevBoardCardById, incrementIterationCount, logCardEvent, type DevBoardCard } from '@/shared/lib/db/dev-board-client';
+import { updateCardAutomation, moveCard, getDevBoardCardById, incrementIterationCount, logCardEvent, getDevBoardConfig, type DevBoardCard } from '@/shared/lib/db/dev-board-client';
 import { AzureDevOpsService } from '@/shared/lib/services/azure-devops-service';
+import { searchAndFormat } from '@/shared/lib/rag/rag-search';
+import { searchAndFormatMsLearn } from '@/shared/lib/rag/ms-learn-search';
 
 const execAsync = promisify(exec);
 
@@ -409,7 +411,36 @@ export async function runAutomation(ctx: AutomationContext): Promise<AutomationR
             }
         }
 
-        const prompt = buildClaudePrompt(ctx, isRework, fullContext);
+        let prompt = buildClaudePrompt(ctx, isRework, fullContext);
+
+        // RAG: customer knowledge + MS Learn
+        const ragQuery = `${ctx.card.title || ""} ${ctx.card.description || ""}`.substring(0, 2000);
+        try {
+            const cfg = await getDevBoardConfig(ctx.card.user_id);
+            const knowledgeIndex = cfg?.project_repo_map?.[ctx.card.devops_project]?.knowledgeIndex;
+            if (knowledgeIndex) {
+                const ragContext = await searchAndFormat(
+                    { indexName: knowledgeIndex, query: ragQuery, topK: 5, scoreThreshold: 0.6 },
+                    "Kunden-Wissen (Base-Code + Historie)"
+                );
+                if (ragContext) {
+                    prompt += `\n\n${ragContext}\n`;
+                    log(`Kunden-Kontext angereichert: ${ragContext.length} Zeichen aus Index ${knowledgeIndex}`);
+                }
+            }
+        } catch (err: any) {
+            log(`WARNUNG: RAG-Enrichment fehlgeschlagen: ${err.message}`);
+        }
+        try {
+            const msLearn = await searchAndFormatMsLearn(ragQuery, 3);
+            if (msLearn) {
+                prompt += `\n\n${msLearn}\n`;
+                log(`MS Learn Kontext angereichert: ${msLearn.length} Zeichen`);
+            }
+        } catch (err: any) {
+            log(`WARNUNG: MS Learn Search fehlgeschlagen: ${err.message}`);
+        }
+
         const claudeOutput = await runClaudeCode(prompt, ctx.localRepoPath, log);
 
         // Log first 500 chars of Claude's output

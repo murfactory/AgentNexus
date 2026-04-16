@@ -1,5 +1,7 @@
 import { generateCompletion } from '@/shared/lib/ai/ai-service';
 import { DEFAULT_BC_ANALYZER_MODEL } from '@/shared/config/defaults';
+import { searchAndFormat } from '@/shared/lib/rag/rag-search';
+import { searchAndFormatMsLearn } from '@/shared/lib/rag/ms-learn-search';
 
 /**
  * BC Development Task Analyzer
@@ -262,9 +264,34 @@ Antworte als JSON mit dieser Struktur:
 
 export async function analyzeWorkItemWithClaude(
     workItem: any,
-    comments: any[]
+    comments: any[],
+    knowledgeIndex?: string
 ): Promise<BCTaskAnalysis> {
-    const prompt = buildAnalysisPrompt(workItem, comments);
+    let prompt = buildAnalysisPrompt(workItem, comments);
+
+    // Combine searches: customer RAG + MS Learn
+    const query = `${workItem.fields?.["System.Title"] || ""} ${workItem.fields?.["System.Description"] || ""} ${workItem.fields?.["Custom.Goal"] || ""} ${workItem.fields?.["Custom.To_Be"] || ""}`.substring(0, 2000);
+
+    // RAG: customer knowledge
+    if (knowledgeIndex) {
+        try {
+            const ragContext = await searchAndFormat(
+                { indexName: knowledgeIndex, query, topK: 5, scoreThreshold: 0.6 },
+                "Kunden-Wissen (Base-Code + Historie)"
+            );
+            if (ragContext) prompt += `\n\n${ragContext}\n`;
+        } catch (err: any) {
+            console.warn(`[bc-task-analyzer] RAG enrichment failed:`, err.message);
+        }
+    }
+
+    // MS Learn: official BC docs
+    try {
+        const msLearn = await searchAndFormatMsLearn(query, 3);
+        if (msLearn) prompt += `\n\n${msLearn}\n`;
+    } catch (err: any) {
+        console.warn(`[bc-task-analyzer] MS Learn search failed:`, err.message);
+    }
 
     try {
         const response = await generateCompletion(

@@ -51,6 +51,7 @@ export interface BoardConfig {
         localPath: string;
         baseBranch?: string;
         patSecret?: string;
+        knowledgeIndex?: string;
         environments?: {
             test?: { branch: string; workflow?: string; url?: string };
             uat?: { branch: string; workflow?: string; url?: string };

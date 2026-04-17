@@ -1,10 +1,12 @@
 
-import { 
-    SearchClient, 
-    SearchIndexClient, 
+import {
+    SearchClient,
+    SearchIndexClient,
     AzureKeyCredential,
     SearchIndex
 } from "@azure/search-documents";
+import { listCustomers } from "../db/customers-client";
+import { ensureIndexExists } from "@/app/api/knowledge-base/service";
 
 // Configuration
 const SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT!;
@@ -19,13 +21,20 @@ export const KNOWN_INDICES = {
     CUSTOMER: "bc-customer-index" // Hypothetical Customer Customizations
 };
 
+export interface SourceFacet {
+  source: string;
+  chunkCount: number;
+  latestIndexedAt: string | null; // ISO timestamp or null if no chunk has one
+  metadataType: string | null;    // most frequent type among this source's chunks
+}
+
 export class IndexManager {
     private indexClient: SearchIndexClient;
     private searchClients: Map<string, SearchClient<any>> = new Map();
 
     constructor() {
         if (!SEARCH_ENDPOINT || !SEARCH_KEY) {
-            throw new Error("Azure Search Enviroment Variables missing.");
+            throw new Error("Azure Search Environment Variables missing.");
         }
         this.indexClient = new SearchIndexClient(SEARCH_ENDPOINT, new AzureKeyCredential(SEARCH_KEY));
     }
@@ -97,6 +106,93 @@ export class IndexManager {
         // Limit total return
         const totalLimit = options.top ? options.top * uniqueIndices.length : 10; // Allow a bit more than single top
         return flatResults.slice(0, totalLimit);
+    }
+
+    /**
+     * Returns { slug, name, indexName, chunkCount? } for each Customer in DB.
+     * chunkCount is best-effort (swallows errors per-customer).
+     */
+    public async listCustomerIndices(): Promise<
+      { slug: string; name: string; indexName: string; chunkCount: number }[]
+    > {
+      const customers = await listCustomers();
+      const results = await Promise.all(
+        customers.map(async (c) => {
+          let chunkCount = 0;
+          try {
+            const client = this.getClient(c.primary_index);
+            const r = await client.search("*", { top: 0, includeTotalCount: true });
+            chunkCount = r.count ?? 0;
+          } catch {
+            chunkCount = 0;
+          }
+          return { slug: c.slug, name: c.name, indexName: c.primary_index, chunkCount };
+        })
+      );
+      return results;
+    }
+
+    /**
+     * Ensures a customer-specific chunk index exists with the shared schema.
+     * Delegates to the existing service logic so the schema definition stays
+     * in one place (see CHUNK_INDEX_FIELDS in app/api/knowledge-base/service).
+     */
+    public async ensureCustomerIndex(indexName: string): Promise<void> {
+      // delegate to the existing service logic to keep schema in one place
+      await ensureIndexExists(() => {}, indexName);
+    }
+
+    /**
+     * Returns faceted source info for an index, including chunk count per source,
+     * the latest `indexed_at` timestamp and the dominant metadata_type.
+     * Used for "freshness" displays in the Customer Hub.
+     */
+    public async getIndexSourceFacets(indexName: string): Promise<SourceFacet[]> {
+      const client = this.getClient(indexName);
+
+      // 1) facet by metadata_source
+      const facetQ = await client.search("*", {
+        top: 0,
+        facets: ["metadata_source,count:1000"],
+      });
+      const facets = (facetQ.facets?.["metadata_source"] ?? []) as Array<{ value: string; count: number }>;
+
+      // 2) for each source, fetch most recent indexed_at + dominant metadata_type
+      const results: SourceFacet[] = [];
+      for (const f of facets) {
+        let latestIndexedAt: string | null = null;
+        let metadataType: string | null = null;
+        try {
+          const r = await client.search("*", {
+            filter: `metadata_source eq '${f.value.replace(/'/g, "''")}'`,
+            top: 1,
+            orderBy: ["indexed_at desc"],
+            select: ["indexed_at", "metadata_type"],
+          });
+          for await (const hit of r.results) {
+            const d: any = hit.document;
+            latestIndexedAt = d.indexed_at ?? null;
+            metadataType = d.metadata_type ?? null;
+            break;
+          }
+        } catch {
+          // swallow — source stays with null timestamp
+        }
+        results.push({
+          source: f.value,
+          chunkCount: f.count,
+          latestIndexedAt,
+          metadataType,
+        });
+      }
+      // default sort: freshest first, null last
+      results.sort((a, b) => {
+        if (a.latestIndexedAt && !b.latestIndexedAt) return -1;
+        if (!a.latestIndexedAt && b.latestIndexedAt) return 1;
+        if (!a.latestIndexedAt && !b.latestIndexedAt) return a.source.localeCompare(b.source);
+        return b.latestIndexedAt!.localeCompare(a.latestIndexedAt!);
+      });
+      return results;
     }
 
     /**

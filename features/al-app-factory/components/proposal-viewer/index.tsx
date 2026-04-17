@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/shared/components/ui/card";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
@@ -6,7 +6,8 @@ import { ScrollArea } from "@/shared/components/ui/scroll-area";
 import {
     Database, FileText, List, Layers, Table as TableIcon,
     Box, Shield, Settings, Code, Workflow, Globe, Image as ImageIcon,
-    Layout, FileBox, Server, Terminal,
+    Layout, FileBox, Server, Terminal, Edit2, ChevronDown, ChevronRight,
+    Undo2, Redo2,
 } from "lucide-react";
 import { useAgentConfig } from "@/shared/lib/context/agent-config-context";
 
@@ -21,23 +22,72 @@ import { PageRenderer } from "./page-renderer";
 import { EnumRenderer } from "./enum-renderer";
 import { ManifestRenderer } from "./manifest-renderer";
 import { MermaidRenderer } from "./mermaid-renderer";
+import { RelationDiagram } from "./relation-diagram";
 import { ObjectEditDialog } from "./object-edit-dialog";
 import { TranslationRenderer } from "./translation-renderer";
 import { DevConfigPanel } from "./dev-config-panel";
+import { CodeunitEditor } from "./codeunit-editor";
+import { ValidationBanner } from "./validation-banner";
+import { validateBlueprint } from "@/features/al-app-factory/lib/validate-blueprint";
 
 interface ProposalViewerProps {
     blueprint: ProposalBlueprint;
+    /** Original state (for extend-mode diff markers). Falsy → no markers. */
+    baseBlueprint?: ProposalBlueprint;
     onUpdate?: (blueprint: ProposalBlueprint) => void;
     onDevelop?: () => void;
     onGenerateSpec?: () => void;
     onReject?: () => void;
+    developLabel?: string;
 }
 
-export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec, onReject }: ProposalViewerProps) {
+export function diffStatus(baseList: any[] | undefined, currentItem: any, keyField: string = "name"): "new" | "changed" | "unchanged" {
+    if (!baseList) return "unchanged";
+    const baseItem = baseList.find(x => x[keyField] === currentItem[keyField]);
+    if (!baseItem) return "new";
+    return JSON.stringify(baseItem) === JSON.stringify(currentItem) ? "unchanged" : "changed";
+}
+
+export function ProposalViewer({ blueprint, baseBlueprint, onUpdate, onDevelop, onGenerateSpec, onReject, developLabel = "Develop App" }: ProposalViewerProps) {
     const { config } = useAgentConfig();
     const [activeSection, setActiveSection] = useState(blueprint.diagrams?.length ? "overview" : "tables");
     const [editingObject, setEditingObject] = useState<{ type: keyof ProposalBlueprint | 'field', data: Record<string, any>, index?: number, parentIndex?: number } | null>(null);
     const [showDevConfig, setShowDevConfig] = useState(false);
+    const [history, setHistory] = useState<ProposalBlueprint[]>([]);
+    const [future, setFuture] = useState<ProposalBlueprint[]>([]);
+    const validation = useMemo(() => validateBlueprint(blueprint), [blueprint]);
+    const hasBlockers = validation.blockers.length > 0;
+
+    const wrappedUpdate = useCallback((next: ProposalBlueprint) => {
+        setHistory(h => [...h, blueprint]);
+        setFuture([]);
+        onUpdate?.(next);
+    }, [blueprint, onUpdate]);
+
+    const undo = useCallback(() => {
+        if (history.length === 0) return;
+        const prev = history[history.length - 1];
+        setHistory(h => h.slice(0, -1));
+        setFuture(f => [blueprint, ...f]);
+        onUpdate?.(prev);
+    }, [history, blueprint, onUpdate]);
+
+    const redo = useCallback(() => {
+        if (future.length === 0) return;
+        const next = future[0];
+        setFuture(f => f.slice(1));
+        setHistory(h => [...h, blueprint]);
+        onUpdate?.(next);
+    }, [future, blueprint, onUpdate]);
+
+    useEffect(() => {
+        const handler = (e: KeyboardEvent) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
+            if ((e.ctrlKey || e.metaKey) && (e.key === "y" || (e.key === "z" && e.shiftKey))) { e.preventDefault(); redo(); }
+        };
+        window.addEventListener("keydown", handler);
+        return () => window.removeEventListener("keydown", handler);
+    }, [undo, redo]);
 
     const handleEdit = (type: keyof ProposalBlueprint, data: Record<string, any>, index: number) => {
         setEditingObject({ type, data: JSON.parse(JSON.stringify(data)), index });
@@ -52,7 +102,7 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec,
             if (editingObject.index !== undefined && editingObject.index >= 0) {
                 list[editingObject.index] = updatedData;
             }
-            onUpdate({ ...blueprint, [type]: list });
+            wrappedUpdate({ ...blueprint, [type]: list });
         }
         setEditingObject(null);
     };
@@ -61,7 +111,7 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec,
     const addObject = (key: keyof ProposalBlueprint, newItem: ProposalObject | ProposalTable | Record<string, any>) => {
         if (!onUpdate) return;
         const currentList = (blueprint[key] as Record<string, any>[]) || [];
-        onUpdate({ ...blueprint, [key]: [...currentList, newItem] });
+        wrappedUpdate({ ...blueprint, [key]: [...currentList, newItem] });
     };
 
     const handlers = {
@@ -76,7 +126,7 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec,
                 ],
                 keys: ["No."]
             };
-            onUpdate({ ...blueprint, tables: [...blueprint.tables, newTable] });
+            wrappedUpdate({ ...blueprint, tables: [...blueprint.tables, newTable] });
         },
         addPage: () => addObject('pages', { name: "NewPage", type: "Card", sourceTable: "NewTable" }),
         addEnum: () => addObject('enums', { name: "NewEnum", values: ["Value1"] }),
@@ -166,6 +216,14 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec,
                         <div className="flex-1" />
                         {/* Development Controls */}
                         <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-1 mr-1">
+                                <button onClick={undo} disabled={history.length === 0} className="p-1.5 text-white/70 hover:text-white disabled:opacity-30" title="Rückgängig (Strg+Z)">
+                                    <Undo2 className="w-4 h-4" />
+                                </button>
+                                <button onClick={redo} disabled={future.length === 0} className="p-1.5 text-white/70 hover:text-white disabled:opacity-30" title="Wiederholen (Strg+Y)">
+                                    <Redo2 className="w-4 h-4" />
+                                </button>
+                            </div>
                             <Button
                                 variant="outline"
                                 size="sm"
@@ -197,7 +255,7 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec,
                                         try {
                                             const imported = JSON.parse(text) as ProposalBlueprint;
                                             if (!imported.title) throw new Error('Invalid blueprint');
-                                            onUpdate(imported);
+                                            wrappedUpdate(imported);
                                         } catch {
                                             alert('Invalid blueprint file');
                                         }
@@ -219,11 +277,13 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec,
                             </Button>
                             <Button
                                 size="sm"
+                                disabled={hasBlockers}
                                 onClick={() => onDevelop && onDevelop()}
-                                className="bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-900/20"
+                                title={hasBlockers ? "Blocker in der Validierung verhindern den Build" : undefined}
+                                className="bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-900/20 disabled:opacity-40 disabled:cursor-not-allowed"
                             >
                                 <Terminal className="w-4 h-4 mr-2" />
-                                Develop App
+                                {developLabel}
                             </Button>
                         </div>
                     </div>
@@ -263,6 +323,7 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec,
                 <div className="flex-1 overflow-hidden flex flex-col bg-slate-900/20">
                     <ScrollArea className="flex-1 p-6">
                         <div className="max-w-5xl mx-auto space-y-6 pb-12">
+                            {onUpdate && <ValidationBanner result={validation} blueprint={blueprint} onApplyFix={wrappedUpdate} />}
                             {/* Overview */}
                             {activeSection === 'overview' && (
                                 <div className="space-y-6">
@@ -272,7 +333,13 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec,
                                             <MermaidRenderer chart={diagram} />
                                         </Card>
                                     ))}
-                                    {(!blueprint.diagrams || blueprint.diagrams.length === 0) && (
+                                    {(blueprint.tables && blueprint.tables.length > 0) && (
+                                        <Card className="bg-white/5 border-white/10 p-6 overflow-hidden">
+                                            <h3 className="text-sm font-semibold text-gray-300 mb-3">Relations</h3>
+                                            <RelationDiagram blueprint={blueprint} />
+                                        </Card>
+                                    )}
+                                    {(!blueprint.diagrams || blueprint.diagrams.length === 0) && (!blueprint.tables || blueprint.tables.length === 0) && (
                                         <div className="p-8 text-center text-gray-500 border border-dashed border-white/10 rounded-xl">
                                             No diagrams available.
                                         </div>
@@ -285,7 +352,20 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec,
                                 <div className="space-y-6">
                                     <SectionHeader title="Tables" onAdd={handlers.addTable} />
                                     {blueprint.tables.map((table, idx) => (
-                                        <TableRenderer key={idx} table={table} onEdit={() => handleEdit('tables', table, idx)} />
+                                        <TableRenderer
+                                            key={idx}
+                                            table={table}
+                                            validation={validation}
+                                            baseBlueprint={baseBlueprint}
+                                            onEdit={() => handleEdit('tables', table, idx)}
+                                            ownTableNames={blueprint.tables.map(t => t.name)}
+                                            ownEnumNames={(blueprint.enums || []).map(e => e.name)}
+                                            onTableChange={onUpdate ? (updated) => {
+                                                const tables = [...blueprint.tables];
+                                                tables[idx] = updated;
+                                                wrappedUpdate({ ...blueprint, tables });
+                                            } : undefined}
+                                        />
                                     ))}
                                     {(!blueprint.tables || blueprint.tables.length === 0) && (
                                         <div className="p-8 text-center text-gray-500 border border-dashed border-white/10 rounded-xl">
@@ -301,7 +381,7 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec,
                                     <SectionHeader title="Enums" onAdd={handlers.addEnum} />
                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                                         {blueprint.enums.map((en, idx) => (
-                                            <EnumRenderer key={idx} en={en} />
+                                            <EnumRenderer key={idx} en={en} validation={validation} baseBlueprint={baseBlueprint} />
                                         ))}
                                     </div>
                                     {(!blueprint.enums || blueprint.enums.length === 0) && (
@@ -323,7 +403,19 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec,
                                     <SectionHeader title="Pages" onAdd={handlers.addPage} />
                                     <div className="grid grid-cols-1 gap-6">
                                         {blueprint.pages.map((page, idx) => (
-                                            <PageRenderer key={idx} page={page} onEdit={() => handleEdit('pages', page, idx)} />
+                                            <PageRenderer
+                                                key={idx}
+                                                page={page}
+                                                validation={validation}
+                                                baseBlueprint={baseBlueprint}
+                                                onEdit={() => handleEdit('pages', page, idx)}
+                                                blueprint={blueprint}
+                                                onPageChange={onUpdate ? (updated) => {
+                                                    const pages = [...blueprint.pages];
+                                                    pages[idx] = updated;
+                                                    wrappedUpdate({ ...blueprint, pages });
+                                                } : undefined}
+                                            />
                                         ))}
                                     </div>
                                 </div>
@@ -341,7 +433,31 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec,
 
                             {/* Codeunits */}
                             {activeSection === 'codeunits' && (
-                                <GenericSection title="Codeunits" objects={blueprint.codeunits} onAdd={handlers.addCodeunit} onEdit={(obj: ProposalObject, idx: number) => handleEdit('codeunits', obj, idx)} icon={Settings} />
+                                <div className="space-y-6">
+                                    <SectionHeader title="Codeunits" onAdd={handlers.addCodeunit} />
+                                    <div className="space-y-4">
+                                        {(blueprint.codeunits || []).map((cu, idx) => (
+                                            <CodeunitCard
+                                                key={idx}
+                                                codeunit={cu}
+                                                onEdit={() => handleEdit('codeunits', cu, idx)}
+                                                onChange={onUpdate ? (updated) => {
+                                                    const codeunits = [...(blueprint.codeunits || [])];
+                                                    codeunits[idx] = updated;
+                                                    wrappedUpdate({ ...blueprint, codeunits });
+                                                } : undefined}
+                                            />
+                                        ))}
+                                        {(!blueprint.codeunits || blueprint.codeunits.length === 0) && (
+                                            <div className="p-8 text-center text-gray-600 border-2 border-dashed border-white/5 rounded-xl flex flex-col items-center justify-center gap-2">
+                                                <div className="p-3 bg-white/5 rounded-full mb-2">
+                                                    <Settings className="h-6 w-6 text-gray-500" />
+                                                </div>
+                                                <p>No codeunits defined.</p>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
                             )}
 
                             {/* Reports */}
@@ -390,7 +506,7 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec,
                                 <GenericSection title="Resources" objects={blueprint.resources} onAdd={() => addObject('resources', { name: "NewResource", type: "Media", description: "Resource file" })} onEdit={(obj: ProposalObject, idx: number) => handleEdit('resources', obj, idx)} icon={ImageIcon} />
                             )}
                             {activeSection === 'translations' && (
-                                <TranslationRenderer blueprint={blueprint} onUpdate={onUpdate} />
+                                <TranslationRenderer blueprint={blueprint} onUpdate={onUpdate ? wrappedUpdate : undefined} />
                             )}
 
                         </div>
@@ -409,5 +525,55 @@ export function ProposalViewer({ blueprint, onUpdate, onDevelop, onGenerateSpec,
                 )
             }
         </Card >
+    );
+}
+
+function CodeunitCard({ codeunit, onEdit, onChange }: { codeunit: ProposalObject; onEdit: () => void; onChange?: (cu: ProposalObject) => void }) {
+    const [expanded, setExpanded] = useState(false);
+    return (
+        <Card className="bg-slate-950/30 border-white/10 p-4 hover:border-white/20 transition-all">
+            <div className="flex items-center justify-between gap-4">
+                <button
+                    type="button"
+                    onClick={() => setExpanded(e => !e)}
+                    className="flex items-center gap-4 flex-1 text-left"
+                >
+                    <div className="p-2.5 rounded-lg bg-slate-900 border border-white/5">
+                        <Settings className="h-5 w-5 text-gray-400" />
+                    </div>
+                    <div className="flex-1">
+                        <p className="font-semibold text-white flex items-center gap-2">
+                            {expanded ? <ChevronDown className="h-4 w-4 text-gray-500" /> : <ChevronRight className="h-4 w-4 text-gray-500" />}
+                            {codeunit.name}
+                            {codeunit.subType && codeunit.subType !== "Normal" && (
+                                <Badge variant="secondary" className="bg-purple-500/10 text-purple-300 border-purple-500/30 text-[10px]">{codeunit.subType}</Badge>
+                            )}
+                        </p>
+                        <div className="flex flex-col text-sm ml-6">
+                            {codeunit.description && <span className="text-gray-500">{codeunit.description}</span>}
+                            {codeunit.procedures && codeunit.procedures.length > 0 && (
+                                <span className="text-gray-500">{codeunit.procedures.length} procedure{codeunit.procedures.length === 1 ? '' : 's'}</span>
+                            )}
+                        </div>
+                    </div>
+                </button>
+                <div className="flex items-center gap-2">
+                    {codeunit.id ? <Badge variant="secondary" className="bg-slate-800 text-gray-400 font-mono text-xs">{codeunit.id}</Badge> : null}
+                    <Button size="icon" variant="ghost" className="h-8 w-8 text-gray-500 hover:text-white" onClick={onEdit}>
+                        <Edit2 className="h-4 w-4" />
+                    </Button>
+                </div>
+            </div>
+            {expanded && onChange && (
+                <div className="mt-4 pt-4 border-t border-white/5">
+                    <CodeunitEditor codeunit={codeunit} onChange={onChange} />
+                </div>
+            )}
+            {expanded && !onChange && (
+                <div className="mt-4 pt-4 border-t border-white/5 text-xs text-gray-500">
+                    Read-only view (no onUpdate handler)
+                </div>
+            )}
+        </Card>
     );
 }

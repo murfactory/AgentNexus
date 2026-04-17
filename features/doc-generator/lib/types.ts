@@ -64,3 +64,47 @@ export const WI_COLORS: Record<string, string> = {
     Task: "bg-amber-500/20 text-amber-400 border-amber-500/30",
     Bug: "bg-red-500/20 text-red-400 border-red-500/30",
 };
+
+// ── Template Types ─────────────────────────────────────────────
+
+export type PlaceholderType = "text" | "markdown" | "table";
+
+export interface PlaceholderColumn {
+    key: string;
+    label: string;
+    enum?: string[];
+}
+
+export interface Placeholder {
+    key: string;                      // matches {key} or {#key}...{/key} in .docx
+    label: string;                    // UI label shown to users
+    type: PlaceholderType;
+    description: string;              // AI instruction for this placeholder
+    columns?: PlaceholderColumn[];    // only for type === "table"
+}
+
+export interface DocTemplate {
+    id: string;
+    name: string;
+    documentType: DocumentType;
+    fileName: string;
+    placeholders: Placeholder[];
+    createdBy: string;
+    createdAt: string;
+    updatedAt: string;
+    isActive: boolean;
+}
+
+export interface TemplateParseResponse {
+    success: boolean;
+    detectedKeys?: string[];
+    error?: string;
+}
+
+export interface TemplateCreateRequest {
+    name: string;
+    documentType: DocumentType;
+    fileBase64: string;
+    fileName: string;
+    placeholders: Placeholder[];
+}

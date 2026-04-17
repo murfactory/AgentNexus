@@ -17,6 +17,7 @@ import {
     Upload,
     Copy,
     Check,
+    Settings,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Textarea } from "@/shared/components/ui/textarea";
@@ -62,6 +63,9 @@ export function DocGeneratorDashboard() {
     const [sidebarWidth, setSidebarWidth] = useState(420);
     const [isResizing, setIsResizing] = useState(false);
 
+    // Admin flag for template-management link
+    const [isAdmin, setIsAdmin] = useState(false);
+
     const resultRef = useRef<HTMLDivElement>(null);
     const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -69,6 +73,15 @@ export function DocGeneratorDashboard() {
 
     useEffect(() => {
         loadProjects();
+    }, []);
+
+    // ── Detect admin role for template-management link ─────────
+
+    useEffect(() => {
+        fetch("/api/workspace/users/me")
+            .then((r) => r.ok ? r.json() : null)
+            .then((u) => { if (u?.role === "admin") setIsAdmin(true); })
+            .catch(() => { /* not admin, non-fatal */ });
     }, []);
 
     const loadProjects = async () => {
@@ -233,10 +246,17 @@ export function DocGeneratorDashboard() {
                                 <ArrowLeft className="w-5 h-5" />
                             </Button>
                         </Link>
-                        <div>
+                        <div className="flex-1">
                             <h1 className="font-bold text-lg">Doc Generator</h1>
                             <p className="text-xs text-slate-500">BRD & SVD per KI erstellen</p>
                         </div>
+                        {isAdmin && (
+                            <Link href="/doc-generator/admin/templates">
+                                <Button variant="ghost" size="icon" title="Vorlagen verwalten" className="text-slate-400 hover:text-white">
+                                    <Settings className="w-4 h-4" />
+                                </Button>
+                            </Link>
+                        )}
                     </div>
 
                     {/* Document Type Toggle */}

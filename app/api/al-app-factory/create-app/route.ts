@@ -78,12 +78,14 @@ export async function POST(req: Request) {
 
             try {
                 const body = await req.json();
-                const { blueprint, modelId, context, skills, template } = body as {
+                const { blueprint, modelId, context, skills, template, mode, targetRepo } = body as {
                     blueprint: ProposalBlueprint;
                     modelId: string;
                     context: string[];
                     skills: string[];
                     template?: string; // e.g. "org/repo"
+                    mode?: "new" | "extend";
+                    targetRepo?: { owner: string; repo: string };
                 };
 
                 if (!blueprint || !blueprint.title) {
@@ -91,6 +93,8 @@ export async function POST(req: Request) {
                     controller.close();
                     return;
                 }
+
+                const effectiveMode: "new" | "extend" = mode === "extend" && targetRepo ? "extend" : "new";
 
                 sendLog('info', `Initializing AI Coding Agent (${modelId})...`);
 
@@ -109,10 +113,10 @@ export async function POST(req: Request) {
 
                 if (useClaudeCode) {
                     sendLog('info', 'Using Claude Code AI for intelligent code generation...');
-                    
+
                     const { executeClaudeCode } = await import('@/shared/lib/services/claude-code-service');
                     const prompt = buildClaudePrompt(blueprint, context, skills);
-                    
+
                     const result = await executeClaudeCode({
                         prompt,
                         outputDir: '/tmp/al-gen',
@@ -123,109 +127,219 @@ export async function POST(req: Request) {
                     if (result.success && result.files) {
                         files = result.files;
                         sendLog('success', `Claude generated ${files.length} AL files`);
-                        
+
                         // Stream logs from Claude process if available
                         if (result.logs) {
                             result.logs.forEach(msg => sendLog('info', `[Claude] ${msg}`));
                         }
                     } else {
                         sendLog('warning', `Claude Code failed: ${result.error}. Falling back to template generator.`);
-                        files = ALGenerator.generate(blueprint);
+                        const genResult = ALGenerator.generate(blueprint);
+                        files = genResult.files;
+                        // Persist updated registry back into the blueprint for the upcoming blueprint.json commit (Task 9)
+                        blueprint.idRegistry = genResult.registry;
                     }
                 } else {
                     sendLog('info', 'Using template-based code generation...');
-                    files = ALGenerator.generate(blueprint);
+                    const genResult = ALGenerator.generate(blueprint);
+                    files = genResult.files;
+                    // Persist updated registry back into the blueprint for the upcoming blueprint.json commit (Task 9)
+                    blueprint.idRegistry = genResult.registry;
                 }
-                
+
+                // Commit blueprint JSON + README into .al-app-factory/ so the app can be regenerated later.
+                files.push({
+                    path: ".al-app-factory/blueprint.json",
+                    content: JSON.stringify(blueprint, null, 2),
+                });
+                files.push({
+                    path: ".al-app-factory/README.md",
+                    content: "# AL App Factory — Automatisch verwaltet\n\nDieses Verzeichnis enthält den Blueprint, aus dem die App regeneriert wird.\nNicht manuell editieren — Änderungen werden beim nächsten 'App neu bauen' überschrieben.\n",
+                });
+
                 // SEND FULL FILES TO UI
                 for (const file of files) {
                     sendLog('file', file.path, { content: file.content });
                 }
 
                 sendLog('success', `Code Generation Complete. ${files.length} artifacts ready.`);
-                
-                // GitHub Repo Creation
-                const repoName = blueprint.title.replace(/\s+/g, '-').toLowerCase() + '-' + Math.floor(Math.random() * 1000);
-                
-                let templateObj = undefined;
-                const envTemplate = process.env.GH_AL_APP_FACTORY_TEMPLATE;
-                const finalTemplate = template || envTemplate;
 
-                if (finalTemplate && (finalTemplate.includes('/') || finalTemplate.includes('.git'))) {
-                    let templateString = finalTemplate.replace(/\.git$/, '').replace(/https?:\/\/([^\/]+)\//, '');
-                    const [owner, repo] = templateString.split('/');
-                    templateObj = { owner, repo };
-                    sendLog('info', `Using Template Repository: ${templateString}...`);
-                }
-                
-                try {
-                    // Use Org from ENV if available
-                    const targetOrg = process.env.GH_AL_APP_FACTORY_ORG || undefined;
-                    
-                    const repo = await githubService.createRepository(
-                        repoName, 
-                        `Business Central App: ${blueprint.title}. Generated by BC App Creator.`,
-                        targetOrg,
-                        templateObj
-                    );
+                // Shared state for both modes, populated below.
+                let repoOwnerForBuild = "";
+                let repoNameForBuild = "";
+                let branchForBuild = "main";
+                let repoHtmlUrl = "";
 
-                    
-                    sendLog('success', `Repository provisioned: ${repo.html_url}`);
-                    
-                    sendLog('info', "Pushing source code to main branch...");
-                    await githubService.pushFiles(repo.owner.login, repo.name, files, "Initial scaffold by AI Agent 🤖");
-                    
-                    sendLog('success', "Source code pushed successfully.");
+                // Helper: CI/CD polling + automator self-healing retry loop.
+                // Returns the final run object (possibly null if no pipeline was detected).
+                const runBuildWithRetry = async (): Promise<any> => {
                     sendLog('info', "Waiting for CI/CD Pipeline (AL-Go) to initialize...");
-                    
-                    // Poll for workflow status
-                    let runCompleted = false;
-                    let attempts = 0;
-                    const maxAttempts = 30; // 30 * 10s = 5 minutes
-                    let lastStatus = '';
-                    
-                    while (!runCompleted && attempts < maxAttempts) {
-                        attempts++;
-                        await new Promise(r => setTimeout(r, 10000)); // Poll every 10s
-                        
-                        const run = await githubService.getLatestWorkflowRun(repo.owner.login, repo.name);
-                        
-                        if (run) {
-                            const status = run.status; // queued, in_progress, completed
-                            const conclusion = run.conclusion; // success, failure, cancelled, etc.
-                            
-                            if (status !== lastStatus) {
-                                sendLog('info', `CI/CD Status: ${status}${conclusion ? ` (${conclusion})` : ''}`);
-                                lastStatus = status || '';
-                            }
-                            
-                            if (status === 'completed') {
-                                runCompleted = true;
-                                if (conclusion === 'success') {
-                                    sendLog('success', "CI/CD Build Successful! App is ready.");
-                                } else {
-                                    sendLog('error', `CI/CD Build Failed: ${conclusion}`);
+                    let retriesRemaining = 3;
+                    let finalRun: any = null;
+
+                    pollLoop:
+                    while (true) {
+                        let runCompleted = false;
+                        let attempts = 0;
+                        const maxAttempts = 30; // 30 * 10s = 5 minutes
+                        let lastStatus = '';
+
+                        while (!runCompleted && attempts < maxAttempts) {
+                            attempts++;
+                            await new Promise(r => setTimeout(r, 10000));
+
+                            const run = await githubService.getLatestWorkflowRun(repoOwnerForBuild, repoNameForBuild, branchForBuild);
+
+                            if (run) {
+                                if (run.status !== lastStatus) {
+                                    sendLog('info', `CI/CD Status: ${run.status}${run.conclusion ? ` (${run.conclusion})` : ''}`);
+                                    lastStatus = run.status || '';
                                 }
+                                if (run.status === 'completed') {
+                                    runCompleted = true;
+                                    finalRun = run;
+                                    break;
+                                }
+                            } else if (attempts > 5) {
+                                sendLog('warning', "Keine CI/CD-Pipeline erkannt.");
+                                break pollLoop;
                             }
-                        } else if (attempts > 5) {
-                            // If after 50s no run is found, maybe workflows are missing
-                            sendLog('warning', "No active CI/CD pipeline detected. Checking workflows...");
-                            break;
+                        }
+
+                        if (finalRun?.conclusion === 'success') {
+                            sendLog('success', "CI/CD Build Successful! App is ready.");
+                            break pollLoop;
+                        }
+
+                        if (retriesRemaining > 0 && finalRun?.conclusion === 'failure') {
+                            retriesRemaining--;
+                            const attemptNum = 3 - retriesRemaining;
+                            sendLog('info', `Wir korrigieren einen kleinen Fehler… (Versuch ${attemptNum} von 3)`);
+                            try {
+                                const autoRes = await fetch(new URL("/api/al-app-factory/automator", req.url), {
+                                    method: "POST",
+                                    headers: {
+                                        "Content-Type": "application/json",
+                                        cookie: req.headers.get("cookie") || "",
+                                    },
+                                    body: JSON.stringify({
+                                        owner: repoOwnerForBuild,
+                                        repo: repoNameForBuild,
+                                        branch: branchForBuild,
+                                        failingRunId: finalRun.id,
+                                    }),
+                                });
+                                if (!autoRes.ok) throw new Error(`Automator HTTP ${autoRes.status}`);
+                                sendLog('info', "Korrektur committed, starte Build erneut...");
+                                finalRun = null;
+                                continue pollLoop;
+                            } catch (e: any) {
+                                sendLog('warning', `Auto-Korrektur nicht möglich: ${e.message}`);
+                                break pollLoop;
+                            }
+                        }
+
+                        if (finalRun?.conclusion && finalRun.conclusion !== 'success') {
+                            sendLog('error', `CI/CD Build Failed: ${finalRun.conclusion}`);
+                        }
+                        break pollLoop;
+                    }
+
+                    return finalRun;
+                };
+
+                if (effectiveMode === "extend") {
+                    // EXTEND MODE: commit to a new extend/{timestamp} branch on an existing repo.
+                    const { owner, repo: repoName } = targetRepo!;
+                    const branchName = `extend/${new Date().toISOString().replace(/[:.]/g, "-")}`;
+                    sendLog('info', `Extend-Modus: neue Branch "${branchName}" auf ${owner}/${repoName}...`);
+                    try {
+                        await githubService.createBranchFromMain(owner, repoName, branchName);
+                        await githubService.pushFiles(owner, repoName, files, `Extend via Factory: ${blueprint.title}`, branchName);
+                        sendLog('success', "Änderungen committed. Build startet...");
+                        repoOwnerForBuild = owner;
+                        repoNameForBuild = repoName;
+                        branchForBuild = branchName;
+                        repoHtmlUrl = `https://github.com/${owner}/${repoName}`;
+                    } catch (e: any) {
+                        sendLog('error', `Extend fehlgeschlagen: ${e.message}`);
+                        sendLog('done', "Abbruch.", { repoUrl: "#error", repoName, buildStatus: "failed" });
+                        controller.close();
+                        return;
+                    }
+
+                    const finalRun = await runBuildWithRetry();
+
+                    if (finalRun?.conclusion === "success") {
+                        try {
+                            await githubService.mergeBranch(repoOwnerForBuild, repoNameForBuild, branchForBuild, "main", "squash");
+                            sendLog('success', "Änderungen auf main integriert.");
+                        } catch (e: any) {
+                            sendLog('warning', `Automatischer Merge fehlgeschlagen: ${e.message}. Branch bleibt bestehen.`);
                         }
                     }
 
-                    // Final Done Signal
-                    sendLog('done', "Development phase complete.", { 
-                        repoUrl: repo.html_url, 
-                        repoName: repo.name,
-                        buildStatus: runCompleted ? lastStatus : 'unknown'
+                    sendLog('done', "App bereit.", {
+                        repoUrl: repoHtmlUrl,
+                        repoName: repoNameForBuild,
+                        repoOwner: repoOwnerForBuild,
+                        buildStatus: finalRun?.conclusion || "unknown",
+                        runId: finalRun?.id,
                     });
-                } catch (githubError: any) {
-                    sendLog('warning', `GitHub integration error: ${githubError.message}. Switching to local mode.`);
-                    sendLog('done', "Local development complete (Files generated).", { 
-                        repoUrl: "#local", 
-                        repoName: repoName 
-                    });
+                } else {
+                    // NEW MODE: create a new repository from template and push to main.
+                    const repoName = blueprint.title.replace(/\s+/g, '-').toLowerCase() + '-' + Math.floor(Math.random() * 1000);
+
+                    let templateObj = undefined;
+                    const envTemplate = process.env.GH_AL_APP_FACTORY_TEMPLATE;
+                    const finalTemplate = template || envTemplate;
+
+                    if (finalTemplate && (finalTemplate.includes('/') || finalTemplate.includes('.git'))) {
+                        let templateString = finalTemplate.replace(/\.git$/, '').replace(/https?:\/\/([^\/]+)\//, '');
+                        const [owner, repo] = templateString.split('/');
+                        templateObj = { owner, repo };
+                        sendLog('info', `Using Template Repository: ${templateString}...`);
+                    }
+
+                    try {
+                        // Use Org from ENV if available
+                        const targetOrg = process.env.GH_AL_APP_FACTORY_ORG || undefined;
+
+                        const repo = await githubService.createRepository(
+                            repoName,
+                            `Business Central App: ${blueprint.title}. Generated by BC App Creator.`,
+                            targetOrg,
+                            templateObj
+                        );
+
+                        sendLog('success', `Repository provisioned: ${repo.html_url}`);
+
+                        sendLog('info', "Pushing source code to main branch...");
+                        await githubService.pushFiles(repo.owner.login, repo.name, files, "Initial scaffold by AI Agent 🤖");
+
+                        sendLog('success', "Source code pushed successfully.");
+
+                        repoOwnerForBuild = repo.owner.login;
+                        repoNameForBuild = repo.name;
+                        branchForBuild = "main";
+                        repoHtmlUrl = repo.html_url;
+
+                        const finalRun = await runBuildWithRetry();
+
+                        sendLog('done', "App bereit.", {
+                            repoUrl: repoHtmlUrl,
+                            repoName: repoNameForBuild,
+                            repoOwner: repoOwnerForBuild,
+                            buildStatus: finalRun?.conclusion || "unknown",
+                            runId: finalRun?.id,
+                        });
+                    } catch (githubError: any) {
+                        sendLog('warning', `GitHub integration error: ${githubError.message}. Switching to local mode.`);
+                        sendLog('done', "Local development complete (Files generated).", {
+                            repoUrl: "#local",
+                            repoName: repoName
+                        });
+                    }
                 }
 
             } catch (error: any) {

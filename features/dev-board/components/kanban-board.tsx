@@ -426,6 +426,7 @@ export function KanbanBoard() {
             {selectedCard && (
                 <CardDetailDrawer
                     card={selectedCard}
+                    config={config}
                     onClose={() => setSelectedCard(null)}
                     onAnalyze={handleAnalyze}
                     onAutomate={handleAutomate}

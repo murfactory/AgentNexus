@@ -4,11 +4,15 @@
 
 ## 1. Voraussetzungen
 
-### 1.1 DB-Migration ausführen
+### 1.1 DB-Migrationen ausführen
 
-Datei: `shared/lib/db/migrations/015_customers.sql`
+**Zwei** Migrations-Dateien, in Reihenfolge:
+1. `shared/lib/db/migrations/015_customers.sql` — legt `Customers`-Tabelle an
+2. `shared/lib/db/migrations/017_customer_notes_column.sql` — fügt `notes_markdown`-Spalte hinzu (für Notiz-Persistenz über Reload hinweg)
 
-Gegen die Ziel-DB (lokal `nexus-prod`, Staging `nexus-staging`) ausführen — Azure Data Studio, SSMS oder `sqlcmd`. Ist idempotent (skippt wenn `Customers`-Tabelle schon existiert).
+Gegen die Ziel-DB (lokal `nexus-prod`, Staging `nexus-staging`) ausführen — Azure Data Studio, SSMS oder `sqlcmd`. Beide sind idempotent.
+
+> Migration 016 ist kein SQL, sondern eine Azure-Search-Schema-Extension (`indexed_at`), die automatisch beim ersten Chunk-Upload greift — nichts manuell zu tun.
 
 ```bash
 # Beispiel sqlcmd (Passwort aus .env.local):
@@ -123,7 +127,7 @@ Diese Sachen sind bewusst NICHT implementiert (siehe Spec Abschnitt 2):
 ## 4. Bekannte Einschränkungen
 
 - **Freshness-Ampel für bestehende Chunks ist "grau":** Chunks die vor diesem Feature indexiert wurden haben kein `indexed_at`. Alle neuen Uploads ab jetzt haben es. Backfill wäre aufwändig (Re-Index aller Docs) und bewusst nicht in V1.
-- **Notizen-Editor lädt alte Notizen nicht zurück** beim Öffnen der Hub-Seite. Workaround: wenn du gespeicherte Notizen sehen willst, frag den Chat (`"Welche internen Notizen gibt es zu diesem Kunden?"`). Follow-up ist ein GET-Notes-Endpoint.
+- ~~Notizen-Editor lädt alte Notizen nicht zurück~~ — **behoben:** Notizen werden jetzt in `Customers.notes_markdown` gespeichert und beim Öffnen der Hub-Seite automatisch ins Textarea zurückgeladen.
 - **Fremdcommit `455df90` (docxtemplater/pizzip)** liegt mitten in der Commit-Reihe. Gehört zum doc-generator-Feature einer parallelen Session, nicht zum Kunden-Hub. Bei PR-Erstellung kommentieren — nicht mit revert entfernen (dann geht die andere Session-Arbeit verloren).
 
 ## 5. Bei Problemen

@@ -1,10 +1,11 @@
 
-import { 
-    SearchClient, 
-    SearchIndexClient, 
+import {
+    SearchClient,
+    SearchIndexClient,
     AzureKeyCredential,
     SearchIndex
 } from "@azure/search-documents";
+import { listCustomers } from "../db/customers-client";
 
 // Configuration
 const SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT!;
@@ -97,6 +98,30 @@ export class IndexManager {
         // Limit total return
         const totalLimit = options.top ? options.top * uniqueIndices.length : 10; // Allow a bit more than single top
         return flatResults.slice(0, totalLimit);
+    }
+
+    /**
+     * Returns { slug, name, indexName, chunkCount? } for each Customer in DB.
+     * chunkCount is best-effort (swallows errors per-customer).
+     */
+    public async listCustomerIndices(): Promise<
+      { slug: string; name: string; indexName: string; chunkCount: number }[]
+    > {
+      const customers = await listCustomers();
+      const results = await Promise.all(
+        customers.map(async (c) => {
+          let chunkCount = 0;
+          try {
+            const client = this.getClient(c.primary_index);
+            const r = await client.search("*", { top: 0, includeTotalCount: true });
+            chunkCount = r.count ?? 0;
+          } catch {
+            chunkCount = 0;
+          }
+          return { slug: c.slug, name: c.name, indexName: c.primary_index, chunkCount };
+        })
+      );
+      return results;
     }
 
     /**

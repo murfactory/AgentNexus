@@ -47,14 +47,60 @@ async function renderSvgForExport(code: string, bg: ExportBackground): Promise<S
 }
 
 /**
- * Mermaid emits <foreignObject><div><span>...text...</span></div></foreignObject>
+ * Mermaid emits <foreignObject><div><span><p>...<br>...</p></span></div></foreignObject>
  * for node/edge labels. Browsers refuse to rasterize foreignObject (tainted
- * canvas), so PNG export breaks. Replace each foreignObject with a native
- * SVG <text> element positioned at the foreignObject's center.
- * Multi-line labels become multiple <tspan>s.
+ * canvas), so PNG export breaks.
+ *
+ * Replace each foreignObject with a native SVG <text> element. The walker
+ * treats <br>/<p>/<div> as line breaks, preserving multi-line labels.
+ * Vertical position uses an explicit baseline offset (more reliable across
+ * rasterizers than `dominant-baseline: middle`).
  */
+function extractLines(root: Element): string[] {
+    const lines: string[] = [];
+    let current = "";
+
+    const flush = () => {
+        const t = current.replace(/\s+/g, " ").trim();
+        if (t) lines.push(t);
+        current = "";
+    };
+
+    const walk = (node: Node) => {
+        if (node.nodeType === Node.TEXT_NODE) {
+            current += node.textContent ?? "";
+            return;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+        const el = node as Element;
+        const tag = el.tagName.toLowerCase();
+
+        if (tag === "br") {
+            flush();
+            return;
+        }
+        if (tag === "p" || tag === "div") {
+            flush();
+            for (const c of Array.from(el.childNodes)) walk(c);
+            flush();
+            return;
+        }
+        // inline: span, b, i, em, strong, etc.
+        for (const c of Array.from(el.childNodes)) walk(c);
+    };
+
+    walk(root);
+    flush();
+    return lines;
+}
+
 function replaceForeignObjects(svgEl: SVGSVGElement, bg: ExportBackground): void {
     const textColor = bg === "light" ? "#1f2937" : "#e5e7eb";
+    const FONT_SIZE = 14;
+    const LINE_HEIGHT = 18;
+    const BASELINE_OFFSET = FONT_SIZE * 0.35;
+
     const nodes = Array.from(svgEl.querySelectorAll("foreignObject"));
     for (const fo of nodes) {
         const x = Number(fo.getAttribute("x")) || 0;
@@ -62,43 +108,34 @@ function replaceForeignObjects(svgEl: SVGSVGElement, bg: ExportBackground): void
         const w = Number(fo.getAttribute("width")) || 100;
         const h = Number(fo.getAttribute("height")) || 20;
 
-        // Collect text. Each inline element (span/p/div) becomes one line.
-        const lines: string[] = [];
-        const walk = (el: Element) => {
-            const children = Array.from(el.children);
-            if (children.length === 0) {
-                const t = el.textContent?.trim() ?? "";
-                if (t) lines.push(t);
-                return;
-            }
-            for (const c of children) walk(c);
-        };
-        walk(fo);
+        const lines = extractLines(fo);
         if (lines.length === 0) {
-            const raw = fo.textContent?.trim() ?? "";
-            if (raw) lines.push(raw);
+            fo.parentNode?.removeChild(fo);
+            continue;
         }
 
+        const cx = x + w / 2;
+        const cy = y + h / 2;
+
         const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
-        text.setAttribute("x", String(x + w / 2));
-        text.setAttribute("y", String(y + h / 2));
         text.setAttribute("text-anchor", "middle");
-        text.setAttribute("dominant-baseline", "middle");
         text.setAttribute("fill", textColor);
         text.setAttribute("font-family", 'system-ui, -apple-system, "Segoe UI", sans-serif');
-        text.setAttribute("font-size", "14");
+        text.setAttribute("font-size", String(FONT_SIZE));
 
-        if (lines.length <= 1) {
-            text.textContent = lines[0] ?? "";
+        if (lines.length === 1) {
+            text.setAttribute("x", String(cx));
+            text.setAttribute("y", String(cy + BASELINE_OFFSET));
+            text.textContent = lines[0];
         } else {
-            const lineHeight = 16;
-            const totalH = lineHeight * lines.length;
-            const startY = y + h / 2 - totalH / 2 + lineHeight / 2;
-            text.setAttribute("y", String(startY));
+            const totalHeight = LINE_HEIGHT * lines.length;
+            const firstLineY = cy - totalHeight / 2 + LINE_HEIGHT / 2 + BASELINE_OFFSET;
+            text.setAttribute("x", String(cx));
+            text.setAttribute("y", String(firstLineY));
             for (let i = 0; i < lines.length; i++) {
                 const tspan = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
-                tspan.setAttribute("x", String(x + w / 2));
-                if (i > 0) tspan.setAttribute("dy", String(lineHeight));
+                tspan.setAttribute("x", String(cx));
+                if (i > 0) tspan.setAttribute("dy", String(LINE_HEIGHT));
                 tspan.textContent = lines[i];
                 text.appendChild(tspan);
             }
@@ -158,7 +195,7 @@ export async function downloadSvg(code: string, title: string, diagramType: stri
     triggerDownload(blob, `${slugify(title)}-${diagramType}.svg`);
 }
 
-async function svgToPngBlob(code: string, bg: ExportBackground, scale = 2): Promise<Blob> {
+async function svgToPngBlob(code: string, bg: ExportBackground, scale = 3): Promise<Blob> {
     const rendered = await renderSvgForExport(code, bg);
     const { svg, width, height } = prepareSvgForExport(rendered, bg);
     const serialized = serializeSvg(svg);
@@ -194,7 +231,7 @@ async function svgToPngBlob(code: string, bg: ExportBackground, scale = 2): Prom
 }
 
 export async function downloadPng(code: string, title: string, diagramType: string, bg: ExportBackground = "dark") {
-    const blob = await svgToPngBlob(code, bg, 2);
+    const blob = await svgToPngBlob(code, bg, 3);
     triggerDownload(blob, `${slugify(title)}-${diagramType}.png`);
 }
 
@@ -202,7 +239,7 @@ export async function copyPngToClipboard(code: string, bg: ExportBackground = "d
     if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
         throw new Error("Clipboard-API nicht unterstützt. Bitte PNG-Download verwenden.");
     }
-    const blob = await svgToPngBlob(code, bg, 2);
+    const blob = await svgToPngBlob(code, bg, 3);
     await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
 }
 

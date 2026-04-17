@@ -36,7 +36,12 @@ Der User hat explizit "sensible Daten" als Constraint gesetzt:
    - `search(slug?, query, topK?)` — federated Semantic Search über Kunden-Index + Global-Patterns
    - `get_source(slug, source_path)` — kompletter Inhalt einer Quelle (File), max 100KB
    - `ask(slug, messages, threadId?)` — Multi-Turn-Chat (reused `/api/chat`-Backend) mit Quellenangaben
-5. **Per-User-Scoping-Foundation:** neue Tabelle `CustomerAccess(user_id, customer_slug, role)` + Default-Regel "wenn keine Zeile für User → er sieht alle Kunden". V1 lässt die Tabelle leer (alle sehen alles), aber alle Such-Code-Pfade gehen bereits durch die Scope-Funktion
+5. **Auth + Per-User-Scoping via bestehendes Tile-System:**
+   - `/api/mcp` und `/api/public/v1` in `ROUTE_TILE_MAP` → Tile `"knowledge"` (selber Tile wie Web-UI)
+   - Per-Kunde-Scoping via freiform-`tile_key`-Convention: `customer:<slug>` (z.B. `customer:fischer-gmbh`) plus Wildcard `customer:*` für Admins
+   - Default-Regel: User mit `knowledge`-Tile + keine `customer:*`-Einträge → sieht alle Kunden (V1-backward-compat)
+   - User mit `knowledge` + expliziten `customer:<slug>`-Einträgen → sieht nur diese
+   - Admin-UI: bestehende `/workspace` Tile-Permissions-Seite wird um Sektion "Kunden" erweitert (Checkbox-Matrix aus `Customers`-Tabelle)
 6. **Audit-Log:** neue Tabelle `KnowledgeApiAuditLog` — jede MCP-/REST-Query mit (user_id, email, tool_name, customer_slug, query_hash, result_count, latency_ms, timestamp)
 7. **Rate-Limit:** In-Memory Leaky-Bucket, default 60 Requests/Minute pro User. Mit Env-Var overridbar. Bei Überschreitung: HTTP 429 mit `Retry-After`-Header
 8. **IP-Allowlist (Azure App Service):** Scripting + Dokumentation wie Firmen-IPs + VPN-Range eingetragen werden. Als optional-deployable Step (nicht hart erzwungen in V1-Code, aber empfohlen in Deployment-Anleitung)
@@ -192,46 +197,65 @@ Middleware `authenticateAndBuildContext(req)`:
 
 ---
 
-## 5. Per-User-Scoping (Foundation)
+## 5. Auth + Per-User-Scoping (via bestehendes Tile-System)
 
-### 5.1 Neue Tabelle
+### 5.1 Keine neue Tabelle
 
-Migration `019_customer_access.sql`:
+Wir nutzen die existierende `WorkspaceTilePermissions(user_id, tile_key, is_enabled)`-Tabelle. Der `tile_key` ist `NVARCHAR(100)` und freiform — erlaubt uns Convention-basiertes Scoping ohne Schema-Änderung.
 
-```sql
-CREATE TABLE CustomerAccess (
-    user_id         UNIQUEIDENTIFIER NOT NULL,
-    customer_slug   NVARCHAR(64)     NOT NULL,
-    role            NVARCHAR(16)     NOT NULL DEFAULT 'read',  -- read | chat | admin
-    created_at      DATETIME2        NOT NULL DEFAULT GETUTCDATE(),
-    CONSTRAINT PK_CustomerAccess PRIMARY KEY (user_id, customer_slug),
-    CONSTRAINT FK_CustomerAccess_User FOREIGN KEY (user_id) REFERENCES Users(id)
-);
+### 5.2 MCP-Route-Gating
 
-CREATE INDEX IX_CustomerAccess_user ON CustomerAccess(user_id);
+In `shared/lib/auth/tile-access.ts` werden die neuen Routes ergänzt:
+
+```typescript
+const ROUTE_TILE_MAP: Record<string, string> = {
+    // ... bestehende Einträge ...
+    "/api/mcp": "knowledge",
+    "/api/public/v1": "knowledge",
+};
 ```
 
-### 5.2 Scope-Funktion
+→ Wer den `knowledge`-Tile hat, darf MCP/REST nutzen. Wer nicht, bekommt HTTP 403 — gleiches Verhalten wie für das Web-Knowledge-UI.
+
+### 5.3 Per-Kunde-Scoping über tile_key-Convention
+
+**Convention:**
+- `knowledge` → MCP-/Knowledge-Access überhaupt
+- `customer:<slug>` → darf diesen konkreten Kunden abfragen
+- `customer:*` → Wildcard, darf alle Kunden abfragen (Admin-Abkürzung)
+
+**Verhalten:**
+- User mit `knowledge` + keinem `customer:*`-Eintrag → sieht alle Kunden (V1-Backward-Compat)
+- User mit `knowledge` + `customer:*` → sieht alle Kunden (explizit erlaubt)
+- User mit `knowledge` + `customer:fischer-gmbh` + `customer:mueller-ag` → sieht nur diese zwei
+- User ohne `knowledge`-Tile → HTTP 403 bereits im Middleware, Scope wird gar nicht geprüft
+
+### 5.4 Scope-Funktion
 
 ```typescript
 // shared/lib/mcp/auth/scope.ts
-export async function getAllowedCustomerSlugs(userId: string): Promise<string[] | "*"> {
-  const explicitRows = await pool.request()
-    .input("u", sql.UniqueIdentifier, userId)
-    .query(`SELECT customer_slug FROM CustomerAccess WHERE user_id = @u`);
+import { getTilePermissions } from "@/shared/lib/db/workspace-client";
+
+export async function getAllowedCustomerSlugs(userId: number): Promise<string[] | "*"> {
+  const tiles = await getTilePermissions(userId);
   
-  if (explicitRows.recordset.length === 0) {
-    // Default: kein expliziter Access-Eintrag → User sieht alle Kunden
-    // (backward-compat für V1; wenn man später alle User einschränken will,
-    // muss man explizit alle CustomerAccess-Rows befüllen)
-    return "*";
-  }
+  // Wildcard-Admin
+  if (tiles["customer:*"] === true) return "*";
   
-  return explicitRows.recordset.map(r => r.customer_slug);
+  // Explizite customer:<slug>-Einträge einsammeln
+  const explicit = Object.entries(tiles)
+    .filter(([key, enabled]) => key.startsWith("customer:") && enabled === true)
+    .map(([key]) => key.substring("customer:".length));
+  
+  // V1-Backward-Compat: keine expliziten Kunden-Tiles → alle Kunden erlaubt
+  // (wird zu "*" deny-all, sobald Admin den ersten customer:<slug>-Eintrag setzt)
+  if (explicit.length === 0) return "*";
+  
+  return explicit;
 }
 ```
 
-### 5.3 Guard in jedem Handler
+### 5.5 Guard in jedem Handler
 
 ```typescript
 export async function searchHandler(ctx: Context, args: { slug?: string }) {
@@ -243,7 +267,18 @@ export async function searchHandler(ctx: Context, args: { slug?: string }) {
 }
 ```
 
-Bei `list_customers`: wenn `allowedCustomerSlugs === "*"`, alle zurück — sonst nur die explizit erlaubten.
+Bei `list_customers`: wenn `allowedCustomerSlugs === "*"`, alle Kunden zurück — sonst nur die explizit erlaubten.
+
+### 5.6 Admin-UI-Erweiterung
+
+Die bestehende Workspace-Tile-Permissions-Seite bekommt eine neue Sektion "Kunden" unter den existierenden Feature-Tiles:
+
+- Liest `Customers`-Tabelle → rendert für jeden Kunden eine Zeile (Name + Slug)
+- Plus eine Zeile "Alle Kunden (`customer:*`)" oben für Admin-Wildcard
+- Checkbox-Matrix wie für die bestehenden Feature-Tiles
+- Speichern nutzt existierenden `PUT /api/workspace/tile-permissions`-Endpoint (der akzeptiert bereits freiform tile_keys via `Record<string, boolean>`)
+
+Aufwand: ~1-2h, kein neuer API-Endpoint, keine DB-Migration, nur UI-Code.
 
 ---
 
@@ -251,7 +286,7 @@ Bei `list_customers`: wenn `allowedCustomerSlugs === "*"`, alle zurück — sons
 
 ### 6.1 Tabelle
 
-Migration `020_audit_log.sql`:
+Migration `019_audit_log.sql`:
 
 ```sql
 CREATE TABLE KnowledgeApiAuditLog (
@@ -475,13 +510,12 @@ Onboarding-Doku als `docs/mcp-client-setup.md`.
 
 ### Neu
 
-- `shared/lib/db/migrations/019_customer_access.sql`
-- `shared/lib/db/migrations/020_audit_log.sql`
-- `shared/lib/db/customer-access-client.ts` — CRUD für CustomerAccess
+- `shared/lib/db/migrations/019_audit_log.sql`
 - `shared/lib/db/audit-log-client.ts` — write-only Audit-Funktion
 - `shared/lib/mcp/auth/validate-entra-token.ts` — JWT-Validation via JWKS
 - `shared/lib/mcp/auth/context.ts` — `authenticateAndBuildContext` + Context-Type
-- `shared/lib/mcp/auth/scope.ts` — `getAllowedCustomerSlugs`
+- `shared/lib/mcp/auth/scope.ts` — `getAllowedCustomerSlugs` (liest `WorkspaceTilePermissions` mit `customer:`-Präfix)
+- `features/workspace/components/customer-tiles-section.tsx` — Admin-UI-Erweiterung für `customer:<slug>`-Tile-Permissions
 - `shared/lib/mcp/rate-limit.ts` — Leaky-Bucket-Impl
 - `shared/lib/mcp/audit.ts` — Middleware-Wrapper
 - `shared/lib/mcp/handlers/list-customers.ts`
@@ -507,6 +541,8 @@ Onboarding-Doku als `docs/mcp-client-setup.md`.
 ### Geändert
 
 - `app/api/chat/route.ts` — refactor: Retrieval-Logik in pure Function `executeChat(ctx, params)` extrahieren, damit `askHandler` sie direkt aufrufen kann
+- `shared/lib/auth/tile-access.ts` — `ROUTE_TILE_MAP` um `/api/mcp` + `/api/public/v1` erweitern (beide → `knowledge`-Tile)
+- `app/[locale]/workspace/page.tsx` — Einbinden der neuen `customer-tiles-section` in die Tile-Permissions-Oberfläche
 - `package.json` — neue Dep: `@modelcontextprotocol/sdk`
 - `.env.example` — neue Env-Vars: `MCP_RATE_LIMIT_PER_MIN`, `ENABLE_OPENAPI_SPEC`, ggf. Entra-Audience
 
@@ -514,7 +550,8 @@ Onboarding-Doku als `docs/mcp-client-setup.md`.
 
 ## 12. Erfolgskriterien
 
-- [ ] Migrationen 019 + 020 auf Staging ausgeführt, Tabellen da
+- [ ] Migration 019 (Audit-Log) auf Staging ausgeführt, Tabelle da
+- [ ] Keine neue `CustomerAccess`-Tabelle nötig — Scoping läuft über bestehende `WorkspaceTilePermissions`
 - [ ] `GET /api/mcp/.well-known/oauth-authorization-server` liefert korrekte Metadata
 - [ ] Claude Desktop kann sich erfolgreich per OAuth einloggen (Flow A) gegen Staging-URL
 - [ ] In Claude Desktop: `rsm-knowledge` erscheint in der Tool-Palette, alle 5 Tools sichtbar
@@ -523,9 +560,12 @@ Onboarding-Doku als `docs/mcp-client-setup.md`.
 - [ ] Audit-Log-Tabelle wird nach jedem Call befüllt
 - [ ] Rate-Limit greift: 60+ Requests/Min → HTTP 429
 - [ ] REST-API parallel erreichbar, gleiche Ergebnisse wie MCP
-- [ ] Ein Berater ohne `CustomerAccess`-Einträge sieht alle Kunden (Default-Regel)
-- [ ] Ein Berater MIT expliziten Einträgen sieht nur seine Kunden
+- [ ] Ein Berater mit `knowledge`-Tile aber ohne `customer:*`-Einträge sieht alle Kunden (Default)
+- [ ] Ein Berater mit `customer:fischer-gmbh` sieht nur Fischer (nicht andere)
+- [ ] Ein Berater mit `customer:*`-Wildcard sieht alle
+- [ ] Ein Berater OHNE `knowledge`-Tile bekommt HTTP 403 schon im Middleware
 - [ ] Ein externer (nicht-Entra) Request wird mit HTTP 401 abgewiesen
+- [ ] Admin-UI unter `/workspace` zeigt Customer-Checkboxen und persistiert via bestehenden `PUT /api/workspace/tile-permissions`-Endpoint
 
 ---
 
@@ -537,7 +577,8 @@ Onboarding-Doku als `docs/mcp-client-setup.md`.
 | Entra-Token-JWKS-Caching — erste Requests langsam, danach schnell | `jose.createRemoteJWKSet` cached 5 Min default, das reicht |
 | MCP-SDK-Version-Drift (Protokoll-Upgrades) | SDK-Version pinnen, in `package.json` bewusst `~x.y.z` statt `^x.y.z` |
 | Rate-Limit pro Instance bei Scale-out | V1 mit einer Instance leben; `MCP_RATE_LIMIT_PER_MIN` als Env dokumentiert |
-| User-Scope-Regression: wenn jemand eine Access-Row anlegt, verliert User plötzlich Zugriff auf nicht-gelistete Kunden | Klar kommunizieren in Admin-UI (später) + Warnung in der DB-Migration-Doku. In V1 lassen wir die Tabelle leer |
+| Scope-Regression: sobald Admin einen `customer:<slug>`-Tile für einen User setzt, kippt der User von "sieht alles" zu "sieht nur diesen einen" | Admin-UI zeigt oberhalb der Checkbox-Matrix einen Hinweis: "Wenn mindestens ein Kunde angehakt ist, sieht der User nur noch diese." + Wildcard-Option `customer:*` als "sieht alle, explizit erlaubt" |
+| Kunde wird umbenannt → `customer:<alter-slug>`-Einträge verwaisen stumm | Slug-Renames auf Customers-Tabelle sind ohnehin via PATCH-Endpoint nicht erlaubt (nur Name änderbar, Slug read-only nach Anlage). Damit entfällt das Risiko |
 | Audit-Log-Tabelle wächst unbegrenzt | Cleanup-Cron als Follow-up. 1 Row pro Query ≈ wenige KB. 10k Queries/Tag = ~10MB/Tag — bei 90 Tagen Retention ~900MB. Tolerabel |
 | Chat-Handler-Refactor bricht bestehenden Web-Chat | Pure-Function-Extraction ist mechanisch; Typecheck + manueller Browser-Test vor Merge |
 | MCP Dynamic Client Registration benötigt Entra-Konfig-Anpassung | Dokumentation, was im Entra-Portal einzustellen ist (neue Redirect-URIs, Allow-Public-Clients-Flag) |
@@ -549,7 +590,7 @@ Onboarding-Doku als `docs/mcp-client-setup.md`.
 1. **Entra-App: eigene App für MCP oder reuse der bestehenden NextAuth-App?**
    - Empfehlung: **eigene App** (getrennte Client-ID + Scopes `knowledge.read`/`knowledge.chat`), damit wir die Permissions sauber auditieren können. Bedeutet IT-Ticket für Entra-Admin.
 2. **Welche Gruppe in Entra darf einloggen?**
-   - Empfehlung: neue Entra-Gruppe `rsm-knowledge-users` — alle RSM-Mitarbeiter, die Knowledge nutzen dürfen. Admin kann gezielt rein/raus.
+   - Nicht über Entra-Gruppen — läuft über bestehenden `knowledge`-Tile im Workspace. Admin vergibt den Tile im `/workspace`-UI wie bei allen anderen Features.
 3. **Rate-Limit-Default 60/min — OK oder zu niedrig?**
    - Claude Desktop macht bei aktiver Nutzung schnell 10-30 Tool-Calls/Minute. 60 gibt Puffer für Bursts
 4. **OpenAPI-Spec in V1 live-serven oder nur intern?**

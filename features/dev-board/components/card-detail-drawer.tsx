@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { X, Brain, Play, ChevronRight, ExternalLink, Clock, GitBranch, MessageSquare, CheckCircle, AlertTriangle, XCircle, FileText, Shield, Zap, History, RefreshCw, Trash2, Sparkles, TrendingUp } from "lucide-react";
 import { Badge } from "@/shared/components/ui/badge";
-import type { BoardCard } from "./kanban-board";
+import type { BoardCard, BoardConfig } from "./kanban-board";
+import { customerApi } from "@/features/knowledge/lib/customer-api";
 
 const LANE_LABELS: Record<string, string> = {
     design: "Design",
@@ -20,6 +22,7 @@ const LANE_LABELS: Record<string, string> = {
 
 interface CardDetailDrawerProps {
     card: BoardCard;
+    config?: BoardConfig | null;
     onClose: () => void;
     onAnalyze: (cardId: string) => void;
     onAutomate: (cardId: string) => void;
@@ -62,13 +65,26 @@ const SOURCE_LABELS: Record<string, string> = {
     user: 'User',
 };
 
-export function CardDetailDrawer({ card, onClose, onAnalyze, onAutomate, onMove, onRefresh }: CardDetailDrawerProps) {
+export function CardDetailDrawer({ card, config, onClose, onAnalyze, onAutomate, onMove, onRefresh }: CardDetailDrawerProps) {
     const [activeTab, setActiveTab] = useState<'details' | 'insights' | 'analysis' | 'brief' | 'automation' | 'history'>('details');
     const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
     const [events, setEvents] = useState<CardEvent[]>([]);
     const [eventsLoading, setEventsLoading] = useState(false);
     const analysis = card.ai_analysis ? JSON.parse(card.ai_analysis) : null;
     const automationLogs = card.automation_log ? JSON.parse(card.automation_log) : [];
+
+    // Resolve knowledgeIndex from board config for this card's project
+    const knowledgeIndex = config?.project_repo_map?.[card.devops_project]?.knowledgeIndex ?? null;
+
+    // Look up the customer slug so we can deep-link to the Kunden-Hub
+    const [customerSlug, setCustomerSlug] = useState<string | null>(null);
+    useEffect(() => {
+        if (!knowledgeIndex) { setCustomerSlug(null); return; }
+        void customerApi.list().then((r) => {
+            const c = r.customers.find((x) => x.primary_index === knowledgeIndex);
+            setCustomerSlug(c?.slug ?? null);
+        }).catch(() => {});
+    }, [knowledgeIndex]);
 
     const loadEvents = async () => {
         setEventsLoading(true);
@@ -179,7 +195,18 @@ export function CardDetailDrawer({ card, onClose, onAnalyze, onAutomate, onMove,
                         </button>
                     </div>
                     <h2 className="text-lg font-semibold text-white mt-2">{card.title}</h2>
-                    <p className="text-xs text-slate-500 mt-1">{card.devops_project} / {card.iteration_path?.split("\\").pop()}</p>
+                    <p className="text-xs text-slate-500 mt-1">
+                        {card.devops_project} / {card.iteration_path?.split("\\").pop()}
+                        {customerSlug && (
+                            <Link
+                                href={`/de/knowledge/customer/${customerSlug}`}
+                                className="ml-2 text-xs text-blue-400 hover:underline"
+                                target="_blank"
+                            >
+                                → Kunden-Hub
+                            </Link>
+                        )}
+                    </p>
                 </div>
 
                 {/* Tabs */}

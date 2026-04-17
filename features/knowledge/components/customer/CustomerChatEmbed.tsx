@@ -22,9 +22,15 @@ interface Msg {
 function decodeSourcesHeader(header: string | null): SourceRef[] {
   if (!header) return [];
   try {
-    const json = typeof window !== "undefined" && window.atob
-      ? window.atob(header)
-      : Buffer.from(header, "base64").toString("utf-8");
+    let json: string;
+    if (typeof window !== "undefined" && window.atob) {
+      // UTF-8-safe: atob returns a Latin-1 binary string; decode through TextDecoder
+      const bin = window.atob(header);
+      const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      json = new TextDecoder("utf-8").decode(bytes);
+    } else {
+      json = Buffer.from(header, "base64").toString("utf-8");
+    }
     const parsed = JSON.parse(json);
     return Array.isArray(parsed) ? (parsed as SourceRef[]) : [];
   } catch (e) {

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Link } from "@/i18n/navigation";
 import { ArrowLeft } from "lucide-react";
 import { SessionsSidebar } from "./sessions-sidebar";
+import { ChatPanel } from "./chat-panel";
 import { useDiagramStore } from "../lib/store";
 
 export function DiagramDashboard() {
@@ -56,9 +57,7 @@ export function DiagramDashboard() {
                     <SessionsSidebar />
                 </div>
                 <div className="flex min-w-0 flex-[2] flex-col border-r border-[#2d3136] bg-[#0F1629]">
-                    <div className="p-6 text-slate-400">
-                        {activeId ? "Chat-Panel kommt in Milestone 5." : "Wähle oder erstelle eine Session."}
-                    </div>
+                    <ChatPanel />
                 </div>
                 <div className="flex min-w-0 flex-[3] flex-col bg-[#0B1120]">
                     <div className="p-6 text-slate-400">

@@ -393,11 +393,12 @@ export async function indexContent(
     sendLog(`  > [AI] Analysis complete.`);
   }
 
-  // Helper to add hash & repo
+  // Helper to add hash, repo & freshness timestamp
   const addMeta = (chunk: any) => ({
     ...chunk,
     metadata_hash: contentHash,
     metadata_repo_url: file.repoUrl || null,
+    indexed_at: new Date().toISOString(),
   });
 
   // 4. Special Handling: App.json
@@ -859,6 +860,7 @@ ${fileList.map((f) => `- ${f}`).join("\n")}`;
                 metadata_source: originalFilename,
                 metadata_object: "ProjectIndex",
                 metadata_type: "project_index",
+                indexed_at: new Date().toISOString(),
               },
             ]);
             sendLog(`Project index created.`);
@@ -1028,6 +1030,14 @@ export async function ensureIndexExists(
       { name: "metadata_line_start", type: "Edm.Int32", filterable: true },
       { name: "metadata_line_end", type: "Edm.Int32", filterable: true },
       { name: "content_raw", type: "Edm.String", searchable: false, filterable: false, retrievable: true },
+      {
+        name: "indexed_at",
+        type: "Edm.DateTimeOffset",
+        filterable: true,
+        sortable: true,
+        retrievable: true,
+        facetable: false,
+      },
     ];
 
     let indexDef: SearchIndex;

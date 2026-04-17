@@ -34,7 +34,7 @@ export class IndexManager {
 
     constructor() {
         if (!SEARCH_ENDPOINT || !SEARCH_KEY) {
-            throw new Error("Azure Search Enviroment Variables missing.");
+            throw new Error("Azure Search Environment Variables missing.");
         }
         this.indexClient = new SearchIndexClient(SEARCH_ENDPOINT, new AzureKeyCredential(SEARCH_KEY));
     }

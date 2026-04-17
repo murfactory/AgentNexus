@@ -10,6 +10,14 @@ import { migrateCustomersFromDevBoard } from "@/shared/lib/db/customers-migratio
 import sql from "mssql";
 import { getPool } from "@/shared/lib/db/sql-client";
 
+// Cost-/blast-radius cap. Azure Search Basic-tier allows 15 indices, S1 50.
+// Configurable via MAX_CUSTOMER_INDICES env; defaults to 50 for S1 safety.
+function getCustomerIndexLimit(): number {
+  const raw = process.env.MAX_CUSTOMER_INDICES;
+  const n = raw ? Number(raw) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : 50;
+}
+
 export async function GET(_req: NextRequest) {
   const denied = await requireTileAccess("knowledge");
   if (denied) return denied;
@@ -41,7 +49,11 @@ export async function GET(_req: NextRequest) {
     };
   });
 
-  return NextResponse.json({ customers: payload });
+  const max = getCustomerIndexLimit();
+  return NextResponse.json({
+    customers: payload,
+    limit: { current: customers.length, max },
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -51,6 +63,18 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const name = String(body.name ?? "").trim();
   if (!name) return NextResponse.json({ error: "name required" }, { status: 400 });
+
+  // Enforce MAX_CUSTOMER_INDICES to prevent runaway Azure Search index creation.
+  const limit = getCustomerIndexLimit();
+  const existingCount = (await listCustomers()).length;
+  if (existingCount >= limit) {
+    return NextResponse.json(
+      {
+        error: `limit reached: ${limit} customer indices max. Bitte Azure-Tier erhöhen oder alten Kunden löschen.`,
+      },
+      { status: 409 },
+    );
+  }
 
   const pool = await getPool();
   const isSlugTaken = async (s: string) => {

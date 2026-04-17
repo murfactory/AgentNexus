@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import { customerApi, type CustomerSummary } from "@/features/knowledge/lib/customer-api";
+import { customerApi, type CustomerSummary, type CustomerIndexLimit } from "@/features/knowledge/lib/customer-api";
 import { CustomerCard } from "@/features/knowledge/components/customer/CustomerCard";
 import { CustomerSettingsDialog } from "@/features/knowledge/components/customer/CustomerSettingsDialog";
 
@@ -11,6 +11,7 @@ export default function CustomersOverviewPage() {
   const locale = params?.locale ?? "de";
 
   const [customers, setCustomers] = useState<CustomerSummary[]>([]);
+  const [limit, setLimit] = useState<CustomerIndexLimit | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -21,6 +22,7 @@ export default function CustomersOverviewPage() {
     try {
       const r = await customerApi.list();
       setCustomers(r.customers);
+      setLimit(r.limit ?? null);
     } catch (e: any) {
       setErr(e.message ?? "Fehler beim Laden");
     } finally {
@@ -40,6 +42,10 @@ export default function CustomersOverviewPage() {
     );
   }, [customers, search]);
 
+  // Limit evaluation: soft warning at >=80%, hard stop at >=100%.
+  const atLimit = !!limit && limit.current >= limit.max;
+  const nearLimit = !!limit && !atLimit && limit.current >= Math.floor(limit.max * 0.8);
+
   return (
     <div className="min-h-screen bg-[#0B1120] p-6">
       <div className="mx-auto max-w-6xl">
@@ -50,11 +56,27 @@ export default function CustomersOverviewPage() {
           </div>
           <button
             onClick={() => setDialogOpen(true)}
-            className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-500"
+            disabled={atLimit}
+            title={atLimit ? `Limit erreicht: ${limit?.max} Kunden-Indices` : undefined}
+            className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
             + Neuer Kunde
           </button>
         </div>
+
+        {limit && atLimit && (
+          <div className="mb-4 rounded border border-red-700 bg-red-950/40 px-4 py-3 text-sm text-red-200">
+            Limit erreicht: {limit.current} von {limit.max} Kunden-Indices belegt.
+            Neue Kunden können erst angelegt werden, wenn das Azure-Search-Tier erhöht
+            oder ein vorhandener Kunde gelöscht wurde.
+          </div>
+        )}
+        {limit && nearLimit && (
+          <div className="mb-4 rounded border border-orange-700 bg-orange-950/30 px-4 py-3 text-sm text-orange-200">
+            ⚠️ {limit.current} von {limit.max} Kunden-Indices belegt.
+            Bei Erreichen des Limits können keine neuen Kunden angelegt werden.
+          </div>
+        )}
 
         <input
           value={search}

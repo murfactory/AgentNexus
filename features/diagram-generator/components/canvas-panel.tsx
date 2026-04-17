@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ZoomIn, ZoomOut, Maximize2, Code2, ChevronDown, ChevronUp, Download, Copy, FileDown, MoreVertical } from "lucide-react";
 import { useDiagramStore } from "../lib/store";
-import { downloadSvg, downloadPng, copyPngToClipboard, downloadMmd } from "../lib/mermaid-export";
+import { downloadSvg, downloadPng, copyPngToClipboard, downloadMmd, type ExportBackground } from "../lib/mermaid-export";
 
 const MermaidPreview = dynamic(
     () => import("./mermaid-preview").then((m) => m.MermaidPreview),
@@ -27,10 +27,10 @@ export function CanvasPanel() {
 
     const [renderCode, setRenderCode] = useState(code);
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const svgRef = useRef<SVGSVGElement | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
-    const [bg, setBg] = useState<"dark" | "transparent">("dark");
+    const [bg, setBg] = useState<ExportBackground>("light");
     const [menuOpen, setMenuOpen] = useState(false);
+    const [busy, setBusy] = useState<"png" | "clip" | "svg" | null>(null);
     const dragRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
 
     useEffect(() => {
@@ -110,34 +110,50 @@ export function CanvasPanel() {
                 <div className="ml-auto flex gap-2">
                     <button
                         onClick={async () => {
-                            if (!svgRef.current) return;
-                            try { await copyPngToClipboard(svgRef.current, bg); alert("Als PNG in Zwischenablage kopiert."); }
-                            catch (e) { alert((e as Error).message); }
+                            if (!code.trim() || busy) return;
+                            setBusy("clip");
+                            try {
+                                await copyPngToClipboard(code, bg);
+                                alert("Als PNG in Zwischenablage kopiert.");
+                            } catch (e) {
+                                alert((e as Error).message);
+                            } finally {
+                                setBusy(null);
+                            }
                         }}
-                        className="flex items-center gap-1 rounded border border-[#2d3136] px-2 py-1 text-xs text-slate-300 hover:border-cyan-500 hover:text-white"
+                        disabled={!code.trim() || !!busy}
+                        className="flex items-center gap-1 rounded border border-[#2d3136] px-2 py-1 text-xs text-slate-300 hover:border-cyan-500 hover:text-white disabled:opacity-50"
                         title="PNG in Zwischenablage"
                     >
-                        <Copy className="h-3.5 w-3.5" /> Copy
+                        <Copy className="h-3.5 w-3.5" /> {busy === "clip" ? "..." : "Copy"}
                     </button>
                     <button
                         onClick={async () => {
-                            if (!svgRef.current) return;
-                            await downloadPng(svgRef.current, sessionTitle, diagramType, bg);
+                            if (!code.trim() || busy) return;
+                            setBusy("png");
+                            try { await downloadPng(code, sessionTitle, diagramType, bg); }
+                            catch (e) { alert((e as Error).message); }
+                            finally { setBusy(null); }
                         }}
-                        className="flex items-center gap-1 rounded border border-[#2d3136] px-2 py-1 text-xs text-slate-300 hover:border-cyan-500 hover:text-white"
+                        disabled={!code.trim() || !!busy}
+                        className="flex items-center gap-1 rounded border border-[#2d3136] px-2 py-1 text-xs text-slate-300 hover:border-cyan-500 hover:text-white disabled:opacity-50"
                         title="PNG herunterladen (2x)"
                     >
-                        <Download className="h-3.5 w-3.5" /> PNG
+                        <Download className="h-3.5 w-3.5" /> {busy === "png" ? "..." : "PNG"}
                     </button>
                     <button
-                        onClick={() => {
-                            if (!svgRef.current) return;
-                            downloadSvg(svgRef.current, sessionTitle, diagramType, bg);
+                        onClick={async () => {
+                            if (!code.trim() || busy) return;
+                            setBusy("svg");
+                            try { await downloadSvg(code, sessionTitle, diagramType, bg); }
+                            catch (e) { alert((e as Error).message); }
+                            finally { setBusy(null); }
                         }}
-                        className="flex items-center gap-1 rounded border border-[#2d3136] px-2 py-1 text-xs text-slate-300 hover:border-cyan-500 hover:text-white"
+                        disabled={!code.trim() || !!busy}
+                        className="flex items-center gap-1 rounded border border-[#2d3136] px-2 py-1 text-xs text-slate-300 hover:border-cyan-500 hover:text-white disabled:opacity-50"
                         title="SVG herunterladen"
                     >
-                        <Download className="h-3.5 w-3.5" /> SVG
+                        <Download className="h-3.5 w-3.5" /> {busy === "svg" ? "..." : "SVG"}
                     </button>
                     <div className="relative">
                         <button
@@ -148,7 +164,7 @@ export function CanvasPanel() {
                             <MoreVertical className="h-3.5 w-3.5" />
                         </button>
                         {menuOpen && (
-                            <div className="absolute right-0 top-full z-20 mt-1 w-56 rounded-md border border-[#2d3136] bg-[#0F1629] p-2 shadow-lg">
+                            <div className="absolute right-0 top-full z-20 mt-1 w-60 rounded-md border border-[#2d3136] bg-[#0F1629] p-2 shadow-lg">
                                 <button
                                     onClick={() => { downloadMmd(code, sessionTitle, diagramType); setMenuOpen(false); }}
                                     className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs text-slate-300 hover:bg-[#111827] hover:text-white"
@@ -157,14 +173,19 @@ export function CanvasPanel() {
                                     Mermaid-Source (.mmd)
                                 </button>
                                 <div className="mt-1 border-t border-[#2d3136] pt-1">
-                                    <div className="px-2 py-1 text-[10px] uppercase tracking-wide text-slate-500">Hintergrund</div>
-                                    {(["dark","transparent"] as const).map((b) => (
+                                    <div className="px-2 py-1 text-[10px] uppercase tracking-wide text-slate-500">Export-Stil</div>
+                                    {([
+                                        { key: "light", label: "Hell (professionell)", hint: "weißer Hintergrund, helles Theme" },
+                                        { key: "dark", label: "Dunkel (App-Theme)", hint: "#0B1120, passend zur App" },
+                                        { key: "transparent", label: "Transparent", hint: "kein Hintergrund" },
+                                    ] as const).map((opt) => (
                                         <button
-                                            key={b}
-                                            onClick={() => { setBg(b); setMenuOpen(false); }}
-                                            className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs ${bg === b ? "bg-cyan-500/20 text-cyan-200" : "text-slate-300 hover:bg-[#111827] hover:text-white"}`}
+                                            key={opt.key}
+                                            onClick={() => { setBg(opt.key); setMenuOpen(false); }}
+                                            className={`flex w-full flex-col items-start gap-0.5 rounded px-2 py-1.5 text-left text-xs ${bg === opt.key ? "bg-cyan-500/20 text-cyan-200" : "text-slate-300 hover:bg-[#111827] hover:text-white"}`}
                                         >
-                                            {b === "dark" ? "App-Dark (#0B1120)" : "Transparent"}
+                                            <span>{opt.label}</span>
+                                            <span className="text-[10px] text-slate-500">{opt.hint}</span>
                                         </button>
                                     ))}
                                 </div>
@@ -190,10 +211,7 @@ export function CanvasPanel() {
                     }}
                     className="flex items-center justify-center"
                 >
-                    <MermaidPreview
-                        code={renderCode}
-                        onSvgReady={(el) => { svgRef.current = el; }}
-                    />
+                    <MermaidPreview code={renderCode} />
                 </div>
             </div>
 

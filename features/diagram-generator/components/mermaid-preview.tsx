@@ -2,18 +2,7 @@
 
 import { forwardRef, useEffect, useRef, useState } from "react";
 import mermaid from "mermaid";
-
-let initialized = false;
-function initOnce() {
-    if (initialized) return;
-    mermaid.initialize({
-        startOnLoad: false,
-        theme: "dark",
-        securityLevel: "loose",
-        fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif',
-    });
-    initialized = true;
-}
+import { ensureMermaidInitialized } from "../lib/mermaid-init";
 
 interface Props {
     code: string;
@@ -27,7 +16,7 @@ export const MermaidPreview = forwardRef<HTMLDivElement, Props>(function Mermaid
     const idCounter = useRef(0);
 
     useEffect(() => {
-        initOnce();
+        ensureMermaidInitialized();
         if (!code.trim()) {
             setSvg("");
             setError(null);

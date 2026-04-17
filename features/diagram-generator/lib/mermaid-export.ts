@@ -1,3 +1,10 @@
+"use client";
+
+import mermaid from "mermaid";
+import { ensureMermaidInitialized } from "./mermaid-init";
+
+export type ExportBackground = "dark" | "transparent" | "light";
+
 function slugify(input: string): string {
     return input
         .toLowerCase()
@@ -17,57 +24,86 @@ function triggerDownload(blob: Blob, filename: string) {
     URL.revokeObjectURL(url);
 }
 
-function cloneSvgWithDimensions(svgEl: SVGSVGElement, bg: "dark" | "transparent"): SVGSVGElement {
+/**
+ * Re-render mermaid for export. For "light" we inject front-matter to switch
+ * to the light theme per-render, leaving the preview's dark theme untouched.
+ */
+async function renderSvgForExport(code: string, bg: ExportBackground): Promise<SVGSVGElement> {
+    ensureMermaidInitialized();
+    const effectiveCode = bg === "light"
+        ? `---\nconfig:\n  theme: default\n  themeVariables:\n    fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif'\n---\n${code}`
+        : code;
+
+    const tempId = `mermaid-export-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const { svg: svgString } = await mermaid.render(tempId, effectiveCode);
+
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(svgString, "image/svg+xml");
+    const svgEl = doc.documentElement as unknown as SVGSVGElement;
+    if (svgEl.nodeName !== "svg") {
+        throw new Error("Mermaid hat kein gültiges SVG zurückgegeben");
+    }
+    return svgEl;
+}
+
+function prepareSvgForExport(svgEl: SVGSVGElement, bg: ExportBackground): { svg: SVGSVGElement; width: number; height: number } {
     const clone = svgEl.cloneNode(true) as SVGSVGElement;
-    const bbox = svgEl.getBBox();
-    const width = svgEl.viewBox.baseVal?.width || bbox.width || svgEl.clientWidth;
-    const height = svgEl.viewBox.baseVal?.height || bbox.height || svgEl.clientHeight;
+
+    let width = 0;
+    let height = 0;
+    const viewBox = clone.getAttribute("viewBox");
+    if (viewBox) {
+        const parts = viewBox.split(/\s+/).map(Number);
+        if (parts.length === 4 && Number.isFinite(parts[2]) && Number.isFinite(parts[3])) {
+            width = parts[2];
+            height = parts[3];
+        }
+    }
+    if (!width || !height) {
+        width = Number(clone.getAttribute("width")) || 800;
+        height = Number(clone.getAttribute("height")) || 600;
+    }
+
     clone.setAttribute("width", String(width));
     clone.setAttribute("height", String(height));
     clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
 
-    const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
-    style.textContent = `svg { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }`;
-    clone.insertBefore(style, clone.firstChild);
-
-    if (bg === "dark") {
+    if (bg !== "transparent") {
         const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
         rect.setAttribute("x", "0");
         rect.setAttribute("y", "0");
         rect.setAttribute("width", "100%");
         rect.setAttribute("height", "100%");
-        rect.setAttribute("fill", "#0B1120");
-        clone.insertBefore(rect, style.nextSibling);
+        rect.setAttribute("fill", bg === "dark" ? "#0B1120" : "#ffffff");
+        clone.insertBefore(rect, clone.firstChild);
     }
 
-    return clone;
+    return { svg: clone, width, height };
 }
 
 function serializeSvg(svg: SVGSVGElement): string {
     return new XMLSerializer().serializeToString(svg);
 }
 
-export function downloadSvg(svgEl: SVGSVGElement, title: string, diagramType: string, bg: "dark" | "transparent" = "transparent") {
-    const clone = cloneSvgWithDimensions(svgEl, bg);
-    const serialized = serializeSvg(clone);
+export async function downloadSvg(code: string, title: string, diagramType: string, bg: ExportBackground = "transparent") {
+    const rendered = await renderSvgForExport(code, bg);
+    const { svg } = prepareSvgForExport(rendered, bg);
+    const serialized = serializeSvg(svg);
     const blob = new Blob([`<?xml version="1.0" encoding="UTF-8"?>\n${serialized}`], { type: "image/svg+xml" });
     triggerDownload(blob, `${slugify(title)}-${diagramType}.svg`);
 }
 
-async function svgToPngBlob(svgEl: SVGSVGElement, bg: "dark" | "transparent", scale = 2): Promise<Blob> {
-    const clone = cloneSvgWithDimensions(svgEl, bg);
-    const serialized = serializeSvg(clone);
+async function svgToPngBlob(code: string, bg: ExportBackground, scale = 2): Promise<Blob> {
+    const rendered = await renderSvgForExport(code, bg);
+    const { svg, width, height } = prepareSvgForExport(rendered, bg);
+    const serialized = serializeSvg(svg);
     const svgBlob = new Blob([serialized], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(svgBlob);
 
     const img = new Image();
-    img.crossOrigin = "anonymous";
-    const width = Number(clone.getAttribute("width")) || 800;
-    const height = Number(clone.getAttribute("height")) || 600;
-
     await new Promise<void>((resolve, reject) => {
         img.onload = () => resolve();
-        img.onerror = (e) => reject(new Error(`SVG load failed: ${e}`));
+        img.onerror = () => reject(new Error("SVG konnte nicht geladen werden"));
         img.src = url;
     });
 
@@ -75,27 +111,33 @@ async function svgToPngBlob(svgEl: SVGSVGElement, bg: "dark" | "transparent", sc
     canvas.width = Math.max(1, Math.round(width * scale));
     canvas.height = Math.max(1, Math.round(height * scale));
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas 2D context not available");
+    if (!ctx) {
+        URL.revokeObjectURL(url);
+        throw new Error("Canvas 2D context nicht verfügbar");
+    }
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     URL.revokeObjectURL(url);
 
     return await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((b) => b ? resolve(b) : reject(new Error("toBlob failed")), "image/png");
+        canvas.toBlob(
+            (b) => (b ? resolve(b) : reject(new Error("PNG-Konvertierung fehlgeschlagen"))),
+            "image/png",
+        );
     });
 }
 
-export async function downloadPng(svgEl: SVGSVGElement, title: string, diagramType: string, bg: "dark" | "transparent" = "dark") {
-    const blob = await svgToPngBlob(svgEl, bg, 2);
+export async function downloadPng(code: string, title: string, diagramType: string, bg: ExportBackground = "dark") {
+    const blob = await svgToPngBlob(code, bg, 2);
     triggerDownload(blob, `${slugify(title)}-${diagramType}.png`);
 }
 
-export async function copyPngToClipboard(svgEl: SVGSVGElement, bg: "dark" | "transparent" = "dark"): Promise<void> {
-    const blob = await svgToPngBlob(svgEl, bg, 2);
+export async function copyPngToClipboard(code: string, bg: ExportBackground = "dark"): Promise<void> {
     if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
         throw new Error("Clipboard-API nicht unterstützt. Bitte PNG-Download verwenden.");
     }
+    const blob = await svgToPngBlob(code, bg, 2);
     await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
 }
 

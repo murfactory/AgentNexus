@@ -61,6 +61,11 @@
             "description": "AI-powered creation of Business Requirements Documents and Solution Verification Documents from DevOps Work Items.",
             "cta": "Generate Documents"
         },
+        "diagramGenerator": {
+            "title": "Diagram Generator",
+            "description": "Create Mermaid diagrams via AI chat and export them in high quality as PNG, SVG or to your clipboard.",
+            "cta": "Create diagram"
+        },
         "admin": {
             "title": "Administration",
             "description": "User management, role assignment, and module access control. Manage who can access which features.",

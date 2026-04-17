@@ -61,6 +61,11 @@
             "description": "KI-gestützte Erstellung von Business Requirements Documents und Solution Verification Documents aus DevOps Work Items.",
             "cta": "Dokumente erstellen"
         },
+        "diagramGenerator": {
+            "title": "Diagram Generator",
+            "description": "Erstelle Mermaid-Diagramme per AI-Chat und exportiere sie in hoher Qualität als PNG, SVG oder in die Zwischenablage.",
+            "cta": "Diagramm erstellen"
+        },
         "admin": {
             "title": "Administration",
             "description": "Benutzerverwaltung, Rollenzuweisung und Modulfreischaltung. Steuern Sie, wer auf welche Funktionen zugreifen darf.",

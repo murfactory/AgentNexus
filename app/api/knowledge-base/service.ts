@@ -974,6 +974,66 @@ export async function indexFile(
   }
 }
 
+/**
+ * V2 Chunk Index Schema Definition.
+ * Shared constant so other modules (e.g. IndexManager) can reuse the same schema
+ * when provisioning customer-specific indices.
+ */
+export const CHUNK_INDEX_FIELDS: any[] = [
+  { name: "id", type: "Edm.String", key: true, filterable: true },
+  { name: "content", type: "Edm.String", searchable: true },
+  {
+    name: "content_vector",
+    type: "Collection(Edm.Single)",
+    searchable: true,
+    vectorSearchDimensions: 3072,
+    vectorSearchProfileName: "my-vector-profile",
+  },
+  {
+    name: "metadata_source",
+    type: "Edm.String",
+    filterable: true,
+    facetable: true,
+  },
+  {
+    name: "metadata_object",
+    type: "Edm.String",
+    filterable: true,
+    facetable: true,
+  },
+  {
+    name: "metadata_type",
+    type: "Edm.String",
+    filterable: true,
+    facetable: true,
+  },
+  {
+    name: "metadata_dependencies",
+    type: "Collection(Edm.String)",
+    filterable: true,
+  },
+  {
+    name: "metadata_logic_tags",
+    type: "Collection(Edm.String)",
+    filterable: true,
+    facetable: true,
+  }, // [NEW] Semantic Tags
+  { name: "metadata_pii_scrubbed", type: "Edm.Boolean", filterable: true },
+  { name: "metadata_hash", type: "Edm.String", filterable: true },
+  { name: "metadata_repo_url", type: "Edm.String", filterable: true },
+  { name: "metadata_line_start", type: "Edm.Int32", filterable: true },
+  { name: "metadata_line_end", type: "Edm.Int32", filterable: true },
+  { name: "content_raw", type: "Edm.String", searchable: false, filterable: false, retrievable: true },
+  {
+    name: "indexed_at",
+    type: "Edm.DateTimeOffset",
+    filterable: true,
+    sortable: true,
+    retrievable: true,
+    facetable: false,
+  },
+];
+
 export async function ensureIndexExists(
   sendLog: (msg: string) => void,
   indexName: string = INDEX_NAME,
@@ -984,61 +1044,8 @@ export async function ensureIndexExists(
       new AzureKeyCredential(SEARCH_KEY),
     );
 
-    // V2 Schema Definition
-    const newFields: any[] = [
-      { name: "id", type: "Edm.String", key: true, filterable: true },
-      { name: "content", type: "Edm.String", searchable: true },
-      {
-        name: "content_vector",
-        type: "Collection(Edm.Single)",
-        searchable: true,
-        vectorSearchDimensions: 3072,
-        vectorSearchProfileName: "my-vector-profile",
-      },
-      {
-        name: "metadata_source",
-        type: "Edm.String",
-        filterable: true,
-        facetable: true,
-      },
-      {
-        name: "metadata_object",
-        type: "Edm.String",
-        filterable: true,
-        facetable: true,
-      },
-      {
-        name: "metadata_type",
-        type: "Edm.String",
-        filterable: true,
-        facetable: true,
-      },
-      {
-        name: "metadata_dependencies",
-        type: "Collection(Edm.String)",
-        filterable: true,
-      },
-      {
-        name: "metadata_logic_tags",
-        type: "Collection(Edm.String)",
-        filterable: true,
-        facetable: true,
-      }, // [NEW] Semantic Tags
-      { name: "metadata_pii_scrubbed", type: "Edm.Boolean", filterable: true },
-      { name: "metadata_hash", type: "Edm.String", filterable: true },
-      { name: "metadata_repo_url", type: "Edm.String", filterable: true },
-      { name: "metadata_line_start", type: "Edm.Int32", filterable: true },
-      { name: "metadata_line_end", type: "Edm.Int32", filterable: true },
-      { name: "content_raw", type: "Edm.String", searchable: false, filterable: false, retrievable: true },
-      {
-        name: "indexed_at",
-        type: "Edm.DateTimeOffset",
-        filterable: true,
-        sortable: true,
-        retrievable: true,
-        facetable: false,
-      },
-    ];
+    // V2 Schema Definition (shared, see CHUNK_INDEX_FIELDS)
+    const newFields: any[] = CHUNK_INDEX_FIELDS;
 
     let indexDef: SearchIndex;
 

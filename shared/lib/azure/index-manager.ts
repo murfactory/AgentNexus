@@ -6,6 +6,7 @@ import {
     SearchIndex
 } from "@azure/search-documents";
 import { listCustomers } from "../db/customers-client";
+import { ensureIndexExists } from "@/app/api/knowledge-base/service";
 
 // Configuration
 const SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT!;
@@ -122,6 +123,16 @@ export class IndexManager {
         })
       );
       return results;
+    }
+
+    /**
+     * Ensures a customer-specific chunk index exists with the shared schema.
+     * Delegates to the existing service logic so the schema definition stays
+     * in one place (see CHUNK_INDEX_FIELDS in app/api/knowledge-base/service).
+     */
+    public async ensureCustomerIndex(indexName: string): Promise<void> {
+      // delegate to the existing service logic to keep schema in one place
+      await ensureIndexExists(() => {}, indexName);
     }
 
     /**

@@ -8,6 +8,7 @@ import {
 import { classifyIntent } from "@/shared/lib/ai/intent-classifier";
 import { recursiveRetrieval } from "@/shared/lib/ai/retrieval-graph";
 import { indexManager, KNOWN_INDICES } from "@/shared/lib/azure/index-manager";
+import { getCustomerBySlug } from "@/shared/lib/db/customers-client";
 import { logRagInteraction } from "@/features/knowledge/lib/ragas/evaluation";
 import { v4 as uuidv4 } from "uuid";
 import { checkQuota, trackUsage } from "@/shared/lib/cost/quota-manager";
@@ -34,7 +35,31 @@ export async function POST(req: NextRequest) {
     if (denied) return denied;
 
     try {
-        const { messages, deepResearch, sourceFilter, thinkingLevel = "medium" } = await req.json();
+        const { messages, deepResearch, sourceFilter, thinkingLevel = "medium", customerSlug } = await req.json();
+
+        // --- Customer-scoped federated retrieval (Kunden-Hub) ---
+        // If the client passes customerSlug, override the default federated index
+        // list with [customer.primary_index, "nexus-patterns-global"]. Both indices
+        // are lazy-ensured so retrieval works even before first ingest.
+        let indicesToQuery: string[] | null = null;
+        if (typeof customerSlug === "string" && customerSlug.length > 0) {
+            try {
+                const customer = await getCustomerBySlug(customerSlug);
+                if (customer) {
+                    await indexManager.ensureCustomerIndex(customer.primary_index);
+                    // ensure global patterns index exists too — don't fail the whole call if this errors
+                    try { await indexManager.ensureCustomerIndex("nexus-patterns-global"); } catch (e) {
+                        console.warn("[Chat] ensureCustomerIndex failed for nexus-patterns-global", e);
+                    }
+                    indicesToQuery = [customer.primary_index, "nexus-patterns-global"];
+                    console.log(`[Chat] Customer-scoped query for slug='${customerSlug}' → indices=[${indicesToQuery.join(", ")}]`);
+                } else {
+                    console.warn(`[Chat] customerSlug='${customerSlug}' not found in DB, falling back to default federated retrieval.`);
+                }
+            } catch (e) {
+                console.warn(`[Chat] Customer resolution failed for slug='${customerSlug}', falling back to default federated retrieval.`, e);
+            }
+        }
 
         // ---------------------------------------------------------
         // FALLBACK: If Azure RAG is missing, use Z.ai (Anthropic) 
@@ -154,7 +179,7 @@ export async function POST(req: NextRequest) {
             new AzureKeyCredential(AZURE_SEARCH_KEY!)
         );
 
-        return await handleRagFlow(req, messages, deepResearch, sourceFilter, thinkingLevel, openai, chatClient, searchClient, interactionId, lastUserMessage, !!isRagConfigured);
+        return await handleRagFlow(req, messages, deepResearch, sourceFilter, thinkingLevel, openai, chatClient, searchClient, interactionId, lastUserMessage, !!isRagConfigured, indicesToQuery);
     } catch (error: any) {
         console.error("Chat error:", error);
         return NextResponse.json({ error: error.message }, { status: 500 });
@@ -162,7 +187,7 @@ export async function POST(req: NextRequest) {
 }
 
 // Extracted RAG flow to keep main function clean
-async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceFilter: any, thinkingLevel: any, openai: any, chatClient: any, searchClient: any, interactionId: string, lastUserMessage: string, isRagConfigured: boolean) {
+async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceFilter: any, thinkingLevel: any, openai: any, chatClient: any, searchClient: any, interactionId: string, lastUserMessage: string, isRagConfigured: boolean, indicesToQuery: string[] | null = null) {
         
         // 2. Intent Classification (Agent Step)
         let intent = "hybrid";
@@ -188,7 +213,9 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
         const vector = embeddingResponse.data[0].embedding;
 
         // 3. RETRIEVAL (Agentic V2: Federated)
-        const indicesToSearch = [KNOWN_INDICES.CORE, KNOWN_INDICES.PARTNER, KNOWN_INDICES.CUSTOMER];
+        // If the caller supplied indicesToQuery (e.g. customer-scoped chat), use those
+        // instead of the default [CORE, PARTNER, CUSTOMER] federation.
+        const indicesToSearch = indicesToQuery ?? [KNOWN_INDICES.CORE, KNOWN_INDICES.PARTNER, KNOWN_INDICES.CUSTOMER];
         // Build filter based on settings
         let filter = isDeepResearchNeeded ? undefined : "metadata_type eq 'procedure_logic' or metadata_type eq 'flowfield_logic' or metadata_type eq 'documentation_text' or metadata_type eq 'full_file' or metadata_type eq 'table_fields'";
         
@@ -312,6 +339,12 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
         let context = "";
         let sources = new Set<string>();
         const seenSources = new Map<string, boolean>();
+        // Structured sources list for response metadata (used by customer-scoped chat UI
+        // to distinguish "Kunden-Index" vs "Global Patterns"). Each entry carries the
+        // markdown citation, the raw source path and the __origin_index tag from
+        // indexManager.federatedSearch (when available).
+        const structuredSources: Array<{ source: string; citation: string; origin_index: string | null }> = [];
+        const seenCitations = new Set<string>();
 
         // Sort: full_file chunks first for complete code availability
         const sortedResults = [...resultsArray].sort((a, b) => {
@@ -349,6 +382,20 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
 
             context += `${citation}\n\`\`\`\n${displayContent}\n\`\`\`\n\n`;
             sources.add(citation);
+
+            // Track structured source metadata (dedupe per citation to avoid duplicates
+            // when multiple chunks of the same source are in the result set).
+            if (!seenCitations.has(citation)) {
+                seenCitations.add(citation);
+                const originIndex = typeof (result as any).__origin_index === "string"
+                    ? (result as any).__origin_index as string
+                    : null;
+                structuredSources.push({
+                    source: String(source ?? ""),
+                    citation,
+                    origin_index: originIndex,
+                });
+            }
         }
         
         // Add available sources if no results found
@@ -437,10 +484,15 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
             },
         });
         
+        // Encode structured sources as base64 JSON to keep the header ASCII-safe
+        // (source paths may contain non-ASCII chars which would break raw header values).
+        const sourcesHeader = Buffer.from(JSON.stringify(structuredSources), "utf-8").toString("base64");
+
         return new NextResponse(responseStream, {
-            headers: { 
+            headers: {
                 "Content-Type": "text/plain; charset=utf-8",
-                "X-Interaction-ID": interactionId 
+                "X-Interaction-ID": interactionId,
+                "X-Sources": sourcesHeader,
             },
         });
 }

@@ -95,9 +95,15 @@ export interface DocTemplate {
     isActive: boolean;
 }
 
+export interface DetectedLoop {
+    key: string;
+    columns: string[];
+}
+
 export interface TemplateParseResponse {
     success: boolean;
-    detectedKeys?: string[];
+    detectedKeys?: string[];          // top-level placeholder keys (outside any loop)
+    detectedLoops?: DetectedLoop[];   // loop/table placeholders with their column keys
     error?: string;
 }
 

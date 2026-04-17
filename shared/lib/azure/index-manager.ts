@@ -21,6 +21,13 @@ export const KNOWN_INDICES = {
     CUSTOMER: "bc-customer-index" // Hypothetical Customer Customizations
 };
 
+export interface SourceFacet {
+  source: string;
+  chunkCount: number;
+  latestIndexedAt: string | null; // ISO timestamp or null if no chunk has one
+  metadataType: string | null;    // most frequent type among this source's chunks
+}
+
 export class IndexManager {
     private indexClient: SearchIndexClient;
     private searchClients: Map<string, SearchClient<any>> = new Map();
@@ -133,6 +140,59 @@ export class IndexManager {
     public async ensureCustomerIndex(indexName: string): Promise<void> {
       // delegate to the existing service logic to keep schema in one place
       await ensureIndexExists(() => {}, indexName);
+    }
+
+    /**
+     * Returns faceted source info for an index, including chunk count per source,
+     * the latest `indexed_at` timestamp and the dominant metadata_type.
+     * Used for "freshness" displays in the Customer Hub.
+     */
+    public async getIndexSourceFacets(indexName: string): Promise<SourceFacet[]> {
+      const client = this.getClient(indexName);
+
+      // 1) facet by metadata_source
+      const facetQ = await client.search("*", {
+        top: 0,
+        facets: ["metadata_source,count:1000"],
+      });
+      const facets = (facetQ.facets?.["metadata_source"] ?? []) as Array<{ value: string; count: number }>;
+
+      // 2) for each source, fetch most recent indexed_at + dominant metadata_type
+      const results: SourceFacet[] = [];
+      for (const f of facets) {
+        let latestIndexedAt: string | null = null;
+        let metadataType: string | null = null;
+        try {
+          const r = await client.search("*", {
+            filter: `metadata_source eq '${f.value.replace(/'/g, "''")}'`,
+            top: 1,
+            orderBy: ["indexed_at desc"],
+            select: ["indexed_at", "metadata_type"],
+          });
+          for await (const hit of r.results) {
+            const d: any = hit.document;
+            latestIndexedAt = d.indexed_at ?? null;
+            metadataType = d.metadata_type ?? null;
+            break;
+          }
+        } catch {
+          // swallow — source stays with null timestamp
+        }
+        results.push({
+          source: f.value,
+          chunkCount: f.count,
+          latestIndexedAt,
+          metadataType,
+        });
+      }
+      // default sort: freshest first, null last
+      results.sort((a, b) => {
+        if (a.latestIndexedAt && !b.latestIndexedAt) return -1;
+        if (!a.latestIndexedAt && b.latestIndexedAt) return 1;
+        if (!a.latestIndexedAt && !b.latestIndexedAt) return a.source.localeCompare(b.source);
+        return b.latestIndexedAt!.localeCompare(a.latestIndexedAt!);
+      });
+      return results;
     }
 
     /**

@@ -1,4 +1,4 @@
--- Migration 015: Customers table for Knowledge Base Hub
+-- Migration 016: Customers table for Knowledge Base Hub
 -- See: docs/superpowers/specs/2026-04-17-kunden-hub-design.md
 
 IF OBJECT_ID('dbo.Customers', 'U') IS NULL

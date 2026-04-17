@@ -1,4 +1,4 @@
--- Migration 017: Add notes_markdown column to Customers for reload-after-save
+-- Migration 018: Add notes_markdown column to Customers for reload-after-save
 -- See: Code-Review Finding I4 - spec success criterion "Notizen speichern
 -- → Seite neu laden → Notiz ist da" war ohne Column nicht erfüllbar
 

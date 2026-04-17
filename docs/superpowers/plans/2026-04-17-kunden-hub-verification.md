@@ -7,16 +7,16 @@
 ### 1.1 DB-Migrationen ausführen
 
 **Zwei** Migrations-Dateien, in Reihenfolge:
-1. `shared/lib/db/migrations/015_customers.sql` — legt `Customers`-Tabelle an
-2. `shared/lib/db/migrations/017_customer_notes_column.sql` — fügt `notes_markdown`-Spalte hinzu (für Notiz-Persistenz über Reload hinweg)
+1. `shared/lib/db/migrations/016_customers.sql` — legt `Customers`-Tabelle an
+2. `shared/lib/db/migrations/018_customer_notes_column.sql` — fügt `notes_markdown`-Spalte hinzu (für Notiz-Persistenz über Reload hinweg)
 
 Gegen die Ziel-DB (lokal `nexus-prod`, Staging `nexus-staging`) ausführen — Azure Data Studio, SSMS oder `sqlcmd`. Beide sind idempotent.
 
-> Migration 016 ist kein SQL, sondern eine Azure-Search-Schema-Extension (`indexed_at`), die automatisch beim ersten Chunk-Upload greift — nichts manuell zu tun.
+> Migration 017 ist kein SQL, sondern eine Azure-Search-Schema-Extension (`indexed_at`), die automatisch beim ersten Chunk-Upload greift — nichts manuell zu tun.
 
 ```bash
 # Beispiel sqlcmd (Passwort aus .env.local):
-sqlcmd -S <server> -U <user> -P <pwd> -d nexus-staging -i shared/lib/db/migrations/015_customers.sql
+sqlcmd -S <server> -U <user> -P <pwd> -d nexus-staging -i shared/lib/db/migrations/016_customers.sql
 ```
 
 Erwarte: `Created table Customers` oder `Table Customers already exists — skipped`.

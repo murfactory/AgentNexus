@@ -1,4 +1,4 @@
-# Migration 016 — Azure Search Schema Extension
+# Migration 017 — Azure Search Schema Extension
 
 Dieses "Migration" ist **kein SQL** sondern eine Schema-Änderung im Azure AI Search.
 

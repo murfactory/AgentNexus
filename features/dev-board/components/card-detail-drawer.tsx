@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useLocale } from "next-intl";
 import { X, Brain, Play, ChevronRight, ExternalLink, Clock, GitBranch, MessageSquare, CheckCircle, AlertTriangle, XCircle, FileText, Shield, Zap, History, RefreshCw, Trash2, Sparkles, TrendingUp } from "lucide-react";
 import { Badge } from "@/shared/components/ui/badge";
 import type { BoardCard, BoardConfig } from "./kanban-board";
@@ -66,6 +67,7 @@ const SOURCE_LABELS: Record<string, string> = {
 };
 
 export function CardDetailDrawer({ card, config, onClose, onAnalyze, onAutomate, onMove, onRefresh }: CardDetailDrawerProps) {
+    const locale = useLocale();
     const [activeTab, setActiveTab] = useState<'details' | 'insights' | 'analysis' | 'brief' | 'automation' | 'history'>('details');
     const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
     const [events, setEvents] = useState<CardEvent[]>([]);
@@ -199,7 +201,7 @@ export function CardDetailDrawer({ card, config, onClose, onAnalyze, onAutomate,
                         {card.devops_project} / {card.iteration_path?.split("\\").pop()}
                         {customerSlug && (
                             <Link
-                                href={`/de/knowledge/customer/${customerSlug}`}
+                                href={`/${locale}/knowledge/customer/${customerSlug}`}
                                 className="ml-2 text-xs text-blue-400 hover:underline"
                                 target="_blank"
                             >

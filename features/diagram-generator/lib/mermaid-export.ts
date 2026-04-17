@@ -46,8 +46,73 @@ async function renderSvgForExport(code: string, bg: ExportBackground): Promise<S
     return svgEl;
 }
 
+/**
+ * Mermaid emits <foreignObject><div><span>...text...</span></div></foreignObject>
+ * for node/edge labels. Browsers refuse to rasterize foreignObject (tainted
+ * canvas), so PNG export breaks. Replace each foreignObject with a native
+ * SVG <text> element positioned at the foreignObject's center.
+ * Multi-line labels become multiple <tspan>s.
+ */
+function replaceForeignObjects(svgEl: SVGSVGElement, bg: ExportBackground): void {
+    const textColor = bg === "light" ? "#1f2937" : "#e5e7eb";
+    const nodes = Array.from(svgEl.querySelectorAll("foreignObject"));
+    for (const fo of nodes) {
+        const x = Number(fo.getAttribute("x")) || 0;
+        const y = Number(fo.getAttribute("y")) || 0;
+        const w = Number(fo.getAttribute("width")) || 100;
+        const h = Number(fo.getAttribute("height")) || 20;
+
+        // Collect text. Each inline element (span/p/div) becomes one line.
+        const lines: string[] = [];
+        const walk = (el: Element) => {
+            const children = Array.from(el.children);
+            if (children.length === 0) {
+                const t = el.textContent?.trim() ?? "";
+                if (t) lines.push(t);
+                return;
+            }
+            for (const c of children) walk(c);
+        };
+        walk(fo);
+        if (lines.length === 0) {
+            const raw = fo.textContent?.trim() ?? "";
+            if (raw) lines.push(raw);
+        }
+
+        const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        text.setAttribute("x", String(x + w / 2));
+        text.setAttribute("y", String(y + h / 2));
+        text.setAttribute("text-anchor", "middle");
+        text.setAttribute("dominant-baseline", "middle");
+        text.setAttribute("fill", textColor);
+        text.setAttribute("font-family", 'system-ui, -apple-system, "Segoe UI", sans-serif');
+        text.setAttribute("font-size", "14");
+
+        if (lines.length <= 1) {
+            text.textContent = lines[0] ?? "";
+        } else {
+            const lineHeight = 16;
+            const totalH = lineHeight * lines.length;
+            const startY = y + h / 2 - totalH / 2 + lineHeight / 2;
+            text.setAttribute("y", String(startY));
+            for (let i = 0; i < lines.length; i++) {
+                const tspan = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+                tspan.setAttribute("x", String(x + w / 2));
+                if (i > 0) tspan.setAttribute("dy", String(lineHeight));
+                tspan.textContent = lines[i];
+                text.appendChild(tspan);
+            }
+        }
+
+        fo.parentNode?.replaceChild(text, fo);
+    }
+}
+
 function prepareSvgForExport(svgEl: SVGSVGElement, bg: ExportBackground): { svg: SVGSVGElement; width: number; height: number } {
     const clone = svgEl.cloneNode(true) as SVGSVGElement;
+
+    // Replace foreignObject so canvas doesn't taint (PNG / clipboard)
+    replaceForeignObjects(clone, bg);
 
     let width = 0;
     let height = 0;

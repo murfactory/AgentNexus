@@ -292,6 +292,9 @@ export async function indexTextContent(opts: {
         metadata_source: metadataSource,
         metadata_object: metadataObject ?? null,
         metadata_type: metadataType,
+        // No PII scrubbing is performed for internal notes / pre-chunked text,
+        // so flag the chunk accordingly to stay consistent with indexContent.
+        metadata_pii_scrubbed: false,
         indexed_at: new Date().toISOString(),
       },
     ],

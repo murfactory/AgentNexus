@@ -37,13 +37,18 @@ export interface SourceRow {
   freshness: "green" | "yellow" | "red" | "unknown";
 }
 
+export interface CustomerIndexLimit {
+  current: number;
+  max: number;
+}
+
 async function j<T>(r: Response): Promise<T> {
   if (!r.ok) throw new Error((await r.text()) || r.statusText);
   return r.json();
 }
 
 export const customerApi = {
-  list: () => fetch(`/api/knowledge-base/customers`).then((r) => j<{ customers: CustomerSummary[] }>(r)),
+  list: () => fetch(`/api/knowledge-base/customers`).then((r) => j<{ customers: CustomerSummary[]; limit: CustomerIndexLimit }>(r)),
 
   get: (slug: string) => fetch(`/api/knowledge-base/customers/${encodeURIComponent(slug)}`).then((r) => j<{ customer: CustomerDetail }>(r)),
 

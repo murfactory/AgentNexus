@@ -5,7 +5,19 @@ import { getUserByEmail } from "@/shared/lib/db/workspace-client";
 import {
     getSessionById,
     listMessagesForSession,
+    insertMessage,
+    updateSession,
 } from "@/shared/lib/db/diagram-generator-client";
+import {
+    extractMermaidBlock,
+    detectDiagramType,
+} from "@/features/diagram-generator/lib/parse-mermaid";
+import {
+    getDiagramSystemPrompt,
+    TITLE_GENERATION_PROMPT,
+} from "@/features/diagram-generator/lib/prompts";
+import { generateCompletion, getVercelAIModel } from "@/shared/lib/ai/ai-service";
+import { streamText } from "ai";
 
 async function resolveUser(): Promise<{ id: number } | { error: NextResponse }> {
     const denied = await requireTileAccess("diagram-generator");
@@ -31,4 +43,96 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
 
     const messages = await listMessagesForSession(id);
     return NextResponse.json({ messages });
+}
+
+export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+    const u = await resolveUser();
+    if ("error" in u) return u.error;
+
+    const { id } = await ctx.params;
+    const session = await getSessionById(id, u.id);
+    if (!session) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+    const body = (await req.json().catch(() => ({}))) as {
+        content?: string;
+        model?: string;
+        typeHint?: string;
+    };
+    const userContent = (body.content ?? "").trim();
+    if (!userContent) {
+        return NextResponse.json({ error: "content is required" }, { status: 400 });
+    }
+    const model = body.model?.trim() || session.model || "azure-openai";
+
+    // 1. Save user message immediately
+    await insertMessage(id, "user", userContent, null);
+
+    // 2. Load history (includes the just-inserted user message)
+    const history = await listMessagesForSession(id);
+    const isFirstUserMessage = history.filter((m) => m.role === "user").length === 1;
+
+    const systemPrompt = getDiagramSystemPrompt(session.current_code, body.typeHint);
+
+    const chatMessages = history.map((m) => ({ role: m.role, content: m.content }));
+
+    // 3. Stream response
+    const aiModel = getVercelAIModel(model);
+    const result = await streamText({
+        model: aiModel as Parameters<typeof streamText>[0]["model"],
+        system: systemPrompt,
+        messages: chatMessages as Parameters<typeof streamText>[0]["messages"],
+    });
+
+    // 4. Wrap stream so we can persist after completion
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+        async start(controller) {
+            let fullText = "";
+            try {
+                for await (const chunk of result.textStream) {
+                    fullText += chunk;
+                    controller.enqueue(encoder.encode(chunk));
+                }
+                controller.close();
+            } catch (err) {
+                controller.error(err);
+                return;
+            }
+
+            // Persist assistant message + update session
+            const mermaidCode = extractMermaidBlock(fullText);
+            await insertMessage(id, "assistant", fullText, mermaidCode);
+
+            const patch: Parameters<typeof updateSession>[2] = { model };
+            if (mermaidCode) {
+                patch.current_code = mermaidCode;
+                patch.diagram_type = detectDiagramType(mermaidCode);
+            }
+            await updateSession(id, u.id, patch);
+
+            // 5. Async title generation on first user message (fire-and-forget)
+            if (isFirstUserMessage) {
+                (async () => {
+                    try {
+                        const title = await generateCompletion(
+                            model,
+                            [{ role: "user", content: `${TITLE_GENERATION_PROMPT}\n\n${userContent}` }],
+                        );
+                        const clean = title.trim().replace(/^["']|["']$/g, "").slice(0, 60);
+                        if (clean) await updateSession(id, u.id, { title: clean });
+                    } catch {
+                        // ignore — title is nice-to-have
+                    }
+                })();
+            }
+        },
+    });
+
+    return new Response(stream, {
+        headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+        },
+    });
 }

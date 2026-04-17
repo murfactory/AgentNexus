@@ -1,6 +1,6 @@
 // features/knowledge/components/customer/CustomerChatEmbed.tsx
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface SourceRef {
   source: string;
@@ -44,6 +44,11 @@ export function CustomerChatEmbed({ customerSlug, customerName }: { customerSlug
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
+
+  // Auto-scroll on every message update so streaming replies stay visible.
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight });
+  }, [messages]);
 
   async function send() {
     if (!input.trim() || busy) return;
@@ -101,7 +106,7 @@ export function CustomerChatEmbed({ customerSlug, customerName }: { customerSlug
         });
       }
 
-      requestAnimationFrame(() => bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight }));
+      // Scroll is handled by the useEffect above on every messages change.
     } catch (e: any) {
       setMessages((m) => {
         const next = [...m];

@@ -4,7 +4,7 @@ import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { getCustomerBySlug, updateCustomerNotes } from "@/shared/lib/db/customers-client";
 import { indexManager } from "@/shared/lib/azure/index-manager";
 // Wiederverwendung der Upload-/Chunk-/Embed-/Index-Pipeline via Thin-Wrapper:
-import { indexTextContent } from "@/app/api/knowledge-base/service";
+import { indexTextContent, chunkText } from "@/app/api/knowledge-base/service";
 
 const CHUNK_SIZE = 2000;
 const CHUNK_OVERLAP = 200;
@@ -80,15 +80,4 @@ export async function PUT(
     chunks_indexed: newIds.length,
     chunks_deleted: chunksDeleted,
   });
-}
-
-function chunkText(text: string, size: number, overlap: number): string[] {
-  if (text.length <= size) return [text];
-  const out: string[] = [];
-  let i = 0;
-  while (i < text.length) {
-    out.push(text.slice(i, i + size));
-    i += size - overlap;
-  }
-  return out;
 }

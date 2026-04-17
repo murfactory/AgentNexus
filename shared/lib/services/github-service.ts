@@ -47,27 +47,59 @@ class GitHubService {
     return data;
   }
 
-  async pushFiles(owner: string, repo: string, files: Array<{ path: string; content: string }>, message: string) {
+  async pushFiles(owner: string, repo: string, files: Array<{ path: string; content: string }>, message: string, branch: string = 'main') {
     const octokit = this.getOctokit();
     for (const file of files) {
+      let sha: string | undefined;
+      try {
+        const { data } = await octokit.rest.repos.getContent({ owner, repo, path: file.path, ref: branch });
+        if (!Array.isArray(data) && data.type === 'file') sha = data.sha;
+      } catch { /* file doesn't exist yet */ }
+
       await octokit.rest.repos.createOrUpdateFileContents({
         owner,
         repo,
         path: file.path,
         message: `${message} - ${file.path}`,
         content: Buffer.from(file.content).toString('base64'),
+        branch,
+        ...(sha ? { sha } : {}),
       });
     }
   }
 
-  async getLatestWorkflowRun(owner: string, repo: string) {
+  async getLatestWorkflowRun(owner: string, repo: string, branch?: string) {
     const octokit = this.getOctokit();
     try {
-      const { data } = await octokit.rest.actions.listWorkflowRunsForRepo({ owner, repo, per_page: 1 });
+      const { data } = await octokit.rest.actions.listWorkflowRunsForRepo({
+        owner,
+        repo,
+        per_page: 1,
+        ...(branch ? { branch } : {}),
+      });
       return data.workflow_runs[0] || null;
     } catch {
       return null;
     }
+  }
+
+  async createBranchFromMain(owner: string, repo: string, branch: string): Promise<void> {
+    const octokit = this.getOctokit();
+    const { data: main } = await octokit.rest.git.getRef({ owner, repo, ref: 'heads/main' });
+    await octokit.rest.git.createRef({ owner, repo, ref: `refs/heads/${branch}`, sha: main.object.sha });
+  }
+
+  async mergeBranch(owner: string, repo: string, head: string, base: string, method: 'squash' | 'merge' | 'rebase'): Promise<void> {
+    const octokit = this.getOctokit();
+    const { data: pr } = await octokit.rest.pulls.create({
+      owner,
+      repo,
+      head,
+      base,
+      title: `Merge ${head} into ${base}`,
+      body: 'Automated merge by AL App Factory.',
+    });
+    await octokit.rest.pulls.merge({ owner, repo, pull_number: pr.number, merge_method: method });
   }
 
   async downloadWorkflowLogs(owner: string, repo: string, runId: number): Promise<string> {
@@ -124,6 +156,42 @@ class GitHubService {
         ...(sha ? { sha } : {}),
       });
     }
+  }
+
+  async listOrgRepos(org: string): Promise<any[]> {
+    const octokit = this.getOctokit();
+    const { data } = await octokit.rest.repos.listForOrg({ org, per_page: 100, sort: 'pushed' });
+    return data;
+  }
+
+  async getFileContentSafe(owner: string, repo: string, path: string): Promise<string | null> {
+    try {
+      const octokit = this.getOctokit();
+      const { data } = await octokit.rest.repos.getContent({ owner, repo, path });
+      if (Array.isArray(data) || !('content' in data)) return null;
+      return Buffer.from(data.content, 'base64').toString('utf-8');
+    } catch {
+      return null;
+    }
+  }
+
+  async downloadWorkflowArtifactZip(
+    owner: string,
+    repo: string,
+    runId: number
+  ): Promise<{ data: Buffer; artifactName: string } | null> {
+    const octokit = this.getOctokit();
+    const { data: list } = await octokit.rest.actions.listWorkflowRunArtifacts({ owner, repo, run_id: runId });
+    const artifact = list.artifacts.find(a => /Apps/i.test(a.name)) || list.artifacts[0];
+    if (!artifact) return null;
+    const res = await octokit.rest.actions.downloadArtifact({
+      owner,
+      repo,
+      artifact_id: artifact.id,
+      archive_format: 'zip',
+    });
+    const buf = Buffer.isBuffer(res.data) ? res.data : Buffer.from(res.data as ArrayBuffer);
+    return { data: buf, artifactName: artifact.name };
   }
 }
 

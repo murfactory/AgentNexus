@@ -1,16 +1,26 @@
-import type { ProposalBlueprint, ProposalTable, ProposalPage, ProposalEnum } from "@/features/al-app-factory/types/blueprint";
+import type {
+    ProposalBlueprint, ProposalTable, ProposalPage, ProposalEnum,
+    IdRegistry, FieldProperties, ProposalField, ProposalObject,
+} from "@/features/al-app-factory/types/blueprint";
+import { createEmptyRegistry, getOrAssignId, getOrAssignFieldId, resolveDefaultIdStart } from "./id-registry";
 
-export interface GeneratedFile {
-    path: string;
-    content: string;
+export interface GeneratedFile { path: string; content: string; }
+
+export interface GenerateResult {
+    files: GeneratedFile[];
+    /** Updated idRegistry with all newly assigned IDs. Caller should persist to blueprint.idRegistry. */
+    registry: IdRegistry;
 }
 
-const DEFAULT_ID_START = 50100;
-
 export class ALGenerator {
-    static generate(blueprint: ProposalBlueprint): GeneratedFile[] {
+    static generate(blueprint: ProposalBlueprint, registryArg?: IdRegistry): GenerateResult {
+        const registry: IdRegistry = registryArg
+            ? JSON.parse(JSON.stringify(registryArg))
+            : (blueprint.idRegistry
+                ? JSON.parse(JSON.stringify(blueprint.idRegistry))
+                : createEmptyRegistry(resolveDefaultIdStart(blueprint)));
+
         const files: GeneratedFile[] = [];
-        let nextId = DEFAULT_ID_START;
 
         const manifest = blueprint.appManifest;
         const appId = manifest?.id || crypto.randomUUID();
@@ -19,7 +29,6 @@ export class ALGenerator {
         const version = manifest?.version || "1.0.0.0";
         const runtime = manifest?.runtime || "14.0";
 
-        // 1. App.json
         files.push({
             path: 'app.json',
             content: JSON.stringify({
@@ -29,123 +38,96 @@ export class ALGenerator {
                 version,
                 runtime,
                 dependencies: (blueprint.dependencies || []).map(d => ({
-                    id: d.id, name: d.name, publisher: d.publisher, version: d.version
+                    id: d.id, name: d.name, publisher: d.publisher, version: d.version,
                 })),
                 application: "24.0.0.0",
                 platform: "24.0.0.0",
-            }, null, 4)
+            }, null, 4),
         });
 
-        // 2. Tables (use their own IDs if set, otherwise running counter)
-        if (blueprint.tables) {
-            for (const table of blueprint.tables) {
-                if (table.id >= DEFAULT_ID_START) {
-                    // Table has its own ID, skip counter
-                } else {
-                    table.id = nextId++;
-                }
-                const safeName = table.name.replace(/\s+/g, '');
-                files.push({
-                    path: `src/tables/${safeName}.Table.al`,
-                    content: generateTableAL(table),
-                });
-            }
-            // Advance counter past any used table IDs
-            const maxTableId = Math.max(...blueprint.tables.map(t => t.id), nextId - 1);
-            nextId = maxTableId + 1;
+        for (const table of (blueprint.tables || [])) {
+            const id = getOrAssignId(registry, "tables", table.name);
+            table.id = id; // keep blueprint in sync
+            const safeName = table.name.replace(/\s+/g, '');
+            files.push({ path: `src/tables/${safeName}.Table.al`, content: generateTableAL(table, registry) });
         }
 
-        // 3. Pages
-        if (blueprint.pages) {
-            for (const page of blueprint.pages) {
-                const id = nextId++;
-                const safeName = page.name.replace(/\s+/g, '');
-                files.push({
-                    path: `src/pages/${safeName}.Page.al`,
-                    content: generatePageAL(page, id),
-                });
-            }
+        for (const page of (blueprint.pages || [])) {
+            const id = getOrAssignId(registry, "pages", page.name);
+            const safeName = page.name.replace(/\s+/g, '');
+            files.push({ path: `src/pages/${safeName}.Page.al`, content: generatePageAL(page, id) });
         }
 
-        // 4. Enums
-        if (blueprint.enums) {
-            for (const en of blueprint.enums) {
-                const id = nextId++;
-                const safeName = en.name.replace(/\s+/g, '');
-                files.push({
-                    path: `src/enums/${safeName}.Enum.al`,
-                    content: generateEnumAL(en, id),
-                });
-            }
+        for (const en of (blueprint.enums || [])) {
+            const id = getOrAssignId(registry, "enums", en.name);
+            const safeName = en.name.replace(/\s+/g, '');
+            files.push({ path: `src/enums/${safeName}.Enum.al`, content: generateEnumAL(en, id) });
         }
 
-        // 5. Codeunits
-        if (blueprint.codeunits) {
-            for (const cu of blueprint.codeunits) {
-                const id = cu.id ? Number(cu.id) : nextId++;
-                const safeName = cu.name.replace(/\s+/g, '');
-                files.push({
-                    path: `src/codeunits/${safeName}.Codeunit.al`,
-                    content: `codeunit ${id} "${cu.name}"\n{\n    /// <summary>\n    /// ${cu.description || cu.name}\n    /// </summary>\n}`,
-                });
-            }
+        for (const cu of (blueprint.codeunits || [])) {
+            const id = getOrAssignId(registry, "codeunits", cu.name);
+            const safeName = cu.name.replace(/\s+/g, '');
+            files.push({ path: `src/codeunits/${safeName}.Codeunit.al`, content: generateCodeunitAL(cu, id) });
         }
 
-        return files;
+        return { files, registry };
     }
 
     static generateSpec(blueprint: ProposalBlueprint): string {
         let md = `# Technical Specification: ${blueprint.title}\n\n`;
         md += `> ${blueprint.description}\n\n`;
-
-        if (blueprint.tables && blueprint.tables.length > 0) {
+        if (blueprint.tables?.length) {
             md += `## Database Schema\n`;
             blueprint.tables.forEach(t => {
                 md += `### Table: ${t.name} (${t.id})\n`;
-                t.fields.forEach(f => {
-                    md += `- **${f.name}** (${f.type}): ${f.description || f.caption}\n`;
-                });
+                t.fields.forEach(f => { md += `- **${f.name}** (${f.type}): ${f.description || f.caption}\n`; });
                 md += `\n`;
             });
         }
-
-        if (blueprint.pages && blueprint.pages.length > 0) {
+        if (blueprint.pages?.length) {
             md += `## UI Components\n`;
-            blueprint.pages.forEach(p => {
-                md += `### Page: ${p.name} (${p.type})\n`;
-                md += `- Source Table: ${p.sourceTable}\n\n`;
-            });
+            blueprint.pages.forEach(p => { md += `### Page: ${p.name} (${p.type})\n- Source Table: ${p.sourceTable}\n\n`; });
         }
-
-        if (blueprint.codeunits && blueprint.codeunits.length > 0) {
+        if (blueprint.codeunits?.length) {
             md += `## Business Logic\n`;
-            blueprint.codeunits.forEach(c => {
-                md += `### Codeunit: ${c.name}\n`;
-                md += `- Purpose: ${c.description}\n\n`;
-            });
+            blueprint.codeunits.forEach(c => { md += `### Codeunit: ${c.name}\n- Purpose: ${c.description}\n\n`; });
         }
-
-        md += `## Implementation Steps\n`;
-        md += `1. Setup workspace and dependencies.\n`;
-        md += `2. Create defined tables and enums.\n`;
-        md += `3. Implement pages and extend existing entities.\n`;
-        md += `4. Write business logic in Codeunits.\n`;
-        md += `5. Verify build and permissions.\n`;
-
         return md;
     }
 }
 
-function generateTableAL(table: ProposalTable): string {
-    const fields = table.fields.map((f, i) =>
-        `        field(${i + 1}; "${f.name}"; ${f.type})\n        {\n            Caption = '${f.caption}';\n        }`
-    ).join('\n');
+function renderFieldProps(props?: FieldProperties): string {
+    if (!props) return "";
+    const lines: string[] = [];
+    if (props.dataClassification) lines.push(`            DataClassification = ${props.dataClassification};`);
+    if (props.mandatory) lines.push(`            NotBlank = true;`);
+    if (props.editable === false) lines.push(`            Editable = false;`);
+    if (props.minValue !== undefined) lines.push(`            MinValue = ${props.minValue};`);
+    if (props.maxValue !== undefined) lines.push(`            MaxValue = ${props.maxValue};`);
+    if (props.initValue) lines.push(`            InitValue = ${props.initValue};`);
+    if (props.optionMembers) lines.push(`            OptionMembers = ${props.optionMembers};`);
+    if (props.tableRelation) lines.push(`            TableRelation = "${props.tableRelation}";`);
+    return lines.length ? "\n" + lines.join("\n") : "";
+}
+
+function generateTableAL(table: ProposalTable, registry: IdRegistry): string {
+    const existingFieldCount = Object.keys(registry.fields).filter(k => k.startsWith(`${table.name}.`)).length;
+    let runningFieldCount = existingFieldCount;
+    const fields = table.fields.map((f) => {
+        const id = getOrAssignFieldId(registry, table.name, f.name, runningFieldCount);
+        if (!(registry.fields[`${table.name}.${f.name}`] <= existingFieldCount)) runningFieldCount++;
+        const props = renderFieldProps(f.properties);
+        return `        field(${id}; "${f.name}"; ${f.type})\n        {\n            Caption = '${f.caption || f.name}';${props}\n        }`;
+    }).join('\n');
+
+    const caption = table.caption || table.name;
+    const tableTypeLine = table.tableType && table.tableType !== "Normal" ? `    TableType = ${table.tableType};\n` : "";
 
     return `table ${table.id} "${table.name}"
 {
     DataClassification = CustomerContent;
-    Caption = '${table.name}';
-
+    Caption = '${caption}';
+${tableTypeLine}
     fields
     {
 ${fields}
@@ -159,35 +141,64 @@ ${fields}
 }
 
 function generatePageAL(page: ProposalPage, id: number): string {
+    const groups = page.layoutGroups && page.layoutGroups.length
+        ? page.layoutGroups.map(g => renderLayoutGroup(g)).join("\n")
+        : `            group(General)\n            {\n                // Fields from source table\n            }`;
+
+    const actions = page.actions && page.actions.length
+        ? `\n\n    actions\n    {\n        area(Processing)\n        {\n${page.actions.map(a => renderAction(a)).join("\n")}\n        }\n    }`
+        : "";
+
     return `page ${id} "${page.name}"
 {
     PageType = ${page.type};
     SourceTable = "${page.sourceTable}";
-    Caption = '${page.name}';
+    Caption = '${page.caption || page.name}';
+    ApplicationArea = All;
+    UsageCategory = ${page.type === "List" ? "Lists" : "Documents"};
 
     layout
     {
         area(Content)
         {
-            group(General)
-            {
-                // Fields from source table
-            }
+${groups}
         }
-    }
+    }${actions}
 }`;
+}
+
+function renderLayoutGroup(g: { caption: string; fields: { name: string; caption?: string }[] }): string {
+    const safeCaption = g.caption.replace(/[^A-Za-z0-9]/g, "") || "General";
+    const fields = g.fields.map(f =>
+        `                field("${f.name}"; Rec."${f.name}")\n                {\n                    ApplicationArea = All;\n                    Caption = '${f.caption || f.name}';\n                }`
+    ).join("\n");
+    return `            group(${safeCaption})\n            {\n                Caption = '${g.caption}';\n${fields}\n            }`;
+}
+
+function renderAction(a: { name: string; caption: string; image?: string; promoted?: boolean; promotedCategory?: string }): string {
+    const image = a.image ? `\n                Image = ${a.image};` : "";
+    const promoted = a.promoted ? `\n                Promoted = true;\n                PromotedCategory = ${a.promotedCategory || "Process"};` : "";
+    return `            action("${a.name}")\n            {\n                Caption = '${a.caption}';\n                ApplicationArea = All;${image}${promoted}\n                trigger OnAction()\n                begin\n                    // TODO: implement\n                end;\n            }`;
 }
 
 function generateEnumAL(en: ProposalEnum, id: number): string {
     const values = en.values.map((v, i) =>
         `    value(${i}; "${v}") { Caption = '${v}'; }`
     ).join('\n');
+    return `enum ${id} "${en.name}"\n{\n    Extensible = true;\n    Caption = '${en.name}';\n\n${values}\n}`;
+}
 
-    return `enum ${id} "${en.name}"
-{
-    Extensible = true;
-    Caption = '${en.name}';
+function generateCodeunitAL(cu: ProposalObject, id: number): string {
+    const procs = (cu.procedures || []).map(p => {
+        const params = p.parameters.map(param =>
+            `${param.byReference ? "var " : ""}${param.name}: ${param.type}`
+        ).join("; ");
+        const ret = p.returnType ? `: ${p.returnType}` : "";
+        const vis = p.visibility && p.visibility !== "public" ? `${p.visibility} ` : "";
+        return `    ${vis}procedure ${p.name}(${params})${ret}\n    begin\n        // ${p.description || "TODO"}\n    end;`;
+    }).join("\n\n");
 
-${values}
-}`;
+    const subType = cu.subType && cu.subType !== "Normal" ? `\n    SubType = ${cu.subType};` : "";
+
+    return `codeunit ${id} "${cu.name}"\n{${subType}\n    /// <summary>\n    /// ${cu.description || cu.name}\n    /// </summary>\n\n${procs}\n}`;
 }

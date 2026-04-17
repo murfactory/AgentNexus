@@ -2,17 +2,107 @@
 
 import { useState } from "react";
 import { ChatInterface } from "@/features/al-app-factory/components/chat-interface";
+import { LandingScreen } from "@/features/al-app-factory/components/landing-screen";
+import { RepoPicker } from "@/features/al-app-factory/components/repo-picker";
 import { Button } from "@/shared/components/ui/button";
 import { Plus, MessageSquare, Menu, Settings, ArrowLeft } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { TileGuard } from "@/shared/components/tile-guard";
 import { useTranslations } from "next-intl";
 import { LanguageSwitcher } from "@/shared/components/language-switcher";
+import type { FactoryRepoSummary } from "@/features/al-app-factory/lib/repo-source";
+import type { ProposalBlueprint } from "@/features/al-app-factory/types/blueprint";
+
+type Screen =
+    | { kind: "landing" }
+    | { kind: "picker" }
+    | { kind: "new" }
+    | { kind: "extend-loading"; repo: FactoryRepoSummary }
+    | { kind: "extend-error"; repo: FactoryRepoSummary; error: string }
+    | { kind: "extend"; repo: FactoryRepoSummary; blueprint: ProposalBlueprint };
 
 export default function ChatPage() {
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [projectTitle, setProjectTitle] = useState("");
+    const [screen, setScreen] = useState<Screen>({ kind: "landing" });
     const t = useTranslations();
+
+    async function handleSelectRepo(repo: FactoryRepoSummary) {
+        setScreen({ kind: "extend-loading", repo });
+        try {
+            const res = await fetch(
+                `/api/al-app-factory/load-blueprint?owner=${encodeURIComponent(repo.owner)}&repo=${encodeURIComponent(repo.name)}`
+            );
+            const j = await res.json();
+            if (!j.success) throw new Error(j.error || "Blueprint konnte nicht geladen werden");
+            setScreen({ kind: "extend", repo, blueprint: j.data as ProposalBlueprint });
+        } catch (e: any) {
+            setScreen({ kind: "extend-error", repo, error: e.message });
+        }
+    }
+
+    const renderBody = () => {
+        if (screen.kind === "landing") {
+            return (
+                <LandingScreen
+                    onNew={() => setScreen({ kind: "new" })}
+                    onExtend={() => setScreen({ kind: "picker" })}
+                />
+            );
+        }
+
+        if (screen.kind === "picker") {
+            return (
+                <RepoPicker
+                    onBack={() => setScreen({ kind: "landing" })}
+                    onSelect={handleSelectRepo}
+                />
+            );
+        }
+
+        if (screen.kind === "extend-loading") {
+            return (
+                <div className="flex h-full items-center justify-center">
+                    <div className="text-white/60 text-sm">
+                        Lade <span className="font-medium text-white">{screen.repo.appName || screen.repo.name}</span>…
+                    </div>
+                </div>
+            );
+        }
+
+        if (screen.kind === "extend-error") {
+            return (
+                <div className="flex flex-col h-full items-center justify-center gap-4">
+                    <div className="text-red-300 text-sm">{screen.error}</div>
+                    <button
+                        onClick={() => setScreen({ kind: "picker" })}
+                        className="text-sm text-white/70 underline"
+                    >
+                        Zurück zur Auswahl
+                    </button>
+                </div>
+            );
+        }
+
+        if (screen.kind === "new") {
+            return (
+                <ChatInterface
+                    mode="new"
+                    onBack={() => setScreen({ kind: "landing" })}
+                />
+            );
+        }
+
+        // extend
+        return (
+            <ChatInterface
+                mode="extend"
+                targetRepo={{ owner: screen.repo.owner, repo: screen.repo.name }}
+                initialBlueprint={screen.blueprint}
+                onBack={() => setScreen({ kind: "landing" })}
+            />
+        );
+    };
 
     return (
         <TileGuard tileKey="al-app-factory">
@@ -82,9 +172,9 @@ export default function ChatPage() {
                     </div>
                 </div>
 
-                {/* Chat Area - Full Height & Centered Content */}
+                {/* Body - state-machine driven */}
                 <div className="flex-1 flex flex-col">
-                    <ChatInterface />
+                    {renderBody()}
                 </div>
             </div>
         </div>

@@ -3,12 +3,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Send, Bot, User, Terminal, Loader2, CheckCircle, Github,
-  Settings, ArrowRight, Zap, X, BrainCircuit, Plus
+  Settings, ArrowRight, Zap, X, BrainCircuit, Plus, ArrowLeft
 } from 'lucide-react';
 import { saveSession, loadSession, clearSession } from '@/features/al-app-factory/lib/session-store';
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Button } from "@/shared/components/ui/button";
 import { ProposalViewer } from './proposal-viewer';
+import { AppDeliveryPanel, type BuildStep } from './app-delivery-panel';
 import { useAgentConfig } from '@/shared/lib/context/agent-config-context';
 import { AgentConfigDialog } from '@/features/agents/components/agent-config-dialog';
 import { Badge } from "@/shared/components/ui/badge";
@@ -30,17 +31,27 @@ interface TerminalLog {
     timestamp: string;
 }
 
-export function ChatInterface() {
+interface ChatInterfaceProps {
+  mode?: "new" | "extend";
+  targetRepo?: { owner: string; repo: string };
+  initialBlueprint?: ProposalBlueprint;
+  onBack?: () => void;
+}
+
+export function ChatInterface(props: ChatInterfaceProps = {}) {
+  const { mode, initialBlueprint, onBack } = props;
   const [messages, setMessages] = useState<Message[]>([
-    { 
-      role: 'assistant', 
+    {
+      role: 'assistant',
       content: "Hello! I'm your Business Central Architect. What kind of solution are we building today?",
       type: 'consultant'
     }
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [proposal, setProposal] = useState<ProposalBlueprint | null>(null);
+  const [proposal, setProposal] = useState<ProposalBlueprint | null>(initialBlueprint ?? null);
+  // Frozen baseline for extend-mode diff markers. No setter → immutable for the whole session.
+  const [baseBlueprint] = useState<ProposalBlueprint | null>(initialBlueprint ?? null);
   const [showBlueprintEditor, setShowBlueprintEditor] = useState(false);
   const [generatedCode, setGeneratedCode] = useState<string>("");
   const { config } = useAgentConfig();
@@ -51,13 +62,21 @@ export function ChatInterface() {
   const [repoUrl, setRepoUrl] = useState("");
   const [isCreatingRepo, setIsCreatingRepo] = useState(false);
   const [buildStatus, setBuildStatus] = useState<'idle' | 'queued' | 'in_progress' | 'completed' | 'failure'>('idle');
-  const [downloadUrl, setDownloadUrl] = useState("");
+  const [downloadUrl, setDownloadUrl] = useState<string | undefined>(undefined);
+
+  // App-Delivery-Panel state (Task 22)
+  const [buildStep, setBuildStep] = useState<BuildStep>("generating");
+  const [healingAttempt, setHealingAttempt] = useState(0);
+  const [buildLogs, setBuildLogs] = useState<string[]>([]);
+  const [buildError, setBuildError] = useState<string | undefined>();
+  const [isBuilding, setIsBuilding] = useState(false);
 
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<HTMLDivElement>(null);
 
-  // Load session on mount
+  // Load session on mount (skip for extend-mode: fresh session per repo)
   useEffect(() => {
+    if (mode === "extend") return;
     const session = loadSession();
     if (session) {
       setMessages(session.messages as Message[]);
@@ -65,6 +84,25 @@ export function ChatInterface() {
       setGeneratedCode(session.generatedCode);
       setRepoUrl(session.repoUrl);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Extend-mode greeting: runs once on mount with loaded blueprint
+  useEffect(() => {
+    if (mode === "extend" && initialBlueprint) {
+      const tables = (initialBlueprint.tables || []).map(t => t.name).join(", ") || "—";
+      const nTables = initialBlueprint.tables?.length || 0;
+      const nPages = initialBlueprint.pages?.length || 0;
+      const nCus = initialBlueprint.codeunits?.length || 0;
+      const version = initialBlueprint.appManifest?.version || "?";
+      const name = initialBlueprint.appManifest?.name || initialBlueprint.title;
+      setMessages([{
+        role: 'assistant',
+        content: `Ich habe **${name}** (v${version}) geladen. Sie enthält **${nTables} Tabellen** (${tables}), **${nPages} Pages** und **${nCus} Codeunits**. Was möchtest du ergänzen oder ändern?`,
+        type: 'consultant',
+      }]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Save session on state changes
@@ -108,15 +146,25 @@ export function ChatInterface() {
     setIsLoading(true);
 
     try {
+      // Build generate request body. Extend-mode forces every message into
+      // refine-mode (blueprint is pre-loaded). New-mode stays proposal until
+      // a blueprint exists, then switches to refine.
+      const generateBody: any = {
+        messages: [...messages, { role: 'user', content: userMessage }],
+        model: config.model,
+      };
+      if (props.mode === 'extend' && proposal) {
+        generateBody.mode = 'refine';
+        generateBody.blueprint = proposal;
+      } else {
+        generateBody.mode = proposal ? 'refine' : 'proposal';
+        if (proposal) generateBody.blueprint = proposal;
+      }
+
       const response = await fetch('/api/al-app-factory/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          messages: [...messages, { role: 'user', content: userMessage }],
-          mode: proposal ? 'code' : 'proposal',
-          model: config.model,
-          blueprint: proposal
-        }),
+        body: JSON.stringify(generateBody),
       });
 
       if (!response.ok) {
@@ -128,15 +176,17 @@ export function ChatInterface() {
 
       if (!result.success) throw new Error(result.error || 'Generation failed');
 
-      const mode = proposal ? 'code' : 'proposal';
+      const sentMode = generateBody.mode as 'proposal' | 'refine';
 
-      if (mode === 'proposal') {
+      if (sentMode === 'proposal' || sentMode === 'refine') {
         try {
           const parsed = JSON.parse(result.data);
           setProposal(parsed);
           setMessages(prev => [...prev, {
             role: 'assistant',
-            content: "I've created a technical proposal based on your requirements. Review it in the panel.",
+            content: sentMode === 'refine'
+              ? "Ich habe den Blueprint entsprechend aktualisiert. Prüfe die Änderungen im Panel."
+              : "I've created a technical proposal based on your requirements. Review it in the panel.",
             type: 'proposal',
             data: parsed
           }]);
@@ -171,9 +221,9 @@ export function ChatInterface() {
     if (isLoading || showTerminal) return;
 
     if (!proposal) return;
-    const validationErrors = validateBlueprint(proposal);
-    if (validationErrors.length > 0) {
-        const errorList = validationErrors.map(e => `- ${e.message}`).join('\n');
+    const { blockers } = validateBlueprint(proposal);
+    if (blockers.length > 0) {
+        const errorList = blockers.map(e => `- ${e.message}`).join('\n');
         setMessages(prev => [...prev, {
             role: 'assistant',
             content: `Blueprint has issues that need to be fixed first:\n${errorList}`,
@@ -188,21 +238,62 @@ export function ChatInterface() {
     setRepoUrl("");
     setBuildStatus('idle');
 
+    // Task 22: App-Delivery-Panel state
+    setIsBuilding(true);
+    setBuildStep("generating");
+    setBuildLogs([]);
+    setDownloadUrl(undefined);
+    setBuildError(undefined);
+    setHealingAttempt(0);
+
+    // Map a single SSE event to AppDeliveryPanel state.
+    const handleSseEvent = (evt: { type: string; message?: string; repoUrl?: string; repoName?: string; repoOwner?: string; runId?: number; buildStatus?: string; content?: string }) => {
+        if (evt.message) setBuildLogs(l => [...l, evt.message!]);
+        if (evt.type === "file") setBuildStep("committing");
+        if (evt.message?.startsWith("Extend-Modus") || evt.message?.includes("Pushing source code") || evt.message?.includes("committed")) {
+            setBuildStep("committing");
+        }
+        if (evt.message?.includes("CI/CD Status: queued")) setBuildStep("build-queued");
+        if (evt.message?.includes("CI/CD Status: in_progress")) setBuildStep("build-running");
+        if (evt.message?.includes("Wir korrigieren")) {
+            const m = evt.message.match(/Versuch (\d+)/);
+            setHealingAttempt(m ? Number(m[1]) : 1);
+            setBuildStep("healing");
+        }
+        if (evt.type === "done") {
+            if (evt.buildStatus === "success" && evt.repoOwner && evt.repoName && evt.runId) {
+                setDownloadUrl(`/api/al-app-factory/download-app?owner=${encodeURIComponent(evt.repoOwner)}&repo=${encodeURIComponent(evt.repoName)}&runId=${evt.runId}`);
+                setBuildStep("ready");
+            } else {
+                setBuildStep("failed");
+                setBuildError("Build konnte nicht abgeschlossen werden.");
+            }
+        }
+    };
+
     setMessages(prev => [...prev, { role: 'assistant', content: `Starting AL App Development using model ${config.model}...` }]);
 
     let generatedFiles: any[] = [];
 
     try {
+        const createAppBody: any = {
+            blueprint: proposal,
+            modelId: config.model,
+            context: [config.context],
+            skills: [config.skills],
+            template: config.template,
+        };
+        if (props.mode === 'extend' && props.targetRepo) {
+            createAppBody.mode = 'extend';
+            createAppBody.targetRepo = props.targetRepo;
+        } else {
+            createAppBody.mode = 'new';
+        }
+
         const response = await fetch('/api/al-app-factory/create-app', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                blueprint: proposal,
-                modelId: config.model,
-                context: [config.context], 
-                skills: [config.skills], 
-                template: config.template
-            })
+            body: JSON.stringify(createAppBody)
         });
 
         if (!response.body) throw new Error("No response body");
@@ -222,7 +313,10 @@ export function ChatInterface() {
                     try {
                         const data = JSON.parse(line.substring(6));
                         setTerminalLogs(prev => [...prev, { type: data.type, message: data.message, timestamp: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'}) }]);
-                        
+
+                        // Task 22: mirror SSE events into AppDeliveryPanel state
+                        handleSseEvent(data);
+
                         if (data.type === 'file') {
                             generatedFiles.push({ path: data.message, content: data.content });
                         }
@@ -253,6 +347,8 @@ export function ChatInterface() {
     } catch (e: any) {
         setTerminalLogs(prev => [...prev, { type: 'error', message: e.message, timestamp: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'}) }]);
         setMessages(prev => [...prev, { role: 'assistant', content: `Error during development: ${e.message}` }]);
+        setBuildStep("failed");
+        setBuildError(e?.message || "Unerwarteter Fehler beim Build.");
     }
   };
 
@@ -290,6 +386,12 @@ export function ChatInterface() {
     setTerminalLogs([]);
     setShowTerminal(false);
     setBuildStatus('idle');
+    setIsBuilding(false);
+    setBuildStep("generating");
+    setBuildLogs([]);
+    setDownloadUrl(undefined);
+    setBuildError(undefined);
+    setHealingAttempt(0);
   };
 
   return (
@@ -302,6 +404,14 @@ export function ChatInterface() {
 
       <header className="h-16 border-b border-white/5 bg-slate-950/40 backdrop-blur-xl flex items-center justify-between px-6 z-10">
         <div className="flex items-center gap-3">
+          {onBack && (
+            <button
+              onClick={onBack}
+              className="flex items-center gap-2 text-sm text-white/60 hover:text-white mr-2"
+            >
+              <ArrowLeft className="w-4 h-4" /> Zurück
+            </button>
+          )}
           <div className="p-2 bg-gradient-to-br from-blue-600 to-cyan-500 rounded-xl shadow-lg shadow-blue-900/40">
             <Zap className="h-5 w-5 text-white" />
           </div>
@@ -337,7 +447,7 @@ export function ChatInterface() {
 
       <div className="flex-1 flex overflow-hidden relative">
         {/* Chat Side */}
-        <div className={`flex flex-col flex-1 transition-all duration-500 ${proposal ? 'w-[45%]' : 'w-full'} border-r border-white/5`}>
+        <div className={`flex flex-col flex-1 transition-all duration-500 ${(proposal || isBuilding) ? 'w-[45%]' : 'w-full'} border-r border-white/5`}>
           <div className="flex-1 overflow-y-auto p-6 space-y-6 scroll-smooth scrollbar-thin" ref={chatScrollRef}>
             {messages.map((message, index) => (
               <div key={index} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'} animate-in fade-in slide-in-from-bottom-2 duration-300`}>
@@ -401,7 +511,17 @@ export function ChatInterface() {
         </div>
 
         {/* Right Preview Side */}
-        {proposal && (
+        {isBuilding ? (
+          <div className="flex-1 bg-slate-950/40 backdrop-blur-md overflow-y-auto scrollbar-thin animate-in slide-in-from-right duration-500">
+            <AppDeliveryPanel
+              step={buildStep}
+              logs={buildLogs}
+              healingAttempt={healingAttempt}
+              downloadUrl={downloadUrl}
+              errorMessage={buildError}
+            />
+          </div>
+        ) : proposal && (
           <div className="flex-1 bg-slate-950/40 backdrop-blur-md p-6 overflow-y-auto scrollbar-thin animate-in slide-in-from-right duration-500">
             <div className="mb-8">
               <div className="flex items-center justify-between mb-4">
@@ -424,7 +544,7 @@ export function ChatInterface() {
                   </div>
                 )}
               </div>
-              <ProposalViewer blueprint={proposal} onUpdate={setProposal} onDevelop={handleDevelopApp} />
+              <ProposalViewer blueprint={proposal} baseBlueprint={baseBlueprint ?? undefined} onUpdate={setProposal} onDevelop={handleDevelopApp} developLabel={mode === "extend" ? "App neu bauen" : "App bauen"} />
             </div>
 
             {/* Terminal Output */}

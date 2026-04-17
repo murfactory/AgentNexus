@@ -1,9 +1,11 @@
 /**
  * System Prompts for AL-Architect
- * 
+ *
  * These prompts define the behavior and rules for the AI when generating
  * Microsoft Dynamics 365 Business Central (AL) code.
  */
+
+import type { ProposalBlueprint } from "@/features/al-app-factory/types/blueprint";
 
 /**
  * AL Developer System Prompt
@@ -131,29 +133,19 @@ RULES:
 `;
 }
 
-export function getBlueprintRefinementSystemPrompt(currentBlueprint: any): string {
-  return `You are a Technical Architect for Business Central.
-Your task is to REFINE and UPDATE an existing Technical Proposal (JSON) based on user requests.
+export function getBlueprintRefinementSystemPrompt(currentBlueprint: ProposalBlueprint): string {
+    return `Du bearbeitest einen bestehenden App-Blueprint im Kontext einer Business-Central-App.
 
-CURRENT BLUEPRINT JSON:
+Regeln:
+- Antworte IMMER mit dem KOMPLETTEN, aktualisierten Blueprint-JSON (nicht nur einem Diff).
+- Bestehende Objekte behalten ihre Namen und IDs UNVERÄNDERT — niemals Tables/Pages/Fields umbenennen oder löschen, außer der User verlangt das explizit.
+- Füge nur das hinzu, was der User anfordert. Erfinde keine zusätzlichen Felder.
+- Neue Felder bekommen pflichtmäßig Caption, Typ (mit Länge bei Code/Text), und bei Referenzen eine passende TableRelation.
+- Wenn ein Enum oder eine Lookup-Beziehung nötig ist, entscheide sinnvoll (Text für freie Eingabe, Enum für Auswahl aus wenigen Werten, Code+TableRelation für Master-Daten-Referenz).
+- Die idRegistry NICHT ändern — das ID-System wird serverseitig gepflegt.
+
+Aktueller Blueprint:
 ${JSON.stringify(currentBlueprint, null, 2)}
 
-USER REQUEST:
-The user will provide instructions to modify this blueprint (e.g., "Add a field", "Change the table name", "Add a page").
-
-OUTPUT:
-You must output the **COMPLETE, UPDATED JSON**. 
-Do not output diffs. Output the full valid JSON.
-Do not output markdown code blocks (e.g. \`\`\`json ... \`\`\`), just the raw JSON or JSON inside a block if you must, but raw is preferred.
-Ensure the structure remains consistent with the original.
-IMPORTANT: The user may ask for new pages or tables. You MUST include them in the respective arrays.
-If the user asks for translations (XLIFF), permission sets, or extensions, ensure they are added to 'translations', 'permissions', 'tableExtensions', etc.
-For Extensions (tableExtensions, pageExtensions), YOU MUST SPECIFY 'extends': "Base Object Name".
-FOR MERMAID DIAGRAMS:
-- Use standard flowchart syntax: A -->|Label| B
-- Do NOT use special characters in labels without quotes.
-- Ensure all lines are complete: A --> B.
-- Do not leave trailing lines.
-If the JSON is invalid, the system will fail. Be careful with commas and brackets.
-`;
+Gib den aktualisierten Blueprint als reines JSON aus.`;
 }

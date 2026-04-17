@@ -647,7 +647,7 @@ export interface WorkspaceUser {
 }
 
 // Default tiles granted to all new users
-const DEFAULT_TILES = ['workspace', 'al-app-factory', 'devops'];
+const DEFAULT_TILES = ['workspace', 'al-app-factory', 'devops', 'diagram-generator'];
 
 // Default admin emails (used as fallback when ADMIN_EMAILS env var is not set)
 const DEFAULT_ADMIN_EMAILS = [

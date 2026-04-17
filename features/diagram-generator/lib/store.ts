@@ -1,0 +1,97 @@
+"use client";
+
+import { create } from "zustand";
+import type { DiagramSession, DiagramMessage, DiagramType } from "./types";
+
+interface CanvasState {
+    zoom: number;
+    panX: number;
+    panY: number;
+}
+
+interface DiagramStore {
+    // data
+    sessions: DiagramSession[];
+    activeSessionId: string | null;
+    messages: DiagramMessage[];
+    currentCode: string;
+    diagramType: DiagramType;
+    model: string;
+
+    // ui
+    isLoadingSessions: boolean;
+    isStreaming: boolean;
+    canvas: CanvasState;
+    sidebarQuery: string;
+    codeEditorOpen: boolean;
+
+    // sync
+    setSessions: (s: DiagramSession[]) => void;
+    upsertSession: (s: DiagramSession) => void;
+    removeSession: (id: string) => void;
+    setActiveSession: (id: string | null) => void;
+    setMessages: (m: DiagramMessage[]) => void;
+    appendMessage: (m: DiagramMessage) => void;
+    updateLastAssistantContent: (chunk: string) => void;
+    setCurrentCode: (code: string) => void;
+    setDiagramType: (t: DiagramType) => void;
+    setModel: (m: string) => void;
+    setIsLoadingSessions: (b: boolean) => void;
+    setIsStreaming: (b: boolean) => void;
+    setCanvas: (c: Partial<CanvasState>) => void;
+    resetCanvas: () => void;
+    setSidebarQuery: (q: string) => void;
+    setCodeEditorOpen: (b: boolean) => void;
+}
+
+const initialCanvas: CanvasState = { zoom: 1, panX: 0, panY: 0 };
+
+export const useDiagramStore = create<DiagramStore>((set) => ({
+    sessions: [],
+    activeSessionId: null,
+    messages: [],
+    currentCode: "",
+    diagramType: "other",
+    model: "azure-openai",
+
+    isLoadingSessions: false,
+    isStreaming: false,
+    canvas: initialCanvas,
+    sidebarQuery: "",
+    codeEditorOpen: false,
+
+    setSessions: (sessions) => set({ sessions }),
+    upsertSession: (s) => set((state) => {
+        const existing = state.sessions.findIndex((x) => x.id === s.id);
+        if (existing === -1) return { sessions: [s, ...state.sessions] };
+        const next = [...state.sessions];
+        next[existing] = s;
+        return { sessions: next };
+    }),
+    removeSession: (id) => set((state) => ({
+        sessions: state.sessions.filter((s) => s.id !== id),
+        activeSessionId: state.activeSessionId === id ? null : state.activeSessionId,
+        messages: state.activeSessionId === id ? [] : state.messages,
+        currentCode: state.activeSessionId === id ? "" : state.currentCode,
+    })),
+    setActiveSession: (id) => set({ activeSessionId: id }),
+    setMessages: (messages) => set({ messages }),
+    appendMessage: (m) => set((s) => ({ messages: [...s.messages, m] })),
+    updateLastAssistantContent: (chunk) => set((s) => {
+        const msgs = [...s.messages];
+        const last = msgs[msgs.length - 1];
+        if (last && last.role === "assistant") {
+            msgs[msgs.length - 1] = { ...last, content: last.content + chunk };
+        }
+        return { messages: msgs };
+    }),
+    setCurrentCode: (currentCode) => set({ currentCode }),
+    setDiagramType: (diagramType) => set({ diagramType }),
+    setModel: (model) => set({ model }),
+    setIsLoadingSessions: (isLoadingSessions) => set({ isLoadingSessions }),
+    setIsStreaming: (isStreaming) => set({ isStreaming }),
+    setCanvas: (c) => set((s) => ({ canvas: { ...s.canvas, ...c } })),
+    resetCanvas: () => set({ canvas: initialCanvas }),
+    setSidebarQuery: (sidebarQuery) => set({ sidebarQuery }),
+    setCodeEditorOpen: (codeEditorOpen) => set({ codeEditorOpen }),
+}));

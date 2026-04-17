@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/shared/lib/auth/admin-guard";
-import { extractPlaceholderKeys } from "@/features/doc-generator/lib/template-parser";
+import { parseTemplate } from "@/features/doc-generator/lib/template-parser";
 import type { TemplateParseResponse } from "@/features/doc-generator/lib/types";
 
 export const runtime = "nodejs";
@@ -35,9 +35,13 @@ export async function POST(req: NextRequest): Promise<NextResponse<TemplateParse
 
         const arrayBuffer = await file.arrayBuffer();
         const buffer = Buffer.from(arrayBuffer);
-        const detectedKeys = extractPlaceholderKeys(buffer);
+        const parsed = parseTemplate(buffer);
 
-        return NextResponse.json({ success: true, detectedKeys });
+        return NextResponse.json({
+            success: true,
+            detectedKeys: parsed.topLevelKeys,
+            detectedLoops: parsed.loops,
+        });
     } catch (err: unknown) {
         const message = err instanceof Error ? err.message : "Parse failed";
         console.error("[doc-generator/templates/parse] error:", err);

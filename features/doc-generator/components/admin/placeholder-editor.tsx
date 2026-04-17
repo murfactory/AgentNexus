@@ -29,13 +29,13 @@ export function PlaceholderEditor({ value, onChange }: Props) {
     return (
         <div className="space-y-3">
             {value.length === 0 && (
-                <p className="text-sm text-slate-500 italic">
+                <p className="text-sm text-slate-300 italic">
                     Keine Platzhalter erkannt. Lade eine .docx-Datei mit {"{platzhalter}"}-Syntax hoch.
                 </p>
             )}
 
             {value.map((p, i) => (
-                <div key={p.key + i} className="border border-slate-800 rounded-lg p-3 space-y-2 bg-slate-900/40">
+                <div key={p.key + i} className="border border-slate-700 rounded-lg p-3 space-y-2 bg-slate-900/40">
                     <div className="flex items-center justify-between gap-2">
                         <code className="text-xs text-rose-300 bg-slate-800 px-2 py-0.5 rounded">
                             {"{" + p.key + "}"}
@@ -94,9 +94,9 @@ function ColumnsEditor({ value, onChange }: { value: PlaceholderColumn[]; onChan
     };
 
     return (
-        <div className="space-y-1 border-l-2 border-slate-800 pl-3">
+        <div className="space-y-1 border-l-2 border-slate-700 pl-3">
             <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-500">Spalten</span>
+                <span className="text-xs text-slate-300">Spalten</span>
                 <Button type="button" variant="ghost" size="sm" onClick={add} className="h-6 text-xs">
                     <Plus className="w-3 h-3 mr-1" />
                     Spalte

@@ -58,14 +58,14 @@ export function TemplateList({ templates, onDeleted }: Props) {
                     </div>
 
                     {grouped[type].length === 0 ? (
-                        <p className="text-sm text-slate-500 italic">Keine {type.toUpperCase()}-Vorlagen vorhanden.</p>
+                        <p className="text-sm text-slate-300 italic">Keine {type.toUpperCase()}-Vorlagen vorhanden.</p>
                     ) : (
                         <div className="space-y-2">
                             {grouped[type].map((t) => (
-                                <div key={t.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-800 bg-slate-900/40">
+                                <div key={t.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-700 bg-slate-900/40">
                                     <div className="flex-1 min-w-0">
                                         <p className="text-sm font-medium text-white truncate">{t.name}</p>
-                                        <p className="text-xs text-slate-500 truncate">
+                                        <p className="text-xs text-slate-300 truncate">
                                             {t.fileName} · {t.placeholders.length} Platzhalter · erstellt von {t.createdBy}
                                         </p>
                                     </div>

@@ -2,7 +2,7 @@
 // Run: cd Nexus-App-doc-generator && npx tsx scripts/test-template-parser.mjs
 
 import PizZip from "pizzip";
-import { extractPlaceholderKeys } from "../features/doc-generator/lib/template-parser.ts";
+import { extractPlaceholderKeys, parseTemplate } from "../features/doc-generator/lib/template-parser.ts";
 
 function buildDocx(bodyText) {
     const zip = new PizZip();
@@ -72,6 +72,51 @@ function assertEqual(actual, expected, label) {
     const buf = buildDocx("Just plain text here.");
     const keys = extractPlaceholderKeys(buf);
     assertEqual(keys, [], "no placeholders");
+}
+
+// ── parseTemplate (structured) ────────────────────────────────
+
+// Test: top-level only
+{
+    const buf = buildDocx("Hello {name}, welcome to {project}!");
+    const r = parseTemplate(buf);
+    assertEqual(r.topLevelKeys, ["name", "project"], "parseTemplate: top-level only — keys");
+    assertEqual(r.loops, [], "parseTemplate: top-level only — no loops");
+}
+
+// Test: one loop with columns, plus a top-level
+{
+    const buf = buildDocx("Projekt: {project_name} Reqs: {#requirements}{id} - {title} [{priority}]{/requirements}");
+    const r = parseTemplate(buf);
+    assertEqual(r.topLevelKeys, ["project_name"], "parseTemplate: loop+top — top-level");
+    assertEqual(r.loops, [{ key: "requirements", columns: ["id", "priority", "title"] }], "parseTemplate: loop+top — loops");
+}
+
+// Test: multiple loops, only inner keys appear as columns (not at top level)
+{
+    const buf = buildDocx("{a} {#loop1}{x}{/loop1} {b} {#loop2}{y}{z}{/loop2} {c}");
+    const r = parseTemplate(buf);
+    assertEqual(r.topLevelKeys, ["a", "b", "c"], "parseTemplate: multi-loop — top-level");
+    assertEqual(r.loops, [
+        { key: "loop1", columns: ["x"] },
+        { key: "loop2", columns: ["y", "z"] },
+    ], "parseTemplate: multi-loop — loops");
+}
+
+// Test: inverted section treated like a loop
+{
+    const buf = buildDocx("{^empty}{msg}{/empty} {visible}");
+    const r = parseTemplate(buf);
+    assertEqual(r.topLevelKeys, ["visible"], "parseTemplate: inverted — top-level");
+    assertEqual(r.loops, [{ key: "empty", columns: ["msg"] }], "parseTemplate: inverted — loops");
+}
+
+// Test: nested loops — inner keys attributed to outermost loop
+{
+    const buf = buildDocx("{#outer}{o}{#inner}{i}{/inner}{/outer}");
+    const r = parseTemplate(buf);
+    assertEqual(r.topLevelKeys, [], "parseTemplate: nested — top-level");
+    assertEqual(r.loops, [{ key: "outer", columns: ["i", "o"] }], "parseTemplate: nested — keys roll up to outermost");
 }
 
 console.log("\nAll parser tests passed.");

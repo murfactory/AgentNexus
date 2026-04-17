@@ -50,13 +50,27 @@ export function TemplateUploadDialog({ onCreated, trigger }: Props) {
                 setPlaceholders([]);
                 return;
             }
-            const keys = data.detectedKeys ?? [];
-            setPlaceholders(keys.map((k) => ({
-                key: k,
-                label: k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
-                type: "text" as const,
-                description: "",
-            })));
+            const topLevel = data.detectedKeys ?? [];
+            const loops = data.detectedLoops ?? [];
+            const toLabel = (k: string) =>
+                k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+            const initial: Placeholder[] = [
+                ...topLevel.map<Placeholder>((k) => ({
+                    key: k,
+                    label: toLabel(k),
+                    type: "text",
+                    description: "",
+                })),
+                ...loops.map<Placeholder>((loop) => ({
+                    key: loop.key,
+                    label: toLabel(loop.key),
+                    type: "table",
+                    description: "",
+                    columns: loop.columns.map((c) => ({ key: c, label: toLabel(c) })),
+                })),
+            ];
+            setPlaceholders(initial);
         } catch (e: unknown) {
             setError(e instanceof Error ? e.message : "Netzwerkfehler");
         } finally {
@@ -140,7 +154,7 @@ export function TemplateUploadDialog({ onCreated, trigger }: Props) {
                             className="block w-full text-sm text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded file:border-0 file:bg-slate-800 file:text-white hover:file:bg-slate-700"
                         />
                         {file && (
-                            <p className="text-xs text-slate-500 mt-1">
+                            <p className="text-xs text-slate-300 mt-1">
                                 <FileText className="w-3 h-3 inline mr-1" />
                                 {file.name} ({(file.size / 1024).toFixed(1)} KB)
                             </p>
@@ -169,7 +183,7 @@ export function TemplateUploadDialog({ onCreated, trigger }: Props) {
                         </div>
                     )}
 
-                    <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                    <div className="flex justify-end gap-2 pt-2 border-t border-slate-700">
                         <Button variant="ghost" onClick={() => { reset(); setOpen(false); }} disabled={creating}>
                             Abbrechen
                         </Button>

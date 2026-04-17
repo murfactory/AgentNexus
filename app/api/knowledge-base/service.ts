@@ -228,6 +228,77 @@ export async function performDeepAnalysis(
   }
 }
 
+/**
+ * Thin wrapper to index a single pre-chunked text blob into a target index,
+ * reusing the existing embed + upload pipeline.
+ *
+ * Used for flows that already produced their own text chunks (e.g. customer
+ * internal notes) and do not need AL parsing, PII scrubbing, hash-based
+ * incremental sync or deep semantic analysis.
+ *
+ * Ensures the index exists, creates the embedding via Azure OpenAI with
+ * retry/backoff, and uploads the document (with `indexed_at`) using the
+ * batched upload helper.
+ */
+export async function indexTextContent(opts: {
+  indexName: string;
+  content: string;
+  metadataSource: string;
+  metadataType: string;
+  metadataObject?: string | null;
+}): Promise<void> {
+  const { indexName, content, metadataSource, metadataType, metadataObject } = opts;
+
+  if (!content || !content.trim()) return;
+
+  // 1) Ensure index exists (idempotent, uses shared schema).
+  await ensureIndexExists(() => {}, indexName);
+
+  // 2) Initialize Azure OpenAI (same pattern as indexContent to avoid OPENAI_BASE_URL leakage)
+  const tempBaseUrl = process.env.OPENAI_BASE_URL;
+  delete process.env.OPENAI_BASE_URL;
+  const openai = new AzureOpenAI({
+    apiKey: AZURE_OPENAI_KEY,
+    endpoint: AZURE_OPENAI_ENDPOINT,
+    apiVersion: API_VERSION,
+  });
+  if (tempBaseUrl) process.env.OPENAI_BASE_URL = tempBaseUrl;
+
+  // 3) Embed (limit input size like other callers).
+  const embInput = content.slice(0, 8000);
+  const embRes = await withRetry(() =>
+    openai.embeddings.create({
+      model: EMBEDDING_DEPLOYMENT,
+      input: embInput,
+    }),
+  );
+  await trackUsage(EMBEDDING_DEPLOYMENT, Math.ceil(embInput.length / 4));
+
+  // 4) Upload through the same batched pipeline.
+  const searchClient = new SearchClient(
+    SEARCH_ENDPOINT,
+    indexName,
+    new AzureKeyCredential(SEARCH_KEY),
+  );
+
+  await uploadInBatches(
+    searchClient,
+    [
+      {
+        id: uuidv4(),
+        content,
+        content_vector: embRes.data[0].embedding,
+        metadata_source: metadataSource,
+        metadata_object: metadataObject ?? null,
+        metadata_type: metadataType,
+        indexed_at: new Date().toISOString(),
+      },
+    ],
+    100,
+    () => {},
+  );
+}
+
 // Inner function to handle content indexing (avoid duplicating for Zip vs Single)
 export async function indexContent(
   file: {

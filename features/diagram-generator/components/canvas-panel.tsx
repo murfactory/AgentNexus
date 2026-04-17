@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ZoomIn, ZoomOut, Maximize2, Code2, ChevronDown, ChevronUp } from "lucide-react";
+import { ZoomIn, ZoomOut, Maximize2, Code2, ChevronDown, ChevronUp, Download, Copy, FileDown, MoreVertical } from "lucide-react";
 import { useDiagramStore } from "../lib/store";
+import { downloadSvg, downloadPng, copyPngToClipboard, downloadMmd } from "../lib/mermaid-export";
 
 const MermaidPreview = dynamic(
     () => import("./mermaid-preview").then((m) => m.MermaidPreview),
@@ -20,11 +21,16 @@ export function CanvasPanel() {
     const editorOpen = useDiagramStore((s) => s.codeEditorOpen);
     const setEditorOpen = useDiagramStore((s) => s.setCodeEditorOpen);
     const setDiagramType = useDiagramStore((s) => s.setDiagramType);
+    const sessions = useDiagramStore((s) => s.sessions);
+    const diagramType = useDiagramStore((s) => s.diagramType);
+    const sessionTitle = sessions.find((s) => s.id === activeId)?.title ?? "Diagramm";
 
     const [renderCode, setRenderCode] = useState(code);
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const svgRef = useRef<SVGSVGElement | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
+    const [bg, setBg] = useState<"dark" | "transparent">("dark");
+    const [menuOpen, setMenuOpen] = useState(false);
     const dragRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
 
     useEffect(() => {
@@ -102,7 +108,69 @@ export function CanvasPanel() {
                 ><Maximize2 className="h-4 w-4" /></button>
                 <span className="text-xs text-slate-500">{Math.round(canvas.zoom * 100)}%</span>
                 <div className="ml-auto flex gap-2">
-                    {/* Download-Buttons werden in Task 7.2 hinzugefügt */}
+                    <button
+                        onClick={async () => {
+                            if (!svgRef.current) return;
+                            try { await copyPngToClipboard(svgRef.current, bg); alert("Als PNG in Zwischenablage kopiert."); }
+                            catch (e) { alert((e as Error).message); }
+                        }}
+                        className="flex items-center gap-1 rounded border border-[#2d3136] px-2 py-1 text-xs text-slate-300 hover:border-cyan-500 hover:text-white"
+                        title="PNG in Zwischenablage"
+                    >
+                        <Copy className="h-3.5 w-3.5" /> Copy
+                    </button>
+                    <button
+                        onClick={async () => {
+                            if (!svgRef.current) return;
+                            await downloadPng(svgRef.current, sessionTitle, diagramType, bg);
+                        }}
+                        className="flex items-center gap-1 rounded border border-[#2d3136] px-2 py-1 text-xs text-slate-300 hover:border-cyan-500 hover:text-white"
+                        title="PNG herunterladen (2x)"
+                    >
+                        <Download className="h-3.5 w-3.5" /> PNG
+                    </button>
+                    <button
+                        onClick={() => {
+                            if (!svgRef.current) return;
+                            downloadSvg(svgRef.current, sessionTitle, diagramType, bg);
+                        }}
+                        className="flex items-center gap-1 rounded border border-[#2d3136] px-2 py-1 text-xs text-slate-300 hover:border-cyan-500 hover:text-white"
+                        title="SVG herunterladen"
+                    >
+                        <Download className="h-3.5 w-3.5" /> SVG
+                    </button>
+                    <div className="relative">
+                        <button
+                            onClick={() => setMenuOpen((v) => !v)}
+                            className="flex items-center gap-1 rounded border border-[#2d3136] px-2 py-1 text-xs text-slate-300 hover:border-cyan-500 hover:text-white"
+                            title="Mehr"
+                        >
+                            <MoreVertical className="h-3.5 w-3.5" />
+                        </button>
+                        {menuOpen && (
+                            <div className="absolute right-0 top-full z-20 mt-1 w-56 rounded-md border border-[#2d3136] bg-[#0F1629] p-2 shadow-lg">
+                                <button
+                                    onClick={() => { downloadMmd(code, sessionTitle, diagramType); setMenuOpen(false); }}
+                                    className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs text-slate-300 hover:bg-[#111827] hover:text-white"
+                                >
+                                    <FileDown className="h-3.5 w-3.5" />
+                                    Mermaid-Source (.mmd)
+                                </button>
+                                <div className="mt-1 border-t border-[#2d3136] pt-1">
+                                    <div className="px-2 py-1 text-[10px] uppercase tracking-wide text-slate-500">Hintergrund</div>
+                                    {(["dark","transparent"] as const).map((b) => (
+                                        <button
+                                            key={b}
+                                            onClick={() => { setBg(b); setMenuOpen(false); }}
+                                            className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs ${bg === b ? "bg-cyan-500/20 text-cyan-200" : "text-slate-300 hover:bg-[#111827] hover:text-white"}`}
+                                        >
+                                            {b === "dark" ? "App-Dark (#0B1120)" : "Transparent"}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
 

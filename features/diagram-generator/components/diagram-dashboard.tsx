@@ -5,6 +5,7 @@ import { Link } from "@/i18n/navigation";
 import { ArrowLeft } from "lucide-react";
 import { SessionsSidebar } from "./sessions-sidebar";
 import { ChatPanel } from "./chat-panel";
+import { CanvasPanel } from "./canvas-panel";
 import { useDiagramStore } from "../lib/store";
 
 export function DiagramDashboard() {
@@ -60,9 +61,7 @@ export function DiagramDashboard() {
                     <ChatPanel />
                 </div>
                 <div className="flex min-w-0 flex-[3] flex-col bg-[#0B1120]">
-                    <div className="p-6 text-slate-400">
-                        {activeId ? "Canvas kommt in Milestone 6." : "Hier erscheint dein Diagramm."}
-                    </div>
+                    <CanvasPanel />
                 </div>
             </div>
         </div>

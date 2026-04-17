@@ -80,7 +80,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const result = await streamText({
         model: aiModel as Parameters<typeof streamText>[0]["model"],
         system: systemPrompt,
-        messages: chatMessages as Parameters<typeof streamText>[0]["messages"],
+        messages: chatMessages as NonNullable<Parameters<typeof streamText>[0]["messages"]>,
     });
 
     // 4. Wrap stream so we can persist after completion

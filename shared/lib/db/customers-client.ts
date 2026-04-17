@@ -11,6 +11,7 @@ export interface Customer {
   color: string | null;
   sharepoint_url: string | null;
   teams_channel_id: string | null;
+  notes_markdown: string | null;
   profile_json: string | null;
   profile_updated_at: string | null;
   profile_chunk_count_at_last_gen: number | null;
@@ -30,8 +31,16 @@ export interface CustomerInsert {
 
 export async function listCustomers(): Promise<Customer[]> {
   const pool = await getPool();
+  // Explicit columns: skip profile_json and notes_markdown — those are NVARCHAR(MAX)
+  // and only needed on detail views, not on the list.
   const r = await pool.request().query(`
-    SELECT * FROM Customers ORDER BY name ASC
+    SELECT id, slug, name, primary_index, bc_version, color,
+           sharepoint_url, teams_channel_id,
+           NULL AS notes_markdown, NULL AS profile_json,
+           profile_updated_at, profile_chunk_count_at_last_gen,
+           created_at, updated_at
+    FROM Customers
+    ORDER BY name ASC
   `);
   return r.recordset;
 }
@@ -110,6 +119,21 @@ export async function updateCustomerProfile(
       SET profile_json = @profile,
           profile_updated_at = GETUTCDATE(),
           profile_chunk_count_at_last_gen = @cnt,
+          updated_at = GETUTCDATE()
+      WHERE slug = @slug
+    `);
+}
+
+export async function updateCustomerNotes(
+  slug: string, notesMarkdown: string,
+): Promise<void> {
+  const pool = await getPool();
+  await pool.request()
+    .input("slug", sql.NVarChar, slug)
+    .input("notes", sql.NVarChar, notesMarkdown)
+    .query(`
+      UPDATE Customers
+      SET notes_markdown = @notes,
           updated_at = GETUTCDATE()
       WHERE slug = @slug
     `);

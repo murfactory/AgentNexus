@@ -118,7 +118,11 @@ export default function CustomerHubPage() {
         />
 
         {/* Notes */}
-        <CustomerNotesEditor customerSlug={detail.slug} onSaved={load} />
+        <CustomerNotesEditor
+          customerSlug={detail.slug}
+          initialNotes={detail.notes_markdown}
+          onSaved={load}
+        />
 
         {/* Quality Score */}
         <CustomerQualityScore sources={sources} />

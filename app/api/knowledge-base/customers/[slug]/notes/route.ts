@@ -1,7 +1,7 @@
 // app/api/knowledge-base/customers/[slug]/notes/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { requireTileAccess } from "@/shared/lib/auth/tile-access";
-import { getCustomerBySlug } from "@/shared/lib/db/customers-client";
+import { getCustomerBySlug, updateCustomerNotes } from "@/shared/lib/db/customers-client";
 import { indexManager } from "@/shared/lib/azure/index-manager";
 // Wiederverwendung der Upload-/Chunk-/Embed-/Index-Pipeline via Thin-Wrapper:
 import { indexTextContent } from "@/app/api/knowledge-base/service";
@@ -32,10 +32,30 @@ export async function PUT(
     );
   }
 
-  const client = indexManager.getClient(c.primary_index);
+  // 1) Upsert notes in DB column (source of truth for readback)
+  await updateCustomerNotes(slug, notes);
 
-  // 1) Delete old customer-notes chunks
+  // 2) Re-index as chunks so chat can cite them.
+  //    Upload-first, delete-later → no gap where notes disappear on error.
+  const client = indexManager.getClient(c.primary_index);
+  const newIds: string[] = [];
   let chunksDeleted = 0;
+
+  if (notes.trim()) {
+    const chunks = chunkText(notes, CHUNK_SIZE, CHUNK_OVERLAP);
+    for (const chunk of chunks) {
+      const id = await indexTextContent({
+        indexName: c.primary_index,
+        content: chunk,
+        metadataSource: META_SOURCE,
+        metadataType: META_TYPE,
+        metadataObject: null,
+      });
+      if (id) newIds.push(id);
+    }
+  }
+
+  // Delete previous customer-notes chunks (all except the ones we just wrote)
   try {
     const r = await client.search("*", {
       filter: `metadata_type eq '${META_TYPE}'`,
@@ -43,8 +63,11 @@ export async function PUT(
       select: ["id"],
     });
     const toDelete: { id: string }[] = [];
-    for await (const hit of r.results)
-      toDelete.push({ id: (hit.document as any).id });
+    const newSet = new Set(newIds);
+    for await (const hit of r.results) {
+      const id = (hit.document as any).id;
+      if (!newSet.has(id)) toDelete.push({ id });
+    }
     if (toDelete.length) {
       await client.deleteDocuments(toDelete);
       chunksDeleted = toDelete.length;
@@ -53,29 +76,8 @@ export async function PUT(
     console.warn(`[notes PUT] delete old notes failed:`, e);
   }
 
-  // 2) Chunk + embed + upload new notes
-  if (!notes.trim()) {
-    return NextResponse.json({
-      chunks_indexed: 0,
-      chunks_deleted: chunksDeleted,
-    });
-  }
-
-  const chunks = chunkText(notes, CHUNK_SIZE, CHUNK_OVERLAP);
-  let indexed = 0;
-  for (const chunk of chunks) {
-    await indexTextContent({
-      indexName: c.primary_index,
-      content: chunk,
-      metadataSource: META_SOURCE,
-      metadataType: META_TYPE,
-      metadataObject: null,
-    });
-    indexed++;
-  }
-
   return NextResponse.json({
-    chunks_indexed: indexed,
+    chunks_indexed: newIds.length,
     chunks_deleted: chunksDeleted,
   });
 }

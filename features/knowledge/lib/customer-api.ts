@@ -26,6 +26,7 @@ export interface CustomerDetail extends CustomerSummary {
   profile_json: string | null;
   profile: CustomerProfile | null;
   profile_chunk_count_at_last_gen: number | null;
+  notes_markdown: string | null;
 }
 
 export interface SourceRow {

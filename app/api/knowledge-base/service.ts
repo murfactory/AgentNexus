@@ -246,10 +246,10 @@ export async function indexTextContent(opts: {
   metadataSource: string;
   metadataType: string;
   metadataObject?: string | null;
-}): Promise<void> {
+}): Promise<string | null> {
   const { indexName, content, metadataSource, metadataType, metadataObject } = opts;
 
-  if (!content || !content.trim()) return;
+  if (!content || !content.trim()) return null;
 
   // 1) Ensure index exists (idempotent, uses shared schema).
   await ensureIndexExists(() => {}, indexName);
@@ -281,11 +281,12 @@ export async function indexTextContent(opts: {
     new AzureKeyCredential(SEARCH_KEY),
   );
 
+  const id = uuidv4();
   await uploadInBatches(
     searchClient,
     [
       {
-        id: uuidv4(),
+        id,
         content,
         content_vector: embRes.data[0].embedding,
         metadata_source: metadataSource,
@@ -297,6 +298,7 @@ export async function indexTextContent(opts: {
     100,
     () => {},
   );
+  return id;
 }
 
 // Inner function to handle content indexing (avoid duplicating for Zip vs Single)

@@ -1,20 +1,23 @@
 // features/knowledge/components/customer/CustomerNotesEditor.tsx
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { customerApi } from "../../lib/customer-api";
 
 interface Props {
   customerSlug: string;
+  initialNotes?: string | null;
   onSaved: () => void;
 }
 
-export function CustomerNotesEditor({ customerSlug, onSaved }: Props) {
-  const [notes, setNotes] = useState("");
+export function CustomerNotesEditor({ customerSlug, initialNotes, onSaved }: Props) {
+  const [notes, setNotes] = useState(initialNotes ?? "");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  // NOTE: V1 lädt bestehende Notizen bewusst nicht automatisch zurück — das erfordert
-  // einen GET-Endpoint, der die Notiz-Chunks rekombiniert. Add in follow-up if needed.
+  // Sync when the parent reloads detail (e.g. after another save).
+  useEffect(() => {
+    if (!busy) setNotes(initialNotes ?? "");
+  }, [initialNotes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function save() {
     setBusy(true); setMsg(null);

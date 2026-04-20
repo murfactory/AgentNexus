@@ -89,12 +89,10 @@ jobs:
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
-      - name: Restart App Service (clear Kudu state)
-        run: az webapp restart --name ${{ env.STAGING_APP }} --resource-group ${{ env.RESOURCE_GROUP }}
-
-      - name: Wait for Kudu to be ready
-        run: sleep 30
-
+      # NOTE: Kein pre-deploy "az webapp restart" — das ist eine
+      # Management-Operation, und die async-Deploy-API collided sonst mit
+       # "Deployment stopped due to SCM container restart"-Fehlern.
+      # Die deploy-API triggert am Ende selbst einen App-Neustart.
       - name: Deploy to Staging
         run: az webapp deploy --name ${{ env.STAGING_APP }} --resource-group ${{ env.RESOURCE_GROUP }} --src-path deploy.zip --type zip --async true
 
@@ -124,12 +122,7 @@ jobs:
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
-      - name: Restart App Service (clear Kudu state)
-        run: az webapp restart --name ${{ env.PROD_APP }} --resource-group ${{ env.RESOURCE_GROUP }}
-
-      - name: Wait for Kudu to be ready
-        run: sleep 30
-
+      # NOTE: siehe staging-Job — kein pre-deploy restart.
       - name: Deploy to Production
         run: az webapp deploy --name ${{ env.PROD_APP }} --resource-group ${{ env.RESOURCE_GROUP }} --src-path deploy.zip --type zip --async true
 

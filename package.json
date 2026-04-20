@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "migrate": "tsx scripts/run-all-migrations.ts",
+    "migrate:staging": "tsx scripts/run-all-migrations.ts staging",
+    "migrate:prod": "tsx scripts/run-all-migrations.ts prod",
+    "migrate:dry": "tsx scripts/run-all-migrations.ts --dry-run"
   },
   "dependencies": {
     "@ai-sdk/azure": "^3.0.5",

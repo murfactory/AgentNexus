@@ -28,7 +28,118 @@ const API_VERSION = AZURE_OPENAI_API_VERSION;
 // Soft check - allow running without RAG config
 const isRagConfigured = AZURE_SEARCH_ENDPOINT && AZURE_SEARCH_KEY && AZURE_OPENAI_ENDPOINT && AZURE_OPENAI_KEY;
 
-export const runtime = "nodejs"; 
+export const runtime = "nodejs";
+
+// ---------------------------------------------------------------------------
+// TextSink — transport-agnostic sink for the RAG flow.
+// Both the SSE HTTP handler and the pure executeChat() function provide their
+// own implementation. handleRagFlow only talks to this interface.
+// ---------------------------------------------------------------------------
+type StructuredSource = { source: string; citation: string; origin_index: string | null };
+
+type TextSink = {
+    write: (chunk: string) => void;
+    done: () => void;
+    setSources: (sources: StructuredSource[]) => void;
+};
+
+// ---------------------------------------------------------------------------
+// executeChat — pure function variant of the chat route used by the MCP
+// `ask` handler. Resolves customer-scoped indices and runs the RAG flow with
+// a string-accumulator sink, returning the full content + sources.
+// ---------------------------------------------------------------------------
+export interface ExecuteChatParams {
+    messages: Array<{ role: "user" | "assistant" | "system"; content: string }>;
+    customerSlug?: string;
+    userEmail: string;
+    thinkingLevel?: "low" | "medium" | "high";
+}
+
+export interface ExecuteChatResult {
+    content: string;
+    sources: Array<{ source: string; citation?: string; origin_index: string | null }>;
+}
+
+export async function executeChat(params: ExecuteChatParams): Promise<ExecuteChatResult> {
+    if (!isRagConfigured) {
+        throw new Error("executeChat requires Azure RAG configuration (AZURE_SEARCH_* and AZURE_OPENAI_*)");
+    }
+
+    let collected = "";
+    let sources: StructuredSource[] = [];
+
+    const sink: TextSink = {
+        write: (chunk) => { collected += chunk; },
+        done: () => { /* nothing — we return the accumulated content below */ },
+        setSources: (s) => { sources = s; },
+    };
+
+    // Resolve indices exactly like the POST handler.
+    let indicesToQuery: string[] | null = null;
+    if (params.customerSlug && params.customerSlug.length > 0) {
+        const customer = await getCustomerBySlug(params.customerSlug);
+        if (customer) {
+            await indexManager.ensureCustomerIndex(customer.primary_index);
+            try { await indexManager.ensureCustomerIndex("nexus-patterns-global"); } catch (e) {
+                console.warn("[executeChat] ensureCustomerIndex failed for nexus-patterns-global", e);
+            }
+            indicesToQuery = [customer.primary_index, "nexus-patterns-global"];
+        }
+    }
+
+    const lastUserMessage = params.messages[params.messages.length - 1]?.content ?? "";
+    const interactionId = uuidv4();
+
+    // Cost-control check mirrors POST handler.
+    await checkQuota();
+
+    // Initialize Azure OpenAI / Search clients (same pattern as POST).
+    const tempBaseUrl = process.env.OPENAI_BASE_URL;
+    delete process.env.OPENAI_BASE_URL;
+
+    const openai = new AzureOpenAI({
+        apiKey: AZURE_OPENAI_KEY!,
+        endpoint: AZURE_OPENAI_ENDPOINT!,
+        apiVersion: AZURE_OPENAI_EMBEDDING_API_VERSION
+    });
+
+    const chatClient = new AzureOpenAI({
+        apiKey: AZURE_OPENAI_KEY!,
+        endpoint: AZURE_OPENAI_ENDPOINT!,
+        apiVersion: API_VERSION
+    });
+
+    if (tempBaseUrl) process.env.OPENAI_BASE_URL = tempBaseUrl;
+
+    const searchClient = new SearchClient(
+        AZURE_SEARCH_ENDPOINT!,
+        INDEX_NAME,
+        new AzureKeyCredential(AZURE_SEARCH_KEY!)
+    );
+
+    await handleRagFlow(
+        params.messages,
+        false,        // deepResearch
+        null,         // sourceFilter
+        params.thinkingLevel ?? "medium",
+        openai,
+        chatClient,
+        searchClient,
+        interactionId,
+        lastUserMessage,
+        indicesToQuery,
+        sink,
+    );
+
+    return {
+        content: collected,
+        sources: sources.map((s) => ({
+            source: s.source,
+            citation: s.citation,
+            origin_index: s.origin_index,
+        })),
+    };
+}
 
 export async function POST(req: NextRequest) {
     const denied = await requireTileAccess("knowledge");
@@ -62,16 +173,16 @@ export async function POST(req: NextRequest) {
         }
 
         // ---------------------------------------------------------
-        // FALLBACK: If Azure RAG is missing, use Z.ai (Anthropic) 
+        // FALLBACK: If Azure RAG is missing, use Z.ai (Anthropic)
         // ---------------------------------------------------------
         if (!isRagConfigured) {
              const apiKey = process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_API_KEY;
              const baseUrl = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com';
-             
+
              if (!apiKey) {
-                 return NextResponse.json({ 
-                     role: 'assistant', 
-                     content: "⚠️ **System Info:** Neither Azure (Knowledge Base) nor Z.ai (App Factory) is configured. Please check your `.env.local`." 
+                 return NextResponse.json({
+                     role: 'assistant',
+                     content: "⚠️ **System Info:** Neither Azure (Knowledge Base) nor Z.ai (App Factory) is configured. Please check your `.env.local`."
                  });
              }
 
@@ -83,7 +194,7 @@ export async function POST(req: NextRequest) {
                         // Inform user about fallback
                         const intro = "_Note: Knowledge Base not configured. Answering with general AI (Z.ai/Claude)._\n\n";
                         controller.enqueue(encoder.encode(intro));
-                        
+
                         const response = await fetch(`${baseUrl.replace(/\/$/, '')}/v1/messages`, {
                             method: 'POST',
                             headers: {
@@ -117,7 +228,7 @@ export async function POST(req: NextRequest) {
                         while (true) {
                             const { done, value } = await reader.read();
                             if (done) break;
-                            
+
                             buffer += decoder.decode(value, { stream: true });
                             const lines = buffer.split('\n');
                             buffer = lines.pop() || "";
@@ -142,7 +253,7 @@ export async function POST(req: NextRequest) {
                      }
                  }
              });
-             
+
              return new NextResponse(stream);
         }
 
@@ -179,20 +290,97 @@ export async function POST(req: NextRequest) {
             new AzureKeyCredential(AZURE_SEARCH_KEY!)
         );
 
-        return await handleRagFlow(req, messages, deepResearch, sourceFilter, thinkingLevel, openai, chatClient, searchClient, interactionId, lastUserMessage, !!isRagConfigured, indicesToQuery);
+        // Build an SSE-style sink on top of a ReadableStream controller. Sources
+        // resolve via a Promise so the POST handler can wait until handleRagFlow
+        // calls sink.setSources() before building the NextResponse headers.
+        const encoder = new TextEncoder();
+        let streamController: ReadableStreamDefaultController<Uint8Array> | null = null;
+        const bodyStream = new ReadableStream<Uint8Array>({
+            start(controller) { streamController = controller; },
+        });
+
+        let resolveSources: (s: StructuredSource[]) => void;
+        const sourcesPromise = new Promise<StructuredSource[]>((res) => { resolveSources = res; });
+
+        let sourcesResolved = false;
+        const sseSink: TextSink = {
+            write: (chunk) => {
+                streamController?.enqueue(encoder.encode(chunk));
+            },
+            done: () => {
+                // If handleRagFlow never produced sources (should not happen in the
+                // RAG path), resolve with an empty list so the POST handler does
+                // not hang.
+                if (!sourcesResolved) {
+                    sourcesResolved = true;
+                    resolveSources([]);
+                }
+                streamController?.close();
+            },
+            setSources: (s) => {
+                if (!sourcesResolved) {
+                    sourcesResolved = true;
+                    resolveSources(s);
+                }
+            },
+        };
+
+        // Kick off the RAG flow without awaiting it. The sink drives both the
+        // body stream and source resolution. We only await the sources so we
+        // can set the X-Sources header before returning the response.
+        const ragPromise = handleRagFlow(
+            messages, deepResearch, sourceFilter, thinkingLevel,
+            openai, chatClient, searchClient,
+            interactionId, lastUserMessage, indicesToQuery, sseSink,
+        ).catch((err) => {
+            console.error("[Chat] handleRagFlow error", err);
+            try { streamController?.error(err); } catch { /* ignore */ }
+            if (!sourcesResolved) {
+                sourcesResolved = true;
+                resolveSources([]);
+            }
+        });
+        // Prevent unhandled-rejection warnings; the error is already piped into the stream.
+        void ragPromise;
+
+        const structuredSources = await sourcesPromise;
+        // Encode structured sources as base64 JSON to keep the header ASCII-safe
+        // (source paths may contain non-ASCII chars which would break raw header values).
+        const sourcesHeader = Buffer.from(JSON.stringify(structuredSources), "utf-8").toString("base64");
+
+        return new NextResponse(bodyStream, {
+            headers: {
+                "Content-Type": "text/plain; charset=utf-8",
+                "X-Interaction-ID": interactionId,
+                "X-Sources": sourcesHeader,
+            },
+        });
     } catch (error: any) {
         console.error("Chat error:", error);
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 }
 
-// Extracted RAG flow to keep main function clean
-async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceFilter: any, thinkingLevel: any, openai: any, chatClient: any, searchClient: any, interactionId: string, lastUserMessage: string, isRagConfigured: boolean, indicesToQuery: string[] | null = null) {
-        
+// Extracted RAG flow — transport-agnostic. Writes chunks to the provided sink,
+// calls sink.setSources() after retrieval, and sink.done() when streaming ends.
+async function handleRagFlow(
+    messages: any,
+    deepResearch: any,
+    sourceFilter: any,
+    thinkingLevel: any,
+    openai: any,
+    chatClient: any,
+    searchClient: any,
+    interactionId: string,
+    lastUserMessage: string,
+    indicesToQuery: string[] | null,
+    sink: TextSink,
+): Promise<void> {
+
         // 2. Intent Classification (Agent Step)
         let intent = "hybrid";
         let isDeepResearchNeeded = deepResearch || false;
-        
+
         const classification = await classifyIntent(lastUserMessage, chatClient);
         // Estimate tokens for classification (Input + Output)
         const classificationTokens = Math.ceil((lastUserMessage.length + 100) / 4); // Rough estimate
@@ -209,7 +397,7 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
             input: lastUserMessage
         });
         await trackUsage("text-embedding-3-large", Math.ceil(lastUserMessage.length / 4));
-        
+
         const vector = embeddingResponse.data[0].embedding;
 
         // 3. RETRIEVAL (Agentic V2: Federated)
@@ -218,7 +406,7 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
         const indicesToSearch = indicesToQuery ?? [KNOWN_INDICES.CORE, KNOWN_INDICES.PARTNER, KNOWN_INDICES.CUSTOMER];
         // Build filter based on settings
         let filter = isDeepResearchNeeded ? undefined : "metadata_type eq 'procedure_logic' or metadata_type eq 'flowfield_logic' or metadata_type eq 'documentation_text' or metadata_type eq 'full_file' or metadata_type eq 'table_fields'";
-        
+
         // Add source filter if specified (sanitize to prevent OData injection)
         if (sourceFilter) {
             const sanitized = String(sourceFilter).replace(/'/g, "''");
@@ -233,24 +421,24 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
         };
 
         const searchResultsArray = await indexManager.federatedSearch(lastUserMessage, indicesToSearch, searchOptions);
-        
+
         // --- SMART RETRIEVAL ENHANCEMENT (Agentic Query Expansion) ---
         // The user expects the bot to map "Setup Table" -> "Setup.Table.al" smarty.
         // We use the LLM to extract precise technical terms to search for in metadata.
         if (isDeepResearchNeeded || (searchResultsArray.length < 3)) {
              console.log("[Chat] Performing Smart Object Detection...");
-             
+
              try {
                  // 1. Ask LLM for targeted search terms
                  const extraction = await chatClient.chat.completions.create({
-                     model: CHAT_DEPLOYMENT, 
+                     model: CHAT_DEPLOYMENT,
                      messages: [
                          { role: "system", content: "You are a specialized search optimizer for Dynamics 365 Business Central (AL). Analyze the user's query and generate a list of likely technical object names, file names, and English translations for German concepts. \n\nGoal: Map vague or German functional terms to concrete AL object names.\n\nExample:\nUser: 'Was steht in der Verkaufseinrichtung?'\nOutput: [\"Sales & Receivables Setup\", \"SalesSetup.Table.al\", \"SalesSetup.Page.al\", \"Verkaufseinrichtung\"]\n\nUser: 'Tabellenerweiterung für Debitoren'\nOutput: [\"Customer\", \"Customer.TableExt.al\", \"TableExtension\", \"Debitor\"]\n\nReturn ONLY a JSON array of strings." },
                          { role: "user", content: lastUserMessage }
                      ],
                      temperature: TEMPERATURE_SEARCH
                  });
-                 
+
                  const termsContent = extraction.choices[0].message.content || "[]";
                  // Robust JSON parsing (handle potential markdown ticks)
                  const cleanJson = termsContent.replace(/```json/g, '').replace(/```/g, '').trim();
@@ -262,11 +450,11 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
                          // Search explicitly in metadata fields (often keyword based)
                          // We use simple search query to leverage Azure Search tokenizer on these fields
                          const smartResults = await searchClient.search(term, {
-                             searchFields: ["metadata_object", "metadata_source"], 
+                             searchFields: ["metadata_object", "metadata_source"],
                              select: ["content", "content_raw", "metadata_source", "metadata_object", "metadata_type", "metadata_repo_url", "metadata_line_start", "metadata_line_end"],
                              top: 3
                          });
-                         
+
                          let addedCount = 0;
                          for await (const result of smartResults.results) {
                              // Avoid duplicates based on source path
@@ -282,8 +470,8 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
                  console.warn("[Chat] Smart retrieval failed", e);
              }
         }
-        
-        let resultsArray = searchResultsArray; 
+
+        let resultsArray = searchResultsArray;
         let fallbackUsed = "";
 
         console.log(`[Chat] Retrieved ${resultsArray.length} results from federated search.`);
@@ -291,12 +479,12 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
         // FALLBACK: If 0 results, try filename-based search
         if (resultsArray.length === 0) {
             console.log(`[Chat] No semantic results. Trying filename fallback...`);
-            
+
             // Extract potential filenames from query
             const filenamePatterns = lastUserMessage.match(/[\w-]+\.(al|table|page|codeunit|report|query|enum)/gi) || [];
             const projectPatterns = lastUserMessage.match(/[\w-]+\.(zip|main)/gi) || [];
             const allPatterns = [...filenamePatterns, ...projectPatterns];
-            
+
             if (allPatterns.length > 0) {
                 for (const pattern of allPatterns) {
                     try {
@@ -316,7 +504,7 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
                 }
             }
         }
-        
+
         // Get available sources if still no results
         let availableSources: string[] = [];
         if (resultsArray.length === 0) {
@@ -329,9 +517,9 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
         // 4. Recursive Retrieval (Graph Step)
         if (isDeepResearchNeeded && resultsArray.length > 0) {
              resultsArray = await recursiveRetrieval(
-                 resultsArray, 
-                 searchClient, 
-                 (msg) => console.log(msg) 
+                 resultsArray,
+                 searchClient,
+                 (msg) => console.log(msg)
              );
         }
 
@@ -343,7 +531,7 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
         // to distinguish "Kunden-Index" vs "Global Patterns"). Each entry carries the
         // markdown citation, the raw source path and the __origin_index tag from
         // indexManager.federatedSearch (when available).
-        const structuredSources: Array<{ source: string; citation: string; origin_index: string | null }> = [];
+        const structuredSources: StructuredSource[] = [];
         const seenCitations = new Set<string>();
 
         // Sort: full_file chunks first for complete code availability
@@ -397,11 +585,16 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
                 });
             }
         }
-        
+
         // Add available sources if no results found
         if (resultsArray.length === 0 && availableSources.length > 0) {
             context = `⚠️ NO MATCHING CONTENT FOUND FOR THIS QUERY.\n\nAvailable indexed sources (${availableSources.length} files):\n${availableSources.slice(0, 25).map(s => `- ${s}`).join('\n')}${availableSources.length > 25 ? `\n... and ${availableSources.length - 25} more files` : ''}`;
         }
+
+        // Publish sources to the sink BEFORE we start streaming LLM output — the
+        // SSE sink uses this to resolve the X-Sources header before the HTTP
+        // response is returned.
+        sink.setSources(structuredSources);
 
         // 6. System Prompt Construction (IMPROVED)
         const systemPrompt = `You are a Principal AI Architect for Business Central (AL) and general software development.
@@ -438,61 +631,43 @@ async function handleRagFlow(req: any, messages: any, deepResearch: any, sourceF
         const inputTokens = Math.ceil((systemPrompt.length + JSON.stringify(messages).length) / 4);
         let outputTokens = 0;
 
-        const responseStream = new ReadableStream({
-            async start(controller) {
-                const encoder = new TextEncoder();
-                let fullAnswer = "";
-                
-                if (isDeepResearchNeeded) {
-                    const overlay = `_Agent Mode: 🧠 Deep Research active. Analyzed ${resultsArray.length} chunks across ${sources.size} files._\n\n`;
-                    controller.enqueue(encoder.encode(overlay));
+        let fullAnswer = "";
+
+        if (isDeepResearchNeeded) {
+            const overlay = `_Agent Mode: 🧠 Deep Research active. Analyzed ${resultsArray.length} chunks across ${sources.size} files._\n\n`;
+            sink.write(overlay);
+        }
+
+        try {
+            for await (const chunk of stream) {
+                const content = chunk.choices[0]?.delta?.content || "";
+                if (content) {
+                    fullAnswer += content;
+                    outputTokens += Math.ceil(content.length / 4);
+                    sink.write(content);
                 }
+            }
 
-                try {
-                    for await (const chunk of stream) {
-                        const content = chunk.choices[0]?.delta?.content || "";
-                        if (content) {
-                            fullAnswer += content;
-                            outputTokens += Math.ceil(content.length / 4);
-                            controller.enqueue(encoder.encode(content));
-                        }
-                    }
-                    
-                    // Log to RAGAS (Async)
-                    logRagInteraction({
-                        interactionId,
-                        userQuery: lastUserMessage,
-                        retrievedChunks: resultsArray.map((r: any) => ({
-                            id: (r.document as any).id,
-                            content_preview: (r.document as any).content.substring(0, 100) + "...",
-                            score: r.score,
-                            source: (r.document as any).metadata_source
-                        })),
-                        generatedAnswer: fullAnswer,
-                        intent: intent,
-                        isDeepResearch: isDeepResearchNeeded
-                    });
+            // Log to RAGAS (Async)
+            logRagInteraction({
+                interactionId,
+                userQuery: lastUserMessage,
+                retrievedChunks: resultsArray.map((r: any) => ({
+                    id: (r.document as any).id,
+                    content_preview: (r.document as any).content.substring(0, 100) + "...",
+                    score: r.score,
+                    source: (r.document as any).metadata_source
+                })),
+                generatedAnswer: fullAnswer,
+                intent: intent,
+                isDeepResearch: isDeepResearchNeeded
+            });
 
-                    await trackUsage(CHAT_DEPLOYMENT, inputTokens + outputTokens);
-
-                } catch (err) {
-                    console.error("Stream error", err);
-                    controller.error(err);
-                } finally {
-                    controller.close();
-                }
-            },
-        });
-        
-        // Encode structured sources as base64 JSON to keep the header ASCII-safe
-        // (source paths may contain non-ASCII chars which would break raw header values).
-        const sourcesHeader = Buffer.from(JSON.stringify(structuredSources), "utf-8").toString("base64");
-
-        return new NextResponse(responseStream, {
-            headers: {
-                "Content-Type": "text/plain; charset=utf-8",
-                "X-Interaction-ID": interactionId,
-                "X-Sources": sourcesHeader,
-            },
-        });
+            await trackUsage(CHAT_DEPLOYMENT, inputTokens + outputTokens);
+        } catch (err) {
+            console.error("Stream error", err);
+            throw err;
+        } finally {
+            sink.done();
+        }
 }

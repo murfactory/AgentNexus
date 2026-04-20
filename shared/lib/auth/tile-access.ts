@@ -15,6 +15,8 @@ const ROUTE_TILE_MAP: Record<string, string> = {
     "/api/dev-board": "dev-board",
     "/api/doc-generator": "doc-generator",
     "/api/diagram-generator": "diagram-generator",
+    "/api/mcp": "knowledge",
+    "/api/public/v1": "knowledge",
 };
 
 /**

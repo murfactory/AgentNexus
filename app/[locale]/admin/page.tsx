@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { ArrowLeft, Users, Shield, Loader2, UserCheck, UserX, Search } from "lucide-react";
 import { Link } from "@/i18n/navigation";
+import { CustomerTilesSection } from "@/features/workspace/components/customer-tiles-section";
 
 interface UserWithTiles {
     id: number;
@@ -127,6 +128,17 @@ export default function AdminPage() {
             body: JSON.stringify({ userId, tiles: updatedTiles }),
         });
         setUsers(prev => prev.map(u => u.id === userId ? { ...u, tiles: updatedTiles } : u));
+        setSaving(null);
+    };
+
+    const setTiles = async (userId: number, newTiles: Record<string, boolean>) => {
+        setSaving(userId);
+        await fetch("/api/workspace/tile-permissions", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId, tiles: newTiles }),
+        });
+        setUsers(prev => prev.map(u => u.id === userId ? { ...u, tiles: newTiles } : u));
         setSaving(null);
     };
 
@@ -269,6 +281,7 @@ export default function AdminPage() {
                                     onChangeRole={changeRole}
                                     onToggleActive={toggleActive}
                                     onToggleTile={toggleTile}
+                                    onSetTiles={setTiles}
                                     onEnableAll={enableAllTiles}
                                     onDisableAll={disableAllTiles}
                                 />
@@ -293,6 +306,7 @@ export default function AdminPage() {
                                     onChangeRole={changeRole}
                                     onToggleActive={toggleActive}
                                     onToggleTile={toggleTile}
+                                    onSetTiles={setTiles}
                                     onEnableAll={enableAllTiles}
                                     onDisableAll={disableAllTiles}
                                 />
@@ -319,11 +333,12 @@ interface UserCardProps {
     onChangeRole: (userId: number, role: string) => void;
     onToggleActive: (userId: number, isActive: boolean) => void;
     onToggleTile: (userId: number, tileKey: string, enabled: boolean) => void;
+    onSetTiles: (userId: number, newTiles: Record<string, boolean>) => void;
     onEnableAll: (userId: number) => void;
     onDisableAll: (userId: number) => void;
 }
 
-function UserCard({ user, saving, onChangeRole, onToggleActive, onToggleTile, onEnableAll, onDisableAll }: UserCardProps) {
+function UserCard({ user, saving, onChangeRole, onToggleActive, onToggleTile, onSetTiles, onEnableAll, onDisableAll }: UserCardProps) {
     const roleBadge: Record<string, { bg: string; text: string; label: string }> = {
         admin: { bg: "bg-[#e40046]/15", text: "text-[#e40046]", label: "Admin" },
         manager: { bg: "bg-[#009cde]/15", text: "text-[#009cde]", label: "Manager" },
@@ -410,6 +425,15 @@ function UserCard({ user, saving, onChangeRole, onToggleActive, onToggleTile, on
                 <span className="text-slate-700 mx-1">|</span>
                 <button onClick={() => onEnableAll(user.id)} className="text-[10px] text-[#009cde] hover:text-[#007eb4] transition-colors">Alle an</button>
                 <button onClick={() => onDisableAll(user.id)} className="text-[10px] text-slate-500 hover:text-slate-300 transition-colors">Alle aus</button>
+            </div>
+
+            {/* Customer-specific tile access (for knowledge / MCP) */}
+            <div className="mt-4">
+                <CustomerTilesSection
+                    userId={user.id}
+                    tiles={user.tiles}
+                    onChange={(newTiles) => onSetTiles(user.id, newTiles)}
+                />
             </div>
         </div>
     );

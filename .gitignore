@@ -44,3 +44,6 @@ next-env.d.ts
 test-*.mjs
 /screenshots/
 scripts/out/
+
+# local Claude Code settings
+.claude/

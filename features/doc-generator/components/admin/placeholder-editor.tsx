@@ -29,7 +29,7 @@ export function PlaceholderEditor({ value, onChange }: Props) {
     return (
         <div className="space-y-3">
             {value.length === 0 && (
-                <p className="text-sm text-slate-300 italic">
+                <p className="text-sm text-slate-200">
                     Keine Platzhalter erkannt. Lade eine .docx-Datei mit {"{platzhalter}"}-Syntax hoch.
                 </p>
             )}

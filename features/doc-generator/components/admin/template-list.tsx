@@ -58,7 +58,7 @@ export function TemplateList({ templates, onDeleted }: Props) {
                     </div>
 
                     {grouped[type].length === 0 ? (
-                        <p className="text-sm text-slate-300 italic">Keine {type.toUpperCase()}-Vorlagen vorhanden.</p>
+                        <p className="text-sm text-slate-200">Noch keine {type.toUpperCase()}-Vorlagen vorhanden. Klick rechts oben auf <span className="font-medium">„Vorlage hochladen"</span>.</p>
                     ) : (
                         <div className="space-y-2">
                             {grouped[type].map((t) => (

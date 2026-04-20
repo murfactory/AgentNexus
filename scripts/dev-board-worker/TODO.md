@@ -5,7 +5,7 @@ Stand: 2026-04-17 (Session 1 abgeschlossen: VM produktiv, Worker pollt Staging)
 ## 🔴 Blocker für End-to-End Test
 
 - [ ] **Anthropic API License + Token** — aktuell keine Lizenz; `ANTHROPIC_AUTH_TOKEN` ist Platzhalter. Ohne → Worker pickt Tickets aber `claude -p` scheitert.
-  - Bezugsweg: https://console.anthropic.com → Org anlegen/beitreten → API Key erstellen (`sk-ant-api03-...`)
+  - Bezugsweg: <https://console.anthropic.com> → Org anlegen/beitreten → API Key erstellen (`sk-ant-api03-...`)
   - Budget-Alert setzen (z.B. Hard-Limit $100/Monat)
   - Token sicher auf VM: `ssh dev-board-worker "sudo nano /etc/dev-board-worker.env"`, dann `sudo systemctl restart dev-board-worker`
 
@@ -46,12 +46,14 @@ Stand: 2026-04-17 (Session 1 abgeschlossen: VM produktiv, Worker pollt Staging)
 ## 📋 Betriebs-Runbook (Kurzfassung)
 
 ### Zugang
+
 ```bash
 ssh dev-board-worker                            # SSH über Port 443
 # Optional in VS Code: Cmd-Palette → "Remote-SSH: Connect to Host" → dev-board-worker
 ```
 
 ### Status & Logs
+
 ```bash
 ssh dev-board-worker "sudo systemctl status dev-board-worker"
 ssh dev-board-worker "sudo journalctl -u dev-board-worker -f"
@@ -59,18 +61,21 @@ ssh dev-board-worker "sudo journalctl -u dev-board-worker --since '1 hour ago'"
 ```
 
 ### Worker-Code Update
+
 ```bash
 scp scripts/dev-board-worker/worker.mjs dev-board-worker:/opt/dev-board-worker/
 ssh dev-board-worker "sudo systemctl restart dev-board-worker"
 ```
 
 ### Env / Secrets Update
+
 ```bash
 ssh dev-board-worker "sudo nano /etc/dev-board-worker.env"
 ssh dev-board-worker "sudo systemctl restart dev-board-worker"
 ```
 
 ### Worker-Key Rotation
+
 ```bash
 # 1. Neuer Key
 NEW_KEY=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
@@ -85,6 +90,7 @@ ssh dev-board-worker "sudo journalctl -u dev-board-worker -n 20 --since '2 minut
 ```
 
 ### VM-Kosten-Optimierung
+
 - Auto-Shutdown aktiv: täglich 22:00 Berlin-Zeit (~30% Ersparnis)
 - Bei reinem JS/TS-Betrieb ohne AL Language Server: Downgrade auf `Standard_B2s` spart ~70€/Monat
 
@@ -93,5 +99,5 @@ ssh dev-board-worker "sudo journalctl -u dev-board-worker -n 20 --since '2 minut
 - [scripts/dev-board-worker/README.md](README.md) — ursprüngliche Setup-Doku (Session-0)
 - Kosten-&-Sicherheit-Doku (second-brain) — ausführliche Sicherheitsarchitektur
 - Azure VM: `dev-board-worker` in RG `rsm-solution-nexus`, Sub `bc720052-7a5c-448a-950f-102ba248df8c`
-- Staging: https://rsm-nxs-stg-4q7.azurewebsites.net
-- Prod: https://rsm-nxs-prd-8r2.azurewebsites.net
+- Staging: <https://rsm-nxs-stg-4q7.azurewebsites.net>
+- Prod: <https://rsm-nxs-prd-8r2.azurewebsites.net>

@@ -12,7 +12,7 @@ import { ScrollArea } from "@/shared/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
 import { Switch } from "@/shared/components/ui/switch"; 
 import { Label } from "@/shared/components/ui/label";
-import { Upload, FileText, Trash2, Loader2, CheckCircle, XCircle, RefreshCw, Server, Search, MessageSquare, Send, Bot, ArrowLeft, Github, BrainCircuit, Settings, User, Sparkles, Copy, Check, ThumbsUp, ThumbsDown, Coins } from "lucide-react";
+import { Upload, FileText, Trash2, Loader2, CheckCircle, XCircle, RefreshCw, Server, Search, MessageSquare, Send, Bot, ArrowLeft, Github, BrainCircuit, Settings, User, Sparkles, Copy, Check, ThumbsUp, ThumbsDown, Coins, Users } from "lucide-react";
 import { TileGuard } from "@/shared/components/tile-guard";
 import { Link } from "@/i18n/navigation";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/components/ui/dialog";
@@ -452,12 +452,20 @@ export default function KnowledgeBasePage() {
                             </p>
                         </div>
                     </div>
-                    <Link href="/settings?from=/knowledge">
-                        <Button variant="outline" className="text-slate-400 border-slate-700 hover:text-white hover:bg-slate-800 mt-2">
-                            <Settings className="w-4 h-4 mr-2" />
-                            Configure System
-                        </Button>
-                    </Link>
+                    <div className="flex gap-2 mt-2">
+                        <Link href="/knowledge/customers">
+                            <Button variant="outline" className="border-orange-600/50 bg-orange-950/20 text-orange-300 hover:text-orange-200 hover:bg-orange-950/40 hover:border-orange-500">
+                                <Users className="w-4 h-4 mr-2" />
+                                Kunden-Hub
+                            </Button>
+                        </Link>
+                        <Link href="/settings?from=/knowledge">
+                            <Button variant="outline" className="text-slate-400 border-slate-700 hover:text-white hover:bg-slate-800">
+                                <Settings className="w-4 h-4 mr-2" />
+                                Configure System
+                            </Button>
+                        </Link>
+                    </div>
                 </div>
 
                 <div className={`grid gap-8 transition-all duration-500 ${tab === 'chat' ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-3'}`}>

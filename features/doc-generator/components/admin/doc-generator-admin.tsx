@@ -35,13 +35,13 @@ export function DocGeneratorAdmin() {
 
     return (
         <div className="min-h-screen bg-[#020617] text-white">
-            <header className="border-b border-slate-700 bg-slate-950/50">
+            <header className="sticky top-0 z-10 border-b border-slate-700 bg-slate-950/95 backdrop-blur-sm">
                 <div className="max-w-4xl mx-auto px-6 py-4 flex items-center gap-3">
                     <Link href="/doc-generator">
-                        <Button variant="ghost" size="icon"><ArrowLeft className="w-5 h-5" /></Button>
+                        <Button variant="ghost" size="icon" className="text-slate-300 hover:text-white"><ArrowLeft className="w-5 h-5" /></Button>
                     </Link>
                     <div className="flex-1">
-                        <h1 className="text-xl font-bold">Vorlagen-Verwaltung</h1>
+                        <h1 className="text-xl font-bold text-white">Vorlagen-Verwaltung</h1>
                         <p className="text-xs text-slate-300">BRD- und SVD-Vorlagen mit Platzhaltern hochladen</p>
                     </div>
                     <TemplateUploadDialog onCreated={(t) => setTemplates((prev) => [...prev, t])} />

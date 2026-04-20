@@ -123,16 +123,16 @@ export function TemplateUploadDialog({ onCreated, trigger }: Props) {
             <DialogTrigger asChild>
                 {trigger ?? <Button><Upload className="w-4 h-4 mr-2" />Vorlage hochladen</Button>}
             </DialogTrigger>
-            <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+            <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto bg-slate-950 border-slate-700 text-white [&>button]:opacity-100 [&>button]:text-white">
                 <DialogHeader>
-                    <DialogTitle>Neue Vorlage hochladen</DialogTitle>
+                    <DialogTitle className="text-white">Neue Vorlage hochladen</DialogTitle>
                 </DialogHeader>
 
                 <div className="space-y-4">
                     <div className="flex gap-2">
                         <Select value={docType} onValueChange={(v) => setDocType(v as DocumentType)}>
-                            <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
-                            <SelectContent>
+                            <SelectTrigger className="w-32 text-white"><SelectValue /></SelectTrigger>
+                            <SelectContent className="bg-slate-900 border-slate-700 text-white">
                                 <SelectItem value="brd">BRD</SelectItem>
                                 <SelectItem value="svd">SVD</SelectItem>
                             </SelectContent>
@@ -141,12 +141,12 @@ export function TemplateUploadDialog({ onCreated, trigger }: Props) {
                             placeholder="Name (z.B. BRD Standard)"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
-                            className="flex-1"
+                            className="flex-1 text-white placeholder:text-slate-400"
                         />
                     </div>
 
                     <div>
-                        <label className="block text-sm text-slate-400 mb-1">Word-Vorlage (.docx)</label>
+                        <label className="block text-sm text-slate-200 mb-1">Word-Vorlage (.docx)</label>
                         <input
                             type="file"
                             accept=".docx"
@@ -184,7 +184,7 @@ export function TemplateUploadDialog({ onCreated, trigger }: Props) {
                     )}
 
                     <div className="flex justify-end gap-2 pt-2 border-t border-slate-700">
-                        <Button variant="ghost" onClick={() => { reset(); setOpen(false); }} disabled={creating}>
+                        <Button variant="outline" onClick={() => { reset(); setOpen(false); }} disabled={creating} className="border-slate-600 text-slate-200 hover:bg-slate-800 hover:text-white">
                             Abbrechen
                         </Button>
                         <Button onClick={handleSubmit} disabled={creating || parsing || !file || !name.trim()}>

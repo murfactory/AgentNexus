@@ -12,6 +12,18 @@
 3. Alle Commits auf dem Feature-Branch
 4. Am Ende: PR erstellen, mergen, zurück auf main
 
+### Deployment nach Merge
+
+**Push auf main deployt NUR nach Staging automatisch. Für Prod muss nach jedem Merge in main manuell getriggert werden:**
+
+```bash
+gh workflow run deploy.yml -f environment=production
+```
+
+Alternativ via GitHub-Web: Actions → "Deploy to Azure" → "Run workflow" → Branch `main`, Environment `production`.
+
+Gilt auch für kleine Fixes — prod bleibt sonst zurück. Vor dem Prod-Deploy ggf. DB-Migrationen durchführen (siehe `scripts/combined-migrations.sql` oder einzeln aus `shared/lib/db/migrations/`).
+
 ## Projekt-Struktur
 
 - **App Router**: `app/[locale]/` — Next.js 15 mit i18n (next-intl, Locales: de/en)

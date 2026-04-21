@@ -5,7 +5,7 @@ import { useSession } from "next-auth/react";
 import { KanbanLane } from "./kanban-lane";
 import { CardDetailDrawer } from "./card-detail-drawer";
 import { BoardConfigDialog } from "./board-config-dialog";
-import { RefreshCw, Settings, Loader2, AlertCircle, Clock, User } from "lucide-react";
+import { RefreshCw, Settings, Loader2, AlertCircle, Clock, User, LayoutGrid, LayoutList, Filter, Check } from "lucide-react";
 
 export interface BoardCard {
     id: string;
@@ -89,6 +89,48 @@ export function KanbanBoard() {
     const [error, setError] = useState<string | null>(null);
     const [draggedCard, setDraggedCard] = useState<string | null>(null);
     const [onlyMyTickets, setOnlyMyTickets] = useState(false);
+    const [layout, setLayout] = useState<"horizontal" | "vertical">("horizontal");
+    const [visibleLanes, setVisibleLanes] = useState<Set<string>>(() => new Set(LANES.map(l => l.id)));
+    const [laneFilterOpen, setLaneFilterOpen] = useState(false);
+    const laneFilterRef = useRef<HTMLDivElement>(null);
+
+    // Persist layout + visible lanes in localStorage so the user's choice sticks across reloads
+    useEffect(() => {
+        try {
+            const savedLayout = localStorage.getItem("devBoard.layout");
+            if (savedLayout === "horizontal" || savedLayout === "vertical") setLayout(savedLayout);
+            const savedLanes = localStorage.getItem("devBoard.visibleLanes");
+            if (savedLanes) {
+                const parsed = JSON.parse(savedLanes);
+                if (Array.isArray(parsed) && parsed.length > 0) setVisibleLanes(new Set(parsed));
+            }
+        } catch {}
+    }, []);
+    useEffect(() => { try { localStorage.setItem("devBoard.layout", layout); } catch {} }, [layout]);
+    useEffect(() => { try { localStorage.setItem("devBoard.visibleLanes", JSON.stringify([...visibleLanes])); } catch {} }, [visibleLanes]);
+
+    // Close lane filter popover when clicking outside
+    useEffect(() => {
+        if (!laneFilterOpen) return;
+        function onClick(e: MouseEvent) {
+            if (laneFilterRef.current && !laneFilterRef.current.contains(e.target as Node)) {
+                setLaneFilterOpen(false);
+            }
+        }
+        document.addEventListener("mousedown", onClick);
+        return () => document.removeEventListener("mousedown", onClick);
+    }, [laneFilterOpen]);
+
+    const toggleLane = (laneId: string) => {
+        setVisibleLanes(prev => {
+            const next = new Set(prev);
+            if (next.has(laneId)) next.delete(laneId); else next.add(laneId);
+            // Never allow an empty filter — fall back to all lanes
+            return next.size === 0 ? new Set(LANES.map(l => l.id)) : next;
+        });
+    };
+
+    const lanesToRender = useMemo(() => LANES.filter(l => visibleLanes.has(l.id)), [visibleLanes]);
 
     const myEmail = session?.user?.email?.toLowerCase() || "";
     const myName = (session?.user?.name || "").toLowerCase();
@@ -108,11 +150,19 @@ export function KanbanBoard() {
         );
     };
 
-    const filteredCards = useMemo(() =>
-        onlyMyTickets ? cards.filter(isMyCard) : cards,
+    const filteredCards = useMemo(() => {
+        let result = cards;
+        // Apply work item type filter from config (hides cards synced before the
+        // filter was tightened — the WIQL filter only gates future syncs)
+        const typeFilter = config?.watched_work_item_types || [];
+        if (typeFilter.length > 0) {
+            const allowed = new Set(typeFilter);
+            result = result.filter(c => c.work_item_type && allowed.has(c.work_item_type));
+        }
+        if (onlyMyTickets) result = result.filter(isMyCard);
+        return result;
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [cards, onlyMyTickets, myEmail, myName]
-    );
+    }, [cards, onlyMyTickets, myEmail, myName, config?.watched_work_item_types]);
 
     const myCardCount = useMemo(() => cards.filter(isMyCard).length, [cards, myEmail, myName]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -298,6 +348,8 @@ export function KanbanBoard() {
             const data = await res.json();
             setConfig(data.config);
             setShowConfig(false);
+            // Kick off a sync so new filter/project selections are reflected immediately
+            handleSync();
         } catch (err: any) {
             setError(err.message);
         }
@@ -358,6 +410,69 @@ export function KanbanBoard() {
                     <span className="text-xs text-slate-500">
                         {filteredCards.length} Karte(n){onlyMyTickets && ` / ${cards.length}`}
                     </span>
+                    {/* Lane filter */}
+                    <div className="relative" ref={laneFilterRef}>
+                        <button
+                            onClick={() => setLaneFilterOpen(v => !v)}
+                            className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-all text-sm ${
+                                visibleLanes.size < LANES.length
+                                    ? 'bg-emerald-600/20 border-emerald-500/30 text-emerald-300'
+                                    : 'bg-slate-800/50 border-slate-700/50 text-slate-400 hover:text-white hover:bg-slate-700/50'
+                            }`}
+                            title="Sichtbare Status filtern"
+                        >
+                            <Filter className="h-4 w-4" />
+                            Status
+                            {visibleLanes.size < LANES.length && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-900/50">{visibleLanes.size}/{LANES.length}</span>
+                            )}
+                        </button>
+                        {laneFilterOpen && (
+                            <div className="absolute right-0 mt-1 w-56 bg-slate-900 border border-slate-700 rounded-lg shadow-xl z-40 py-1">
+                                <div className="flex items-center justify-between px-3 py-2 border-b border-slate-800">
+                                    <span className="text-xs text-slate-500">Sichtbare Status</span>
+                                    <button
+                                        onClick={() => setVisibleLanes(new Set(LANES.map(l => l.id)))}
+                                        className="text-xs text-cyan-400 hover:text-cyan-300"
+                                    >Alle</button>
+                                </div>
+                                {LANES.map(l => {
+                                    const checked = visibleLanes.has(l.id);
+                                    return (
+                                        <label key={l.id} className="flex items-center gap-2 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800 cursor-pointer">
+                                            <span className={`inline-flex h-4 w-4 items-center justify-center rounded border ${checked ? 'bg-cyan-600 border-cyan-500' : 'border-slate-600'}`}>
+                                                {checked && <Check className="h-3 w-3 text-white" />}
+                                            </span>
+                                            <input
+                                                type="checkbox"
+                                                checked={checked}
+                                                onChange={() => toggleLane(l.id)}
+                                                className="sr-only"
+                                            />
+                                            <span>{l.title}</span>
+                                        </label>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                    {/* Layout toggle */}
+                    <div className="flex items-center rounded-lg border border-slate-700/50 bg-slate-800/50 p-0.5">
+                        <button
+                            onClick={() => setLayout("horizontal")}
+                            className={`flex items-center gap-1 px-2 py-1.5 rounded-md text-sm transition-all ${layout === "horizontal" ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}`}
+                            title="Spalten nebeneinander"
+                        >
+                            <LayoutGrid className="h-4 w-4" />
+                        </button>
+                        <button
+                            onClick={() => setLayout("vertical")}
+                            className={`flex items-center gap-1 px-2 py-1.5 rounded-md text-sm transition-all ${layout === "vertical" ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}`}
+                            title="Spalten untereinander"
+                        >
+                            <LayoutList className="h-4 w-4" />
+                        </button>
+                    </div>
                     <button
                         onClick={() => setShowConfig(true)}
                         className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-800/50 border border-slate-700/50 text-slate-400 hover:text-white hover:bg-slate-700/50 transition-all text-sm"
@@ -401,8 +516,15 @@ export function KanbanBoard() {
 
             {/* Kanban Board */}
             {cards.length > 0 && (
-                <div className="grid grid-cols-10 gap-2 pb-4 -mx-4 px-4">
-                    {LANES.map(lane => (
+                <div
+                    className={
+                        layout === "horizontal"
+                            ? "grid gap-2 pb-4 -mx-4 px-4"
+                            : "flex flex-col gap-3 pb-4"
+                    }
+                    style={layout === "horizontal" ? { gridTemplateColumns: `repeat(${lanesToRender.length}, minmax(0, 1fr))` } : undefined}
+                >
+                    {lanesToRender.map(lane => (
                         <KanbanLane
                             key={lane.id}
                             id={lane.id}
@@ -410,6 +532,7 @@ export function KanbanBoard() {
                             color={lane.color}
                             description={lane.description}
                             cards={filteredCards.filter(c => c.lane === lane.id)}
+                            orientation={layout}
                             onCardClick={setSelectedCard}
                             onAnalyze={handleAnalyze}
                             onAutomate={handleAutomate}

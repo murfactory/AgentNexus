@@ -34,17 +34,32 @@ jobs:
           cache: 'npm'
           cache-dependency-path: package-lock.json
 
-      - name: Install dependencies
-        run: npm ci --prefer-offline --no-audit --no-fund
-
-      # Cache Next.js build artifacts. Key falls back gracefully:
-      # exact source hash → same package-lock → any previous nextjs cache,
-      # so we still get a partial cache hit when code changes but deps don't.
-      - name: Cache Next.js build
+      # Cache node_modules directly. On cache-hit we skip npm ci completely —
+      # otherwise we do an offline install. --ignore-scripts skips postinstall
+      # hooks (puppeteer/playwright browser downloads), which aren't needed
+      # for `next build`; puppeteer is in serverExternalPackages and loads
+      # its runtime deps from node_modules at app runtime, not build time.
+      - name: Cache node_modules
+        id: node-modules-cache
         uses: actions/cache@v4
         with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.node-modules-cache.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-audit --no-fund --ignore-scripts
+
+      # Cache Next.js build artifacts. Restore always, save only on main so
+      # feature-branch builds skip the ~28s post-cache write. Key falls back
+      # gracefully: exact source hash → same package-lock → any previous
+      # nextjs cache. Scope limited to source dirs so hashing stays fast.
+      - name: Restore Next.js build cache
+        id: nextjs-cache
+        uses: actions/cache/restore@v4
+        with:
           path: .next/cache
-          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx') }}
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('app/**/*.{ts,tsx,js,jsx}', 'features/**/*.{ts,tsx,js,jsx}', 'shared/**/*.{ts,tsx,js,jsx}', 'next.config.*', 'tsconfig.json') }}
           restore-keys: |
             nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
             nextjs-${{ runner.os }}-
@@ -52,6 +67,7 @@ jobs:
       - name: Build
         run: npm run build
         env:
+          NEXT_TELEMETRY_DISABLED: '1'
           AZURE_SQL_SERVER: placeholder
           AZURE_SQL_DATABASE: placeholder
           AZURE_SQL_USER: placeholder
@@ -65,6 +81,16 @@ jobs:
           AZURE_OPENAI_API_KEY: placeholder
           AZURE_SEARCH_ENDPOINT: placeholder
           AZURE_SEARCH_KEY: placeholder
+
+      # Only save on main so feature branches don't each pay the ~28s write.
+      # Skip if the primary key already hit — re-saving with an existing key
+      # errors out. Partial restore-key matches still save under primary.
+      - name: Save Next.js build cache
+        if: github.ref == 'refs/heads/main' && steps.nextjs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .next/cache
+          key: ${{ steps.nextjs-cache.outputs.cache-primary-key }}
 
       - name: Prepare standalone output
         run: |
@@ -105,8 +131,11 @@ jobs:
       # Management-Operation, und die async-Deploy-API collided sonst mit
        # "Deployment stopped due to SCM container restart"-Fehlern.
       # Die deploy-API triggert am Ende selbst einen App-Neustart.
+      # --track-status false: CLI kehrt zurück sobald die ZIP hochgeladen
+      # und das Deployment getriggert ist; das folgende HTTP-Polling
+      # verifiziert, dass die App danach wirklich antwortet.
       - name: Deploy to Staging
-        run: az webapp deploy --name ${{ env.STAGING_APP }} --resource-group ${{ env.RESOURCE_GROUP }} --src-path deploy.zip --type zip --async true
+        run: az webapp deploy --name ${{ env.STAGING_APP }} --resource-group ${{ env.RESOURCE_GROUP }} --src-path deploy.zip --type zip --async true --track-status false
 
       # Poll the site every 5 s. Early-exit as soon as the app responds,
       # max 3 min. Avoids the hard "sleep 60" even when the deploy is
@@ -146,9 +175,10 @@ jobs:
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
-      # NOTE: siehe staging-Job — kein pre-deploy restart.
+      # NOTE: siehe staging-Job — kein pre-deploy restart, --track-status false
+      # lässt die CLI direkt nach dem Upload/Trigger zurückkehren.
       - name: Deploy to Production
-        run: az webapp deploy --name ${{ env.PROD_APP }} --resource-group ${{ env.RESOURCE_GROUP }} --src-path deploy.zip --type zip --async true
+        run: az webapp deploy --name ${{ env.PROD_APP }} --resource-group ${{ env.RESOURCE_GROUP }} --src-path deploy.zip --type zip --async true --track-status false
 
       - name: Wait for app to respond
         run: |

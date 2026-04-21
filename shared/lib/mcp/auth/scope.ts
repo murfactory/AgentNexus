@@ -1,5 +1,5 @@
 // shared/lib/mcp/auth/scope.ts
-import { getTilePermissions } from "@/shared/lib/db/workspace-client";
+import { getTileAccessMap } from "@/shared/lib/db/workspace-client";
 
 /**
  * Returns the customer slugs this user is allowed to query.
@@ -12,7 +12,7 @@ import { getTilePermissions } from "@/shared/lib/db/workspace-client";
  * - No `customer:*` tiles at all → default all (backward-compat)
  */
 export async function getAllowedCustomerSlugs(userId: number): Promise<string[] | "*"> {
-  const tiles = await getTilePermissions(userId);
+  const tiles = await getTileAccessMap(userId);
 
   if (tiles["customer:*"] === true) return "*";
 

@@ -3,7 +3,7 @@
 import { useState, useEffect, memo } from "react";
 import { UniverseBackground } from "@/features/landing/components/universe-background";
 import { Link } from "@/i18n/navigation";
-import { Settings, Shield, Loader2 } from "lucide-react";
+import { Settings, Shield, Loader2, Lock } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { LanguageSwitcher } from "@/shared/components/language-switcher";
@@ -34,34 +34,28 @@ const ALL_TILES: TileConfig[] = [
 export function LandingPage() {
     const { data: session } = useSession();
     const t = useTranslations();
-    const [tiles, setTiles] = useState<Record<string, boolean>>({});
+    const [visible, setVisible] = useState<Set<string>>(new Set());
+    const [enabled, setEnabled] = useState<Set<string>>(new Set());
     const [role, setRole] = useState<string>("employee");
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        fetch("/api/workspace/tile-permissions")
+        fetch("/api/workspace/me/tiles")
             .then(res => res.ok ? res.json() : null)
             .then(data => {
                 if (data) {
-                    setTiles(data.tiles || {});
+                    setVisible(new Set<string>(data.visible || []));
+                    setEnabled(new Set<string>(data.enabled || []));
                     setRole(data.role || "employee");
-                } else {
-                    const all: Record<string, boolean> = {};
-                    ALL_TILES.forEach(t => all[t.key] = true);
-                    setTiles(all);
                 }
             })
-            .catch(() => {
-                const all: Record<string, boolean> = {};
-                ALL_TILES.forEach(t => all[t.key] = true);
-                setTiles(all);
-            })
+            .catch(() => {})
             .finally(() => setLoading(false));
     }, []);
 
     const visibleTiles = ALL_TILES.filter(t => {
         if (t.adminOnly) return role === "admin";
-        return role === "admin" || tiles[t.key] === true;
+        return role === "admin" || visible.has(t.key);
     });
 
     return (
@@ -114,6 +108,7 @@ export function LandingPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full max-w-7xl px-4">
                         {visibleTiles.map((tile) => {
                             const msgKey = tile.tileKey;
+                            const locked = !(role === "admin" || tile.adminOnly || enabled.has(tile.key));
                             return (
                                 <SpotlightCard
                                     key={tile.key}
@@ -123,6 +118,7 @@ export function LandingPage() {
                                     description={t(`Tiles.${msgKey}.description`)}
                                     cta={t(`Tiles.${msgKey}.cta`)}
                                     color={tile.color}
+                                    locked={locked}
                                 />
                             );
                         })}
@@ -166,36 +162,54 @@ interface SpotlightCardProps {
     description: string;
     cta: string;
     color: string;
+    locked?: boolean;
 }
 
-const SpotlightCard = memo(function SpotlightCard({ href, title, icon, description, cta, color }: SpotlightCardProps) {
+const SpotlightCard = memo(function SpotlightCard({ href, title, icon, description, cta, color, locked }: SpotlightCardProps) {
     const gradient = GRADIENTS[color] || GRADIENTS.cyan;
     const textColor = TEXT_COLORS[color] || TEXT_COLORS.cyan;
+
+    const inner = (
+        <>
+            <div className={`
+                absolute inset-[-50%] bg-[conic-gradient(var(--tw-gradient-stops))] ${gradient}
+                opacity-0 ${locked ? "" : "group-hover:opacity-100"} transition-opacity duration-500
+                animate-[spin_4s_linear_infinite]
+            `} />
+            <div className="absolute inset-[1px] rounded-xl bg-slate-800/50 z-0" />
+            <div className={`absolute inset-[1px] rounded-[11px] bg-[#0F1629] p-8 flex flex-col h-[calc(100%-2px)] z-10 transition-colors ${locked ? "opacity-60" : "group-hover:bg-[#111827]"}`}>
+                <span className={`text-5xl mb-6 block transition-transform duration-300 ${locked ? "" : "group-hover:scale-110"}`}>{icon}</span>
+                <h3 className="text-xl font-bold mb-2 text-white transition-colors flex items-center gap-2">
+                    {title}
+                    {locked && <Lock className="w-4 h-4 text-slate-500" aria-label="Kein Zugriff" />}
+                </h3>
+                <p className="text-slate-400 text-sm leading-relaxed flex-1">{description}</p>
+                <span className={`inline-flex items-center font-bold mt-6 text-sm tracking-wide ${locked ? "text-slate-500" : `${textColor} transition-transform group-hover:translate-x-1`}`}>
+                    {locked ? "Kein Zugriff" : `${cta} \u2192`}
+                </span>
+            </div>
+        </>
+    );
+
+    if (locked) {
+        return (
+            <button
+                type="button"
+                onClick={() => alert("Du hast keinen Zugriff auf dieses Feature. Wende dich an deinen Admin.")}
+                className="group relative h-80 w-full rounded-xl overflow-hidden text-left block cursor-not-allowed"
+                aria-label={`${title} (kein Zugriff)`}
+            >
+                {inner}
+            </button>
+        );
+    }
 
     return (
         <Link
             href={href || "/"}
             className="group relative h-80 w-full rounded-xl overflow-hidden text-left block cursor-pointer"
         >
-            {/* Rotating Gradient Border */}
-            <div className={`
-                absolute inset-[-50%] bg-[conic-gradient(var(--tw-gradient-stops))] ${gradient}
-                opacity-0 group-hover:opacity-100 transition-opacity duration-500
-                animate-[spin_4s_linear_infinite]
-            `} />
-
-            {/* Static Border Fallback */}
-            <div className="absolute inset-[1px] rounded-xl bg-slate-800/50 z-0" />
-
-            {/* Inner Content */}
-            <div className="absolute inset-[1px] rounded-[11px] bg-[#0F1629] p-8 flex flex-col h-[calc(100%-2px)] z-10 transition-colors group-hover:bg-[#111827]">
-                <span className="text-5xl mb-6 block group-hover:scale-110 transition-transform duration-300">{icon}</span>
-                <h3 className="text-xl font-bold mb-2 text-white transition-colors">{title}</h3>
-                <p className="text-slate-400 text-sm leading-relaxed flex-1">{description}</p>
-                <span className={`inline-flex items-center font-bold mt-6 text-sm tracking-wide ${textColor} transition-transform group-hover:translate-x-1`}>
-                    {cta} &rarr;
-                </span>
-            </div>
+            {inner}
         </Link>
     );
 });

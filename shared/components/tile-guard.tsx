@@ -20,32 +20,14 @@ export function TileGuard({ tileKey, children }: TileGuardProps) {
     const [status, setStatus] = useState<"loading" | "granted" | "denied">("loading");
 
     useEffect(() => {
-        // First check session role — admin bypasses tile check
-        fetch("/api/auth/session")
+        // Ask the server for effective visibility + access in one call.
+        // Admins come back with all tiles in both arrays, so no extra session round-trip.
+        fetch("/api/workspace/me/tiles")
             .then(res => res.ok ? res.json() : null)
-            .then(session => {
-                if (session?.user?.role === "admin") {
-                    setStatus("granted");
-                    return;
-                }
-                // Non-admin: check tile permissions from DB
-                return fetch("/api/workspace/tile-permissions")
-                    .then(res => res.ok ? res.json() : null)
-                    .then(data => {
-                        if (!data) {
-                            setStatus("denied");
-                            return;
-                        }
-                        if (data.role === "admin") {
-                            setStatus("granted");
-                            return;
-                        }
-                        if (data.tiles[tileKey] === true) {
-                            setStatus("granted");
-                        } else {
-                            setStatus("denied");
-                        }
-                    });
+            .then(data => {
+                if (!data) { setStatus("denied"); return; }
+                const enabled: string[] = data.enabled || [];
+                setStatus(enabled.includes(tileKey) ? "granted" : "denied");
             })
             .catch(() => setStatus("denied"));
     }, [tileKey]);

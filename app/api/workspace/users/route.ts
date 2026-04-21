@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { listUsers, getUserByEmail, getUserById, updateUserRole, updateUserActive, getTilePermissions, setTilePermissions, countActiveAdmins } from "@/shared/lib/db/workspace-client";
+import { listUsers, getUserByEmail, getUserById, updateUserRole, updateUserActive, getTilePermissions, countActiveAdmins } from "@/shared/lib/db/workspace-client";
 
 // GET /api/workspace/users — list all users (admin only)
 export async function GET() {
@@ -17,11 +17,11 @@ export async function GET() {
 
     const users = await listUsers();
 
-    // Enrich with tile permissions
+    // Enrich with tile permissions (visibility + access per tile).
     const enriched = await Promise.all(
         users.map(async (u) => ({
             ...u,
-            tiles: await getTilePermissions(u.id),
+            permissions: await getTilePermissions(u.id),
         }))
     );
 

@@ -1,6 +1,6 @@
 // shared/lib/mcp/auth/context.ts
 import { validateEntraToken } from "./validate-entra-token";
-import { getUserByEmail, getTilePermissions } from "@/shared/lib/db/workspace-client";
+import { getUserByEmail, getTileAccessMap } from "@/shared/lib/db/workspace-client";
 import { getAllowedCustomerSlugs } from "./scope";
 
 export interface McpContext {
@@ -38,7 +38,7 @@ export async function authenticateAndBuildContext(
   const user = await getUserByEmail(email);
   if (!user) throw new AuthError(401, `User ${email} not found in workspace`);
 
-  const tiles = await getTilePermissions(user.id);
+  const tiles = await getTileAccessMap(user.id);
   const hasKnowledgeTile = user.role === "admin" || tiles["knowledge"] === true;
   if (!hasKnowledgeTile) {
     throw new AuthError(403, "knowledge tile not enabled for this user");

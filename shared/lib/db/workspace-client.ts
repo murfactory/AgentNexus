@@ -646,9 +646,6 @@ export interface WorkspaceUser {
     created_at: string;
 }
 
-// Default tiles granted to all new users
-const DEFAULT_TILES = ['workspace', 'al-app-factory', 'devops', 'diagram-generator'];
-
 // Default admin emails (used as fallback when ADMIN_EMAILS env var is not set)
 const DEFAULT_ADMIN_EMAILS = [
     'thosemann@rsmmicrosoft.com',
@@ -678,7 +675,9 @@ export async function upsertUser(email: string, displayName: string): Promise<Wo
         return { ...existing.recordset[0], display_name: displayName, role: newRole };
     }
 
-    // Create new user
+    // Create new user — no tile permissions granted by default (opt-in policy).
+    // Admins bypass permission checks entirely via `requireTileAccess`, so admin-email users
+    // see everything even without rows in WorkspaceTilePermissions.
     const insertResult = await pool.request()
         .input('email', sql.NVarChar, email)
         .input('displayName', sql.NVarChar, displayName)
@@ -689,17 +688,7 @@ export async function upsertUser(email: string, displayName: string): Promise<Wo
             VALUES (@email, @displayName, @role, 1, GETUTCDATE())
         `);
 
-    const newUser = insertResult.recordset[0];
-
-    // Grant default tiles
-    for (const tile of DEFAULT_TILES) {
-        await pool.request()
-            .input('userId', sql.Int, newUser.id)
-            .input('tileKey', sql.NVarChar, tile)
-            .query('INSERT INTO WorkspaceTilePermissions (user_id, tile_key, is_enabled) VALUES (@userId, @tileKey, 1)');
-    }
-
-    return newUser;
+    return insertResult.recordset[0];
 }
 
 export async function getUserByEmail(email: string): Promise<WorkspaceUser | null> {
@@ -755,7 +744,29 @@ export async function updateUserRole(userId: number, role: string): Promise<void
         .query('UPDATE WorkspaceUsers SET role = @role WHERE id = @id');
 }
 
-export async function getTilePermissions(userId: number): Promise<Record<string, boolean>> {
+export interface TilePermission {
+    isVisible: boolean;
+    isEnabled: boolean;
+}
+
+export async function getTilePermissions(userId: number): Promise<Record<string, TilePermission>> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('userId', sql.Int, userId)
+        .query('SELECT tile_key, is_visible, is_enabled FROM WorkspaceTilePermissions WHERE user_id = @userId');
+
+    const perms: Record<string, TilePermission> = {};
+    for (const row of result.recordset) {
+        perms[row.tile_key] = { isVisible: !!row.is_visible, isEnabled: !!row.is_enabled };
+    }
+    return perms;
+}
+
+/**
+ * Legacy helper — still used by requireTileAccess. Returns only the access (is_enabled) bit.
+ * Missing entries are absent from the map (= no access for non-admins).
+ */
+export async function getTileAccessMap(userId: number): Promise<Record<string, boolean>> {
     const pool = await getPool();
     const result = await pool.request()
         .input('userId', sql.Int, userId)
@@ -768,9 +779,14 @@ export async function getTilePermissions(userId: number): Promise<Record<string,
     return perms;
 }
 
-export async function setTilePermissions(userId: number, tiles: Record<string, boolean>): Promise<void> {
+/**
+ * Upserts only the `is_enabled` bit for the given tile keys without touching `is_visible`.
+ * Used for non-dashboard tile-permissions like customer-access keys (`customer:<slug>`),
+ * where visibility is irrelevant and only access matters.
+ */
+export async function setTileAccessOnly(userId: number, accessMap: Record<string, boolean>): Promise<void> {
     const pool = await getPool();
-    for (const [tileKey, enabled] of Object.entries(tiles)) {
+    for (const [tileKey, enabled] of Object.entries(accessMap)) {
         await pool.request()
             .input('userId', sql.Int, userId)
             .input('tileKey', sql.NVarChar, tileKey)
@@ -780,7 +796,25 @@ export async function setTilePermissions(userId: number, tiles: Record<string, b
                 USING (SELECT @userId AS user_id, @tileKey AS tile_key) AS source
                 ON target.user_id = source.user_id AND target.tile_key = source.tile_key
                 WHEN MATCHED THEN UPDATE SET is_enabled = @enabled
-                WHEN NOT MATCHED THEN INSERT (user_id, tile_key, is_enabled) VALUES (@userId, @tileKey, @enabled);
+                WHEN NOT MATCHED THEN INSERT (user_id, tile_key, is_visible, is_enabled) VALUES (@userId, @tileKey, 0, @enabled);
+            `);
+    }
+}
+
+export async function setTilePermissions(userId: number, tiles: Record<string, TilePermission>): Promise<void> {
+    const pool = await getPool();
+    for (const [tileKey, perm] of Object.entries(tiles)) {
+        await pool.request()
+            .input('userId', sql.Int, userId)
+            .input('tileKey', sql.NVarChar, tileKey)
+            .input('isVisible', sql.Bit, perm.isVisible ? 1 : 0)
+            .input('isEnabled', sql.Bit, perm.isEnabled ? 1 : 0)
+            .query(`
+                MERGE WorkspaceTilePermissions AS target
+                USING (SELECT @userId AS user_id, @tileKey AS tile_key) AS source
+                ON target.user_id = source.user_id AND target.tile_key = source.tile_key
+                WHEN MATCHED THEN UPDATE SET is_visible = @isVisible, is_enabled = @isEnabled
+                WHEN NOT MATCHED THEN INSERT (user_id, tile_key, is_visible, is_enabled) VALUES (@userId, @tileKey, @isVisible, @isEnabled);
             `);
     }
 }

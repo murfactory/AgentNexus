@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { getUserByEmail, getTilePermissions } from "@/shared/lib/db/workspace-client";
+import { getUserByEmail, getTileAccessMap } from "@/shared/lib/db/workspace-client";
 
 /**
  * Route-to-tile mapping: which tile key governs access to which API routes.
@@ -47,18 +47,10 @@ export async function requireTileAccess(tileKey: string): Promise<NextResponse |
     // Admins always have access to all tiles
     if (user.role === "admin") return null;
 
-    const tiles = await getTilePermissions(user.id);
+    const tiles = await getTileAccessMap(user.id);
 
-    // If tile is explicitly disabled, deny access
-    if (tiles[tileKey] === false) {
-        return NextResponse.json(
-            { error: `Access denied: You do not have permission for "${tileKey}".` },
-            { status: 403 }
-        );
-    }
-
-    // If tile has no entry at all (not in DB), deny access (default-deny for non-default tiles)
-    if (tiles[tileKey] === undefined) {
+    // Only is_enabled grants access. Missing entries = no access (opt-in policy).
+    if (tiles[tileKey] !== true) {
         return NextResponse.json(
             { error: `Access denied: "${tileKey}" is not enabled for your account.` },
             { status: 403 }

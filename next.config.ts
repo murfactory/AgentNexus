@@ -23,6 +23,11 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     '/api/diagram-generator/render-png': [
       './node_modules/mermaid/dist/mermaid.min.js',
+      // @sparticuz/chromium ships a brotli-compressed chromium tarball +
+      // font tarballs in bin/. It extracts them at runtime via __dirname —
+      // so the whole package (bin/build/lib) must be physically present in
+      // the standalone output.
+      './node_modules/@sparticuz/chromium/**',
     ],
   },
   experimental: {

@@ -147,12 +147,16 @@ export async function generateCompletion(
     const { generateText } = await import('ai');
 
     // Convert multimodal AIContentBlocks to Vercel AI SDK content parts.
-    const toVercelContent = (c: AIMessage['content']): any =>
-      typeof c === 'string'
-        ? c
-        : c.map(b => b.type === 'text'
-            ? { type: 'text', text: b.text }
-            : { type: 'image', image: Buffer.from(b.data, 'base64'), mediaType: b.mediaType });
+    // If the block list is just a single text block, flatten to a plain string
+    // — some providers reject array-shaped content when no vision is used.
+    const cleanMime = (m: string) => (m || '').split(';')[0].trim() || 'image/png';
+    const toVercelContent = (c: AIMessage['content']): any => {
+      if (typeof c === 'string') return c;
+      if (c.length === 1 && c[0].type === 'text') return c[0].text;
+      return c.map(b => b.type === 'text'
+        ? { type: 'text', text: b.text }
+        : { type: 'image', image: Buffer.from(b.data, 'base64'), mediaType: cleanMime(b.mediaType) });
+    };
 
     const result = await generateText({
       model: modelConfig as any,
@@ -165,12 +169,16 @@ export async function generateCompletion(
     const { client } = modelConfig as { client: OpenAI; modelId: string };
 
     // Convert AIContentBlocks to OpenAI chat content parts. Images become
-    // data-URL image_url parts; text stays text.
+    // data-URL image_url parts; text stays text. Single-text blocks flatten
+    // to a plain string so OpenAI-compatible proxies that don't accept
+    // array content for simple text prompts keep working.
+    const cleanMimeOpenAI = (m: string) => (m || '').split(';')[0].trim() || 'image/png';
     const toOpenAIContent = (c: AIMessage['content']): any => {
       if (typeof c === 'string') return c;
+      if (c.length === 1 && c[0].type === 'text') return c[0].text;
       return c.map(b => b.type === 'text'
         ? { type: 'text', text: b.text }
-        : { type: 'image_url', image_url: { url: `data:${b.mediaType};base64,${b.data}` } });
+        : { type: 'image_url', image_url: { url: `data:${cleanMimeOpenAI(b.mediaType)};base64,${b.data}` } });
     };
 
     const completionParams: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming = {

@@ -317,40 +317,72 @@ export async function analyzeWorkItemWithClaude(
         prompt += `\n\n## Hinweis: Folgende Anhänge konnten nicht analysiert werden\n${skipped.map(s => `- ${s}`).join('\n')}\n`;
     }
 
-    const userContent: AIContentBlock[] = [
-        { type: 'text', text: prompt },
-        ...imageBlocks,
-    ];
+    const hasImages = imageBlocks.some(b => b.type === 'image');
+    // When no images are in play we send a plain string so OpenAI-compat proxies
+    // that reject array-shaped content for text-only prompts keep working.
+    const userContent: string | AIContentBlock[] = hasImages
+        ? [{ type: 'text', text: prompt }, ...imageBlocks]
+        : prompt;
 
-    try {
+    const runClaude = async (content: string | AIContentBlock[]) => {
         const response = await generateCompletion(
             CLAUDE_MODEL,
-            [{ role: 'user', content: userContent }],
+            [{ role: 'user', content }],
             SYSTEM_PROMPT,
             'json_object'
         );
-
-        // Parse JSON response - handle markdown code blocks
         let jsonStr = response.trim();
         if (jsonStr.startsWith('```')) {
             jsonStr = jsonStr.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '');
         }
+        return JSON.parse(jsonStr) as BCTaskAnalysis;
+    };
 
-        const analysis: BCTaskAnalysis = JSON.parse(jsonStr);
-
-        // Validate and clamp score
-        analysis.score = Math.max(0, Math.min(100, analysis.score));
-        if (analysis.score >= 80) analysis.status = 'ready';
-        else if (analysis.score >= 50) analysis.status = 'needs_clarification';
-        else analysis.status = 'incomplete';
-
-        return analysis;
+    let analysis: BCTaskAnalysis | null = null;
+    let firstError: any = null;
+    try {
+        analysis = await runClaude(userContent);
     } catch (error: any) {
-        console.error('[BC Task Analyzer] Claude analysis failed:', error);
-
-        // Fallback to rule-based analysis if Claude is unavailable
-        return fallbackAnalysis(workItem, comments);
+        firstError = error;
+        // If we had images in the payload, it's very likely the provider rejected
+        // the multimodal format. Retry text-only so the user still gets a real
+        // Claude analysis — the image filenames stay mentioned in the prompt so
+        // Claude at least knows screenshots existed.
+        if (hasImages) {
+            const imageNames = imageBlocks
+                .filter(b => b.type === 'text')
+                .map(b => (b as { type: 'text'; text: string }).text.replace(/^\s*### Anhang \(Bild\):\s*/, ''));
+            const noteLines = imageNames.length
+                ? `\n\n## Bild-Anhänge (konnten nicht als Vision-Input verarbeitet werden)\n${imageNames.map(n => `- ${n}`).join('\n')}\n`
+                : '';
+            console.warn('[BC Task Analyzer] Multimodal call failed, retrying text-only:', (error as Error).message);
+            try {
+                analysis = await runClaude(prompt + noteLines);
+            } catch (retryErr: any) {
+                console.error('[BC Task Analyzer] Text-only retry also failed:', retryErr);
+                firstError = retryErr;
+            }
+        }
     }
+
+    if (!analysis) {
+        console.error('[BC Task Analyzer] Claude analysis failed, falling back to rule-based:', firstError);
+        const fallback = fallbackAnalysis(workItem, comments);
+        // Surface why Claude did not run so the operator can diagnose instead of
+        // chasing a "why is the score so low" ghost. Truncate to avoid leaking
+        // huge tokens/stacktraces into the DevOps comment.
+        const reason = (firstError?.message || String(firstError || 'unknown')).slice(0, 300);
+        fallback.summary = `Fallback-Analyse (Claude-Call fehlgeschlagen: ${reason})`;
+        fallback.riskAreas = [`Claude-Call fehlgeschlagen: ${reason}`];
+        return fallback;
+    }
+
+    analysis.score = Math.max(0, Math.min(100, analysis.score));
+    if (analysis.score >= 80) analysis.status = 'ready';
+    else if (analysis.score >= 50) analysis.status = 'needs_clarification';
+    else analysis.status = 'incomplete';
+
+    return analysis;
 }
 
 /**

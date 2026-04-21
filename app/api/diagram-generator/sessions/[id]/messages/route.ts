@@ -53,6 +53,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const { id } = await ctx.params;
     const session = await getSessionById(id, u.id);
     if (!session) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (session.user_id !== u.id) {
+        return NextResponse.json(
+            { error: "Diese Session ist geteilt (read-only). Klone sie als neue Session um zu chatten." },
+            { status: 403 },
+        );
+    }
 
     const body = (await req.json().catch(() => ({}))) as {
         content?: string;

@@ -29,7 +29,7 @@ export async function GET() {
     if ("error" in u) return u.error;
 
     const sessions = await listSessionsForUser(u.id);
-    return NextResponse.json({ sessions });
+    return NextResponse.json({ sessions, currentUserId: u.id });
 }
 
 export async function POST(request: NextRequest) {

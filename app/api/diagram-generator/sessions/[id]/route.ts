@@ -44,9 +44,16 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
         title?: string;
         current_code?: string;
         model?: string;
+        is_public?: boolean;
     };
 
-    const patch: { title?: string; current_code?: string; model?: string; diagram_type?: ReturnType<typeof detectDiagramType> } = {};
+    const patch: {
+        title?: string;
+        current_code?: string;
+        model?: string;
+        diagram_type?: ReturnType<typeof detectDiagramType>;
+        is_public?: boolean;
+    } = {};
 
     if (typeof body.title === "string") {
         patch.title = body.title.trim().slice(0, 500);
@@ -59,13 +66,20 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     if (typeof body.model === "string" && body.model.trim()) {
         patch.model = body.model.trim();
     }
+    if (typeof body.is_public === "boolean") {
+        patch.is_public = body.is_public;
+    }
 
     if (Object.keys(patch).length === 0) {
         return NextResponse.json({ error: "no fields to update" }, { status: 400 });
     }
 
     const updated = await updateSession(id, u.id, patch);
-    if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (!updated) {
+        // either not found or caller isn't the owner — `updateSession` filters
+        // by user_id, so a public session viewed by a non-owner returns null.
+        return NextResponse.json({ error: "Not found or read-only" }, { status: 404 });
+    }
 
     return NextResponse.json({ session: updated });
 }

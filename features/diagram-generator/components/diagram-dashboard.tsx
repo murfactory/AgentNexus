@@ -10,6 +10,7 @@ import { useDiagramStore } from "../lib/store";
 
 export function DiagramDashboard() {
     const activeId = useDiagramStore((s) => s.activeSessionId);
+    const setActiveSession = useDiagramStore((s) => s.setActiveSession);
     const setMessages = useDiagramStore((s) => s.setMessages);
     const setCurrentCode = useDiagramStore((s) => s.setCurrentCode);
     const setDiagramType = useDiagramStore((s) => s.setDiagramType);
@@ -18,6 +19,21 @@ export function DiagramDashboard() {
 
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [mobileTab, setMobileTab] = useState<"chat" | "canvas">("chat");
+
+    // Deep-link: ?session=<uuid> opens that session on mount (used by the
+    // "Link kopieren"-share button).
+    useEffect(() => {
+        if (typeof window === "undefined") return;
+        const params = new URLSearchParams(window.location.search);
+        const sessionParam = params.get("session");
+        if (sessionParam) {
+            setActiveSession(sessionParam);
+            // Clean the URL so a refresh doesn't reset the state
+            const url = new URL(window.location.href);
+            url.searchParams.delete("session");
+            window.history.replaceState({}, "", url.toString());
+        }
+    }, [setActiveSession]);
 
     useEffect(() => {
         if (!activeId) {

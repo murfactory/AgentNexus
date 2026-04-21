@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { Plus, Search, Trash2, Pencil, Loader2 } from "lucide-react";
+import { Plus, Search, Trash2, Pencil, Loader2, Share2, Users } from "lucide-react";
 import { useDiagramStore } from "../lib/store";
 import type { DiagramType } from "../lib/types";
 
@@ -36,20 +36,25 @@ export function SessionsSidebar() {
     const activeId = useDiagramStore((s) => s.activeSessionId);
     const isLoading = useDiagramStore((s) => s.isLoadingSessions);
     const query = useDiagramStore((s) => s.sidebarQuery);
+    const currentUserId = useDiagramStore((s) => s.currentUserId);
     const setSessions = useDiagramStore((s) => s.setSessions);
     const setActive = useDiagramStore((s) => s.setActiveSession);
     const upsertSession = useDiagramStore((s) => s.upsertSession);
     const removeSession = useDiagramStore((s) => s.removeSession);
     const setIsLoading = useDiagramStore((s) => s.setIsLoadingSessions);
     const setQuery = useDiagramStore((s) => s.setSidebarQuery);
+    const setCurrentUserId = useDiagramStore((s) => s.setCurrentUserId);
 
     useEffect(() => {
         setIsLoading(true);
         fetch("/api/diagram-generator/sessions")
             .then((r) => r.json())
-            .then((data) => setSessions(data.sessions ?? []))
+            .then((data) => {
+                setSessions(data.sessions ?? []);
+                if (typeof data.currentUserId === "number") setCurrentUserId(data.currentUserId);
+            })
             .finally(() => setIsLoading(false));
-    }, [setSessions, setIsLoading]);
+    }, [setSessions, setIsLoading, setCurrentUserId]);
 
     const filtered = query
         ? sessions.filter((s) => s.title.toLowerCase().includes(query.toLowerCase()))
@@ -121,6 +126,8 @@ export function SessionsSidebar() {
                 ) : (
                     filtered.map((s) => {
                         const isActive = s.id === activeId;
+                        const isOwner = currentUserId != null && s.user_id === currentUserId;
+                        const sharedFromOthers = !isOwner && s.is_public;
                         return (
                             <div
                                 key={s.id}
@@ -134,29 +141,43 @@ export function SessionsSidebar() {
                                 <div className="flex items-start justify-between gap-2">
                                     <div className="min-w-0 flex-1">
                                         <div className="truncate font-medium text-white">{s.title}</div>
-                                        <div className="mt-1 flex items-center gap-2 text-xs">
+                                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                                             <span className={`rounded px-1.5 py-0.5 ${TYPE_COLOR[s.diagram_type]}`}>
                                                 {s.diagram_type}
                                             </span>
                                             <span className="text-slate-500">{relativeTime(s.updated_at)}</span>
+                                            {sharedFromOthers && (
+                                                <span className="inline-flex items-center gap-1 rounded bg-violet-500/20 px-1.5 py-0.5 text-violet-200" title="Geteilt von anderen Usern — read-only">
+                                                    <Users className="h-3 w-3" />
+                                                    geteilt
+                                                </span>
+                                            )}
+                                            {isOwner && s.is_public && (
+                                                <span className="inline-flex items-center gap-1 rounded bg-cyan-500/20 px-1.5 py-0.5 text-cyan-200" title="Für alle sichtbar">
+                                                    <Share2 className="h-3 w-3" />
+                                                    public
+                                                </span>
+                                            )}
                                         </div>
                                     </div>
-                                    <div className="hidden gap-1 group-hover:flex">
-                                        <button
-                                            onClick={(e) => { e.stopPropagation(); onRename(s.id, s.title); }}
-                                            className="rounded p-1 text-slate-400 hover:bg-slate-700 hover:text-white"
-                                            title="Umbenennen"
-                                        >
-                                            <Pencil className="h-3.5 w-3.5" />
-                                        </button>
-                                        <button
-                                            onClick={(e) => { e.stopPropagation(); onDelete(s.id); }}
-                                            className="rounded p-1 text-slate-400 hover:bg-red-900/50 hover:text-red-300"
-                                            title="Löschen"
-                                        >
-                                            <Trash2 className="h-3.5 w-3.5" />
-                                        </button>
-                                    </div>
+                                    {isOwner && (
+                                        <div className="hidden gap-1 group-hover:flex">
+                                            <button
+                                                onClick={(e) => { e.stopPropagation(); onRename(s.id, s.title); }}
+                                                className="rounded p-1 text-slate-400 hover:bg-slate-700 hover:text-white"
+                                                title="Umbenennen"
+                                            >
+                                                <Pencil className="h-3.5 w-3.5" />
+                                            </button>
+                                            <button
+                                                onClick={(e) => { e.stopPropagation(); onDelete(s.id); }}
+                                                className="rounded p-1 text-slate-400 hover:bg-red-900/50 hover:text-red-300"
+                                                title="Löschen"
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         );

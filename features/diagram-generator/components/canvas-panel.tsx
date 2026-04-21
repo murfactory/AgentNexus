@@ -2,9 +2,27 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ZoomIn, ZoomOut, Maximize2, Code2, ChevronDown, ChevronUp, Download, Copy, FileDown, MoreVertical } from "lucide-react";
+import {
+    ZoomIn, ZoomOut, Maximize2, Code2, ChevronDown, ChevronUp,
+    Download, Copy, FileDown, MoreVertical, Share2, Link2, Users,
+    GitBranch, MessagesSquare, Network, GitFork, Database, BarChart3, Brain, Calendar,
+} from "lucide-react";
 import { useDiagramStore } from "../lib/store";
 import { downloadSvg, downloadPng, copyPngToClipboard, downloadMmd, type ExportBackground } from "../lib/mermaid-export";
+import type { DiagramType } from "../lib/types";
+
+type SwitchableType = Exclude<DiagramType, "other">;
+
+const TYPE_BUTTONS: { key: SwitchableType; label: string; icon: React.ComponentType<{ className?: string }>; prompt: string }[] = [
+    { key: "flowchart",  label: "Flowchart",  icon: GitBranch,      prompt: "Wandle das aktuelle Diagramm in ein Mermaid-**Flowchart** (flowchart TD) um. Erhalte alle relevanten Informationen und passe die Darstellung an." },
+    { key: "sequence",   label: "Sequence",   icon: MessagesSquare, prompt: "Wandle das aktuelle Diagramm in ein Mermaid-**Sequence-Diagramm** (sequenceDiagram) um. Leite Akteure/Aktionen sinnvoll aus den bestehenden Knoten ab." },
+    { key: "class",      label: "Class",      icon: Network,        prompt: "Wandle das aktuelle Diagramm in ein Mermaid-**Class-Diagramm** (classDiagram) um. Leite Klassen/Beziehungen aus den bestehenden Inhalten ab." },
+    { key: "state",      label: "State",      icon: GitFork,        prompt: "Wandle das aktuelle Diagramm in ein Mermaid-**State-Diagramm** (stateDiagram-v2) um. Leite Zustände/Übergänge aus den bestehenden Inhalten ab." },
+    { key: "er",         label: "ER",         icon: Database,       prompt: "Wandle das aktuelle Diagramm in ein Mermaid-**ER-Diagramm** (erDiagram) um. Leite Entitäten/Beziehungen aus den bestehenden Inhalten ab." },
+    { key: "mindmap",    label: "Mindmap",    icon: Brain,          prompt: "Wandle das aktuelle Diagramm in eine Mermaid-**Mindmap** um. Erhalte alle Inhalte und strukturiere sie hierarchisch." },
+    { key: "gantt",      label: "Gantt",      icon: Calendar,       prompt: "Wandle das aktuelle Diagramm in ein Mermaid-**Gantt-Diagramm** um. Leite sinnvolle Phasen/Aufgaben mit plausiblen Dauern aus den bestehenden Inhalten ab." },
+    { key: "pie",        label: "Pie",        icon: BarChart3,      prompt: "Wandle das aktuelle Diagramm in ein Mermaid-**Pie-Chart** um. Leite Anteile sinnvoll aus den bestehenden Inhalten ab." },
+];
 
 const MermaidPreview = dynamic(
     () => import("./mermaid-preview").then((m) => m.MermaidPreview),
@@ -23,7 +41,14 @@ export function CanvasPanel() {
     const setDiagramType = useDiagramStore((s) => s.setDiagramType);
     const sessions = useDiagramStore((s) => s.sessions);
     const diagramType = useDiagramStore((s) => s.diagramType);
-    const sessionTitle = sessions.find((s) => s.id === activeId)?.title ?? "Diagramm";
+    const isStreaming = useDiagramStore((s) => s.isStreaming);
+    const setPendingPrompt = useDiagramStore((s) => s.setPendingPrompt);
+    const currentUserId = useDiagramStore((s) => s.currentUserId);
+    const upsertSession = useDiagramStore((s) => s.upsertSession);
+    const activeSession = sessions.find((s) => s.id === activeId);
+    const sessionTitle = activeSession?.title ?? "Diagramm";
+    const isOwner = !!activeSession && currentUserId != null && activeSession.user_id === currentUserId;
+    const isPublic = !!activeSession?.is_public;
 
     const [renderCode, setRenderCode] = useState(code);
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -67,6 +92,29 @@ export function CanvasPanel() {
         dragRef.current = { x: e.clientX, y: e.clientY, panX: canvas.panX, panY: canvas.panY };
     }
 
+    async function onToggleShare() {
+        if (!activeId || !isOwner) return;
+        const next = !isPublic;
+        const res = await fetch(`/api/diagram-generator/sessions/${activeId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ is_public: next }),
+        });
+        const data = await res.json();
+        if (data.session) upsertSession(data.session);
+    }
+
+    async function onCopyShareLink() {
+        if (!activeId) return;
+        const url = `${window.location.origin}/de/diagram-generator?session=${activeId}`;
+        try {
+            await navigator.clipboard.writeText(url);
+            alert("Link in Zwischenablage kopiert. Andere User mit diagram-generator-Zugriff können die Session öffnen.");
+        } catch {
+            prompt("Link manuell kopieren:", url);
+        }
+    }
+
     useEffect(() => {
         function onMove(e: MouseEvent) {
             if (!dragRef.current) return;
@@ -93,6 +141,35 @@ export function CanvasPanel() {
 
     return (
         <div className="flex h-full flex-col">
+            {!isOwner && (
+                <div className="flex items-center gap-2 border-b border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs text-violet-200">
+                    <Users className="h-3.5 w-3.5" />
+                    <span>Read-only — diese Session wurde von einem anderen User geteilt. Du kannst sie ansehen und exportieren, aber nicht bearbeiten.</span>
+                </div>
+            )}
+            <div className="flex items-center gap-1 overflow-x-auto border-b border-[#2d3136] bg-[#0F1629] px-3 py-2">
+                <span className="mr-1 text-[10px] font-medium uppercase tracking-wide text-slate-500">Typ</span>
+                {TYPE_BUTTONS.map(({ key, label, icon: Icon, prompt }) => {
+                    const active = diagramType === key;
+                    const disabled = isStreaming || !isOwner;
+                    return (
+                        <button
+                            key={key}
+                            onClick={() => { if (!disabled) setPendingPrompt(prompt); }}
+                            disabled={disabled}
+                            className={`flex flex-shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition ${
+                                active
+                                    ? "border-cyan-500 bg-cyan-500/20 text-cyan-100"
+                                    : "border-[#2d3136] bg-[#111827] text-slate-300 hover:border-cyan-500/50 hover:text-white"
+                            } disabled:cursor-not-allowed disabled:opacity-40`}
+                            title={isOwner ? `Als ${label} neu generieren` : "Read-only (geteilte Session)"}
+                        >
+                            <Icon className="h-3.5 w-3.5" />
+                            <span>{label}</span>
+                        </button>
+                    );
+                })}
+            </div>
             <div className="flex items-center gap-2 border-b border-[#2d3136] bg-[#0F1629] px-3 py-2">
                 <button
                     onClick={() => setCanvas({ zoom: canvas.zoom * 1.1 })}
@@ -108,6 +185,30 @@ export function CanvasPanel() {
                 ><Maximize2 className="h-4 w-4" /></button>
                 <span className="text-xs text-slate-500">{Math.round(canvas.zoom * 100)}%</span>
                 <div className="ml-auto flex gap-2">
+                    {isOwner && (
+                        <button
+                            onClick={onToggleShare}
+                            className={`flex items-center gap-1 rounded border px-2 py-1 text-xs transition ${
+                                isPublic
+                                    ? "border-cyan-500 bg-cyan-500/20 text-cyan-100 hover:bg-cyan-500/30"
+                                    : "border-[#2d3136] text-slate-300 hover:border-cyan-500 hover:text-white"
+                            }`}
+                            title={isPublic ? "Aktuell für alle sichtbar — klicken zum Privatisieren" : "Session für andere User sichtbar machen"}
+                        >
+                            <Share2 className="h-3.5 w-3.5" />
+                            {isPublic ? "Geteilt" : "Teilen"}
+                        </button>
+                    )}
+                    {(isOwner ? isPublic : !!activeSession) && (
+                        <button
+                            onClick={onCopyShareLink}
+                            className="flex items-center gap-1 rounded border border-[#2d3136] px-2 py-1 text-xs text-slate-300 hover:border-cyan-500 hover:text-white"
+                            title="Link kopieren"
+                        >
+                            <Link2 className="h-3.5 w-3.5" />
+                            Link
+                        </button>
+                    )}
                     <button
                         onClick={async () => {
                             if (!code.trim() || busy) return;
@@ -227,10 +328,11 @@ export function CanvasPanel() {
                 {editorOpen && (
                     <textarea
                         value={code}
-                        onChange={(e) => onCodeChange(e.target.value)}
+                        onChange={(e) => { if (isOwner) onCodeChange(e.target.value); }}
+                        readOnly={!isOwner}
                         rows={8}
                         spellCheck={false}
-                        className="w-full resize-y border-t border-[#2d3136] bg-[#0B1120] px-3 py-2 font-mono text-xs text-slate-200 focus:outline-none"
+                        className={`w-full resize-y border-t border-[#2d3136] bg-[#0B1120] px-3 py-2 font-mono text-xs text-slate-200 focus:outline-none ${!isOwner ? "cursor-not-allowed opacity-80" : ""}`}
                     />
                 )}
             </div>

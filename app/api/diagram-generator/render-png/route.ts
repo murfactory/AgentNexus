@@ -25,27 +25,74 @@ type Bg = "light" | "dark" | "transparent";
 const KROKI_URL = process.env.KROKI_URL || "https://kroki.io";
 
 function wrapWithTheme(code: string, bg: Bg): string {
-    const theme = bg === "light" ? "default" : bg === "dark" ? "dark" : "default";
-    const bgVar =
-        bg === "dark" ? "'#0B1120'" :
-        bg === "light" ? "'#ffffff'" :
-        "'transparent'";
-
     // Skip if the user already declared front-matter
     if (/^\s*---\s*\n/.test(code)) {
         return code;
     }
 
+    // Slate-based palette that reads like a business document.
+    // Light: white bg, slate borders, very light slate fill, dark text.
+    // Dark: app-theme bg, medium slate borders, dark-slate fill, light text.
+    const palette =
+        bg === "dark"
+            ? {
+                  background: "'#0B1120'",
+                  primaryColor: "'#1e293b'",
+                  primaryBorderColor: "'#64748b'",
+                  primaryTextColor: "'#f1f5f9'",
+                  secondaryColor: "'#334155'",
+                  secondaryBorderColor: "'#94a3b8'",
+                  tertiaryColor: "'#0f172a'",
+                  lineColor: "'#94a3b8'",
+                  textColor: "'#e2e8f0'",
+                  edgeLabelBackground: "'#0B1120'",
+              }
+            : bg === "transparent"
+            ? {
+                  background: "'transparent'",
+                  primaryColor: "'#f8fafc'",
+                  primaryBorderColor: "'#64748b'",
+                  primaryTextColor: "'#0f172a'",
+                  secondaryColor: "'#e2e8f0'",
+                  secondaryBorderColor: "'#475569'",
+                  tertiaryColor: "'#f1f5f9'",
+                  lineColor: "'#334155'",
+                  textColor: "'#0f172a'",
+                  edgeLabelBackground: "'#ffffff'",
+              }
+            : {
+                  background: "'#ffffff'",
+                  primaryColor: "'#f8fafc'",
+                  primaryBorderColor: "'#64748b'",
+                  primaryTextColor: "'#0f172a'",
+                  secondaryColor: "'#e2e8f0'",
+                  secondaryBorderColor: "'#475569'",
+                  tertiaryColor: "'#f1f5f9'",
+                  lineColor: "'#334155'",
+                  textColor: "'#0f172a'",
+                  edgeLabelBackground: "'#ffffff'",
+              };
+
+    const theme = bg === "dark" ? "base" : "base";
+
+    const themeVarBlock = Object.entries(palette)
+        .map(([k, v]) => `    ${k}: ${v}`)
+        .join("\n");
+
     return `---
 config:
   theme: ${theme}
   themeVariables:
-    background: ${bgVar}
+${themeVarBlock}
     fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif'
+    fontSize: '15px'
   flowchart:
     useMaxWidth: false
+    htmlLabels: true
+    padding: 12
   sequence:
     useMaxWidth: false
+    actorMargin: 60
 ---
 ${code}`;
 }

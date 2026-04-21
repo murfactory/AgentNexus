@@ -17,6 +17,7 @@ export interface DiagramSession {
     diagram_type: DiagramType;
     current_code: string;
     model: string;
+    is_public: boolean;
     created_at: string;
     updated_at: string;
 }

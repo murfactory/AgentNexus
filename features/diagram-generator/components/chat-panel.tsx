@@ -76,6 +76,10 @@ function MessageBubble({ m }: { m: DiagramMessage }) {
 
 export function ChatPanel() {
     const activeId = useDiagramStore((s) => s.activeSessionId);
+    const sessions = useDiagramStore((s) => s.sessions);
+    const currentUserId = useDiagramStore((s) => s.currentUserId);
+    const activeSession = sessions.find((s) => s.id === activeId);
+    const isOwner = !!activeSession && currentUserId != null && activeSession.user_id === currentUserId;
     const messages = useDiagramStore((s) => s.messages);
     const isStreaming = useDiagramStore((s) => s.isStreaming);
     const model = useDiagramStore((s) => s.model);
@@ -101,6 +105,21 @@ export function ChatPanel() {
     useEffect(() => {
         if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }, [messages]);
+
+    // External components (e.g. canvas type-switcher) can enqueue a prompt
+    // via the store; we pick it up here and send it through the normal flow.
+    const pendingPrompt = useDiagramStore((s) => s.pendingPrompt);
+    const setPendingPrompt = useDiagramStore((s) => s.setPendingPrompt);
+    useEffect(() => {
+        if (pendingPrompt && activeId && !isStreaming) {
+            const toSend = pendingPrompt;
+            setPendingPrompt(null);
+            retryCountRef.current = 0;
+            setAutoFixNotice(null);
+            sendMessage(toSend, false);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pendingPrompt, activeId, isStreaming]);
 
     async function sendMessage(content: string, isRetry: boolean): Promise<void> {
         if (!activeId) return;
@@ -186,7 +205,7 @@ export function ChatPanel() {
     }
 
     function onSend() {
-        if (!activeId || !input.trim() || isStreaming) return;
+        if (!activeId || !input.trim() || isStreaming || !isOwner) return;
         const content = input.trim();
         setInput("");
         retryCountRef.current = 0;
@@ -287,14 +306,14 @@ export function ChatPanel() {
                                 onSend();
                             }
                         }}
-                        placeholder="Beschreibe dein Diagramm..."
+                        placeholder={isOwner ? "Beschreibe dein Diagramm..." : "Read-only — diese Session wurde geteilt."}
                         rows={2}
-                        disabled={isStreaming}
+                        disabled={isStreaming || !isOwner}
                         className="flex-1 resize-none rounded-md border border-[#2d3136] bg-[#111827] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none disabled:opacity-50"
                     />
                     <button
                         onClick={onSend}
-                        disabled={!input.trim() || isStreaming}
+                        disabled={!input.trim() || isStreaming || !isOwner}
                         className="rounded-md bg-cyan-600 p-2 text-white transition hover:bg-cyan-500 disabled:opacity-50"
                         title="Senden (Enter)"
                     >

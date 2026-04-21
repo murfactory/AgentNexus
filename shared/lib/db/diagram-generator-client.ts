@@ -27,6 +27,7 @@ function mapSession(row: Record<string, unknown>): DiagramSession {
         diagram_type: normalizeType(row.diagram_type),
         current_code: String(row.current_code ?? ""),
         model: String(row.model ?? "azure-openai"),
+        is_public: row.is_public === true || row.is_public === 1 || row.is_public === "1",
         created_at: new Date(row.created_at as string | Date).toISOString(),
         updated_at: new Date(row.updated_at as string | Date).toISOString(),
     };
@@ -50,10 +51,10 @@ export async function listSessionsForUser(userId: number, limit = 100): Promise<
         .input("userId", sql.Int, userId)
         .input("lim", sql.Int, limit)
         .query(`
-            SELECT TOP (@lim) id, user_id, title, diagram_type, current_code, model, created_at, updated_at
+            SELECT TOP (@lim) id, user_id, title, diagram_type, current_code, model, is_public, created_at, updated_at
             FROM DiagramSessions
-            WHERE user_id = @userId
-            ORDER BY updated_at DESC
+            WHERE user_id = @userId OR is_public = 1
+            ORDER BY CASE WHEN user_id = @userId THEN 0 ELSE 1 END, updated_at DESC
         `);
     return res.recordset.map(mapSession);
 }
@@ -85,7 +86,7 @@ export async function getSessionById(id: string, userId: number): Promise<Diagra
         .input("userId", sql.Int, userId)
         .query(`
             SELECT TOP 1 * FROM DiagramSessions
-            WHERE id = @id AND user_id = @userId
+            WHERE id = @id AND (user_id = @userId OR is_public = 1)
         `);
     return res.recordset.length ? mapSession(res.recordset[0]) : null;
 }
@@ -98,6 +99,7 @@ export async function updateSession(
         current_code?: string;
         diagram_type?: DiagramType;
         model?: string;
+        is_public?: boolean;
     }
 ): Promise<DiagramSession | null> {
     const pool = await getPool();
@@ -121,6 +123,10 @@ export async function updateSession(
     if (patch.model !== undefined) {
         sets.push("model = @model");
         request.input("model", sql.NVarChar, patch.model);
+    }
+    if (patch.is_public !== undefined) {
+        sets.push("is_public = @is_public");
+        request.input("is_public", sql.Bit, patch.is_public ? 1 : 0);
     }
 
     const res = await request.query(`

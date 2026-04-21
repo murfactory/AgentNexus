@@ -42,6 +42,16 @@ interface DiagramStore {
     resetCanvas: () => void;
     setSidebarQuery: (q: string) => void;
     setCodeEditorOpen: (b: boolean) => void;
+
+    // A prompt enqueued by another component (e.g. the canvas' type
+    // switcher). Chat-panel picks it up, sends it, and resets the slot.
+    pendingPrompt: string | null;
+    setPendingPrompt: (p: string | null) => void;
+
+    // Identity of the currently-signed-in user (populated after first /sessions
+    // fetch). Used to tell "mine vs. shared" on the sidebar.
+    currentUserId: number | null;
+    setCurrentUserId: (id: number | null) => void;
 }
 
 const initialCanvas: CanvasState = { zoom: 1, panX: 0, panY: 0 };
@@ -59,6 +69,8 @@ export const useDiagramStore = create<DiagramStore>((set) => ({
     canvas: initialCanvas,
     sidebarQuery: "",
     codeEditorOpen: false,
+    pendingPrompt: null,
+    currentUserId: null,
 
     setSessions: (sessions) => set({ sessions }),
     upsertSession: (s) => set((state) => {
@@ -94,4 +106,6 @@ export const useDiagramStore = create<DiagramStore>((set) => ({
     resetCanvas: () => set({ canvas: initialCanvas }),
     setSidebarQuery: (sidebarQuery) => set({ sidebarQuery }),
     setCodeEditorOpen: (codeEditorOpen) => set({ codeEditorOpen }),
+    setPendingPrompt: (pendingPrompt) => set({ pendingPrompt }),
+    setCurrentUserId: (currentUserId) => set({ currentUserId }),
 }));

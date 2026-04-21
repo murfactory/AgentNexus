@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTileAccess } from "@/shared/lib/auth/tile-access";
+import { requireCustomerAccess } from "@/shared/lib/auth/customer-access";
 import { getCustomerBySlug } from "@/shared/lib/db/customers-client";
 import {
   getCustomerSource,
@@ -15,6 +16,9 @@ export async function POST(
   if (denied) return denied;
 
   const { slug, id } = await ctx.params;
+  const access = await requireCustomerAccess(slug);
+  if (!access.ok) return access.response;
+
   const customer = await getCustomerBySlug(slug);
   if (!customer) return NextResponse.json({ error: "customer not found" }, { status: 404 });
 

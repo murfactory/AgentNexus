@@ -1,7 +1,7 @@
 // app/[locale]/knowledge/customer/[slug]/page.tsx
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   customerApi,
@@ -18,6 +18,7 @@ import { CustomerSettingsDialog } from "@/features/knowledge/components/customer
 
 export default function CustomerHubPage() {
   const params = useParams<{ locale: string; slug: string }>();
+  const router = useRouter();
   const locale = params?.locale ?? "de";
   const slug = params?.slug ?? "";
 
@@ -27,6 +28,7 @@ export default function CustomerHubPage() {
   const [err, setErr] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setErr(null);
@@ -65,6 +67,23 @@ export default function CustomerHubPage() {
     }
   }
 
+  async function deleteCustomerAndReturn() {
+    if (!detail) return;
+    const confirmMsg =
+      `Kunde "${detail.name}" wirklich löschen?\n\n` +
+      `Dabei werden DB-Eintrag, alle Notizen, das Profil und der Azure-Search-Index (${detail.primary_index}) ` +
+      `unwiderruflich entfernt. Hochgeladene Dateien sind weg.\n\nFortfahren?`;
+    if (!confirm(confirmMsg)) return;
+    setDeleteBusy(true);
+    try {
+      await customerApi.remove(detail.slug);
+      router.push(`/${locale}/knowledge/customers`);
+    } catch (e: any) {
+      alert(`Löschen fehlgeschlagen: ${e?.message ?? e}`);
+      setDeleteBusy(false);
+    }
+  }
+
   if (loading) return <div className="p-6 text-gray-400">Lade Kunden-Hub …</div>;
   if (err || !detail) return <div className="p-6 text-red-400">{err ?? "Kunde nicht gefunden"}</div>;
 
@@ -99,6 +118,16 @@ export default function CustomerHubPage() {
             >
               Einstellungen
             </button>
+            {detail.can_delete && (
+              <button
+                onClick={deleteCustomerAndReturn}
+                disabled={deleteBusy}
+                className="rounded border border-red-800 bg-red-950/40 px-3 py-1.5 text-sm text-red-300 hover:bg-red-900/60 disabled:opacity-50"
+                title="Kunde, Notizen, Profil und Azure-Search-Index löschen"
+              >
+                {deleteBusy ? "Lösche …" : "Kunde löschen"}
+              </button>
+            )}
           </div>
         </div>
 

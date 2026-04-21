@@ -143,6 +143,23 @@ export class IndexManager {
     }
 
     /**
+     * Delete an Azure Search index. No-op if the index is already missing
+     * so callers can run this safely as part of a customer-delete flow.
+     */
+    public async deleteCustomerIndex(indexName: string): Promise<void> {
+      try {
+        await this.indexClient.deleteIndex(indexName);
+      } catch (e: any) {
+        const status = e?.statusCode ?? e?.code;
+        const msg = e?.message ?? "";
+        if (status === 404 || /was not found|no index/i.test(msg)) return;
+        throw e;
+      } finally {
+        this.searchClients.delete(indexName);
+      }
+    }
+
+    /**
      * Returns faceted source info for an index, including chunk count per source,
      * the latest `indexed_at` timestamp and the dominant metadata_type.
      * Used for "freshness" displays in the Customer Hub.

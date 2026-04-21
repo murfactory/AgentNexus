@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTileAccess } from "@/shared/lib/auth/tile-access";
+import { requireCustomerAccess } from "@/shared/lib/auth/customer-access";
 import {
   getCustomerSource,
   updateCustomerSource,
@@ -14,6 +15,9 @@ export async function PATCH(
   if (denied) return denied;
 
   const { slug, id } = await ctx.params;
+  const access = await requireCustomerAccess(slug);
+  if (!access.ok) return access.response;
+
   const src = await getCustomerSource(id);
   if (!src || src.customer_slug !== slug) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
@@ -38,6 +42,9 @@ export async function DELETE(
   if (denied) return denied;
 
   const { slug, id } = await ctx.params;
+  const access = await requireCustomerAccess(slug);
+  if (!access.ok) return access.response;
+
   const src = await getCustomerSource(id);
   if (!src || src.customer_slug !== slug) {
     return NextResponse.json({ error: "not found" }, { status: 404 });

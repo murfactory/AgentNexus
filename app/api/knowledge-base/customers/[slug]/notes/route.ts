@@ -1,6 +1,7 @@
 // app/api/knowledge-base/customers/[slug]/notes/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { requireTileAccess } from "@/shared/lib/auth/tile-access";
+import { requireCustomerAccess } from "@/shared/lib/auth/customer-access";
 import { getCustomerBySlug, updateCustomerNotes } from "@/shared/lib/db/customers-client";
 import { indexManager } from "@/shared/lib/azure/index-manager";
 // Wiederverwendung der Upload-/Chunk-/Embed-/Index-Pipeline via Thin-Wrapper:
@@ -20,6 +21,9 @@ export async function PUT(
   if (denied) return denied;
 
   const { slug } = await ctx.params;
+  const access = await requireCustomerAccess(slug);
+  if (!access.ok) return access.response;
+
   const c = await getCustomerBySlug(slug);
   if (!c) return NextResponse.json({ error: "not found" }, { status: 404 });
 

@@ -1,6 +1,7 @@
 // app/api/knowledge-base/customers/[slug]/profile/regenerate/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { requireTileAccess } from "@/shared/lib/auth/tile-access";
+import { requireCustomerAccess } from "@/shared/lib/auth/customer-access";
 import {
   getCustomerBySlug,
   updateCustomerProfile,
@@ -15,6 +16,9 @@ export async function POST(
   if (denied) return denied;
 
   const { slug } = await ctx.params;
+  const access = await requireCustomerAccess(slug);
+  if (!access.ok) return access.response;
+
   const c = await getCustomerBySlug(slug);
   if (!c) return NextResponse.json({ error: "not found" }, { status: 404 });
 

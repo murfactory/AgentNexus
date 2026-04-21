@@ -1,6 +1,7 @@
 // app/api/knowledge-base/customers/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { requireTileAccess } from "@/shared/lib/auth/tile-access";
+import { loadCustomerAccess, canAccessCustomer } from "@/shared/lib/auth/customer-access";
 import {
   listCustomers, insertCustomer, getCustomerBySlug, getCustomerByIndex,
 } from "@/shared/lib/db/customers-client";
@@ -22,6 +23,9 @@ export async function GET(_req: NextRequest) {
   const denied = await requireTileAccess("knowledge");
   if (denied) return denied;
 
+  const access = await loadCustomerAccess();
+  if (!access.ok) return access.response;
+
   // Lazy auto-migration on first call (idempotent)
   await migrateCustomersFromDevBoard().catch((e) => {
     console.warn("[customers GET] auto-migration failed:", e);
@@ -29,7 +33,8 @@ export async function GET(_req: NextRequest) {
 
   // Load customers + per-customer chunk counts + last source update
   const infos = await indexManager.listCustomerIndices();
-  const customers = await listCustomers();
+  const allCustomers = await listCustomers();
+  const customers = allCustomers.filter((c) => canAccessCustomer(access.ctx, c.slug));
 
   const payload = customers.map((c) => {
     const info = infos.find((i) => i.indexName === c.primary_index);
@@ -50,9 +55,12 @@ export async function GET(_req: NextRequest) {
   });
 
   const max = getCustomerIndexLimit();
+  // `limit.current` must reflect the global index-count so non-admins still see
+  // an accurate "X/max indices used" warning even if they can only see a subset.
   return NextResponse.json({
     customers: payload,
-    limit: { current: customers.length, max },
+    limit: { current: allCustomers.length, max },
+    isAdmin: access.ctx.isAdmin,
   });
 }
 

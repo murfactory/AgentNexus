@@ -27,6 +27,7 @@ export interface CustomerDetail extends CustomerSummary {
   profile: CustomerProfile | null;
   profile_chunk_count_at_last_gen: number | null;
   notes_markdown: string | null;
+  can_delete: boolean;
 }
 
 export interface SourceRow {
@@ -114,6 +115,10 @@ export const customerApi = {
     fetch(`/api/knowledge-base/customers/${encodeURIComponent(slug)}/notes`, {
       method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ notes }),
     }).then((r) => j<{ chunks_indexed: number; chunks_deleted: number }>(r)),
+
+  remove: (slug: string) =>
+    fetch(`/api/knowledge-base/customers/${encodeURIComponent(slug)}`, { method: "DELETE" })
+      .then((r) => j<{ ok: boolean; indexDeleted: boolean }>(r)),
 
   integrations: {
     list: (slug: string) =>

@@ -34,8 +34,8 @@ function devopsStateToLane(state: string): BoardLane {
         case 'Consultant Test': return 'consultant_test';
         case 'Ready for Customer Test': return 'customer_test';
         case 'Customer Test': return 'customer_test';
-        case 'Failed Consultant': return 'optimizing';
-        case 'Failed Customer': return 'optimizing';
+        case 'Failed Consultant': return 'failed_consultant';
+        case 'Failed Customer': return 'failed_customer';
         case 'Ready to Go Live': return 'go_live';
         case 'Live Deployment Done': return 'go_live';
         case 'Closed': return 'done';

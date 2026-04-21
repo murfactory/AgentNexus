@@ -143,17 +143,11 @@ function buildAnalysisPrompt(workItem: any, comments: any[]): string {
     const reproSteps = f["Microsoft.VSTS.TCM.ReproSteps"] || "";
     const areaPath = f["System.AreaPath"] || "";
     const tags = f["System.Tags"] || "";
+    // "Test Failed" is an optional RSM bug/defect custom field. Safe to be empty;
+    // try the common naming variants and only surface it in the prompt when set.
+    const testFailed = f["Custom.Test_Failed"] || f["Custom.TestFailed"] || f["Custom.Test_Failed_Scenario"] || "";
 
-    // Structured Development work item fields (from RSM Development template)
-    const location = f["Custom.Location"] || "";
-    const goal = f["Custom.Goal"] || "";
-    const asIs = f["Custom.As_Is"] || f["Custom.AsIs"] || "";
-    const toBe = f["Custom.To_Be"] || f["Custom.ToBe"] || "";
-    const edgeCases = f["Custom.Edge_Cases"] || f["Custom.EdgeCases"] || "";
-    const outOfScope = f["Custom.Out_of_Scope"] || f["Custom.OutOfScope"] || "";
-    const bcTip = f["Custom.BC_Tip"] || f["Custom.BCTip"] || "";
-
-    // Persona fields (required)
+    // Persona fields (organisational context, not content gates — see scoring rules below)
     const customerContact = f["Custom.CustomerContactPerson"]?.displayName || f["Custom.CustomerContactPerson"] || "";
     const consultantContact = f["Custom.ConsultantContactPerson"]?.displayName || f["Custom.ConsultantContactPerson"] || "";
     const developerContact = f["Custom.DeveloperContactPerson"]?.displayName || f["Custom.DeveloperContactPerson"] || "";
@@ -180,32 +174,7 @@ function buildAnalysisPrompt(workItem: any, comments: any[]): string {
 - **Berater:** ${consultantContact || "— nicht gesetzt"}
 - **Entwickler:** ${developerContact || "— nicht gesetzt"}
 
-**Hinweis zu Verantwortlichen:** Fehlende Rollen sind ein **organisatorischer Mangel**, kein inhaltlicher. Ziehe pro fehlender Rolle maximal 5 Punkte vom Gesamtscore ab (also höchstens 15 gesamt). Fehlende Rollen NICHT über das Capping einer bestimmten Obergrenze durchsetzen — fachlich vollständige Tickets sollen auch ohne gesetzte Rollen 85+ erreichen können. Im devopsComment höflich erwähnen, was vor Arbeitsbeginn noch gesetzt werden sollte.
-
-## Strukturierte Beschreibung (Development Template)
-
-### Location — Wo stehen wir?
-${location || "(leer)"}
-
-### Goal — Das Ziel ("Warum?")
-${goal || "(leer)"}
-
-### As-Is — Aktueller Zustand
-${asIs || "(leer)"}
-
-### To-Be — Gewünschter Zustand
-${toBe || "(leer)"}
-
-### Edge Cases — Ausnahmen & Fehler
-${edgeCases || "(leer)"}
-
-### Out of Scope — Was NICHT passieren soll
-${outOfScope || "(leer)"}
-
-### BC Tip
-${bcTip || "(leer)"}
-
-## Zusätzliche Beschreibung
+## Beschreibung (Haupt-Content)
 ${description || "(leer)"}
 
 ## Acceptance Criteria
@@ -214,6 +183,7 @@ ${acceptanceCriteria || "(leer)"}
 ## Repro Steps (bei Bugs)
 ${reproSteps || "(leer)"}
 
+${testFailed ? `## Test Failed\n${testFailed}\n` : ""}
 ## Kommentare / Diskussion
 ${commentsText}
 
@@ -221,23 +191,50 @@ ${commentsText}
 
 ## Deine Aufgabe
 
-Prüfe das Work Item auf Vollständigkeit für diese 12 Pflicht-Sektionen:
+Der Ticket-Text oben ist typischerweise ein **fachlicher Brief eines Beraters**. Das Template, das der Berater gesehen hat, enthält Überschriften als Gedächtnisstütze — diese Themen (Location/Kontext, Goal/Warum, As-Is, To-Be, Edge Cases, Out-of-Scope, BC-Tipp, Tests) werden **in Fließtext** in der Beschreibung erwartet, NICHT als strukturierte Datenfelder.
+
+**WICHTIG — Lese-Regeln:**
+1. Lies die Beschreibung SORGFÄLTIG. Such nach den Themen (Kontext, Ziel, Ist-Zustand, Soll-Zustand, Felder, Logik, Bedingungen, Ausnahmen) im Fließtext — auch wenn sie nicht mit Überschriften gekennzeichnet sind.
+2. Eine Information gilt als **present**, sobald sie im Fließtext nachvollziehbar ist — egal ob als Aufzählung, Beispiel oder Prosa.
+3. Fehlende formale Strukturelemente (z.B. "As ich möchte damit"-Satz) sind KEIN Mangel, wenn das "Warum" anderswo klar wird.
+4. Screenshots/Bilder zählen als erstklassige Information. Referenziere sie mit Dateinamen.
+
+**Verantwortliche:** Fehlende Rollen sind ein organisatorischer Mangel, kein inhaltlicher. Ziehe pro fehlender Rolle max. 5 Punkte ab (gesamt max. -15). Fehlende Rollen NICHT als Content-Lücke werten und NICHT als Hardcap auf einen bestimmten Score verwenden — ein fachlich vollständiges Ticket soll 85+ erreichen können auch ohne gesetzte Rollen.
+
+## Sektionen (bewerten, Gewicht summiert zu 100%)
 
 ${sectionsDescription}
 
 Für JEDE Sektion:
-1. Prüfe ob die Information im Ticket vorhanden ist (in Beschreibung, AC, Kommentaren, etc.)
-2. Bewerte: "present" (vollständig da), "partial" (teilweise), "missing" (fehlt)
-3. Vergib einen Score 0-100
-4. Beschreibe was gefunden wurde und was fehlt
-5. Mache einen konkreten Verbesserungsvorschlag
+1. Prüfe ob die Information irgendwo im Ticket steht (Description, AC, Repro, Kommentare, Anhänge).
+2. Bewerte: "present" (klar erkennbar), "partial" (grob da, aber lückenhaft), "missing" (tatsächlich nicht ableitbar).
+3. Vergib einen Section-Score 0-100.
+4. **found:** zitiere die konkrete Stelle/Formulierung aus dem Ticket, die dich zu dieser Bewertung führt.
+5. **missing:** nur was *wirklich* fehlt — nicht Themen, die anderswo schon stehen.
+6. **suggestion:** konkreter Vorschlag.
+
+## Kalibrierung — so bewertest du den Gesamtscore
+
+Um "zu streng"-Fehler zu vermeiden, kalibriere dich an diesen Referenzen:
+
+- **95-100**: Vollständige Spec inkl. formaler AC, Tests, Permissions, Migration.
+- **85-94**: Funktional vollständiger Berater-Brief: Kontext, Motivation, alle Felder mit Typ, alle Pages, alle Regeln und Bedingungen. AC implizit, Tests ggf. implizit.
+- **70-84**: **Solider funktionaler Brief** (z.B. ~150-250 Wörter Fließtext): Bereich benannt, Motivation klar, Felder mit Namen und Typ aufgezählt, Logik beschrieben, Edge Cases erwähnt. Formale AC/Tests fehlen. Das ist das **Mindestziel für produktive Implementierung** — nicht niedriger bewerten.
+- **50-69**: Grobe Richtung klar, aber Felder/Logik/Bereiche unvollständig.
+- **30-49**: Nur "macht X irgendwo". Kernlogik fehlt.
+- **<30**: Fast leer oder nur ein Satz.
+
+**Beispiel eines 75er Tickets:** "In der Darco-Einrichtung soll ein neuer Bereich Energy Surcharge als Inforegister. Ein Haken aktiviert/deaktiviert die Funktion und steuert ob die anderen Felder sichtbar sind. Felder: 'Enable Energy Surcharge' (Boolean), 'Sachkontonr.', 'Prozentsatz'. Auf Verkaufsauftragszeilen ein Button 'Energy Surcharge' (parallel zu Frachtkosten), der eine Sachkontenzeile anlegt mit dem konfigurierten Prozentsatz auf alle Zeilen vom Typ Artikel. Aktuell machen Kunden das manuell."
+Dieses Ticket zeigt: Bereich (Darco-Einrichtung), Page (Verkaufsauftrag Zeilen), 3 Felder mit Typ, UI-Platzierung (Inforegister, Button neben Frachtkosten), Logik (Prozent auf Artikel-Zeilen, nur bei aktivem Haken), Motivation (händische Arbeit des Kunden). → **75-80 Punkte** sind angemessen. AC/Tests/Permissions fehlen formal, aber die Logik ist vollständig.
+
+## Output
 
 Dann erstelle:
-- Einen **Implementation Brief** für Claude Code (strukturiertes Briefing mit allen gefundenen Infos, das Claude Code als Arbeitsanweisung nutzen kann)
-- Geschätzte **Komplexität** (low/medium/high/very_high)
-- Liste der vermutlich **betroffenen AL-Objekte** (z.B. "TableExtension für Sales Header", "New Codeunit für Validierung")
-- **Risikobereiche** (was könnte schiefgehen)
-- Einen **DevOps-Kommentar** in Deutsch, der dem Ticket-Ersteller freundlich mitteilt was fehlt
+- Einen **Implementation Brief** für Claude Code (strukturiertes Briefing mit allen gefundenen Infos, das Claude Code als Arbeitsanweisung nutzen kann).
+- Geschätzte **Komplexität** (low/medium/high/very_high).
+- Liste der vermutlich **betroffenen AL-Objekte** (z.B. "TableExtension für Sales Header", "New Codeunit für Validierung"). AL-Objekt-IDs und Feldnummern sind **dein Output**, nicht vom Berater zu fordern.
+- **Risikobereiche** (was könnte schiefgehen).
+- Einen **DevOps-Kommentar** in Deutsch, der dem Ticket-Ersteller freundlich mitteilt was fehlt. **Nenne nur echte Lücken** — keine Sektionen die anderswo im Ticket bereits abgedeckt sind.
 
 Antworte als JSON mit dieser Struktur:
 {
@@ -250,8 +247,8 @@ Antworte als JSON mit dieser Struktur:
             "label": "<section label>",
             "status": "present" | "partial" | "missing",
             "score": <0-100>,
-            "found": "<was im Ticket gefunden wurde>",
-            "missing": "<was fehlt>",
+            "found": "<Zitat/Verweis auf die Stelle im Ticket>",
+            "missing": "<nur was wirklich fehlt>",
             "suggestion": "<konkreter Verbesserungsvorschlag>"
         }
     ],

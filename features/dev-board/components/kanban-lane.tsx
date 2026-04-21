@@ -14,6 +14,7 @@ const COLOR_MAP: Record<string, { bg: string; border: string; text: string; coun
     rose: { bg: "bg-rose-900/10", border: "border-rose-700/30", text: "text-rose-300", count: "bg-rose-700/50 text-rose-200" },
     pink: { bg: "bg-pink-900/10", border: "border-pink-700/30", text: "text-pink-300", count: "bg-pink-700/50 text-pink-200" },
     green: { bg: "bg-green-900/10", border: "border-green-700/30", text: "text-green-300", count: "bg-green-700/50 text-green-200" },
+    red: { bg: "bg-red-900/15", border: "border-red-700/40", text: "text-red-300", count: "bg-red-700/60 text-red-200" },
 };
 
 interface KanbanLaneProps {
@@ -26,7 +27,6 @@ interface KanbanLaneProps {
     onCardClick: (card: BoardCard) => void;
     onAnalyze: (cardId: string) => void;
     onAutomate: (cardId: string) => void;
-    onDelete: (cardId: string) => void;
     onDragStart: (cardId: string) => void;
     onDragEnd: () => void;
     onDrop: (laneId: string) => void;
@@ -43,7 +43,6 @@ export function KanbanLane({
     onCardClick,
     onAnalyze,
     onAutomate,
-    onDelete,
     onDragStart,
     onDragEnd,
     onDrop,
@@ -90,7 +89,6 @@ export function KanbanLane({
                         onClick={() => onCardClick(card)}
                         onAnalyze={() => onAnalyze(card.id)}
                         onAutomate={() => onAutomate(card.id)}
-                        onDelete={() => onDelete(card.id)}
                         onDragStart={() => onDragStart(card.id)}
                         onDragEnd={onDragEnd}
                         showAnalyzeButton={card.lane === 'design' || card.lane === 'analysis'}

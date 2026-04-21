@@ -73,7 +73,9 @@ const LANES = [
     { id: "code_review", title: "Code Review", color: "indigo", description: "Review Agent prüft" },
     { id: "optimizing", title: "Optimizing", color: "rose", description: "Fehleranalyse im Dialog" },
     { id: "consultant_test", title: "Berater Test", color: "purple", description: "Berater testet in TEST" },
+    { id: "failed_consultant", title: "Failed Consultant", color: "red", description: "Berater hat Fehler gefunden" },
     { id: "customer_test", title: "Kunden Test", color: "pink", description: "Kunde testet in UAT" },
+    { id: "failed_customer", title: "Failed Customer", color: "red", description: "Kunde hat Fehler gefunden" },
     { id: "go_live", title: "Go Live", color: "emerald", description: "Deployment auf PROD" },
     { id: "done", title: "Done", color: "green", description: "Abgeschlossen" },
 ] as const;
@@ -291,6 +293,15 @@ export function KanbanBoard() {
             if (!res.ok) {
                 // Revert on error
                 await fetchCards();
+                return;
+            }
+            // Surface DevOps-sync failures so the user notices the drag didn't
+            // propagate to the work item state (next sync would otherwise revert it).
+            const data = await res.json().catch(() => null);
+            if (data?.devopsSyncError) {
+                setError(`Lane geändert, aber DevOps-State konnte nicht gesetzt werden: ${data.devopsSyncError}`);
+                // Refresh to reflect real DevOps state
+                await fetchCards();
             }
         } catch {
             await fetchCards();
@@ -324,19 +335,6 @@ export function KanbanBoard() {
             if (data.card) setSelectedCard(data.card);
         } catch (err: any) {
             setError(err.message);
-        }
-    };
-
-    const handleDeleteCard = async (cardId: string) => {
-        setCards(prev => prev.filter(c => c.id !== cardId));
-        try {
-            await fetch("/api/dev-board/cards", {
-                method: "DELETE",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ cardId }),
-            });
-        } catch {
-            await fetchCards();
         }
     };
 
@@ -555,7 +553,7 @@ export function KanbanBoard() {
                 <div
                     className={
                         layout === "horizontal"
-                            ? "grid gap-2 pb-4 -mx-4 px-4"
+                            ? "grid gap-2 pb-4"
                             : "flex flex-col gap-3 pb-4"
                     }
                     style={layout === "horizontal" ? { gridTemplateColumns: `repeat(${lanesToRender.length}, minmax(0, 1fr))` } : undefined}
@@ -572,7 +570,6 @@ export function KanbanBoard() {
                             onCardClick={setSelectedCard}
                             onAnalyze={handleAnalyze}
                             onAutomate={handleAutomate}
-                            onDelete={handleDeleteCard}
                             onDragStart={handleDragStart}
                             onDragEnd={handleDragEnd}
                             onDrop={handleDrop}

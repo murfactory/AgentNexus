@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Badge } from "@/shared/components/ui/badge";
-import { Brain, Play, Trash2, Loader2, ExternalLink, Zap } from "lucide-react";
+import { Brain, Play, Loader2, ExternalLink, Zap } from "lucide-react";
 import type { BoardCard } from "./kanban-board";
 
 const TYPE_COLORS: Record<string, string> = {
@@ -28,7 +28,6 @@ interface KanbanCardProps {
     onClick: () => void;
     onAnalyze: () => void;
     onAutomate: () => void;
-    onDelete: () => void;
     onDragStart: () => void;
     onDragEnd: () => void;
     showAnalyzeButton: boolean;
@@ -40,7 +39,6 @@ export function KanbanCard({
     onClick,
     onAnalyze,
     onAutomate,
-    onDelete,
     onDragStart,
     onDragEnd,
     showAnalyzeButton,
@@ -65,11 +63,6 @@ export function KanbanCard({
         try { await onAutomate(); } finally { setAutomating(false); }
     };
 
-    const handleDelete = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        onDelete();
-    };
-
     return (
         <div
             draggable
@@ -79,26 +72,18 @@ export function KanbanCard({
             className="group p-3 rounded-lg bg-slate-900/60 border border-white/5 hover:border-white/15 hover:bg-slate-900/80 cursor-pointer transition-all"
         >
             {/* Header: Type + Priority + WI ID + Auto-Dev */}
-            <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-1.5">
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded border ${typeColor}`}>
-                        {card.work_item_type || "Item"}
+            <div className="flex items-center gap-1.5 mb-2">
+                <span className={`text-[10px] px-1.5 py-0.5 rounded border ${typeColor}`}>
+                    {card.work_item_type || "Item"}
+                </span>
+                <span className={`text-[10px] font-mono ${priority.color}`}>
+                    #{card.work_item_id}
+                </span>
+                {card.auto_development && (
+                    <span className="text-[10px] px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" title="Auto-Development aktiviert">
+                        <Zap className="h-2.5 w-2.5 inline" />
                     </span>
-                    <span className={`text-[10px] font-mono ${priority.color}`}>
-                        #{card.work_item_id}
-                    </span>
-                    {card.auto_development && (
-                        <span className="text-[10px] px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" title="Auto-Development aktiviert">
-                            <Zap className="h-2.5 w-2.5 inline" />
-                        </span>
-                    )}
-                </div>
-                <button
-                    onClick={handleDelete}
-                    className="opacity-0 group-hover:opacity-100 text-slate-600 hover:text-red-400 transition-all"
-                >
-                    <Trash2 className="h-3 w-3" />
-                </button>
+                )}
             </div>
 
             {/* Title */}

@@ -13,7 +13,7 @@ export default async function DevBoardPage() {
             {/* Background Elements */}
             <div className="absolute inset-0 bg-gradient-to-r from-cyan-900/10 via-blue-900/10 to-purple-900/10 blur-3xl -z-5" />
 
-            <main className="container mx-auto pt-10 px-4 pb-12">
+            <main className="w-full pt-10 px-6 pb-12">
                 <div className="mb-8 flex items-center gap-6">
                     <Link
                         href="/"

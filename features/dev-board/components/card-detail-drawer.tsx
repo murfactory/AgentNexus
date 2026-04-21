@@ -16,7 +16,9 @@ const LANE_LABELS: Record<string, string> = {
     code_review: "Code Review",
     optimizing: "Optimizing",
     consultant_test: "Berater Test",
+    failed_consultant: "Failed Consultant",
     customer_test: "Kunden Test (UAT)",
+    failed_customer: "Failed Customer",
     go_live: "Go Live",
     done: "Done",
 };

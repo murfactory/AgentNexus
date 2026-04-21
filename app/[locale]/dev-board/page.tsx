@@ -16,7 +16,7 @@ export default async function DevBoardPage() {
 
             <UserBadge />
 
-            <main className="container mx-auto pt-10 px-4 pb-12">
+            <main className="container mx-auto pt-24 px-4 pb-12">
                 <div className="mb-8 flex items-center gap-6">
                     <Link
                         href="/"

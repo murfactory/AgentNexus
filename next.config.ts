@@ -12,7 +12,6 @@ const nextConfig: NextConfig = {
     'puppeteer-core',
     'mssql',
     'mermaid',
-    '@resvg/resvg-js',
   ],
   experimental: {
     serverActions: {

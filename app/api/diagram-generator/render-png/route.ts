@@ -124,15 +124,18 @@ export async function POST(req: NextRequest) {
         const bg: Bg = body.bg === "dark" || body.bg === "transparent" ? body.bg : "light";
         const themed = wrapWithTheme(code, bg);
 
-        // Fetch SVG from Kroki, then rasterize to PNG at 3× DPI server-side
-        // with resvg-js (pure Rust, no headless browser). Kroki's built-in
-        // PNG output is only 1×; mermaid-cli ignores the scale option for
-        // PNG, so we do the scaling ourselves from the vector source.
-        const krokiRes = await fetch(`${KROKI_URL}/mermaid/svg`, {
+        // Use Kroki's built-in PNG output. Tried resvg-js for 3× scale-up
+        // but Mermaid v11 emits <foreignObject> for edge labels even with
+        // htmlLabels:false — resvg can't rasterize foreignObject and
+        // produced empty boxes. Kroki internally uses puppeteer/chromium,
+        // which *does* render foreignObject, so its 1× PNG is the truthful
+        // render. Resolution trade-off accepted: users can always download
+        // SVG for crisp vector graphics.
+        const krokiRes = await fetch(`${KROKI_URL}/mermaid/png`, {
             method: "POST",
             headers: {
                 "Content-Type": "text/plain;charset=utf-8",
-                Accept: "image/svg+xml",
+                Accept: "image/png",
             },
             body: themed,
             signal: AbortSignal.timeout(45000),
@@ -148,21 +151,8 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        const svgString = await krokiRes.text();
-
-        // resvg-js expects a valid SVG root; Kroki's output already is.
-        const { Resvg } = await import("@resvg/resvg-js");
-        const resvg = new Resvg(svgString, {
-            fitTo: { mode: "zoom", value: 3 }, // 3× the intrinsic SVG size → sharp on high-DPI
-            background: bg === "transparent" ? undefined : bg === "dark" ? "#0B1120" : "#ffffff",
-            font: {
-                loadSystemFonts: true,
-                defaultFontFamily: "system-ui",
-            },
-        });
-        const pngBuffer = resvg.render().asPng();
-
-        return new NextResponse(pngBuffer as unknown as BodyInit, {
+        const buffer = await krokiRes.arrayBuffer();
+        return new NextResponse(buffer as unknown as BodyInit, {
             status: 200,
             headers: {
                 "Content-Type": "image/png",

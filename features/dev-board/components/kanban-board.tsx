@@ -223,6 +223,41 @@ export function KanbanBoard() {
         };
     }, [cards, fetchCards]);
 
+    // Periodic DevOps sync while the tab is open, driven by config.cron_enabled/cron_interval_min.
+    // Skips if config is off or interval is invalid. Minimum interval clamped to 1 min to avoid
+    // accidentally hammering the DevOps API.
+    const syncingRef = useRef(false);
+    useEffect(() => { syncingRef.current = syncing; }, [syncing]);
+    useEffect(() => {
+        if (!config?.cron_enabled) return;
+        const minutes = Math.max(1, config.cron_interval_min || 15);
+        const intervalMs = minutes * 60 * 1000;
+        const id = setInterval(() => {
+            if (document.visibilityState !== "visible") return;
+            if (syncingRef.current) return;
+            handleSync();
+        }, intervalMs);
+        return () => clearInterval(id);
+        // handleSync is stable enough for this scope; we only care about config changes.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [config?.cron_enabled, config?.cron_interval_min]);
+
+    // Refresh on tab focus when the last sync is stale (>60s old). Keeps the board up-to-date
+    // when the user comes back from another tab without hitting DevOps on every focus event.
+    useEffect(() => {
+        function onVisible() {
+            if (document.visibilityState !== "visible") return;
+            if (syncingRef.current) return;
+            const age = Date.now() - lastSyncAtRef.current;
+            if (age < 60_000) return;
+            handleSync();
+        }
+        document.addEventListener("visibilitychange", onVisible);
+        return () => document.removeEventListener("visibilitychange", onVisible);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const lastSyncAtRef = useRef<number>(0);
     const handleSync = async () => {
         setSyncing(true);
         setError(null);
@@ -235,6 +270,7 @@ export function KanbanBoard() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || "Sync failed");
             setCards(data.cards || []);
+            lastSyncAtRef.current = Date.now();
         } catch (err: any) {
             setError(err.message);
         } finally {

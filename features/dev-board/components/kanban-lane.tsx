@@ -22,6 +22,7 @@ interface KanbanLaneProps {
     color: string;
     description: string;
     cards: BoardCard[];
+    orientation?: "horizontal" | "vertical";
     onCardClick: (card: BoardCard) => void;
     onAnalyze: (cardId: string) => void;
     onAutomate: (cardId: string) => void;
@@ -38,6 +39,7 @@ export function KanbanLane({
     color,
     description,
     cards,
+    orientation = "horizontal",
     onCardClick,
     onAnalyze,
     onAutomate,
@@ -48,10 +50,11 @@ export function KanbanLane({
     isDragTarget,
 }: KanbanLaneProps) {
     const colors = COLOR_MAP[color] || COLOR_MAP.slate;
+    const isVertical = orientation === "vertical";
 
     return (
         <div
-            className={`min-w-0 rounded-xl ${colors.bg} border ${colors.border} flex flex-col max-h-[calc(100vh-220px)] transition-all ${isDragTarget ? 'ring-2 ring-cyan-500/30' : ''}`}
+            className={`min-w-0 rounded-xl ${colors.bg} border ${colors.border} flex flex-col transition-all ${isDragTarget ? 'ring-2 ring-cyan-500/30' : ''} ${isVertical ? '' : 'max-h-[calc(100vh-220px)]'}`}
             onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('ring-2', 'ring-cyan-400/50'); }}
             onDragLeave={(e) => { e.currentTarget.classList.remove('ring-2', 'ring-cyan-400/50'); }}
             onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove('ring-2', 'ring-cyan-400/50'); onDrop(id); }}
@@ -68,9 +71,15 @@ export function KanbanLane({
             </div>
 
             {/* Cards */}
-            <div className="flex-1 overflow-y-auto p-2 space-y-2">
+            <div
+                className={
+                    isVertical
+                        ? "p-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2"
+                        : "flex-1 overflow-y-auto p-2 space-y-2"
+                }
+            >
                 {cards.length === 0 && (
-                    <div className="text-center py-8 text-slate-600 text-xs">
+                    <div className={`text-center text-slate-600 text-xs ${isVertical ? 'py-4 col-span-full' : 'py-8'}`}>
                         Keine Karten
                     </div>
                 )}

@@ -232,7 +232,7 @@ export function DocGeneratorDashboard() {
     // ── Render ─────────────────────────────────────────────────
 
     return (
-        <div className="min-h-screen bg-[#020617] text-white flex overflow-hidden">
+        <div className="h-[calc(100vh-3.5rem)] bg-[#020617] text-white flex overflow-hidden">
             {/* ══════════════════════ SIDEBAR ══════════════════════ */}
             <div
                 style={{ width: sidebarWidth }}
@@ -424,7 +424,7 @@ export function DocGeneratorDashboard() {
             </div>
 
             {/* ══════════════════════ MAIN CONTENT ══════════════════════ */}
-            <div className="flex-1 flex flex-col h-screen overflow-hidden">
+            <div className="flex-1 flex flex-col h-full overflow-hidden">
                 {/* Header */}
                 <div className="h-16 border-b border-slate-700 bg-slate-950/30 backdrop-blur-sm flex items-center justify-between px-6 shrink-0">
                     <div className="flex items-center gap-3">

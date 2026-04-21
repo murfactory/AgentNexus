@@ -18,11 +18,22 @@ export interface AIModelConfig {
 }
 
 /**
- * Message type for AI communication
+ * Content block for multimodal messages. Text is always allowed; image blocks
+ * carry base64-encoded bytes plus a MIME type so every downstream provider
+ * (OpenAI-compatible, Vercel AI SDK / Azure) can render them consistently.
+ */
+export type AIContentBlock =
+  | { type: 'text'; text: string }
+  | { type: 'image'; mediaType: string; data: string /* base64 */ };
+
+/**
+ * Message type for AI communication. `content` may be a plain string (most
+ * existing callers) or an array of content blocks for multimodal prompts
+ * (vision input).
  */
 export interface AIMessage {
   role: 'system' | 'user' | 'assistant';
-  content: string;
+  content: string | AIContentBlock[];
 }
 
 /**
@@ -134,23 +145,40 @@ export async function generateCompletion(
   if (modelId.includes('azure')) {
     // Import generateText dynamically for Azure
     const { generateText } = await import('ai');
-    
+
+    // Convert multimodal AIContentBlocks to Vercel AI SDK content parts.
+    const toVercelContent = (c: AIMessage['content']): any =>
+      typeof c === 'string'
+        ? c
+        : c.map(b => b.type === 'text'
+            ? { type: 'text', text: b.text }
+            : { type: 'image', image: Buffer.from(b.data, 'base64'), mediaType: b.mediaType });
+
     const result = await generateText({
       model: modelConfig as any,
-      messages: allMessages as any,
+      messages: allMessages.map(m => ({ role: m.role, content: toVercelContent(m.content) })) as any,
     });
 
     return result.text;
   } else {
     // Use standard OpenAI SDK for Z.ai and OpenAI
     const { client } = modelConfig as { client: OpenAI; modelId: string };
-    
+
+    // Convert AIContentBlocks to OpenAI chat content parts. Images become
+    // data-URL image_url parts; text stays text.
+    const toOpenAIContent = (c: AIMessage['content']): any => {
+      if (typeof c === 'string') return c;
+      return c.map(b => b.type === 'text'
+        ? { type: 'text', text: b.text }
+        : { type: 'image_url', image_url: { url: `data:${b.mediaType};base64,${b.data}` } });
+    };
+
     const completionParams: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming = {
       model: activeModel,
       messages: allMessages.map(m => ({
         role: m.role,
-        content: m.content,
-      })),
+        content: toOpenAIContent(m.content),
+      })) as any,
     };
 
     if (responseFormat === 'json_object') {

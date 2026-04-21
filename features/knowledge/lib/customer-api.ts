@@ -42,6 +42,46 @@ export interface CustomerIndexLimit {
   max: number;
 }
 
+export type ConnectorType = "sharepoint" | "teams" | "devops" | "github" | "manual";
+export type SyncStatus = "success" | "error" | "running" | "skipped";
+
+export interface IntegrationSource {
+  id: string;
+  customer_slug: string;
+  connector_type: ConnectorType;
+  source_ref: string;
+  display_name: string | null;
+  config_json: string | null;
+  sync_interval_minutes: number;
+  enabled: boolean;
+  last_sync_at: string | null;
+  last_sync_status: SyncStatus | null;
+  last_sync_error: string | null;
+  last_sync_stats_json: string | null;
+  content_hash: string | null;
+  created_at: string;
+  created_by: string | null;
+  updated_at: string;
+}
+
+export interface ConnectorMeta {
+  type: ConnectorType;
+  label: string;
+  description: string;
+  requiresAuth: boolean;
+  implemented: boolean;
+}
+
+export interface SyncResultPayload {
+  status: SyncStatus;
+  itemsProcessed: number;
+  itemsSkipped: number;
+  chunksIndexed: number;
+  contentHash?: string | null;
+  warnings?: string[];
+  error?: string;
+}
+
 async function j<T>(r: Response): Promise<T> {
   if (!r.ok) throw new Error((await r.text()) || r.statusText);
   return r.json();
@@ -74,4 +114,42 @@ export const customerApi = {
     fetch(`/api/knowledge-base/customers/${encodeURIComponent(slug)}/notes`, {
       method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ notes }),
     }).then((r) => j<{ chunks_indexed: number; chunks_deleted: number }>(r)),
+
+  integrations: {
+    list: (slug: string) =>
+      fetch(`/api/knowledge-base/customers/${encodeURIComponent(slug)}/integrations`)
+        .then((r) => j<{ sources: IntegrationSource[]; connectors: ConnectorMeta[] }>(r)),
+
+    create: (slug: string, body: {
+      connectorType: ConnectorType;
+      sourceRef: string;
+      displayName?: string;
+      config?: Record<string, unknown>;
+      syncIntervalMinutes?: number;
+      enabled?: boolean;
+    }) =>
+      fetch(`/api/knowledge-base/customers/${encodeURIComponent(slug)}/integrations`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      }).then((r) => j<{ source: IntegrationSource }>(r)),
+
+    patch: (slug: string, id: string, body: Partial<{
+      displayName: string;
+      enabled: boolean;
+      syncIntervalMinutes: number;
+      config: Record<string, unknown> | null;
+    }>) =>
+      fetch(`/api/knowledge-base/customers/${encodeURIComponent(slug)}/integrations/${id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      }).then((r) => j<{ source: IntegrationSource }>(r)),
+
+    remove: (slug: string, id: string) =>
+      fetch(`/api/knowledge-base/customers/${encodeURIComponent(slug)}/integrations/${id}`, {
+        method: "DELETE",
+      }).then((r) => j<{ ok: boolean }>(r)),
+
+    sync: (slug: string, id: string) =>
+      fetch(`/api/knowledge-base/customers/${encodeURIComponent(slug)}/integrations/${id}/sync`, {
+        method: "POST",
+      }).then((r) => j<{ result: SyncResultPayload }>(r)),
+  },
 };

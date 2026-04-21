@@ -180,17 +180,13 @@ export async function POST(req: NextRequest) {
                 }
 
                 for (const chunk of chunks) {
+                    // Use $expand: "all" instead of an explicit field list so projects
+                    // without the RSM-internal Custom.* fields don't get rejected by
+                    // the batch API with TF51535 "Cannot find field". Unknown fields
+                    // just stay undefined and the downstream readers already handle that.
                     const batchBody = {
                         ids: chunk,
-                        fields: [
-                            "System.Id", "System.Title", "System.WorkItemType", "System.State",
-                            "System.AssignedTo", "Microsoft.VSTS.Common.Priority",
-                            "System.Description", "System.AreaPath", "System.IterationPath",
-                            "Custom.Auto_Development",
-                            "Custom.CustomerContactPerson",
-                            "Custom.ConsultantContactPerson",
-                            "Custom.DeveloperContactPerson"
-                        ]
+                        $expand: "all" as const,
                     };
 
                     const batchResult = await service['fetch'](`_apis/wit/workitemsbatch?api-version=7.1`, {

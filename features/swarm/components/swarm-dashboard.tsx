@@ -89,7 +89,7 @@ export function SwarmDashboard({ swarmId, onBack }: SwarmDashboardProps) {
     const completedTasks = tasks.filter(t => t.status === 'complete').length;
 
     return (
-        <div className="h-screen w-full bg-[#0B1120] flex flex-col overflow-hidden">
+        <div className="h-[calc(100vh-3.5rem)] w-full bg-[#0B1120] flex flex-col overflow-hidden">
             {/* Top bar */}
             <div className="h-14 border-b border-white/5 bg-slate-950/50 backdrop-blur-xl flex items-center px-4 gap-3 shrink-0 z-20">
                 <button

@@ -289,7 +289,7 @@ export default function AgentsPage() {
 
     return (
         <TileGuard tileKey="agents">
-        <div className="min-h-screen bg-[#020617] text-white flex overflow-hidden">
+        <div className="h-[calc(100vh-3.5rem)] bg-[#020617] text-white flex overflow-hidden">
             
             {/* Resizable Sidebar */}
             <div 
@@ -360,7 +360,7 @@ export default function AgentsPage() {
             </div>
 
             {/* Main Content */}
-            <div className="flex-1 flex flex-col bg-[#020617] relative w-full h-screen">
+            <div className="flex-1 flex flex-col bg-[#020617] relative w-full h-full">
                 
                 {/* Header with Horizontal Agent List */}
                 <div className="h-20 border-b border-slate-800 bg-slate-950/30 backdrop-blur-sm flex items-center justify-between px-6 z-10 shrink-0 gap-4 overflow-hidden">

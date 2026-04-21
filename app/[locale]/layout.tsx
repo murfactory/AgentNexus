@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { SessionProvider } from "next-auth/react";
 import { AgentConfigProvider } from "@/shared/lib/context/agent-config-context";
+import { TopBar } from "@/shared/components/top-bar";
 import { routing } from "@/i18n/routing";
 import { notFound } from "next/navigation";
 
@@ -29,7 +30,10 @@ export default async function LocaleLayout({ children, params }: Props) {
     <NextIntlClientProvider locale={locale} messages={messages}>
       <SessionProvider>
         <AgentConfigProvider>
-          {children}
+          <div className="flex min-h-screen flex-col bg-[#0B1120]">
+            <TopBar />
+            <div className="flex flex-1 flex-col">{children}</div>
+          </div>
         </AgentConfigProvider>
       </SessionProvider>
     </NextIntlClientProvider>

@@ -15,6 +15,7 @@ import {
     type BoardLane,
 } from "@/shared/lib/db/dev-board-client";
 import { analyzeWorkItemWithClaude } from "@/features/dev-board/lib/bc-task-analyzer";
+import { collectWorkItemAttachments } from "@/features/dev-board/lib/ticket-attachments";
 import { runAutomation, type AutomationContext } from "@/features/dev-board/lib/automation-engine";
 
 export const runtime = "nodejs";
@@ -189,7 +190,14 @@ export async function POST(req: NextRequest) {
                         service.getWorkItemComments(card.devops_project, card.work_item_id),
                     ]);
 
-                    const analysis = await analyzeWorkItemWithClaude(workItem, commentsData.comments);
+                    let attachments: Awaited<ReturnType<typeof collectWorkItemAttachments>> = [];
+                    try {
+                        attachments = await collectWorkItemAttachments({ workItem, comments: commentsData.comments, service });
+                    } catch (err: any) {
+                        console.warn(`[cron-tick] Attachment collection failed for card ${card.id}:`, err?.message);
+                    }
+
+                    const analysis = await analyzeWorkItemWithClaude(workItem, commentsData.comments, undefined, attachments);
                     await updateCardAnalysis(card.id, JSON.stringify(analysis));
 
                     // Move based on analysis score

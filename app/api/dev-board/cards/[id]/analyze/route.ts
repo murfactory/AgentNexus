@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { getDevBoardCardById, updateCardAnalysis, moveCard, logCardEvent, getDevBoardConfig } from "@/shared/lib/db/dev-board-client";
 import { AzureDevOpsService } from "@/shared/lib/services/azure-devops-service";
 import { analyzeWorkItemWithClaude } from "@/features/dev-board/lib/bc-task-analyzer";
+import { collectWorkItemAttachments } from "@/features/dev-board/lib/ticket-attachments";
 
 export const runtime = "nodejs";
 
@@ -41,8 +42,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             knowledgeIndex = cfg?.project_repo_map?.[card.devops_project]?.knowledgeIndex;
         } catch {}
 
-        // Run Claude-powered BC analysis (with optional RAG context)
-        const analysis = await analyzeWorkItemWithClaude(workItem, commentsData.comments, knowledgeIndex);
+        // Collect screenshots + file attachments (images → vision, PDF/DOCX/text → parsed).
+        // Failures are captured per-attachment inside the helper and never throw, so
+        // a broken download can't block the analysis.
+        let attachments: Awaited<ReturnType<typeof collectWorkItemAttachments>> = [];
+        try {
+            attachments = await collectWorkItemAttachments({ workItem, comments: commentsData.comments, service });
+        } catch (err: any) {
+            console.warn(`[analyze] Attachment collection failed:`, err?.message);
+        }
+
+        // Run Claude-powered BC analysis (with optional RAG context + attachments)
+        const analysis = await analyzeWorkItemWithClaude(workItem, commentsData.comments, knowledgeIndex, attachments);
 
         // Save full analysis result
         await updateCardAnalysis(id, JSON.stringify(analysis));

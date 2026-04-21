@@ -18,7 +18,7 @@ export const runtime = "nodejs";
 const SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT!;
 const SEARCH_KEY = process.env.AZURE_SEARCH_KEY!;
 const INDEX_NAME = process.env.AZURE_SEARCH_INDEX || "bc-expert-index";
-const VALID_EXTENSIONS = [".al", ".md", ".txt", ".json", ".xml", ".ts", ".js", ".html", ".css", ".yaml", ".yml", ".pdf"];
+const VALID_EXTENSIONS = [".al", ".md", ".txt", ".json", ".xml", ".ts", ".js", ".html", ".css", ".yaml", ".yml", ".pdf", ".xlsx", ".xlsm", ".csv", ".docx", ".png", ".jpg", ".jpeg", ".tiff", ".tif", ".bmp"];
 
 function escapeOData(value: string): string {
     return value.replace(/'/g, "''");

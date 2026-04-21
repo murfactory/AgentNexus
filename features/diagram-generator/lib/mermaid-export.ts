@@ -46,110 +46,13 @@ async function renderSvgForExport(code: string, bg: ExportBackground): Promise<S
     return svgEl;
 }
 
-/**
- * Mermaid emits <foreignObject><div><span><p>...<br>...</p></span></div></foreignObject>
- * for node/edge labels. Browsers refuse to rasterize foreignObject (tainted
- * canvas), so PNG export breaks.
- *
- * Replace each foreignObject with a native SVG <text> element. The walker
- * treats <br>/<p>/<div> as line breaks, preserving multi-line labels.
- * Vertical position uses an explicit baseline offset (more reliable across
- * rasterizers than `dominant-baseline: middle`).
- */
-function extractLines(root: Element): string[] {
-    const lines: string[] = [];
-    let current = "";
-
-    const flush = () => {
-        const t = current.replace(/\s+/g, " ").trim();
-        if (t) lines.push(t);
-        current = "";
-    };
-
-    const walk = (node: Node) => {
-        if (node.nodeType === Node.TEXT_NODE) {
-            current += node.textContent ?? "";
-            return;
-        }
-        if (node.nodeType !== Node.ELEMENT_NODE) return;
-
-        const el = node as Element;
-        const tag = el.tagName.toLowerCase();
-
-        if (tag === "br") {
-            flush();
-            return;
-        }
-        if (tag === "p" || tag === "div") {
-            flush();
-            for (const c of Array.from(el.childNodes)) walk(c);
-            flush();
-            return;
-        }
-        // inline: span, b, i, em, strong, etc.
-        for (const c of Array.from(el.childNodes)) walk(c);
-    };
-
-    walk(root);
-    flush();
-    return lines;
-}
-
-function replaceForeignObjects(svgEl: SVGSVGElement, bg: ExportBackground): void {
-    const textColor = bg === "light" ? "#1f2937" : "#e5e7eb";
-    const FONT_SIZE = 14;
-    const LINE_HEIGHT = 18;
-    const BASELINE_OFFSET = FONT_SIZE * 0.35;
-
-    const nodes = Array.from(svgEl.querySelectorAll("foreignObject"));
-    for (const fo of nodes) {
-        const x = Number(fo.getAttribute("x")) || 0;
-        const y = Number(fo.getAttribute("y")) || 0;
-        const w = Number(fo.getAttribute("width")) || 100;
-        const h = Number(fo.getAttribute("height")) || 20;
-
-        const lines = extractLines(fo);
-        if (lines.length === 0) {
-            fo.parentNode?.removeChild(fo);
-            continue;
-        }
-
-        const cx = x + w / 2;
-        const cy = y + h / 2;
-
-        const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
-        text.setAttribute("text-anchor", "middle");
-        text.setAttribute("fill", textColor);
-        text.setAttribute("font-family", 'system-ui, -apple-system, "Segoe UI", sans-serif');
-        text.setAttribute("font-size", String(FONT_SIZE));
-
-        if (lines.length === 1) {
-            text.setAttribute("x", String(cx));
-            text.setAttribute("y", String(cy + BASELINE_OFFSET));
-            text.textContent = lines[0];
-        } else {
-            const totalHeight = LINE_HEIGHT * lines.length;
-            const firstLineY = cy - totalHeight / 2 + LINE_HEIGHT / 2 + BASELINE_OFFSET;
-            text.setAttribute("x", String(cx));
-            text.setAttribute("y", String(firstLineY));
-            for (let i = 0; i < lines.length; i++) {
-                const tspan = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
-                tspan.setAttribute("x", String(cx));
-                if (i > 0) tspan.setAttribute("dy", String(LINE_HEIGHT));
-                tspan.textContent = lines[i];
-                text.appendChild(tspan);
-            }
-        }
-
-        fo.parentNode?.replaceChild(text, fo);
-    }
-}
-
 function prepareSvgForExport(svgEl: SVGSVGElement, bg: ExportBackground): { svg: SVGSVGElement; width: number; height: number } {
     const clone = svgEl.cloneNode(true) as SVGSVGElement;
 
-    // Replace foreignObject so canvas doesn't taint (PNG / clipboard)
-    replaceForeignObjects(clone, bg);
+    // NOTE: We no longer strip <foreignObject>. SVG viewers render it
+    // natively with correct HTML text metrics (no box overflow). PNG export
+    // goes through the server (puppeteer), which handles foreignObject
+    // through the real browser renderer.
 
     let width = 0;
     let height = 0;
@@ -195,51 +98,33 @@ export async function downloadSvg(code: string, title: string, diagramType: stri
     triggerDownload(blob, `${slugify(title)}-${diagramType}.svg`);
 }
 
-async function svgToPngBlob(code: string, bg: ExportBackground, scale = 3): Promise<Blob> {
-    const rendered = await renderSvgForExport(code, bg);
-    const { svg, width, height } = prepareSvgForExport(rendered, bg);
-    const serialized = serializeSvg(svg);
-    const svgBlob = new Blob([serialized], { type: "image/svg+xml;charset=utf-8" });
-    const url = URL.createObjectURL(svgBlob);
-
-    const img = new Image();
-    await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error("SVG konnte nicht geladen werden"));
-        img.src = url;
+/**
+ * Fetches a pixel-perfect PNG from the server (puppeteer renders mermaid in
+ * a real browser → native text metrics, no box-overflow, no tainted canvas).
+ */
+async function renderPngOnServer(code: string, bg: ExportBackground): Promise<Blob> {
+    const res = await fetch("/api/diagram-generator/render-png", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, bg, scale: 3 }),
     });
-
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-        URL.revokeObjectURL(url);
-        throw new Error("Canvas 2D context nicht verfügbar");
+    if (!res.ok) {
+        const errBody = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+        throw new Error(errBody.error || `Render fehlgeschlagen (${res.status})`);
     }
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    URL.revokeObjectURL(url);
-
-    return await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob(
-            (b) => (b ? resolve(b) : reject(new Error("PNG-Konvertierung fehlgeschlagen"))),
-            "image/png",
-        );
-    });
+    return await res.blob();
 }
 
-export async function downloadPng(code: string, title: string, diagramType: string, bg: ExportBackground = "dark") {
-    const blob = await svgToPngBlob(code, bg, 3);
+export async function downloadPng(code: string, title: string, diagramType: string, bg: ExportBackground = "light") {
+    const blob = await renderPngOnServer(code, bg);
     triggerDownload(blob, `${slugify(title)}-${diagramType}.png`);
 }
 
-export async function copyPngToClipboard(code: string, bg: ExportBackground = "dark"): Promise<void> {
+export async function copyPngToClipboard(code: string, bg: ExportBackground = "light"): Promise<void> {
     if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
         throw new Error("Clipboard-API nicht unterstützt. Bitte PNG-Download verwenden.");
     }
-    const blob = await svgToPngBlob(code, bg, 3);
+    const blob = await renderPngOnServer(code, bg);
     await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
 }
 

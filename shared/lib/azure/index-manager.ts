@@ -151,11 +151,25 @@ export class IndexManager {
       const client = this.getClient(indexName);
 
       // 1) facet by metadata_source
-      const facetQ = await client.search("*", {
-        top: 0,
-        facets: ["metadata_source,count:1000"],
-      });
-      const facets = (facetQ.facets?.["metadata_source"] ?? []) as Array<{ value: string; count: number }>;
+      // Azure Search throws when the index is missing (e.g. freshly-created
+      // customer whose index wasn't provisioned). Treat that as "no sources yet"
+      // so the customer hub can still render instead of 500'ing the whole page.
+      let facets: Array<{ value: string; count: number }> = [];
+      try {
+        const facetQ = await client.search("*", {
+          top: 0,
+          facets: ["metadata_source,count:1000"],
+        });
+        facets = (facetQ.facets?.["metadata_source"] ?? []) as Array<{ value: string; count: number }>;
+      } catch (e: any) {
+        const msg = e?.message ?? "";
+        const status = e?.statusCode ?? e?.code;
+        if (status === 404 || /was not found|no index/i.test(msg)) {
+          return [];
+        }
+        console.warn(`[IndexManager] facet query failed for ${indexName}: ${msg}`);
+        return [];
+      }
 
       // 2) for each source, fetch most recent indexed_at + dominant metadata_type
       const results: SourceFacet[] = [];

@@ -13,6 +13,7 @@ import { CustomerSourcesList } from "@/features/knowledge/components/customer/Cu
 import { CustomerNotesEditor } from "@/features/knowledge/components/customer/CustomerNotesEditor";
 import { CustomerQualityScore } from "@/features/knowledge/components/customer/CustomerQualityScore";
 import { CustomerChatEmbed } from "@/features/knowledge/components/customer/CustomerChatEmbed";
+import { CustomerIntegrationsCard } from "@/features/knowledge/components/customer/CustomerIntegrationsCard";
 import { CustomerSettingsDialog } from "@/features/knowledge/components/customer/CustomerSettingsDialog";
 
 export default function CustomerHubPage() {
@@ -116,6 +117,9 @@ export default function CustomerHubPage() {
           sources={sources}
           onChanged={load}
         />
+
+        {/* Integrations */}
+        <CustomerIntegrationsCard customerSlug={detail.slug} />
 
         {/* Notes */}
         <CustomerNotesEditor

@@ -1,0 +1,68 @@
+name: Kundenhub Source Sync (Cron)
+
+on:
+  schedule:
+    # Every 15 minutes. GitHub Actions cron runs in UTC.
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+
+jobs:
+  sync:
+    name: Trigger sync-sources tick
+    runs-on: ubuntu-latest
+    concurrency:
+      # Serialize ticks per environment so long jobs cannot stack up
+      group: kundenhub-sync-${{ github.event.inputs.environment || 'staging' }}
+      cancel-in-progress: false
+    steps:
+      - name: Pick target URL
+        id: target
+        run: |
+          ENV="${{ github.event.inputs.environment || 'staging' }}"
+          if [ "$ENV" = "production" ]; then
+            echo "url=https://rsm-nxs-prd-8r2.azurewebsites.net" >> "$GITHUB_OUTPUT"
+            echo "env=production" >> "$GITHUB_OUTPUT"
+          else
+            echo "url=https://rsm-nxs-stg-4q7.azurewebsites.net" >> "$GITHUB_OUTPUT"
+            echo "env=staging" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Call sync-sources endpoint
+        env:
+          TARGET_URL: ${{ steps.target.outputs.url }}
+          API_KEY_STG: ${{ secrets.KNOWLEDGE_CRON_API_KEY_STAGING }}
+          API_KEY_PRD: ${{ secrets.KNOWLEDGE_CRON_API_KEY_PRODUCTION }}
+          ENV_NAME: ${{ steps.target.outputs.env }}
+        run: |
+          if [ "$ENV_NAME" = "production" ]; then
+            KEY="$API_KEY_PRD"
+          else
+            KEY="$API_KEY_STG"
+          fi
+          if [ -z "$KEY" ]; then
+            echo "::error::KNOWLEDGE_CRON_API_KEY secret for $ENV_NAME is not set"
+            exit 1
+          fi
+          echo "POST ${TARGET_URL}/api/knowledge-base/cron/sync-sources"
+          RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST \
+            -H "x-api-key: ${KEY}" \
+            -H "content-type: application/json" \
+            --max-time 280 \
+            "${TARGET_URL}/api/knowledge-base/cron/sync-sources")
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+          echo "HTTP $HTTP_CODE"
+          echo "$BODY" | head -c 4000
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "::error::sync-sources returned HTTP ${HTTP_CODE}"
+            exit 1
+          fi

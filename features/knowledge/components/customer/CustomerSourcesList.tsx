@@ -10,7 +10,8 @@ interface Props {
   onChanged: () => void;
 }
 
-const ACCEPTED_EXTENSIONS = ".al,.md,.txt,.json,.xml,.ts,.js,.html,.css,.yaml,.yml,.pdf,.zip";
+const ACCEPTED_EXTENSIONS =
+  ".al,.md,.txt,.json,.xml,.ts,.js,.html,.css,.yaml,.yml,.pdf,.zip,.xlsx,.xlsm,.csv,.docx,.png,.jpg,.jpeg,.tiff,.tif,.bmp";
 
 export function CustomerSourcesList({ primaryIndex, sources, onChanged }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);

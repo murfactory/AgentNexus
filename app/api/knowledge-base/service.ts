@@ -11,6 +11,9 @@ import { parseALFile, enrichChunk } from "@/features/knowledge/lib/ingestion/al-
 import { chunkCodeFile, isCodeFile } from "@/features/knowledge/lib/ingestion/code-chunker";
 import { parseAppJson } from "@/features/knowledge/lib/ingestion/app-parser";
 import { scrubPII } from "@/features/knowledge/lib/ingestion/file-processor";
+import { extractExcelText } from "@/features/knowledge/lib/ingestion/excel-parser";
+import { extractDocxText } from "@/features/knowledge/lib/ingestion/docx-parser";
+import { extractImageText } from "@/features/knowledge/lib/ingestion/image-parser";
 import { checkQuota, trackUsage } from "@/shared/lib/cost/quota-manager";
 // import * as pdfParseModule from "pdf-parse"; // Removed: using require() for v1 compatibility
 import yauzl from "yauzl";
@@ -44,7 +47,36 @@ const VALID_EXTENSIONS = [
   ".yaml",
   ".yml",
   ".pdf",
+  ".xlsx",
+  ".xlsm",
+  ".csv",
+  ".docx",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".tiff",
+  ".tif",
+  ".bmp",
 ];
+
+const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".tiff", ".tif", ".bmp"]);
+const IMAGE_CONTENT_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".tiff": "image/tiff",
+  ".tif": "image/tiff",
+  ".bmp": "image/bmp",
+};
+
+function extOf(name: string): string {
+  const idx = name.lastIndexOf(".");
+  return idx >= 0 ? name.slice(idx).toLowerCase() : "";
+}
+
+function toBuffer(content: string | Buffer): Buffer {
+  return Buffer.isBuffer(content) ? content : Buffer.from(content);
+}
 
 // POLYFILL: Global fix for 'DOMMatrix is not defined' in pdf-parse/pdfjs-dist
 // Must be defined on global/globalThis before library use
@@ -374,10 +406,48 @@ export async function indexContent(
       return; // Skip indexing this file
     }
   } else {
-    rawText =
-      typeof file.content === "string"
-        ? file.content
-        : file.content.toString("utf-8");
+    const ext = extOf(file.name);
+    if (ext === ".xlsx" || ext === ".xlsm") {
+      try {
+        const r = await extractExcelText(toBuffer(file.content));
+        rawText = r.text;
+        sendLog(`  > [Excel] Extracted ${rawText.length} chars from ${r.sheetCount} sheets, ${r.rowCount} rows.`);
+      } catch (e: any) {
+        sendLog(`  x [Excel] extraction failed: ${e?.message ?? e}`);
+        return;
+      }
+    } else if (ext === ".csv") {
+      rawText =
+        typeof file.content === "string" ? file.content : file.content.toString("utf-8");
+      sendLog(`  > [CSV] Using raw text (${rawText.length} chars).`);
+    } else if (ext === ".docx") {
+      try {
+        const r = await extractDocxText(toBuffer(file.content));
+        rawText = r.text;
+        sendLog(`  > [DOCX] Extracted ${rawText.length} chars${r.warnings.length ? ` (${r.warnings.length} warnings)` : ""}.`);
+      } catch (e: any) {
+        sendLog(`  x [DOCX] extraction failed: ${e?.message ?? e}`);
+        return;
+      }
+    } else if (IMAGE_EXTENSIONS.has(ext)) {
+      try {
+        const r = await extractImageText(toBuffer(file.content), IMAGE_CONTENT_TYPES[ext] ?? "application/octet-stream");
+        rawText = r.text;
+        sendLog(`  > [Image/OCR] Azure Document Intelligence extracted ${rawText.length} chars from ${r.pageCount} page(s).`);
+        if (!rawText) {
+          sendLog(`  x [Image/OCR] No text recognized — skipping.`);
+          return;
+        }
+      } catch (e: any) {
+        sendLog(`  x [Image/OCR] extraction failed: ${e?.message ?? e}`);
+        return;
+      }
+    } else {
+      rawText =
+        typeof file.content === "string"
+          ? file.content
+          : file.content.toString("utf-8");
+    }
   }
 
   const { scrubbedText, hygiene } = scrubPII(rawText);

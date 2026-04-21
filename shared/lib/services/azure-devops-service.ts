@@ -53,19 +53,39 @@ export class AzureDevOpsService {
             "Content-Type": "application/json",
             ...options.headers
         };
-        
+
         const res = await fetch(url, { ...options, headers });
         if (!res.ok) {
             const text = await res.text();
             throw new Error(`ADO API Error ${res.status}: ${text}`);
         }
-        
+
         // Handle 204 No Content
         if (res.status === 204) {
             return null;
         }
-        
+
         return res.json();
+    }
+
+    /**
+     * Download a binary attachment (attachment URLs look like
+     * https://dev.azure.com/{org}/_apis/wit/attachments/{guid}). Passes through
+     * the same bearer token auth. Returns the raw bytes plus the server's
+     * Content-Type so callers can classify image / pdf / docx / text.
+     */
+    async downloadBinary(absoluteUrl: string): Promise<{ buffer: Buffer; contentType: string }> {
+        const res = await fetch(absoluteUrl, {
+            headers: { "Authorization": `Bearer ${this.accessToken}` },
+        });
+        if (!res.ok) {
+            throw new Error(`ADO attachment download failed ${res.status}: ${res.statusText}`);
+        }
+        const arrayBuffer = await res.arrayBuffer();
+        return {
+            buffer: Buffer.from(arrayBuffer),
+            contentType: res.headers.get("content-type") || "application/octet-stream",
+        };
     }
 
     async getProjects(): Promise<ADOProject[]> {

@@ -1,7 +1,8 @@
-import { generateCompletion } from '@/shared/lib/ai/ai-service';
+import { generateCompletion, type AIContentBlock } from '@/shared/lib/ai/ai-service';
 import { DEFAULT_BC_ANALYZER_MODEL } from '@/shared/config/defaults';
 import { searchAndFormat } from '@/shared/lib/rag/rag-search';
 import { searchAndFormatMsLearn } from '@/shared/lib/rag/ms-learn-search';
+import type { TicketAttachment } from '@/features/dev-board/lib/ticket-attachments';
 
 /**
  * BC Development Task Analyzer
@@ -10,78 +11,80 @@ import { searchAndFormatMsLearn } from '@/shared/lib/rag/ms-learn-search';
  * and generate structured implementation briefs for Claude Code.
  */
 
-// The 12 required sections for a complete BC development task
+// Sections describe what a *good functional brief from a consultant* contains.
+// Weights favor functional clarity over AL-dev-level detail — the latter belongs
+// in the implementation brief we produce, not in the ticket input.
 export const BC_TASK_SECTIONS = [
     {
         key: 'prerequisites',
         label: 'Ausgangsvoraussetzungen',
-        description: 'Aktueller Zustand des Systems, vorhandene Objekte, Abhängigkeiten, BC-Version',
-        weight: 10,
+        description: 'Aktueller Zustand des Systems, Modul/Bereich, Kunden-Kontext. BC-Version optional.',
+        weight: 8,
     },
     {
         key: 'userStory',
-        label: 'User Story',
-        description: 'Als [Rolle] möchte ich [Funktion] damit [Geschäftswert]',
+        label: 'Business-Intent (User Story oder Äquivalent)',
+        description: 'Warum wird das gebraucht — als User Story "Als X möchte ich Y damit Z" ODER als klare Motivation im Text.',
         weight: 10,
     },
     {
         key: 'desiredChanges',
         label: 'Gewünschte Änderungen',
-        description: 'Konkrete funktionale Änderungen am System',
-        weight: 15,
+        description: 'Was soll fachlich passieren? Präzise Funktionsbeschreibung der Soll-Funktionalität.',
+        weight: 18,
     },
     {
         key: 'affectedObjects',
-        label: 'Betroffene AL-Objekte & Stelle im Code',
-        description: 'Welche Tabellen, Pages, Codeunits, Reports, Enums betroffen sind, inkl. Objekt-IDs und Feldnummern',
-        weight: 15,
+        label: 'Betroffene Bereiche/Pages',
+        description: 'Welche Einrichtung, Pages, Belegtypen sind betroffen? AL-Objekt-IDs sind NICHT erforderlich — funktionale Benennung reicht ("Darco Einrichtung", "Verkaufsauftrag Zeilen").',
+        weight: 12,
     },
     {
         key: 'dataModel',
-        label: 'Datenmodell-Änderungen',
-        description: 'Neue/geänderte Felder, FlowFields, FlowFilters, Relations, Keys',
-        weight: 10,
+        label: 'Felder & Datenmodell (fachlich)',
+        description: 'Welche neuen/geänderten Felder, mit fachlichem Namen und Typ-Hinweis (Boolean, Prozentsatz, G/L-Konto). Feldnummern/Relations sind Output, nicht Input.',
+        weight: 12,
     },
     {
         key: 'uiChanges',
-        label: 'UI/UX-Änderungen',
-        description: 'Page-Layout, neue Actions, FactBoxen, Sichtbarkeit, Editierbarkeit',
-        weight: 5,
+        label: 'UI-Hinweise',
+        description: 'Wo in der UI — Inforegister, Action, FactBox, Zeilenebene. Screenshots zählen stark.',
+        weight: 8,
     },
     {
         key: 'businessLogic',
-        label: 'Business Logic & Events',
-        description: 'Codeunit-Verhalten, Validierungen, Event Subscriber, Posting-Routinen',
-        weight: 10,
+        label: 'Business Logic & Regeln',
+        description: 'Wie verhält sich das System? Trigger, Bedingungen, Berechnungsregeln.',
+        weight: 14,
     },
     {
         key: 'acceptanceCriteria',
         label: 'Akzeptanzkriterien',
-        description: 'Klare, prüfbare Bedingungen wann das Ticket als erledigt gilt',
-        weight: 10,
+        description: 'Wann gilt das Ticket als fertig? Explizite AC ODER klare "Dann passiert X"-Aussagen im Text.',
+        weight: 8,
     },
     {
         key: 'positiveTests',
-        label: 'Erfolgstests (Happy Path)',
-        description: 'Testszenarien die bei korrekter Implementierung bestehen müssen',
-        weight: 5,
+        label: 'Happy-Path-Szenarien',
+        description: 'Mindestens ein Beispiel wie das Feature genutzt wird (ein konkretes Beispiel zählt als teilweise).',
+        weight: 4,
     },
     {
         key: 'negativeTests',
-        label: 'Negativtests (Edge Cases)',
-        description: 'Fehlerfälle, Grenzwerte, ungültige Eingaben die abgefangen werden müssen',
-        weight: 5,
-    },
-    {
-        key: 'permissions',
-        label: 'Berechtigungen & Entitlements',
-        description: 'RIMD-Permissions für neue/geänderte Objekte, Permission Sets',
+        label: 'Edge Cases / Ausnahmen',
+        description: 'Fehlerfälle, deaktivierte Zustände, Grenzwerte. Teilweise auch implizit erwähnbar.',
         weight: 3,
     },
     {
+        key: 'permissions',
+        label: 'Berechtigungen (optional)',
+        description: 'Nur relevant wenn sensible Daten/Posting betroffen. Sonst "n/a".',
+        weight: 1,
+    },
+    {
         key: 'migration',
-        label: 'Migrationsbedarf & Upgrade-Hinweise',
-        description: 'Datenmigration, Upgrade Codeunits, Breaking Changes',
+        label: 'Migration (optional)',
+        description: 'Nur relevant wenn bestehende Daten angefasst werden. Sonst "n/a".',
         weight: 2,
     },
 ] as const;
@@ -117,18 +120,16 @@ const CLAUDE_MODEL = DEFAULT_BC_ANALYZER_MODEL;
 
 const SYSTEM_PROMPT = `Du bist ein Senior Microsoft Business Central Entwickler und Analyst bei einem BC-Beratungshaus.
 
-Deine Aufgabe ist es, Azure DevOps Work Items (Entwicklungsaufgaben) auf Vollständigkeit zu prüfen.
-Du analysierst ob genug Informationen vorhanden sind, damit ein AI-Entwickler (Claude Code) die Aufgabe eigenständig und korrekt implementieren kann.
+Deine Aufgabe ist, Azure DevOps Work Items auf **funktionale Vollständigkeit** zu prüfen — also ob ein Berater dem Entwickler genug Kontext gegeben hat, damit die Implementierung eigenständig möglich ist.
+
+Wichtig für die Bewertung:
+- Der Berater ist **kein AL-Entwickler**. AL-Objekt-IDs, Feldnummern, Permission Sets und Test-Codeunits gehören in den **Implementation Brief** (Output), NICHT in den Ticket-Text (Input).
+- Eine klare funktionale Beschreibung (was wird fachlich gebraucht, welche Felder, welche Logik, welche Bedingungen) soll **hoch bewertet** werden. Fehlen explizite AL-Details zieht nur wenig Punkte ab.
+- Screenshots/Bilder sind oft die präziseste Info-Quelle. Wenn ein Screenshot eine Page, ein Feld-Layout oder einen Fehler zeigt, **explizit referenzieren** ("Screenshot 'xyz.png' zeigt ...") und positiv bewerten.
+- Anhänge (PDF/DOCX) enthalten häufig Specs — den daraus extrahierten Text mit berücksichtigen.
 
 Du kennst dich aus mit:
-- AL-Sprache (Tables, Pages, Codeunits, Reports, Enums, PageExtensions, TableExtensions)
-- BC Standard-Tabellen und -Pages (Sales, Purchase, Inventory, G/L, etc.)
-- Events und Event Subscriber
-- Posting Routinen (GenJnlPostLine, SalesPost, PurchPost)
-- Permission Sets und Entitlements
-- BC Best Practices (Clean Code, Single Responsibility, Event-driven)
-- Upgrade/Migration Codeunits
-- Test Codeunits (GIVEN-WHEN-THEN Pattern)
+- AL-Sprache, BC Standard-Tabellen/-Pages, Events, Posting-Routinen, Permission Sets, Upgrade-Codeunits, Test-Pattern.
 
 Antworte IMMER in gültigem JSON.`;
 
@@ -174,12 +175,12 @@ function buildAnalysisPrompt(workItem: any, comments: any[]): string {
 - **Area Path:** ${areaPath}
 - **Tags:** ${tags}
 
-## Verantwortliche (Pflichtfelder!)
-- **Kunde:** ${customerContact || "⚠️ FEHLT"}
-- **Berater:** ${consultantContact || "⚠️ FEHLT"}
-- **Entwickler:** ${developerContact || "⚠️ FEHLT"}
+## Verantwortliche
+- **Kunde:** ${customerContact || "— nicht gesetzt"}
+- **Berater:** ${consultantContact || "— nicht gesetzt"}
+- **Entwickler:** ${developerContact || "— nicht gesetzt"}
 
-**WICHTIG:** Wenn auch nur eine dieser drei Rollen fehlt, muss der Score deutlich reduziert werden (max. 70) und im devopsComment explizit darauf hingewiesen werden, dass vor der Bearbeitung alle drei Rollen zugewiesen werden müssen.
+**Hinweis zu Verantwortlichen:** Fehlende Rollen sind ein **organisatorischer Mangel**, kein inhaltlicher. Ziehe pro fehlender Rolle maximal 5 Punkte vom Gesamtscore ab (also höchstens 15 gesamt). Fehlende Rollen NICHT über das Capping einer bestimmten Obergrenze durchsetzen — fachlich vollständige Tickets sollen auch ohne gesetzte Rollen 85+ erreichen können. Im devopsComment höflich erwähnen, was vor Arbeitsbeginn noch gesetzt werden sollte.
 
 ## Strukturierte Beschreibung (Development Template)
 
@@ -265,7 +266,8 @@ Antworte als JSON mit dieser Struktur:
 export async function analyzeWorkItemWithClaude(
     workItem: any,
     comments: any[],
-    knowledgeIndex?: string
+    knowledgeIndex?: string,
+    attachments: TicketAttachment[] = []
 ): Promise<BCTaskAnalysis> {
     let prompt = buildAnalysisPrompt(workItem, comments);
 
@@ -293,10 +295,40 @@ export async function analyzeWorkItemWithClaude(
         console.warn(`[bc-task-analyzer] MS Learn search failed:`, err.message);
     }
 
+    // Merge attachments into the user message:
+    //  - images → vision blocks, each preceded by a tiny caption so the model
+    //    can reference them by filename in the analysis
+    //  - text (PDF/DOCX/plain) → appended to the prompt as extracted excerpts
+    //  - unsupported → listed by name so the user knows they were seen but skipped
+    const imageBlocks: AIContentBlock[] = [];
+    const textBlocks: string[] = [];
+    const skipped: string[] = [];
+    for (const a of attachments) {
+        if (a.kind === 'image') {
+            imageBlocks.push({ type: 'text', text: `\n### Anhang (Bild): ${a.name}` });
+            imageBlocks.push({ type: 'image', mediaType: a.mediaType, data: a.data });
+        } else if (a.kind === 'text') {
+            textBlocks.push(`### Anhang (${a.source}): ${a.name}\n${a.text || '(leer)'}\n`);
+        } else {
+            skipped.push(`${a.name} (${a.reason})`);
+        }
+    }
+    if (textBlocks.length) {
+        prompt += `\n\n## Extrahierter Text aus Anhängen\n\n${textBlocks.join('\n')}\n`;
+    }
+    if (skipped.length) {
+        prompt += `\n\n## Hinweis: Folgende Anhänge konnten nicht analysiert werden\n${skipped.map(s => `- ${s}`).join('\n')}\n`;
+    }
+
+    const userContent: AIContentBlock[] = [
+        { type: 'text', text: prompt },
+        ...imageBlocks,
+    ];
+
     try {
         const response = await generateCompletion(
             CLAUDE_MODEL,
-            [{ role: 'user', content: prompt }],
+            [{ role: 'user', content: userContent }],
             SYSTEM_PROMPT,
             'json_object'
         );

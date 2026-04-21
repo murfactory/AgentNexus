@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { requireTileAccess } from "@/shared/lib/auth/tile-access";
-import fs from "node:fs";
-import path from "node:path";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -52,68 +50,95 @@ function buildHtml(code: string, bg: Bg, mermaidScript: string): string {
 }
 
 export async function POST(req: NextRequest) {
-    const denied = await requireTileAccess("diagram-generator");
-    if (denied) return denied;
-    const session = await auth();
-    if (!session?.user?.email) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const body = (await req.json().catch(() => ({}))) as { code?: string; bg?: Bg; scale?: number };
-    const code = (body.code ?? "").trim();
-    if (!code) return NextResponse.json({ error: "code required" }, { status: 400 });
-
-    const bg: Bg = body.bg === "dark" || body.bg === "transparent" ? body.bg : "light";
-    const scale = Math.min(4, Math.max(1, body.scale ?? 3));
-
-    // Load bundled mermaid to avoid relying on CDN from inside the container
-    const mermaidPath = path.join(process.cwd(), "node_modules", "mermaid", "dist", "mermaid.min.js");
-    const mermaidScript = fs.readFileSync(mermaidPath, "utf-8");
-
-    const puppeteer = (await import("puppeteer")).default;
-    const browser = await puppeteer.launch({
-        headless: true,
-        args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
-    });
     try {
-        const page = await browser.newPage();
-        await page.setViewport({ width: 2400, height: 2400, deviceScaleFactor: scale });
-        await page.setContent(buildHtml(code, bg, mermaidScript), { waitUntil: "domcontentloaded", timeout: 20000 });
-
-        await page.waitForFunction("window.__mermaidReady === true || !!window.__mermaidError", { timeout: 15000 });
-        const err = await page.evaluate(() => (window as unknown as { __mermaidError?: string }).__mermaidError);
-        if (err) {
-            await browser.close();
-            return NextResponse.json({ error: `Mermaid-Render-Fehler: ${err}` }, { status: 422 });
+        const denied = await requireTileAccess("diagram-generator");
+        if (denied) return denied;
+        const session = await auth();
+        if (!session?.user?.email) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
-        const svgHandle = await page.$("svg");
-        if (!svgHandle) {
-            await browser.close();
-            return NextResponse.json({ error: "Kein SVG gerendert" }, { status: 500 });
-        }
+        const body = (await req.json().catch(() => ({}))) as { code?: string; bg?: Bg; scale?: number };
+        const code = (body.code ?? "").trim();
+        if (!code) return NextResponse.json({ error: "code required" }, { status: 400 });
 
-        const buffer = await svgHandle.screenshot({
-            type: "png",
-            omitBackground: bg === "transparent",
-        });
+        const bg: Bg = body.bg === "dark" || body.bg === "transparent" ? body.bg : "light";
+        const scale = Math.min(4, Math.max(1, body.scale ?? 3));
 
-        await browser.close();
-
-        return new NextResponse(buffer as unknown as BodyInit, {
-            status: 200,
-            headers: {
-                "Content-Type": "image/png",
-                "Cache-Control": "no-store",
-                "Content-Disposition": "inline",
-            },
-        });
-    } catch (e) {
+        // Load bundled mermaid from local node_modules so the container does not
+        // need outbound CDN access. Done inside the try so ENOENT returns JSON.
+        const fs = await import("node:fs");
+        const path = await import("node:path");
+        const mermaidPath = path.join(process.cwd(), "node_modules", "mermaid", "dist", "mermaid.min.js");
+        let mermaidScript: string;
         try {
-            await browser.close();
-        } catch {
-            // ignore
+            mermaidScript = fs.readFileSync(mermaidPath, "utf-8");
+        } catch (e) {
+            return NextResponse.json(
+                { error: `mermaid.min.js not found at ${mermaidPath}: ${(e as Error).message}` },
+                { status: 500 },
+            );
         }
-        return NextResponse.json({ error: (e as Error).message || "Render failed" }, { status: 500 });
+
+        let browser;
+        try {
+            const puppeteer = (await import("puppeteer")).default;
+            browser = await puppeteer.launch({
+                headless: true,
+                args: [
+                    "--no-sandbox",
+                    "--disable-setuid-sandbox",
+                    "--disable-dev-shm-usage",
+                    "--disable-gpu",
+                ],
+            });
+        } catch (e) {
+            return NextResponse.json(
+                { error: `Puppeteer launch failed: ${(e as Error).message}` },
+                { status: 500 },
+            );
+        }
+
+        try {
+            const page = await browser.newPage();
+            await page.setViewport({ width: 2400, height: 2400, deviceScaleFactor: scale });
+            await page.setContent(buildHtml(code, bg, mermaidScript), { waitUntil: "domcontentloaded", timeout: 20000 });
+
+            await page.waitForFunction("window.__mermaidReady === true || !!window.__mermaidError", { timeout: 20000 });
+            const mermaidErr = await page.evaluate(() => (window as unknown as { __mermaidError?: string }).__mermaidError);
+            if (mermaidErr) {
+                return NextResponse.json({ error: `Mermaid-Render-Fehler: ${mermaidErr}` }, { status: 422 });
+            }
+
+            const svgHandle = await page.$("svg");
+            if (!svgHandle) {
+                return NextResponse.json({ error: "Kein SVG gerendert" }, { status: 500 });
+            }
+
+            const buffer = await svgHandle.screenshot({
+                type: "png",
+                omitBackground: bg === "transparent",
+            });
+
+            return new NextResponse(buffer as unknown as BodyInit, {
+                status: 200,
+                headers: {
+                    "Content-Type": "image/png",
+                    "Cache-Control": "no-store",
+                    "Content-Disposition": "inline",
+                },
+            });
+        } finally {
+            try {
+                await browser.close();
+            } catch {
+                // ignore
+            }
+        }
+    } catch (e) {
+        return NextResponse.json(
+            { error: `Unhandled: ${(e as Error).message || "Render failed"}` },
+            { status: 500 },
+        );
     }
 }

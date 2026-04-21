@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { requireTileAccess } from "@/shared/lib/auth/tile-access";
+import { createRequire } from "node:module";
+import fs from "node:fs";
+
+const nodeRequire = createRequire(import.meta.url);
+// Resolve at module load so Next.js traces the file into the standalone bundle
+const MERMAID_SCRIPT_PATH = nodeRequire.resolve("mermaid/dist/mermaid.min.js");
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -49,6 +55,41 @@ function buildHtml(code: string, bg: Bg, mermaidScript: string): string {
 </html>`;
 }
 
+/**
+ * Launch a headless browser. On Linux (Azure App Service / Docker containers
+ * / CI) we use @sparticuz/chromium which ships a self-contained Chromium
+ * binary — no global install needed. On local dev (Windows / macOS) we fall
+ * back to full `puppeteer` which brings its own Chromium during npm install.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function launchBrowser(): Promise<any> {
+    const isLinux = process.platform === "linux";
+    if (isLinux) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const chromium = (await import("@sparticuz/chromium")).default as any;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const puppeteerCore = (await import("puppeteer-core")).default as any;
+        return await puppeteerCore.launch({
+            args: [
+                ...chromium.args,
+                "--no-sandbox",
+                "--disable-setuid-sandbox",
+                "--disable-dev-shm-usage",
+                "--disable-gpu",
+            ],
+            executablePath: await chromium.executablePath(),
+            headless: true,
+        });
+    }
+    // local dev fallback
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const puppeteer = (await import("puppeteer")).default as any;
+    return await puppeteer.launch({
+        headless: true,
+        args: ["--no-sandbox", "--disable-setuid-sandbox"],
+    });
+}
+
 export async function POST(req: NextRequest) {
     try {
         const denied = await requireTileAccess("diagram-generator");
@@ -65,36 +106,22 @@ export async function POST(req: NextRequest) {
         const bg: Bg = body.bg === "dark" || body.bg === "transparent" ? body.bg : "light";
         const scale = Math.min(4, Math.max(1, body.scale ?? 3));
 
-        // Load bundled mermaid from local node_modules so the container does not
-        // need outbound CDN access. Done inside the try so ENOENT returns JSON.
-        const fs = await import("node:fs");
-        const path = await import("node:path");
-        const mermaidPath = path.join(process.cwd(), "node_modules", "mermaid", "dist", "mermaid.min.js");
         let mermaidScript: string;
         try {
-            mermaidScript = fs.readFileSync(mermaidPath, "utf-8");
+            mermaidScript = fs.readFileSync(MERMAID_SCRIPT_PATH, "utf-8");
         } catch (e) {
             return NextResponse.json(
-                { error: `mermaid.min.js not found at ${mermaidPath}: ${(e as Error).message}` },
+                { error: `mermaid.min.js not found at ${MERMAID_SCRIPT_PATH}: ${(e as Error).message}` },
                 { status: 500 },
             );
         }
 
         let browser;
         try {
-            const puppeteer = (await import("puppeteer")).default;
-            browser = await puppeteer.launch({
-                headless: true,
-                args: [
-                    "--no-sandbox",
-                    "--disable-setuid-sandbox",
-                    "--disable-dev-shm-usage",
-                    "--disable-gpu",
-                ],
-            });
+            browser = await launchBrowser();
         } catch (e) {
             return NextResponse.json(
-                { error: `Puppeteer launch failed: ${(e as Error).message}` },
+                { error: `Browser launch failed: ${(e as Error).message}` },
                 { status: 500 },
             );
         }
@@ -104,7 +131,7 @@ export async function POST(req: NextRequest) {
             await page.setViewport({ width: 2400, height: 2400, deviceScaleFactor: scale });
             await page.setContent(buildHtml(code, bg, mermaidScript), { waitUntil: "domcontentloaded", timeout: 20000 });
 
-            await page.waitForFunction("window.__mermaidReady === true || !!window.__mermaidError", { timeout: 20000 });
+            await page.waitForFunction("window.__mermaidReady === true || !!window.__mermaidError", { timeout: 25000 });
             const mermaidErr = await page.evaluate(() => (window as unknown as { __mermaidError?: string }).__mermaidError);
             if (mermaidErr) {
                 return NextResponse.json({ error: `Mermaid-Render-Fehler: ${mermaidErr}` }, { status: 422 });

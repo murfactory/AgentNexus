@@ -109,7 +109,7 @@ export default function ChatPage() {
         <div className="flex min-h-screen w-full bg-[#0B1120] text-gray-100 font-sans">
             {/* Sidebar - Collapsible */}
             <div
-                className={`${sidebarOpen ? 'w-64' : 'w-0'} bg-slate-900/50 border-r border-white/10 transition-all duration-300 flex flex-col overflow-hidden sticky top-0 h-screen`}
+                className={`${sidebarOpen ? 'w-64' : 'w-0'} bg-slate-900/50 border-r border-white/10 transition-all duration-300 flex flex-col overflow-hidden sticky top-14 h-[calc(100vh-3.5rem)]`}
             >
                 <div className="p-4 border-b border-white/10 flex items-center gap-3">
                     <Link href="/">

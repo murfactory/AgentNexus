@@ -530,7 +530,7 @@ function FlowEditorInner({ onLaunch, onBack }: FlowEditorProps) {
     // Render
     // ---------------------------
     return (
-        <div className="h-screen w-screen bg-[#0B1120] flex flex-col overflow-hidden">
+        <div className="h-[calc(100vh-3.5rem)] w-full bg-[#0B1120] flex flex-col overflow-hidden">
             {/* Main area: sidebar + canvas + detail panel */}
             <div className="flex flex-1 min-h-0">
                 {/* Left: Sidebar */}

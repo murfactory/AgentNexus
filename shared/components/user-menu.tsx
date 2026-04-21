@@ -30,7 +30,7 @@ export function UserMenu({ user, onSignOut }: UserMenuProps) {
     }, []);
 
     return (
-        <div className="absolute top-6 left-6 z-50 flex items-center gap-2" ref={menuRef}>
+        <div className="relative flex items-center gap-2" ref={menuRef}>
             <button
                 onClick={() => setIsOpen(!isOpen)}
                 className="flex items-center gap-3 bg-slate-900/80 backdrop-blur-md rounded-full border border-white/10 pr-4 pl-1 py-1 hover:bg-slate-800/80 transition-colors"

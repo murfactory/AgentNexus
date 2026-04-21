@@ -48,7 +48,7 @@ export function DiagramDashboard() {
     }, [activeId, setMessages, setCurrentCode, setDiagramType, setModel, resetCanvas]);
 
     return (
-        <div className="flex h-screen flex-col bg-[#0B1120] text-white">
+        <div className="flex h-[calc(100vh-3.5rem)] flex-col bg-[#0B1120] text-white">
             <header className="flex items-center gap-4 border-b border-[#2d3136] px-4 py-3 md:px-6">
                 <button
                     onClick={() => setDrawerOpen(true)}

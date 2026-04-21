@@ -363,6 +363,7 @@ export function KanbanBoard() {
                         className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-800/50 border border-slate-700/50 text-slate-400 hover:text-white hover:bg-slate-700/50 transition-all text-sm"
                     >
                         <Settings className="h-4 w-4" />
+                        Einstellungen
                     </button>
                 </div>
             </div>

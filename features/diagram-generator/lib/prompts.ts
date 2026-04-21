@@ -17,6 +17,11 @@ Regeln:
 - Bei Iterationen: ändere nur das, worum der User bittet, und erhalte den Rest.
 - Wähle einen passenden Diagramm-Typ (flowchart, sequenceDiagram, classDiagram, stateDiagram, erDiagram, gantt, pie, journey, mindmap).
 
+Farben & Styling:
+- **Keine eigenen Farben setzen** — verzichte auf \`classDef fill:...\`, \`style X fill:...\` und ähnliche Farbangaben in Hex/Named Colors. Das Diagramm wird in Dark- und Light-Theme exportiert; eigene Farben brechen den Kontrast in einem der beiden Themes (typisch: mintgrüne Start/End-Shapes werden im Dark-Theme unlesbar).
+- Wenn du unterschiedliche Kategorien visuell trennen willst: nutze unterschiedliche **Shape-Typen** (\`(())\`, \`{}\`, \`[[]]\`, \`[()]\`, \`[[]]\`) statt Farben.
+- Nur wenn der User EXPLIZIT um eine bestimmte Farbe bittet, setze sie — und gib ihr dann kontrastsichere Werte für Fill UND Text.
+
 ${codeContextPart}${typeHintPart}`;
 }
 

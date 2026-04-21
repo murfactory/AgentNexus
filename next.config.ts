@@ -13,7 +13,18 @@ const nextConfig: NextConfig = {
     'puppeteer',
     'puppeteer-core',
     'mssql',
+    'mermaid',
   ],
+  // Force specific files into the standalone output that aren't statically
+  // imported. Required for render-png which reads mermaid.min.js at runtime —
+  // webpack rewrites require.resolve into a module-id (number), so we build
+  // the path ourselves from process.cwd() + node_modules, which means the
+  // file has to actually be there.
+  outputFileTracingIncludes: {
+    '/api/diagram-generator/render-png': [
+      './node_modules/mermaid/dist/mermaid.min.js',
+    ],
+  },
   experimental: {
     serverActions: {
       bodySizeLimit: '1gb',

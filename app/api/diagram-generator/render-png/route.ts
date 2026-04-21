@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { requireTileAccess } from "@/shared/lib/auth/tile-access";
-import { createRequire } from "node:module";
 import fs from "node:fs";
+import path from "node:path";
 
-const nodeRequire = createRequire(import.meta.url);
-// Resolve at module load so Next.js traces the file into the standalone bundle
-const MERMAID_SCRIPT_PATH = nodeRequire.resolve("mermaid/dist/mermaid.min.js");
+// Build the path literally — webpack rewrites `require.resolve` to a module-id
+// number, which fs.readFileSync then tries to treat as a file descriptor and
+// fails with EBADF. The file itself is copied into the standalone output by
+// `outputFileTracingIncludes` in next.config.ts.
+const MERMAID_SCRIPT_PATH = path.join(process.cwd(), "node_modules", "mermaid", "dist", "mermaid.min.js");
 
 export const runtime = "nodejs";
 export const maxDuration = 60;

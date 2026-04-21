@@ -30,50 +30,59 @@ function wrapWithTheme(code: string, bg: Bg): string {
         return code;
     }
 
-    // Slate-based palette that reads like a business document.
-    // Light: white bg, slate borders, very light slate fill, dark text.
-    // Dark: app-theme bg, medium slate borders, dark-slate fill, light text.
+    // Palette tuned for strong contrast in both themes.
+    // Light: pure white bg, crisp slate borders, white-filled boxes, dark text.
+    // Dark: app-theme bg, mid-slate borders, dark boxes, near-white text.
+    // edgeLabelBackground matches the page so arrow labels don't get a
+    // box-within-a-box look.
     const palette =
         bg === "dark"
             ? {
                   background: "'#0B1120'",
                   primaryColor: "'#1e293b'",
-                  primaryBorderColor: "'#64748b'",
-                  primaryTextColor: "'#f1f5f9'",
+                  primaryBorderColor: "'#94a3b8'",
+                  primaryTextColor: "'#f8fafc'",
                   secondaryColor: "'#334155'",
-                  secondaryBorderColor: "'#94a3b8'",
+                  secondaryBorderColor: "'#cbd5e1'",
                   tertiaryColor: "'#0f172a'",
-                  lineColor: "'#94a3b8'",
-                  textColor: "'#e2e8f0'",
+                  lineColor: "'#cbd5e1'",
+                  textColor: "'#f1f5f9'",
+                  nodeBorder: "'#94a3b8'",
                   edgeLabelBackground: "'#0B1120'",
+                  clusterBkg: "'#1e293b'",
+                  clusterBorder: "'#94a3b8'",
               }
             : bg === "transparent"
             ? {
                   background: "'transparent'",
-                  primaryColor: "'#f8fafc'",
-                  primaryBorderColor: "'#64748b'",
+                  primaryColor: "'#ffffff'",
+                  primaryBorderColor: "'#334155'",
                   primaryTextColor: "'#0f172a'",
-                  secondaryColor: "'#e2e8f0'",
-                  secondaryBorderColor: "'#475569'",
-                  tertiaryColor: "'#f1f5f9'",
-                  lineColor: "'#334155'",
+                  secondaryColor: "'#f1f5f9'",
+                  secondaryBorderColor: "'#1e293b'",
+                  tertiaryColor: "'#ffffff'",
+                  lineColor: "'#1e293b'",
                   textColor: "'#0f172a'",
+                  nodeBorder: "'#334155'",
                   edgeLabelBackground: "'#ffffff'",
+                  clusterBkg: "'#f8fafc'",
+                  clusterBorder: "'#334155'",
               }
             : {
                   background: "'#ffffff'",
-                  primaryColor: "'#f8fafc'",
-                  primaryBorderColor: "'#64748b'",
+                  primaryColor: "'#ffffff'",
+                  primaryBorderColor: "'#334155'",
                   primaryTextColor: "'#0f172a'",
-                  secondaryColor: "'#e2e8f0'",
-                  secondaryBorderColor: "'#475569'",
-                  tertiaryColor: "'#f1f5f9'",
-                  lineColor: "'#334155'",
+                  secondaryColor: "'#f1f5f9'",
+                  secondaryBorderColor: "'#1e293b'",
+                  tertiaryColor: "'#ffffff'",
+                  lineColor: "'#1e293b'",
                   textColor: "'#0f172a'",
+                  nodeBorder: "'#334155'",
                   edgeLabelBackground: "'#ffffff'",
+                  clusterBkg: "'#f8fafc'",
+                  clusterBorder: "'#334155'",
               };
-
-    const theme = bg === "dark" ? "base" : "base";
 
     const themeVarBlock = Object.entries(palette)
         .map(([k, v]) => `    ${k}: ${v}`)
@@ -81,15 +90,17 @@ function wrapWithTheme(code: string, bg: Bg): string {
 
     return `---
 config:
-  theme: ${theme}
+  theme: base
   themeVariables:
 ${themeVarBlock}
     fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif'
-    fontSize: '15px'
+    fontSize: '16px'
   flowchart:
     useMaxWidth: false
     htmlLabels: true
-    padding: 12
+    padding: 14
+    nodeSpacing: 50
+    rankSpacing: 60
   sequence:
     useMaxWidth: false
     actorMargin: 60
@@ -113,14 +124,18 @@ export async function POST(req: NextRequest) {
         const bg: Bg = body.bg === "dark" || body.bg === "transparent" ? body.bg : "light";
         const themed = wrapWithTheme(code, bg);
 
-        const krokiRes = await fetch(`${KROKI_URL}/mermaid/png`, {
+        // Fetch SVG from Kroki, then rasterize to PNG at 3× DPI server-side
+        // with resvg-js (pure Rust, no headless browser). Kroki's built-in
+        // PNG output is only 1×; mermaid-cli ignores the scale option for
+        // PNG, so we do the scaling ourselves from the vector source.
+        const krokiRes = await fetch(`${KROKI_URL}/mermaid/svg`, {
             method: "POST",
             headers: {
                 "Content-Type": "text/plain;charset=utf-8",
-                Accept: "image/png",
+                Accept: "image/svg+xml",
             },
             body: themed,
-            signal: AbortSignal.timeout(30000),
+            signal: AbortSignal.timeout(45000),
         });
 
         if (!krokiRes.ok) {
@@ -133,8 +148,21 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        const buffer = await krokiRes.arrayBuffer();
-        return new NextResponse(buffer as unknown as BodyInit, {
+        const svgString = await krokiRes.text();
+
+        // resvg-js expects a valid SVG root; Kroki's output already is.
+        const { Resvg } = await import("@resvg/resvg-js");
+        const resvg = new Resvg(svgString, {
+            fitTo: { mode: "zoom", value: 3 }, // 3× the intrinsic SVG size → sharp on high-DPI
+            background: bg === "transparent" ? undefined : bg === "dark" ? "#0B1120" : "#ffffff",
+            font: {
+                loadSystemFonts: true,
+                defaultFontFamily: "system-ui",
+            },
+        });
+        const pngBuffer = resvg.render().asPng();
+
+        return new NextResponse(pngBuffer as unknown as BodyInit, {
             status: 200,
             headers: {
                 "Content-Type": "image/png",

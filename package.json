@@ -34,6 +34,7 @@
     "@radix-ui/react-switch": "^1.2.6",
     "@radix-ui/react-tabs": "^1.1.13",
     "@radix-ui/react-tooltip": "^1.2.8",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/busboy": "^1.5.4",
     "@types/uuid": "^10.0.0",
     "@types/yauzl": "^2.10.3",

@@ -34,7 +34,7 @@ const nextAuth = NextAuth({
             authorization: {
                 params: {
                     scope: process.env.AUTH_ENTRA_SCOPES
-                        || "openid profile email offline_access"
+                        || "openid profile email offline_access 499b84ac-1321-427f-aa17-267ca6975798/user_impersonation"
                 }
             }
         }),

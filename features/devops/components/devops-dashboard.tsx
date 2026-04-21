@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/shared/components/ui/checkbox";
 import { ScrollArea } from "@/shared/components/ui/scroll-area";
 import { Copy, FolderGit2, Loader2, CheckCircle2, RotateCw, ListTree, Search, ArrowRight } from "lucide-react";
-import { useSession, signIn } from "next-auth/react";
+import { useSession, signOut } from "next-auth/react";
 import { ADOWorkItem, ADONode } from "@/shared/lib/services/azure-devops-service";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
@@ -622,13 +622,13 @@ export function DevOpsDashboard() {
              <Card className="bg-slate-900 border-white/10 text-slate-200">
                  <CardContent className="p-8 text-center">
                      <FolderGit2 className="h-12 w-12 text-slate-600 mx-auto mb-4" />
-                     <h3 className="text-xl font-semibold text-white mb-2">Azure DevOps Access Required</h3>
+                     <h3 className="text-xl font-semibold text-white mb-2">Azure DevOps Zugriff aktivieren</h3>
                      <p className="text-slate-400 mb-6">
-                        {authError ? "Your current session cannot access Azure DevOps." : "Connect to Azure DevOps to manage work items."}
-                        <br/>Please sign in with your Microsoft Entra ID.
+                        Deine aktuelle Sitzung hat noch keine DevOps-Berechtigungen.
+                        <br/>Bitte einmalig neu anmelden, um den DevOps-Zugriff freizuschalten.
                      </p>
-                     <Button onClick={() => signIn("microsoft-entra-id")} className="bg-blue-600 hover:bg-blue-700 text-white">
-                         Connect via Microsoft Entra ID
+                     <Button onClick={() => signOut({ callbackUrl: "/devops" })} className="bg-blue-600 hover:bg-blue-700 text-white">
+                         Neu anmelden
                      </Button>
                  </CardContent>
              </Card>

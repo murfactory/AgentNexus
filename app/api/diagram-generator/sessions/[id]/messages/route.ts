@@ -17,7 +17,8 @@ import {
     TITLE_GENERATION_PROMPT,
 } from "@/features/diagram-generator/lib/prompts";
 import { generateCompletion, getVercelAIModel } from "@/shared/lib/ai/ai-service";
-import { streamText } from "ai";
+import { msLearnTools } from "@/features/diagram-generator/lib/ms-learn-tool";
+import { streamText, stepCountIs } from "ai";
 
 async function resolveUser(): Promise<{ id: number } | { error: NextResponse }> {
     const denied = await requireTileAccess("diagram-generator");
@@ -57,12 +58,14 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         content?: string;
         model?: string;
         typeHint?: string;
+        useMsLearn?: boolean;
     };
     const userContent = (body.content ?? "").trim();
     if (!userContent) {
         return NextResponse.json({ error: "content is required" }, { status: 400 });
     }
     const model = body.model?.trim() || session.model || "azure-openai";
+    const useMsLearn = body.useMsLearn === true;
 
     // 1. Save user message immediately
     await insertMessage(id, "user", userContent, null);
@@ -71,7 +74,11 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const history = await listMessagesForSession(id);
     const isFirstUserMessage = history.filter((m) => m.role === "user").length === 1;
 
-    const systemPrompt = getDiagramSystemPrompt(session.current_code, body.typeHint);
+    const msLearnHint = useMsLearn
+        ? "\n\nDu hast Zugriff auf zwei Tools für Microsoft-Learn-Dokumentation: `searchMicrosoftLearn(query, scope?)` und `fetchMicrosoftLearn(url)`. Wenn der User einen Microsoft-Produkt-Prozess beschreibt (Business Central, Dynamics 365, Azure, Power Platform, Visio, Office): rufe ZUERST `searchMicrosoftLearn` mit gut gewählten englischen Stichworten auf, lese ggf. einen Treffer mit `fetchMicrosoftLearn` nach, und nutze die offiziellen Begriffe/Schritte für das Diagramm. Begründe in der Prosa kurz woher die Schritte kommen."
+        : "";
+
+    const systemPrompt = getDiagramSystemPrompt(session.current_code, body.typeHint) + msLearnHint;
 
     const chatMessages = history.map((m) => ({ role: m.role, content: m.content }));
 
@@ -81,6 +88,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         model: aiModel as Parameters<typeof streamText>[0]["model"],
         system: systemPrompt,
         messages: chatMessages as NonNullable<Parameters<typeof streamText>[0]["messages"]>,
+        tools: useMsLearn ? msLearnTools : undefined,
+        stopWhen: useMsLearn ? stepCountIs(6) : undefined,
     });
 
     // 4. Wrap stream so we can persist after completion

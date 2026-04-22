@@ -116,7 +116,54 @@
             "saving": "Saving…",
             "error": "Changes not saved"
         },
-        "sessionShared": "This session was shared by {author}. You can view but not edit it."
+        "sessionShared": "This session was shared by {author}. You can view but not edit it.",
+        "errors": {
+            "UNAUTHORIZED": "Not signed in.",
+            "FORBIDDEN": "Permission denied.",
+            "NOT_FOUND": "Not found.",
+            "VALIDATION_FAILED": "Input is invalid.",
+            "LLM_TIMEOUT": "The AI is not responding — please try again.",
+            "LLM_RESPONSE_INVALID": "The AI response was unreadable. Please send again.",
+            "GITHUB_AUTH": "GitHub authentication failed. Please contact an admin.",
+            "GITHUB_RATE_LIMIT": "GitHub rate limit reached — retry in a few minutes.",
+            "TEMPLATE_NOT_FOUND": "Template repository not found. Contact admin.",
+            "BUILD_TIMEOUT": "The build took longer than allowed. Check the repo for status.",
+            "BUILD_FAILED": "The build failed.",
+            "INTERNAL_ERROR": "Unexpected error.",
+            "retry": "Try again"
+        },
+        "chat": {
+            "placeholder": "Describe your Business Central requirement…",
+            "readOnlyPlaceholder": "Read-only — no editing allowed",
+            "thinking": "Thinking about your requirements…",
+            "readOnlyBanner": "This session is read-only. You can view the blueprint but not edit it.",
+            "modelLabel": "Model"
+        },
+        "proposal": {
+            "blueprintTitle": "Architect Blueprint",
+            "reject": "Reject",
+            "acceptAndSpec": "Accept & Generate Spec",
+            "developNew": "Build App",
+            "developExtend": "Rebuild App"
+        },
+        "landing": {
+            "pickTitle": "Which app would you like to extend?",
+            "pickSubtitle": "Pick an existing app from the Factory.",
+            "backToChoice": "Back to selection",
+            "searchPlaceholder": "Search by name...",
+            "githubConnectFailed": "Connection to GitHub failed",
+            "loadingApps": "Loading apps...",
+            "noAppsYet": "No apps yet — create one first.",
+            "loadingSession": "Preparing session…",
+            "backAction": "Back",
+            "unknownPublisher": "—",
+            "todayLabel": "today",
+            "yesterdayLabel": "yesterday",
+            "daysAgo": "{days} days ago",
+            "monthsAgo": "{months} {months, plural, one {month} other {months}} ago",
+            "yearsAgo": "{years} {years, plural, one {year} other {years}} ago",
+            "modifiedPrefix": "last modified"
+        }
     },
     "DevOps": {
         "title": "DevOps Management",

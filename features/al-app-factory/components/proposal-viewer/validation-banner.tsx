@@ -12,8 +12,26 @@ interface Props {
 export function ValidationBanner({ result, blueprint, onApplyFix }: Props) {
     if (result.blockers.length === 0 && result.warnings.length === 0) return null;
 
+    const autoFixable = [...result.blockers, ...result.warnings].filter(i => i.autoFix);
+
+    function applyAll() {
+        let next = blueprint;
+        for (const issue of autoFixable) {
+            if (issue.autoFix) next = issue.autoFix.apply(next);
+        }
+        onApplyFix(next);
+    }
+
     return (
         <div className="space-y-2 mb-3">
+            {autoFixable.length >= 2 && (
+                <button
+                    onClick={applyAll}
+                    className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded border border-amber-500/40 text-amber-200 hover:bg-amber-500/20 transition"
+                >
+                    <Wand2 className="w-3.5 h-3.5" /> Alle ({autoFixable.length}) automatisch korrigieren
+                </button>
+            )}
             {result.blockers.length > 0 && (
                 <div className="bg-red-950/40 border border-red-800/60 rounded-md p-3">
                     <div className="flex items-start gap-2">

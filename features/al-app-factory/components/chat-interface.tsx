@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import {
     Send, Bot, User, Terminal, Loader2, CheckCircle, Github,
     Settings, ArrowRight, Zap, X, BrainCircuit
@@ -11,6 +12,8 @@ import { Badge } from "@/shared/components/ui/badge";
 import { ProposalViewer } from "./proposal-viewer";
 import { AppDeliveryPanel, type BuildStep } from "./app-delivery-panel";
 import { SaveIndicator, type SaveStatus } from "./save-indicator";
+import { ErrorAlert } from "./error-alert";
+import { ErrorCode } from "@/features/al-app-factory/lib/errors";
 import { useAgentConfig } from "@/shared/lib/context/agent-config-context";
 import { AgentConfigDialog } from "@/features/agents/components/agent-config-dialog";
 import { ALGenerator } from "@/features/al-app-factory/lib/al-generator";
@@ -50,6 +53,7 @@ function messagesFromRows(rows: MessageRow[]): Message[] {
 }
 
 export function ChatInterface({ sessionId, initialSession, initialMessages, isOwner }: Props) {
+    const t = useTranslations("ALAppFactory");
     const mode = initialSession.mode;
     const targetRepo = initialSession.target_repo ?? undefined;
     const baseBlueprint = initialSession.base_blueprint;
@@ -79,6 +83,7 @@ export function ChatInterface({ sessionId, initialSession, initialMessages, isOw
     const [buildError, setBuildError] = useState<string | undefined>();
     const [isBuilding, setIsBuilding] = useState(false);
     const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
+    const [chatError, setChatError] = useState<{ code: ErrorCode; message?: string } | null>(null);
 
     const { config } = useAgentConfig();
     const chatScrollRef = useRef<HTMLDivElement>(null);
@@ -194,11 +199,10 @@ export function ChatInterface({ sessionId, initialSession, initialMessages, isOw
             }
             setMessages(prev => [...prev, reply]);
             void appendToDb("assistant", reply.content);
-        } catch (err) {
+        } catch (err: any) {
             console.error(err);
-            const msg = "I encountered an error while processing your request. Please try again.";
-            setMessages(prev => [...prev, { role: "assistant", content: msg }]);
-            void appendToDb("assistant", msg);
+            const code = (err?.code && (Object.values(ErrorCode) as string[]).includes(err.code)) ? err.code as ErrorCode : "INTERNAL_ERROR";
+            setChatError({ code, message: err?.message });
         } finally {
             setIsLoading(false);
         }
@@ -326,11 +330,9 @@ export function ChatInterface({ sessionId, initialSession, initialMessages, isOw
             }
         } catch (err: any) {
             setTerminalLogs(prev => [...prev, { type: "error", message: err.message, timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) }]);
-            const errMsg = `Error during development: ${err.message}`;
-            setMessages(prev => [...prev, { role: "assistant", content: errMsg }]);
-            void appendToDb("assistant", errMsg);
             setBuildStep("failed");
             setBuildError(err?.message || "Unerwarteter Fehler beim Build.");
+            setChatError({ code: "BUILD_FAILED", message: err?.message });
         }
     }
 
@@ -371,7 +373,7 @@ export function ChatInterface({ sessionId, initialSession, initialMessages, isOw
 
             {!isOwner && (
                 <div className="px-6 py-2 bg-amber-500/10 border-b border-amber-500/20 text-xs text-amber-200">
-                    Diese Session ist nur lesbar. Du kannst den Blueprint ansehen, aber nicht bearbeiten.
+                    {t("chat.readOnlyBanner")}
                 </div>
             )}
 
@@ -409,17 +411,29 @@ export function ChatInterface({ sessionId, initialSession, initialMessages, isOw
                             <div className="flex justify-start animate-pulse">
                                 <div className="max-w-[85%] flex gap-4">
                                     <div className="h-10 w-10 rounded-2xl bg-slate-800 flex items-center justify-center"><Loader2 className="h-5 w-5 text-slate-500 animate-spin" /></div>
-                                    <div className="px-5 py-3 rounded-3xl bg-slate-900/50 text-slate-500 text-sm italic">Thinking about your requirements...</div>
+                                    <div className="px-5 py-3 rounded-3xl bg-slate-900/50 text-slate-500 text-sm italic">{t("chat.thinking")}</div>
                                 </div>
                             </div>
                         )}
                     </div>
                     <div className="p-6 bg-slate-950/20 backdrop-blur-md border-t border-white/5">
+                        {chatError && (
+                            <div className="mb-3">
+                                <ErrorAlert
+                                    code={chatError.code}
+                                    message={chatError.message}
+                                    onRetry={() => {
+                                        setChatError(null);
+                                        if (input.trim()) void handleSendMessage();
+                                    }}
+                                />
+                            </div>
+                        )}
                         <form onSubmit={handleSendMessage} className="relative group">
                             <input
                                 value={input}
                                 onChange={e => setInput(e.target.value)}
-                                placeholder={isOwner ? "Describe your Business Central requirement..." : "Read-only — no editing allowed"}
+                                placeholder={isOwner ? t("chat.placeholder") : t("chat.readOnlyPlaceholder")}
                                 className="w-full bg-slate-900/50 border border-white/10 rounded-2xl px-6 py-4 pr-16 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 placeholder:text-slate-500 text-sm font-medium"
                                 disabled={isLoading || !isOwner}
                             />
@@ -440,20 +454,20 @@ export function ChatInterface({ sessionId, initialSession, initialMessages, isOw
                             <div className="flex items-center justify-between mb-4">
                                 <h2 className="text-xl font-bold text-white flex items-center gap-3">
                                     <div className="p-2 bg-emerald-500/10 rounded-lg"><BrainCircuit className="h-5 w-5 text-emerald-500" /></div>
-                                    Architect Blueprint
+                                    {t("proposal.blueprintTitle")}
                                 </h2>
                                 {!generatedCode && isOwner && (
                                     <div className="flex gap-2">
                                         <Button variant="outline" size="sm" onClick={handleRejectProposal} className="border-red-500/30 text-red-400 hover:bg-red-500/10">
-                                            <X className="h-4 w-4 mr-2" />Reject
+                                            <X className="h-4 w-4 mr-2" />{t("proposal.reject")}
                                         </Button>
                                         <Button size="sm" onClick={handleAcceptProposal} className="bg-emerald-600 hover:bg-emerald-700 text-white">
-                                            <CheckCircle className="h-4 w-4 mr-2" />Accept &amp; Generate Spec
+                                            <CheckCircle className="h-4 w-4 mr-2" />{t("proposal.acceptAndSpec")}
                                         </Button>
                                     </div>
                                 )}
                             </div>
-                            <ProposalViewer blueprint={proposal} baseBlueprint={baseBlueprint ?? undefined} onUpdate={isOwner ? setProposal : () => {}} onDevelop={handleDevelopApp} developLabel={mode === "extend" ? "App neu bauen" : "App bauen"} />
+                            <ProposalViewer blueprint={proposal} baseBlueprint={baseBlueprint ?? undefined} onUpdate={isOwner ? setProposal : () => {}} onDevelop={handleDevelopApp} developLabel={mode === "extend" ? t("proposal.developExtend") : t("proposal.developNew")} />
                         </div>
                     </div>
                 )}

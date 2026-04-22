@@ -116,7 +116,54 @@
             "saving": "Speichern…",
             "error": "Änderungen nicht gespeichert"
         },
-        "sessionShared": "Diese Session wurde von {author} geteilt. Du kannst sie ansehen, aber nicht bearbeiten."
+        "sessionShared": "Diese Session wurde von {author} geteilt. Du kannst sie ansehen, aber nicht bearbeiten.",
+        "errors": {
+            "UNAUTHORIZED": "Nicht angemeldet.",
+            "FORBIDDEN": "Keine Berechtigung.",
+            "NOT_FOUND": "Nicht gefunden.",
+            "VALIDATION_FAILED": "Die Eingabe ist ungültig.",
+            "LLM_TIMEOUT": "Die KI antwortet gerade nicht — bitte erneut versuchen.",
+            "LLM_RESPONSE_INVALID": "Die KI-Antwort war unverständlich. Bitte nochmal senden.",
+            "GITHUB_AUTH": "GitHub-Authentifizierung fehlgeschlagen. Bitte Admin kontaktieren.",
+            "GITHUB_RATE_LIMIT": "GitHub-Ratenlimit erreicht — bitte in ein paar Minuten erneut versuchen.",
+            "TEMPLATE_NOT_FOUND": "Template-Repository nicht gefunden. Admin kontaktieren.",
+            "BUILD_TIMEOUT": "Der Build dauerte länger als erlaubt. Schau im Repo nach Status.",
+            "BUILD_FAILED": "Der Build ist fehlgeschlagen.",
+            "INTERNAL_ERROR": "Unerwarteter Fehler.",
+            "retry": "Erneut versuchen"
+        },
+        "chat": {
+            "placeholder": "Beschreibe dein Business-Central-Anliegen…",
+            "readOnlyPlaceholder": "Nur lesbar — keine Bearbeitung möglich",
+            "thinking": "Denke über die Anforderungen nach…",
+            "readOnlyBanner": "Diese Session ist nur lesbar. Du kannst den Blueprint ansehen, aber nicht bearbeiten.",
+            "modelLabel": "Modell"
+        },
+        "proposal": {
+            "blueprintTitle": "Architect Blueprint",
+            "reject": "Ablehnen",
+            "acceptAndSpec": "Annehmen & Spec generieren",
+            "developNew": "App bauen",
+            "developExtend": "App neu bauen"
+        },
+        "landing": {
+            "pickTitle": "Welche App möchtest du weiterentwickeln?",
+            "pickSubtitle": "Wähle eine bestehende App aus der Factory aus.",
+            "backToChoice": "Zurück zur Auswahl",
+            "searchPlaceholder": "Name suchen...",
+            "githubConnectFailed": "Verbindung zu GitHub fehlgeschlagen",
+            "loadingApps": "Lade Apps...",
+            "noAppsYet": "Noch keine App vorhanden — erstelle zuerst eine neue.",
+            "loadingSession": "Session wird vorbereitet…",
+            "backAction": "Zurück",
+            "unknownPublisher": "—",
+            "todayLabel": "heute",
+            "yesterdayLabel": "gestern",
+            "daysAgo": "vor {days} Tagen",
+            "monthsAgo": "vor {months} {months, plural, one {Monat} other {Monaten}}",
+            "yearsAgo": "vor {years} {years, plural, one {Jahr} other {Jahren}}",
+            "modifiedPrefix": "zuletzt geändert"
+        }
     },
     "DevOps": {
         "title": "DevOps Management",

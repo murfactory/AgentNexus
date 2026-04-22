@@ -114,12 +114,12 @@ export default function ChatPage() {
                             />
                         )}
                         {screen.kind === "loading" && (
-                            <div className="flex h-full items-center justify-center text-white/60 text-sm">Session wird vorbereitet…</div>
+                            <div className="flex h-full items-center justify-center text-white/60 text-sm">{t("landing.loadingSession")}</div>
                         )}
                         {screen.kind === "error" && (
                             <div className="flex flex-col h-full items-center justify-center gap-4">
                                 <div className="text-red-300 text-sm">{screen.message}</div>
-                                <button onClick={() => setScreen({ kind: "landing" })} className="text-sm text-white/70 underline">Zurück</button>
+                                <button onClick={() => setScreen({ kind: "landing" })} className="text-sm text-white/70 underline">{t("landing.backAction")}</button>
                             </div>
                         )}
                     </div>

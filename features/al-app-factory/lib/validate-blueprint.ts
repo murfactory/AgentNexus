@@ -43,7 +43,22 @@ export function validateBlueprint(bp: ProposalBlueprint): ValidationResult {
             return;
         }
         if (!AL_NAME_RE.test(t.name)) {
-            blockers.push({ severity: "blocker", path: `tables[${i}].name`, objectName: t.name, message: `Tabellenname "${t.name}" enthält unerlaubte Zeichen.` });
+            const cleaned = t.name.replace(/[^A-Za-z0-9 _\-]/g, "");
+            blockers.push({
+                severity: "blocker",
+                path: `tables[${i}].name`,
+                objectName: t.name,
+                message: `Tabellenname "${t.name}" enthält unerlaubte Zeichen.`,
+                autoFix: cleaned && cleaned !== t.name ? {
+                    label: `Zu "${cleaned}" umbenennen`,
+                    apply: (blueprint) => {
+                        const copy = JSON.parse(JSON.stringify(blueprint)) as ProposalBlueprint;
+                        const table = copy.tables.find(x => x.name === t.name);
+                        if (table) table.name = cleaned;
+                        return copy;
+                    },
+                } : undefined,
+            });
         }
         if (tableNames.has(t.name)) {
             blockers.push({ severity: "blocker", path: `tables[${i}].name`, objectName: t.name, message: `Tabellenname "${t.name}" ist bereits vergeben.` });
@@ -72,6 +87,30 @@ export function validateBlueprint(bp: ProposalBlueprint): ValidationResult {
                             if (table) {
                                 const field = table.fields.find(x => x.name === f.name);
                                 if (field) field.caption = f.name;
+                            }
+                            return copy;
+                        },
+                    },
+                });
+            }
+            if (!f.properties?.dataClassification) {
+                warnings.push({
+                    severity: "warning",
+                    path: `tables.${t.name}.fields[${fi}].properties.dataClassification`,
+                    objectName: t.name,
+                    field: f.name,
+                    message: `Feld "${f.name}": DataClassification fehlt.`,
+                    autoFix: {
+                        label: "DataClassification = CustomerContent setzen",
+                        apply: (blueprint) => {
+                            const copy = JSON.parse(JSON.stringify(blueprint)) as ProposalBlueprint;
+                            const table = copy.tables.find(x => x.name === t.name);
+                            if (table) {
+                                const field = table.fields.find(x => x.name === f.name);
+                                if (field) {
+                                    field.properties = field.properties || {};
+                                    field.properties.dataClassification = "CustomerContent";
+                                }
                             }
                             return copy;
                         },
@@ -108,6 +147,20 @@ export function validateBlueprint(bp: ProposalBlueprint): ValidationResult {
                 path: `pages.${p.name}.layout`,
                 objectName: p.name,
                 message: `Page "${p.name}" zeigt keine Felder.`,
+                autoFix: {
+                    label: "Default 'General'-Gruppe anlegen",
+                    apply: (blueprint) => {
+                        const copy = JSON.parse(JSON.stringify(blueprint)) as ProposalBlueprint;
+                        const page = copy.pages.find(x => x.name === p.name);
+                        if (page) {
+                            page.layoutGroups = page.layoutGroups || [];
+                            if (!page.layoutGroups.some(g => g.caption === "General")) {
+                                page.layoutGroups.push({ caption: "General", fields: [] });
+                            }
+                        }
+                        return copy;
+                    },
+                },
             });
         }
     });

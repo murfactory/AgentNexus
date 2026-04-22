@@ -14,13 +14,8 @@ export default function CustomerHubError({
   }, [error]);
 
   return (
-    <div className="min-h-screen bg-[#0B1120] p-6">
-      <div className="mx-auto max-w-2xl space-y-4">
-        <nav className="text-xs text-gray-500">
-          <Link href="/de/knowledge/customers" className="hover:text-gray-300">
-            Knowledge › Kunden
-          </Link>
-        </nav>
+    <div className="p-6">
+      <div className="max-w-2xl space-y-4">
         <h1 className="text-xl font-semibold text-red-300">
           Fehler beim Laden des Kunden-Hubs
         </h1>

@@ -509,7 +509,7 @@ export default function KnowledgeBasePage() {
                                                         </Badge>
                                                         {idx.customerSlug && (
                                                             <Link
-                                                                href={`/knowledge/customer/${idx.customerSlug}`}
+                                                                href={`/knowledge/customers/${idx.customerSlug}`}
                                                                 onClick={(e) => e.stopPropagation()}
                                                                 className="text-[10px] text-cyan-400 hover:underline whitespace-nowrap"
                                                                 title="Kundenhub öffnen"

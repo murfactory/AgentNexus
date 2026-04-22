@@ -32,8 +32,13 @@ BEGIN
         added_by INT NOT NULL,
         added_at DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
         CONSTRAINT PK_DiagramFolderMembers PRIMARY KEY (folder_id, user_id),
+        -- Cascade on folder delete, but NO ACTION on user delete — otherwise
+        -- SQL Server complains about multiple cascade paths (user -> folder
+        -- -> folder_member AND user -> folder_member directly). If a user is
+        -- ever hard-deleted, their membership rows stay until manually
+        -- cleaned (rare; normal flow is to just deactivate users).
         CONSTRAINT FK_DiagramFolderMembers_Folder FOREIGN KEY (folder_id) REFERENCES DiagramFolders(id) ON DELETE CASCADE,
-        CONSTRAINT FK_DiagramFolderMembers_User FOREIGN KEY (user_id) REFERENCES WorkspaceUsers(id) ON DELETE CASCADE
+        CONSTRAINT FK_DiagramFolderMembers_User FOREIGN KEY (user_id) REFERENCES WorkspaceUsers(id) ON DELETE NO ACTION
     );
 END
 GO

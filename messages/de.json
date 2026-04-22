@@ -299,6 +299,20 @@
             "primaryBadge": "Hauptkontakt",
             "confirmDelete": "Kontakt wirklich löschen?"
         },
+        "research": {
+            "startNew": "Neue Recherche starten",
+            "empty": "Noch keine Recherche-Berichte. Starte die erste Tiefen-Recherche, um Firmen-Kontext, ERP-Status und RSM-Ansätze zu erhalten.",
+            "generating": "Recherche läuft …",
+            "generatingHint": "Das dauert 1–3 Minuten — Web-Suche in 4 Anläufen plus zwei LLM-Calls (Extraktion + Narrative).",
+            "failed": "Recherche fehlgeschlagen",
+            "retry": "Erneut versuchen",
+            "sources": "Quellen",
+            "cards": {
+                "company": "Unternehmen",
+                "erp": "ERP-Status",
+                "opportunity": "RSM-Opportunity"
+            }
+        },
         "tabs": {
             "overview": "Übersicht",
             "contacts": "Kontakte",

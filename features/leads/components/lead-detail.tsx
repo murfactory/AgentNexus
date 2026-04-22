@@ -11,6 +11,7 @@ import { OverviewTab } from "./overview-tab";
 import { ContactsTab } from "./contacts-tab";
 import { NotesTab } from "./notes-tab";
 import { HistoryTab } from "./history-tab";
+import { ResearchTab } from "./research-tab";
 import type { LeadDetail as LeadDetailType } from "@/features/leads/lib/types";
 import type { StageNum, CloseReason } from "@/features/leads/lib/stages";
 
@@ -113,11 +114,13 @@ export function LeadDetail({ leadId }: { leadId: string }) {
                     <TabsTrigger value="overview">{t("tabs.overview")}</TabsTrigger>
                     <TabsTrigger value="contacts">{t("tabs.contacts")}</TabsTrigger>
                     <TabsTrigger value="notes">{t("tabs.notes")}</TabsTrigger>
+                    <TabsTrigger value="research">{t("tabs.research")}</TabsTrigger>
                     <TabsTrigger value="history">{t("tabs.history")}</TabsTrigger>
                 </TabsList>
                 <TabsContent value="overview" className="pt-4"><OverviewTab lead={lead} canEdit={canEdit} onReload={load} /></TabsContent>
                 <TabsContent value="contacts" className="pt-4"><ContactsTab leadId={lead.id} canEdit={canEdit} /></TabsContent>
                 <TabsContent value="notes" className="pt-4"><NotesTab lead={lead} canEdit={canEdit} /></TabsContent>
+                <TabsContent value="research" className="pt-4"><ResearchTab leadId={lead.id} canEdit={canEdit} /></TabsContent>
                 <TabsContent value="history" className="pt-4"><HistoryTab history={lead.stage_history} /></TabsContent>
             </Tabs>
 

@@ -24,6 +24,7 @@ interface KanbanLaneProps {
     description: string;
     cards: BoardCard[];
     orientation?: "horizontal" | "vertical";
+    maxHeight?: string;
     onCardClick: (card: BoardCard) => void;
     onAnalyze: (cardId: string) => void;
     onAutomate: (cardId: string) => void;
@@ -40,6 +41,7 @@ export function KanbanLane({
     description,
     cards,
     orientation = "horizontal",
+    maxHeight,
     onCardClick,
     onAnalyze,
     onAutomate,
@@ -53,7 +55,8 @@ export function KanbanLane({
 
     return (
         <div
-            className={`min-w-0 rounded-xl ${colors.bg} border ${colors.border} flex flex-col transition-all ${isDragTarget ? 'ring-2 ring-cyan-500/30' : ''} ${isVertical ? '' : 'max-h-[calc(100vh-220px)]'}`}
+            className={`min-w-0 rounded-xl ${colors.bg} border ${colors.border} flex flex-col transition-all ${isDragTarget ? 'ring-2 ring-cyan-500/30' : ''}`}
+            style={maxHeight ? { maxHeight } : undefined}
             onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('ring-2', 'ring-cyan-400/50'); }}
             onDragLeave={(e) => { e.currentTarget.classList.remove('ring-2', 'ring-cyan-400/50'); }}
             onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove('ring-2', 'ring-cyan-400/50'); onDrop(id); }}

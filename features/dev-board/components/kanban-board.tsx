@@ -5,7 +5,7 @@ import { useSession } from "next-auth/react";
 import { KanbanLane } from "./kanban-lane";
 import { CardDetailDrawer } from "./card-detail-drawer";
 import { BoardConfigDialog } from "./board-config-dialog";
-import { RefreshCw, Settings, Loader2, AlertCircle, Clock, User, LayoutGrid, LayoutList, Filter, Check } from "lucide-react";
+import { RefreshCw, Settings, Loader2, AlertCircle, Clock, User, LayoutGrid, LayoutList, Filter, Check, ChevronDown } from "lucide-react";
 
 export interface BoardCard {
     id: string;
@@ -92,6 +92,9 @@ export function KanbanBoard() {
     const [draggedCard, setDraggedCard] = useState<string | null>(null);
     const [onlyMyTickets, setOnlyMyTickets] = useState(false);
     const [layout, setLayout] = useState<"horizontal" | "vertical">("horizontal");
+    const [horizontalRows, setHorizontalRows] = useState<"auto" | 1 | 2 | 3 | 4>("auto");
+    const [rowsMenuOpen, setRowsMenuOpen] = useState(false);
+    const rowsMenuRef = useRef<HTMLDivElement>(null);
     const [visibleLanes, setVisibleLanes] = useState<Set<string>>(() => new Set(LANES.map(l => l.id)));
     const [laneFilterOpen, setLaneFilterOpen] = useState(false);
     const laneFilterRef = useRef<HTMLDivElement>(null);
@@ -101,6 +104,11 @@ export function KanbanBoard() {
         try {
             const savedLayout = localStorage.getItem("devBoard.layout");
             if (savedLayout === "horizontal" || savedLayout === "vertical") setLayout(savedLayout);
+            const savedRows = localStorage.getItem("devBoard.horizontalRows");
+            if (savedRows === "auto") setHorizontalRows("auto");
+            else if (savedRows === "1" || savedRows === "2" || savedRows === "3" || savedRows === "4") {
+                setHorizontalRows(Number(savedRows) as 1 | 2 | 3 | 4);
+            }
             const savedLanes = localStorage.getItem("devBoard.visibleLanes");
             if (savedLanes) {
                 const parsed = JSON.parse(savedLanes);
@@ -109,6 +117,7 @@ export function KanbanBoard() {
         } catch {}
     }, []);
     useEffect(() => { try { localStorage.setItem("devBoard.layout", layout); } catch {} }, [layout]);
+    useEffect(() => { try { localStorage.setItem("devBoard.horizontalRows", String(horizontalRows)); } catch {} }, [horizontalRows]);
     useEffect(() => { try { localStorage.setItem("devBoard.visibleLanes", JSON.stringify([...visibleLanes])); } catch {} }, [visibleLanes]);
 
     // Close lane filter popover when clicking outside
@@ -122,6 +131,18 @@ export function KanbanBoard() {
         document.addEventListener("mousedown", onClick);
         return () => document.removeEventListener("mousedown", onClick);
     }, [laneFilterOpen]);
+
+    // Close rows menu when clicking outside
+    useEffect(() => {
+        if (!rowsMenuOpen) return;
+        function onClick(e: MouseEvent) {
+            if (rowsMenuRef.current && !rowsMenuRef.current.contains(e.target as Node)) {
+                setRowsMenuOpen(false);
+            }
+        }
+        document.addEventListener("mousedown", onClick);
+        return () => document.removeEventListener("mousedown", onClick);
+    }, [rowsMenuOpen]);
 
     const toggleLane = (laneId: string) => {
         setVisibleLanes(prev => {
@@ -492,13 +513,43 @@ export function KanbanBoard() {
                     </div>
                     {/* Layout toggle */}
                     <div className="flex items-center rounded-lg border border-slate-700/50 bg-slate-800/50 p-0.5">
-                        <button
-                            onClick={() => setLayout("horizontal")}
-                            className={`flex items-center gap-1 px-2 py-1.5 rounded-md text-sm transition-all ${layout === "horizontal" ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}`}
-                            title="Spalten nebeneinander"
-                        >
-                            <LayoutGrid className="h-4 w-4" />
-                        </button>
+                        <div className="relative flex items-center" ref={rowsMenuRef}>
+                            <button
+                                onClick={() => setLayout("horizontal")}
+                                className={`flex items-center gap-1 pl-2 pr-1.5 py-1.5 rounded-l-md text-sm transition-all ${layout === "horizontal" ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}`}
+                                title={`Spalten nebeneinander${layout === "horizontal" ? ` (${horizontalRows === "auto" ? "Auto" : `${horizontalRows} Zeile${horizontalRows === 1 ? "" : "n"}`})` : ""}`}
+                            >
+                                <LayoutGrid className="h-4 w-4" />
+                            </button>
+                            <button
+                                onClick={() => { setLayout("horizontal"); setRowsMenuOpen(v => !v); }}
+                                className={`flex items-center px-1 py-1.5 rounded-r-md text-sm transition-all ${layout === "horizontal" ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}`}
+                                title="Anzahl Zeilen wählen"
+                            >
+                                <ChevronDown className="h-3 w-3" />
+                            </button>
+                            {rowsMenuOpen && (
+                                <div className="absolute right-0 top-full mt-1 w-40 bg-slate-900 border border-slate-700 rounded-lg shadow-xl z-40 py-1">
+                                    <div className="px-3 py-1.5 text-xs text-slate-500 border-b border-slate-800">Zeilen</div>
+                                    {(["auto", 1, 2, 3, 4] as const).map(opt => {
+                                        const selected = horizontalRows === opt;
+                                        const label = opt === "auto" ? "Auto" : `${opt} Zeile${opt === 1 ? "" : "n"}`;
+                                        return (
+                                            <button
+                                                key={String(opt)}
+                                                onClick={() => { setHorizontalRows(opt); setRowsMenuOpen(false); }}
+                                                className={`w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left transition-colors ${selected ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800'}`}
+                                            >
+                                                <span className="inline-flex h-4 w-4 items-center justify-center">
+                                                    {selected && <Check className="h-3 w-3 text-cyan-400" />}
+                                                </span>
+                                                <span>{label}</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
                         <button
                             onClick={() => setLayout("vertical")}
                             className={`flex items-center gap-1 px-2 py-1.5 rounded-md text-sm transition-all ${layout === "vertical" ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}`}
@@ -549,35 +600,47 @@ export function KanbanBoard() {
             )}
 
             {/* Kanban Board */}
-            {cards.length > 0 && (
-                <div
-                    className={
-                        layout === "horizontal"
-                            ? "grid gap-2 pb-4"
-                            : "flex flex-col gap-3 pb-4"
-                    }
-                    style={layout === "horizontal" ? { gridTemplateColumns: `repeat(${lanesToRender.length}, minmax(0, 1fr))` } : undefined}
-                >
-                    {lanesToRender.map(lane => (
-                        <KanbanLane
-                            key={lane.id}
-                            id={lane.id}
-                            title={lane.title}
-                            color={lane.color}
-                            description={lane.description}
-                            cards={filteredCards.filter(c => c.lane === lane.id)}
-                            orientation={layout}
-                            onCardClick={setSelectedCard}
-                            onAnalyze={handleAnalyze}
-                            onAutomate={handleAutomate}
-                            onDragStart={handleDragStart}
-                            onDragEnd={handleDragEnd}
-                            onDrop={handleDrop}
-                            isDragTarget={draggedCard !== null}
-                        />
-                    ))}
-                </div>
-            )}
+            {cards.length > 0 && (() => {
+                const isHorizontal = layout === "horizontal";
+                // Column count per row: auto = auto-fit with min width; explicit N = ceil(lanes/N)
+                const gridTemplateColumns = !isHorizontal
+                    ? undefined
+                    : horizontalRows === "auto"
+                        ? "repeat(auto-fit, minmax(320px, 1fr))"
+                        : `repeat(${Math.ceil(lanesToRender.length / horizontalRows)}, minmax(0, 1fr))`;
+                // Per-lane max height: divide viewport by explicit row count so all rows fit on screen
+                const laneMaxHeight = isHorizontal && typeof horizontalRows === "number" && horizontalRows > 1
+                    ? `calc((100vh - 240px) / ${horizontalRows})`
+                    : isHorizontal
+                        ? "calc(100vh - 220px)"
+                        : undefined;
+                return (
+                    <div
+                        className={isHorizontal ? "grid gap-2 pb-4" : "flex flex-col gap-3 pb-4"}
+                        style={isHorizontal ? { gridTemplateColumns } : undefined}
+                    >
+                        {lanesToRender.map(lane => (
+                            <KanbanLane
+                                key={lane.id}
+                                id={lane.id}
+                                title={lane.title}
+                                color={lane.color}
+                                description={lane.description}
+                                cards={filteredCards.filter(c => c.lane === lane.id)}
+                                orientation={layout}
+                                maxHeight={laneMaxHeight}
+                                onCardClick={setSelectedCard}
+                                onAnalyze={handleAnalyze}
+                                onAutomate={handleAutomate}
+                                onDragStart={handleDragStart}
+                                onDragEnd={handleDragEnd}
+                                onDrop={handleDrop}
+                                isDragTarget={draggedCard !== null}
+                            />
+                        ))}
+                    </div>
+                );
+            })()}
 
             {/* Card Detail Drawer */}
             {selectedCard && (

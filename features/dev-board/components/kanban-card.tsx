@@ -71,16 +71,19 @@ export function KanbanCard({
             onClick={onClick}
             className="group p-3 rounded-lg bg-slate-900/60 border border-white/5 hover:border-white/15 hover:bg-slate-900/80 cursor-pointer transition-all"
         >
-            {/* Header: Type + Priority + WI ID + Auto-Dev */}
-            <div className="flex items-center gap-1.5 mb-2">
-                <span className={`text-[10px] px-1.5 py-0.5 rounded border ${typeColor}`}>
+            {/* Header: Type + Project + WI ID + Auto-Dev */}
+            <div className="flex items-center gap-1.5 mb-2 min-w-0">
+                <span className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded border ${typeColor}`}>
                     {card.work_item_type || "Item"}
                 </span>
-                <span className={`text-[10px] font-mono ${priority.color}`}>
+                <span className="truncate text-[10px] text-slate-400">
+                    {card.devops_project}
+                </span>
+                <span className={`shrink-0 text-[10px] font-mono ${priority.color}`}>
                     #{card.work_item_id}
                 </span>
                 {card.auto_development && (
-                    <span className="text-[10px] px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" title="Auto-Development aktiviert">
+                    <span className="shrink-0 text-[10px] px-1 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" title="Auto-Development aktiviert">
                         <Zap className="h-2.5 w-2.5 inline" />
                     </span>
                 )}
@@ -90,25 +93,6 @@ export function KanbanCard({
             <p className="text-sm text-slate-200 font-medium leading-snug mb-2 line-clamp-2">
                 {card.title || "Untitled"}
             </p>
-
-            {/* Project + Iteration + DevOps State */}
-            <div className="flex items-center gap-2 mb-2 text-[10px] text-slate-500">
-                <span className="truncate max-w-[100px]">{card.devops_project}</span>
-                {card.devops_state && (
-                    <>
-                        <span>·</span>
-                        <span className="truncate text-slate-400">{card.devops_state}</span>
-                    </>
-                )}
-                {card.iteration_path && (
-                    <>
-                        <span>/</span>
-                        <span className="truncate max-w-[100px]">
-                            {card.iteration_path.split("\\").pop()}
-                        </span>
-                    </>
-                )}
-            </div>
 
             {/* AI Score */}
             {analysis && (

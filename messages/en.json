@@ -288,7 +288,16 @@
             "changeStage": "Change Stage",
             "markPrivate": "Private/Public",
             "save": "Save",
-            "cancel": "Cancel"
+            "cancel": "Cancel",
+            "edit": "Edit"
+        },
+        "contacts": {
+            "add": "Add contact",
+            "empty": "No contacts yet.",
+            "note": "Note",
+            "makePrimary": "Mark as primary contact",
+            "primaryBadge": "Primary",
+            "confirmDelete": "Really delete this contact?"
         },
         "tabs": {
             "overview": "Overview",

@@ -8,6 +8,7 @@ import { Loader2, Trash2, Lock, LockOpen, ExternalLink } from "lucide-react";
 import { StageBadge } from "./stage-badge";
 import { StageChangeDialog } from "./stage-change-dialog";
 import { OverviewTab } from "./overview-tab";
+import { ContactsTab } from "./contacts-tab";
 import { NotesTab } from "./notes-tab";
 import { HistoryTab } from "./history-tab";
 import type { LeadDetail as LeadDetailType } from "@/features/leads/lib/types";
@@ -110,10 +111,12 @@ export function LeadDetail({ leadId }: { leadId: string }) {
             <Tabs defaultValue="overview">
                 <TabsList>
                     <TabsTrigger value="overview">{t("tabs.overview")}</TabsTrigger>
+                    <TabsTrigger value="contacts">{t("tabs.contacts")}</TabsTrigger>
                     <TabsTrigger value="notes">{t("tabs.notes")}</TabsTrigger>
                     <TabsTrigger value="history">{t("tabs.history")}</TabsTrigger>
                 </TabsList>
                 <TabsContent value="overview" className="pt-4"><OverviewTab lead={lead} canEdit={canEdit} onReload={load} /></TabsContent>
+                <TabsContent value="contacts" className="pt-4"><ContactsTab leadId={lead.id} canEdit={canEdit} /></TabsContent>
                 <TabsContent value="notes" className="pt-4"><NotesTab lead={lead} canEdit={canEdit} /></TabsContent>
                 <TabsContent value="history" className="pt-4"><HistoryTab history={lead.stage_history} /></TabsContent>
             </Tabs>

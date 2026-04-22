@@ -1,8 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { X, UserPlus, Trash2, Loader2, Users } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { X, UserPlus, Trash2, Loader2, Users, Search } from "lucide-react";
 import type { DiagramFolder, DiagramFolderMember } from "../lib/types";
+
+interface WorkspaceUserSlim {
+    id: number;
+    email: string;
+    display_name: string | null;
+}
 
 interface Props {
     folder: DiagramFolder;
@@ -13,41 +19,63 @@ interface Props {
 export function FolderMembersDialog({ folder, currentUserId, onClose }: Props) {
     const [members, setMembers] = useState<DiagramFolderMember[]>([]);
     const [loading, setLoading] = useState(true);
-    const [email, setEmail] = useState("");
-    const [adding, setAdding] = useState(false);
+    const [availableUsers, setAvailableUsers] = useState<WorkspaceUserSlim[]>([]);
+    const [query, setQuery] = useState("");
+    const [adding, setAdding] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
 
     const isOwner = currentUserId != null && folder.owner_user_id === currentUserId;
 
     useEffect(() => {
-        fetch(`/api/diagram-generator/folders/${folder.id}/members`)
-            .then((r) => r.json())
-            .then((d) => setMembers(d.members ?? []))
-            .finally(() => setLoading(false));
-    }, [folder.id]);
+        let cancelled = false;
+        setLoading(true);
+        Promise.all([
+            fetch(`/api/diagram-generator/folders/${folder.id}/members`).then((r) => r.json()),
+            isOwner
+                ? fetch(`/api/diagram-generator/available-users`).then((r) => r.json())
+                : Promise.resolve({ users: [] }),
+        ])
+            .then(([m, u]) => {
+                if (cancelled) return;
+                setMembers(m.members ?? []);
+                setAvailableUsers(u.users ?? []);
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => { cancelled = true; };
+    }, [folder.id, isOwner]);
 
-    async function onAdd(e: React.FormEvent) {
-        e.preventDefault();
-        if (!email.trim() || adding) return;
-        setAdding(true);
+    const addableUsers = useMemo(() => {
+        const memberIds = new Set(members.map((m) => m.user_id));
+        memberIds.add(folder.owner_user_id);
+        const q = query.trim().toLowerCase();
+        return availableUsers
+            .filter((u) => !memberIds.has(u.id))
+            .filter((u) => !q || u.email.toLowerCase().includes(q) || (u.display_name ?? "").toLowerCase().includes(q))
+            .slice(0, 30);
+    }, [availableUsers, members, folder.owner_user_id, query]);
+
+    async function onAddUser(u: WorkspaceUserSlim) {
+        setAdding(u.id);
         setError(null);
         try {
             const res = await fetch(`/api/diagram-generator/folders/${folder.id}/members`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email: email.trim() }),
+                body: JSON.stringify({ userId: u.id }),
             });
             const data = await res.json();
             if (!res.ok) {
                 setError(data.error || `HTTP ${res.status}`);
             } else {
                 setMembers(data.members ?? []);
-                setEmail("");
+                setQuery("");
             }
         } catch (e) {
             setError((e as Error).message);
         } finally {
-            setAdding(false);
+            setAdding(null);
         }
     }
 
@@ -81,27 +109,50 @@ export function FolderMembersDialog({ folder, currentUserId, onClose }: Props) {
                 </div>
 
                 {isOwner && (
-                    <form onSubmit={onAdd} className="mb-4 flex gap-2">
-                        <input
-                            type="email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            placeholder="nutzer@rsm.de"
-                            disabled={adding}
-                            className="flex-1 rounded-md border border-[#2d3136] bg-[#111827] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none disabled:opacity-50"
-                        />
-                        <button
-                            type="submit"
-                            disabled={!email.trim() || adding}
-                            className="flex items-center gap-1.5 rounded-md bg-cyan-600 px-3 py-2 text-sm font-medium text-white hover:bg-cyan-500 disabled:opacity-50"
-                        >
-                            {adding ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
-                            Hinzufügen
-                        </button>
-                    </form>
+                    <div className="mb-4">
+                        <div className="relative mb-2">
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-500" />
+                            <input
+                                type="text"
+                                placeholder="Nutzer suchen (Name oder E-Mail)..."
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                className="w-full rounded-md border border-[#2d3136] bg-[#0B1120] py-2 pl-9 pr-3 text-sm text-white placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
+                            />
+                        </div>
+                        {(query.length > 0 || addableUsers.length > 0) && (
+                            <div className="max-h-48 overflow-y-auto rounded-md border border-[#2d3136] bg-[#0B1120]">
+                                {addableUsers.length === 0 ? (
+                                    <div className="p-3 text-xs text-slate-500">Keine passenden Nutzer gefunden.</div>
+                                ) : (
+                                    <ul className="divide-y divide-[#2d3136]">
+                                        {addableUsers.map((u) => (
+                                            <li key={u.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="truncate text-white">{u.display_name || u.email}</div>
+                                                    {u.display_name && <div className="truncate text-xs text-slate-500">{u.email}</div>}
+                                                </div>
+                                                <button
+                                                    onClick={() => onAddUser(u)}
+                                                    disabled={adding === u.id}
+                                                    className="flex flex-shrink-0 items-center gap-1.5 rounded-md bg-cyan-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-cyan-500 disabled:opacity-50"
+                                                >
+                                                    {adding === u.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <UserPlus className="h-3 w-3" />}
+                                                    Hinzufügen
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        )}
+                    </div>
                 )}
                 {error && <div className="mb-3 rounded border border-red-500/40 bg-red-500/10 p-2 text-xs text-red-300">{error}</div>}
 
+                <div className="text-xs font-medium uppercase tracking-wide text-slate-500 mb-1.5">
+                    Aktuelle Mitglieder ({members.length})
+                </div>
                 <div className="max-h-64 overflow-y-auto rounded-md border border-[#2d3136] bg-[#0B1120]">
                     {loading ? (
                         <div className="flex items-center gap-2 p-4 text-sm text-slate-400">
@@ -109,7 +160,7 @@ export function FolderMembersDialog({ folder, currentUserId, onClose }: Props) {
                         </div>
                     ) : members.length === 0 ? (
                         <div className="p-4 text-sm text-slate-500">
-                            Noch keine Mitglieder — {isOwner ? "füge oben per E-Mail hinzu." : "nur der Owner kann welche hinzufügen."}
+                            Noch keine Mitglieder — {isOwner ? "such oben einen Nutzer und klick 'Hinzufügen'." : "nur der Owner kann welche hinzufügen."}
                         </div>
                     ) : (
                         <ul className="divide-y divide-[#2d3136]">

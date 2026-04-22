@@ -72,7 +72,8 @@ GO
 
 IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_DiagramSessions_Folder' AND object_id = OBJECT_ID('DiagramSessions'))
 BEGIN
-    CREATE INDEX IX_DiagramSessions_Folder ON DiagramSessions(folder_id, updated_at DESC)
-        WHERE folder_id IS NOT NULL;
+    -- Unfiltered index (filtered WHERE folder_id IS NOT NULL needs specific
+    -- SET options which the migrate endpoint doesn't guarantee).
+    CREATE INDEX IX_DiagramSessions_Folder ON DiagramSessions(folder_id, updated_at DESC);
 END
 GO

@@ -17,6 +17,17 @@ import { TileGuard } from "@/shared/components/tile-guard";
 import { Link } from "@/i18n/navigation";
 import { usePageTitle } from "@/shared/components/page-title";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/components/ui/dialog";
+import { CustomersOverview } from "@/features/knowledge/components/customer/CustomersOverview";
+
+interface AvailableIndex {
+    name: string;
+    documentCount: number;
+    isDefault: boolean;
+    group: "global" | "customer";
+    label: string;
+    customerSlug?: string;
+    color?: string | null;
+}
 
 export default function KnowledgeBasePage() {
     usePageTitle("Knowledge Base");
@@ -24,7 +35,7 @@ export default function KnowledgeBasePage() {
     const [githubUrl, setGithubUrl] = useState("");
     const [useDeepAnalysis, setUseDeepAnalysis] = useState(true);
     const [targetIndex, setTargetIndex] = useState("bc-expert-index");
-    const [availableIndices, setAvailableIndices] = useState<{name: string, documentCount: number, isDefault: boolean}[]>([]);
+    const [availableIndices, setAvailableIndices] = useState<AvailableIndex[]>([]);
     const [exploreIndex, setExploreIndex] = useState("bc-expert-index");
     const [loadingIndices, setLoadingIndices] = useState(true);
     const [customIndex, setCustomIndex] = useState("");
@@ -74,7 +85,7 @@ export default function KnowledgeBasePage() {
     const [thinkingLevel, setThinkingLevel] = useState<"low" | "medium" | "high">("medium");
     
     // Auto-scroll State
-    const [tab, setTab] = useState("upload");
+    const [tab, setTab] = useState("customers");
     const scrollRef = useRef<HTMLDivElement>(null);
     const [shouldAutoScroll, setShouldAutoScroll] = useState(true);
 
@@ -446,14 +457,6 @@ export default function KnowledgeBasePage() {
                             Empower your AI with superhuman knowledge of your processes and codebase.
                         </p>
                     </div>
-                    <div className="flex gap-2 mt-2">
-                        <Link href="/knowledge/customers">
-                            <Button variant="outline" className="border-orange-600/50 bg-orange-950/20 text-orange-300 hover:text-orange-200 hover:bg-orange-950/40 hover:border-orange-500">
-                                <Users className="w-4 h-4 mr-2" />
-                                Kunden-Hub
-                            </Button>
-                        </Link>
-                    </div>
                 </div>
 
                 <div className={`grid gap-8 transition-all duration-500 ${tab === 'chat' ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-3'}`}>
@@ -474,26 +477,72 @@ export default function KnowledgeBasePage() {
                                         <Loader2 className="w-6 h-6 text-cyan-500 animate-spin" />
                                     </div>
                                 ) : availableIndices.length === 0 ? (
-                                    <div className="text-center py-8 text-slate-500 italic text-sm">No indices found.</div>
+                                    <div className="text-center py-8 text-slate-500 italic text-sm">Noch keine Indizes vorhanden.</div>
                                 ) : (
-                                    availableIndices.map(idx => (
-                                        <div key={idx.name} className={`flex justify-between items-center p-3 rounded-lg border transition-all ${idx.name === exploreIndex ? 'bg-slate-900 border-cyan-500/50 shadow-lg shadow-cyan-900/10' : 'bg-slate-950 border-slate-800/60 hover:border-cyan-500/30'}`}>
-                                            <div className="flex flex-col">
-                                                <span className={`text-sm font-bold flex items-center gap-2 ${idx.name === exploreIndex ? 'text-cyan-400' : 'text-slate-300'}`}>
-                                                    <div className={`w-1.5 h-1.5 rounded-full ${idx.name === exploreIndex ? 'bg-cyan-500 shadow-[0_0_8px_rgba(6,182,212,0.5)] animate-pulse' : 'bg-slate-600'}`}></div>
-                                                    {idx.name}
-                                                </span>
-                                                <span className="text-[10px] text-slate-500 font-mono">
-                                                    {idx.isDefault ? "Default Index" : "Custom Index"}
-                                                </span>
-                                            </div>
-                                            <div className="text-right">
-                                                <Badge variant="outline" className={`text-[10px] border-0 h-5 px-1.5 ${idx.name === exploreIndex ? 'bg-cyan-950 text-cyan-400' : 'bg-slate-900 text-slate-500'}`}>
-                                                    {idx.documentCount}
-                                                </Badge>
-                                            </div>
-                                        </div>
-                                    ))
+                                    (() => {
+                                        const globals = availableIndices.filter((i) => i.group === "global");
+                                        const customers = availableIndices.filter((i) => i.group === "customer");
+                                        const renderRow = (idx: AvailableIndex) => {
+                                            const active = idx.name === exploreIndex;
+                                            const dotColor = idx.color || (active ? "#06b6d4" : "#475569");
+                                            return (
+                                                <div
+                                                    key={idx.name}
+                                                    onClick={() => setExploreIndex(idx.name)}
+                                                    className={`flex justify-between items-center p-3 rounded-lg border transition-all cursor-pointer ${active ? 'bg-slate-900 border-cyan-500/50 shadow-lg shadow-cyan-900/10' : 'bg-slate-950 border-slate-800/60 hover:border-cyan-500/30'}`}
+                                                >
+                                                    <div className="flex flex-col min-w-0">
+                                                        <span className={`text-sm font-bold flex items-center gap-2 ${active ? 'text-cyan-400' : 'text-slate-300'}`}>
+                                                            <div
+                                                                className={`w-1.5 h-1.5 rounded-full ${active ? 'animate-pulse shadow-[0_0_8px_rgba(6,182,212,0.5)]' : ''}`}
+                                                                style={{ backgroundColor: dotColor }}
+                                                            />
+                                                            <span className="truncate">{idx.label}</span>
+                                                        </span>
+                                                        <span className="text-[10px] text-slate-500 font-mono truncate">
+                                                            {idx.customerSlug ? idx.name : (idx.isDefault ? "Default Index" : "Custom Index")}
+                                                        </span>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <Badge variant="outline" className={`text-[10px] border-0 h-5 px-1.5 ${active ? 'bg-cyan-950 text-cyan-400' : 'bg-slate-900 text-slate-500'}`}>
+                                                            {idx.documentCount}
+                                                        </Badge>
+                                                        {idx.customerSlug && (
+                                                            <Link
+                                                                href={`/knowledge/customer/${idx.customerSlug}`}
+                                                                onClick={(e) => e.stopPropagation()}
+                                                                className="text-[10px] text-cyan-400 hover:underline whitespace-nowrap"
+                                                                title="Kundenhub öffnen"
+                                                            >
+                                                                Hub →
+                                                            </Link>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            );
+                                        };
+                                        return (
+                                            <>
+                                                {globals.length > 0 && (
+                                                    <div className="space-y-2">
+                                                        <div className="text-[10px] uppercase tracking-wider text-slate-500 font-bold px-1">Global</div>
+                                                        {globals.map(renderRow)}
+                                                    </div>
+                                                )}
+                                                {customers.length > 0 && (
+                                                    <div className="space-y-2 mt-4">
+                                                        <div className="flex items-center justify-between px-1">
+                                                            <div className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Kunden</div>
+                                                            <Link href="/knowledge/customers" className="text-[10px] text-cyan-400 hover:underline">
+                                                                Alle anzeigen →
+                                                            </Link>
+                                                        </div>
+                                                        {customers.map(renderRow)}
+                                                    </div>
+                                                )}
+                                            </>
+                                        );
+                                    })()
                                 )}
                             </CardContent>
                         </Card>
@@ -504,20 +553,26 @@ export default function KnowledgeBasePage() {
                         <Tabs value={tab} onValueChange={setTab} className="w-full">
                             <CardHeader className="border-b border-slate-800 pb-0 pt-6 px-6">
                                 <TabsList className="bg-slate-950 w-full justify-start h-14 p-1 border border-slate-800">
-                                    <TabsTrigger 
-                                        value="upload" 
+                                    <TabsTrigger
+                                        value="customers"
+                                        className="h-12 px-6 border-2 border-transparent data-[state=active]:border-blue-500 text-slate-300 data-[state=active]:bg-slate-800 data-[state=active]:text-blue-400 hover:text-white hover:bg-slate-900/50 transition-all rounded-md mx-1"
+                                    >
+                                        <Users className="w-4 h-4 mr-2" /> Kunden
+                                    </TabsTrigger>
+                                    <TabsTrigger
+                                        value="upload"
                                         className="h-12 px-6 border-2 border-transparent data-[state=active]:border-orange-500 text-slate-300 data-[state=active]:bg-slate-800 data-[state=active]:text-orange-400 hover:text-white hover:bg-slate-900/50 transition-all rounded-md mx-1"
                                     >
                                         <Upload className="w-4 h-4 mr-2" /> Ingest Data
                                     </TabsTrigger>
-                                    <TabsTrigger 
-                                        value="manage" 
+                                    <TabsTrigger
+                                        value="manage"
                                         className="h-12 px-6 border-2 border-transparent data-[state=active]:border-cyan-500 text-slate-300 data-[state=active]:bg-slate-800 data-[state=active]:text-cyan-400 hover:text-white hover:bg-slate-900/50 transition-all rounded-md mx-1"
                                     >
                                         <Search className="w-4 h-4 mr-2" /> Explore Index
                                     </TabsTrigger>
-                                    <TabsTrigger 
-                                        value="chat" 
+                                    <TabsTrigger
+                                        value="chat"
                                         className="h-12 px-6 border-2 border-transparent data-[state=active]:border-emerald-500 text-slate-300 data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-400 hover:text-white hover:bg-slate-900/50 transition-all rounded-md mx-1 ml-auto"
                                     >
                                         <MessageSquare className="w-4 h-4 mr-2" /> Architect Chat
@@ -526,6 +581,11 @@ export default function KnowledgeBasePage() {
                             </CardHeader>
 
                             <CardContent className="p-0">
+                                {/* Kunden Tab */}
+                                <TabsContent value="customers" className="m-0 p-6">
+                                    <CustomersOverview compact />
+                                </TabsContent>
+
                                 {/* Upload Tab */}
                                 <TabsContent value="upload" className="space-y-6 m-0 p-6">
 
@@ -583,18 +643,38 @@ export default function KnowledgeBasePage() {
                                                 <div className="flex-1">
                                                     <Label className="text-xs text-slate-400 uppercase font-bold tracking-wider mb-1 block">Target Index</Label>
                                                     <div className="flex gap-2">
-                                                        <select 
+                                                        <select
                                                             value={targetIndex}
                                                             onChange={(e) => setTargetIndex(e.target.value)}
-                                                            className="bg-transparent border-none text-slate-200 font-bold focus:ring-0 p-0 cursor-pointer w-full text-sm [&>option]:bg-slate-950"
+                                                            className="bg-transparent border-none text-slate-200 font-bold focus:ring-0 p-0 cursor-pointer w-full text-sm [&>option]:bg-slate-950 [&>optgroup]:bg-slate-950 [&>optgroup]:text-cyan-400"
                                                         >
-                                                            {availableIndices.map(idx => (
-                                                                <option key={idx.name} value={idx.name}>
-                                                                    {idx.name} {idx.isDefault ? "(Default)" : ""}
-                                                                </option>
-                                                            ))}
-                                                            <hr />
-                                                            <option value="create_new" className="text-cyan-400 font-bold">+ Create New Index...</option>
+                                                            {(() => {
+                                                                const globals = availableIndices.filter((i) => i.group === "global");
+                                                                const customers = availableIndices.filter((i) => i.group === "customer");
+                                                                return (
+                                                                    <>
+                                                                        {globals.length > 0 && (
+                                                                            <optgroup label="Global">
+                                                                                {globals.map((idx) => (
+                                                                                    <option key={idx.name} value={idx.name}>
+                                                                                        {idx.label}{idx.isDefault ? " (Default)" : ""}
+                                                                                    </option>
+                                                                                ))}
+                                                                            </optgroup>
+                                                                        )}
+                                                                        {customers.length > 0 && (
+                                                                            <optgroup label="Kunden">
+                                                                                {customers.map((idx) => (
+                                                                                    <option key={idx.name} value={idx.name}>
+                                                                                        {idx.label}
+                                                                                    </option>
+                                                                                ))}
+                                                                            </optgroup>
+                                                                        )}
+                                                                        <option value="create_new" className="text-cyan-400 font-bold">+ Neuer Index …</option>
+                                                                    </>
+                                                                );
+                                                            })()}
                                                         </select>
                                                     </div>
                                                 </div>

@@ -15,6 +15,9 @@ import { Readable } from "stream";
 
 export const runtime = "nodejs";
 
+import { listCustomers } from "@/shared/lib/db/customers-client";
+import { loadCustomerAccess, canAccessCustomer } from "@/shared/lib/auth/customer-access";
+
 const SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT!;
 const SEARCH_KEY = process.env.AZURE_SEARCH_KEY!;
 const INDEX_NAME = process.env.AZURE_SEARCH_INDEX || "bc-expert-index";
@@ -120,27 +123,69 @@ export async function GET(req: NextRequest) {
         const url = new URL(req.url);
         const mode = url.searchParams.get("mode") || "files";
         
-        // MODE: INDICES (List all indices)
+        // MODE: INDICES (List all indices, labelled + access-filtered)
         if (mode === "indices") {
+            const access = await loadCustomerAccess();
+            if (!access.ok) return access.response;
+
+            const customers = await listCustomers();
+            const customerByIndex = new Map(
+                customers.map((c) => [c.primary_index, c] as const),
+            );
+
             const indexClient = new SearchIndexClient(SEARCH_ENDPOINT, new AzureKeyCredential(SEARCH_KEY));
-            const indices = [];
-            
+            const indices: Array<{
+                name: string;
+                documentCount: number;
+                isDefault: boolean;
+                group: "global" | "customer";
+                label: string;
+                customerSlug?: string;
+                color?: string | null;
+            }> = [];
+
             for await (const index of indexClient.listIndexes()) {
-                // Get Stats for each index
+                const customer = customerByIndex.get(index.name);
+
+                // Hide customer indices the caller has no access to.
+                if (customer && !canAccessCustomer(access.ctx, customer.slug)) continue;
+
                 let docCount = 0;
                 try {
                     const stats = await indexClient.getIndexStatistics(index.name);
                     docCount = stats.documentCount;
-                } catch (e) { console.warn(`Failed to get stats for ${index.name}`, e); }
+                } catch (e) {
+                    console.warn(`Failed to get stats for ${index.name}`, e);
+                }
 
-                indices.push({
-                    name: index.name,
-                    documentCount: docCount,
-                    // We can't easily get vector count without a complex query, 
-                    // so we'll stick to doc count for now or assume 1 chunk ~ 1 vector
-                    isDefault: index.name === INDEX_NAME
-                });
+                if (customer) {
+                    indices.push({
+                        name: index.name,
+                        documentCount: docCount,
+                        isDefault: false,
+                        group: "customer",
+                        label: customer.name,
+                        customerSlug: customer.slug,
+                        color: customer.color,
+                    });
+                } else {
+                    indices.push({
+                        name: index.name,
+                        documentCount: docCount,
+                        isDefault: index.name === INDEX_NAME,
+                        group: "global",
+                        label: index.name === INDEX_NAME ? "BC Expert Index" : index.name,
+                    });
+                }
             }
+
+            // Stable order: global first (default on top), then customers by name.
+            indices.sort((a, b) => {
+                if (a.group !== b.group) return a.group === "global" ? -1 : 1;
+                if (a.isDefault !== b.isDefault) return a.isDefault ? -1 : 1;
+                return a.label.localeCompare(b.label, "de");
+            });
+
             return NextResponse.json({ indices });
         }
 

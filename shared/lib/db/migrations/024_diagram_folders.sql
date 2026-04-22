@@ -13,7 +13,12 @@ BEGIN
         description NVARCHAR(MAX) NULL,
         created_at DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
         updated_at DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
-        CONSTRAINT FK_DiagramFolders_Owner FOREIGN KEY (owner_user_id) REFERENCES WorkspaceUsers(id) ON DELETE CASCADE
+        -- NO ACTION on owner delete — CASCADE would create multiple paths
+        -- via WorkspaceUsers -> DiagramFolders -> DiagramSessions.folder_id
+        -- (SET NULL) while WorkspaceUsers -> DiagramSessions.user_id is
+        -- already CASCADE from migration 019. Orphan folders from a deleted
+        -- user are acceptable for now.
+        CONSTRAINT FK_DiagramFolders_Owner FOREIGN KEY (owner_user_id) REFERENCES WorkspaceUsers(id) ON DELETE NO ACTION
     );
 END
 GO

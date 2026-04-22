@@ -5,6 +5,7 @@ import { getUserByEmail } from "@/shared/lib/db/workspace-client";
 import {
     listSessionsForUser,
     createSession,
+    listFoldersForUser,
 } from "@/shared/lib/db/diagram-generator-client";
 
 const DEFAULT_MODEL = "azure-openai";
@@ -28,8 +29,11 @@ export async function GET() {
     const u = await resolveUserId();
     if ("error" in u) return u.error;
 
-    const sessions = await listSessionsForUser(u.id);
-    return NextResponse.json({ sessions, currentUserId: u.id });
+    const [sessions, folders] = await Promise.all([
+        listSessionsForUser(u.id),
+        listFoldersForUser(u.id),
+    ]);
+    return NextResponse.json({ sessions, folders, currentUserId: u.id });
 }
 
 export async function POST(request: NextRequest) {

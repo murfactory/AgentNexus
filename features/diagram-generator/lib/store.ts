@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import type { DiagramSession, DiagramMessage, DiagramType } from "./types";
+import type { DiagramSession, DiagramMessage, DiagramType, DiagramFolder } from "./types";
 
 interface CanvasState {
     zoom: number;
@@ -12,6 +12,7 @@ interface CanvasState {
 interface DiagramStore {
     // data
     sessions: DiagramSession[];
+    folders: DiagramFolder[];
     activeSessionId: string | null;
     messages: DiagramMessage[];
     currentCode: string;
@@ -29,6 +30,9 @@ interface DiagramStore {
     setSessions: (s: DiagramSession[]) => void;
     upsertSession: (s: DiagramSession) => void;
     removeSession: (id: string) => void;
+    setFolders: (f: DiagramFolder[]) => void;
+    upsertFolder: (f: DiagramFolder) => void;
+    removeFolder: (id: string) => void;
     setActiveSession: (id: string | null) => void;
     setMessages: (m: DiagramMessage[]) => void;
     appendMessage: (m: DiagramMessage) => void;
@@ -58,6 +62,7 @@ const initialCanvas: CanvasState = { zoom: 1, panX: 0, panY: 0 };
 
 export const useDiagramStore = create<DiagramStore>((set) => ({
     sessions: [],
+    folders: [],
     activeSessionId: null,
     messages: [],
     currentCode: "",
@@ -85,6 +90,19 @@ export const useDiagramStore = create<DiagramStore>((set) => ({
         activeSessionId: state.activeSessionId === id ? null : state.activeSessionId,
         messages: state.activeSessionId === id ? [] : state.messages,
         currentCode: state.activeSessionId === id ? "" : state.currentCode,
+    })),
+    setFolders: (folders) => set({ folders }),
+    upsertFolder: (f) => set((state) => {
+        const idx = state.folders.findIndex((x) => x.id === f.id);
+        if (idx === -1) return { folders: [f, ...state.folders] };
+        const next = [...state.folders];
+        next[idx] = f;
+        return { folders: next };
+    }),
+    removeFolder: (id) => set((state) => ({
+        folders: state.folders.filter((f) => f.id !== id),
+        // unfile sessions that were in the deleted folder
+        sessions: state.sessions.map((s) => s.folder_id === id ? { ...s, folder_id: null } : s),
     })),
     setActiveSession: (id) => set({ activeSessionId: id }),
     setMessages: (messages) => set({ messages }),

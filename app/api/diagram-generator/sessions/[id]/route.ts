@@ -45,6 +45,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
         current_code?: string;
         model?: string;
         is_public?: boolean;
+        folder_id?: string | null;
     };
 
     const patch: {
@@ -53,6 +54,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
         model?: string;
         diagram_type?: ReturnType<typeof detectDiagramType>;
         is_public?: boolean;
+        folder_id?: string | null;
     } = {};
 
     if (typeof body.title === "string") {
@@ -68,6 +70,11 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     }
     if (typeof body.is_public === "boolean") {
         patch.is_public = body.is_public;
+    }
+    if (body.folder_id === null || typeof body.folder_id === "string") {
+        // Session owner can move to their own or member-of folder, or out
+        // (null). Non-owners are blocked by updateSession's user_id filter.
+        patch.folder_id = body.folder_id;
     }
 
     if (Object.keys(patch).length === 0) {

@@ -30,59 +30,80 @@ function wrapWithTheme(code: string, bg: Bg): string {
         return code;
     }
 
-    // Palette tuned for strong contrast in both themes.
-    // Light: pure white bg, crisp slate borders, white-filled boxes, dark text.
-    // Dark: app-theme bg, mid-slate borders, dark boxes, near-white text.
-    // edgeLabelBackground matches the page so arrow labels don't get a
-    // box-within-a-box look.
-    const palette =
+    // Strong-contrast palette tuned for all Mermaid diagram types.
+    // The *-specific vars (taskBkgColor, attributeBkgColor etc.) override
+    // Mermaid's hardcoded light-grey defaults — especially important for
+    // Gantt (tasks stroke hsl(0,0%,90%) by default = invisible on white)
+    // and ER (relationship lines fade into the page).
+    const p =
         bg === "dark"
             ? {
-                  background: "'#0B1120'",
-                  primaryColor: "'#1e293b'",
-                  primaryBorderColor: "'#94a3b8'",
-                  primaryTextColor: "'#f8fafc'",
-                  secondaryColor: "'#334155'",
-                  secondaryBorderColor: "'#cbd5e1'",
-                  tertiaryColor: "'#0f172a'",
-                  lineColor: "'#cbd5e1'",
-                  textColor: "'#f1f5f9'",
-                  nodeBorder: "'#94a3b8'",
-                  edgeLabelBackground: "'#0B1120'",
-                  clusterBkg: "'#1e293b'",
-                  clusterBorder: "'#94a3b8'",
-              }
-            : bg === "transparent"
-            ? {
-                  background: "'transparent'",
-                  primaryColor: "'#ffffff'",
-                  primaryBorderColor: "'#334155'",
-                  primaryTextColor: "'#0f172a'",
-                  secondaryColor: "'#f1f5f9'",
-                  secondaryBorderColor: "'#1e293b'",
-                  tertiaryColor: "'#ffffff'",
-                  lineColor: "'#1e293b'",
-                  textColor: "'#0f172a'",
-                  nodeBorder: "'#334155'",
-                  edgeLabelBackground: "'#ffffff'",
-                  clusterBkg: "'#f8fafc'",
-                  clusterBorder: "'#334155'",
+                  bg: "#0B1120",
+                  nodeFill: "#1e293b",
+                  border: "#cbd5e1",
+                  text: "#f8fafc",
+                  line: "#e2e8f0",
+                  edgeLabelBg: "#0B1120",
+                  sectionAlt: "#1a2333",
               }
             : {
-                  background: "'#ffffff'",
-                  primaryColor: "'#ffffff'",
-                  primaryBorderColor: "'#334155'",
-                  primaryTextColor: "'#0f172a'",
-                  secondaryColor: "'#f1f5f9'",
-                  secondaryBorderColor: "'#1e293b'",
-                  tertiaryColor: "'#ffffff'",
-                  lineColor: "'#1e293b'",
-                  textColor: "'#0f172a'",
-                  nodeBorder: "'#334155'",
-                  edgeLabelBackground: "'#ffffff'",
-                  clusterBkg: "'#f8fafc'",
-                  clusterBorder: "'#334155'",
+                  bg: bg === "transparent" ? "transparent" : "#ffffff",
+                  nodeFill: "#ffffff",
+                  border: "#1e293b",
+                  text: "#0f172a",
+                  line: "#0f172a",
+                  edgeLabelBg: bg === "transparent" ? "transparent" : "#ffffff",
+                  sectionAlt: "#f1f5f9",
               };
+
+    const palette = {
+        // core
+        background: `'${p.bg}'`,
+        primaryColor: `'${p.nodeFill}'`,
+        primaryBorderColor: `'${p.border}'`,
+        primaryTextColor: `'${p.text}'`,
+        secondaryColor: `'${p.sectionAlt}'`,
+        secondaryBorderColor: `'${p.border}'`,
+        tertiaryColor: `'${p.nodeFill}'`,
+        tertiaryBorderColor: `'${p.border}'`,
+        lineColor: `'${p.line}'`,
+        textColor: `'${p.text}'`,
+        nodeBorder: `'${p.border}'`,
+        edgeLabelBackground: `'${p.edgeLabelBg}'`,
+        clusterBkg: `'${p.sectionAlt}'`,
+        clusterBorder: `'${p.border}'`,
+        // gantt — overrides for task bars, grid, sections
+        taskBkgColor: `'${p.nodeFill}'`,
+        taskBorderColor: `'${p.border}'`,
+        taskTextColor: `'${p.text}'`,
+        taskTextOutsideColor: `'${p.text}'`,
+        taskTextLightColor: `'${p.text}'`,
+        activeTaskBkgColor: `'${p.sectionAlt}'`,
+        activeTaskBorderColor: `'${p.border}'`,
+        doneTaskBkgColor: `'${p.sectionAlt}'`,
+        doneTaskBorderColor: `'${p.border}'`,
+        sectionBkgColor: `'${p.bg}'`,
+        altSectionBkgColor: `'${p.sectionAlt}'`,
+        sectionBkgColor2: `'${p.bg}'`,
+        gridColor: `'${p.border}'`,
+        // ER
+        attributeBackgroundColorOdd: `'${p.nodeFill}'`,
+        attributeBackgroundColorEven: `'${p.sectionAlt}'`,
+        // Sequence
+        actorBkg: `'${p.nodeFill}'`,
+        actorBorder: `'${p.border}'`,
+        actorTextColor: `'${p.text}'`,
+        actorLineColor: `'${p.line}'`,
+        signalColor: `'${p.line}'`,
+        signalTextColor: `'${p.text}'`,
+        labelBoxBkgColor: `'${p.nodeFill}'`,
+        labelBoxBorderColor: `'${p.border}'`,
+        labelTextColor: `'${p.text}'`,
+        loopTextColor: `'${p.text}'`,
+        noteBkgColor: `'${p.sectionAlt}'`,
+        noteBorderColor: `'${p.border}'`,
+        noteTextColor: `'${p.text}'`,
+    };
 
     const themeVarBlock = Object.entries(palette)
         .map(([k, v]) => `    ${k}: ${v}`)

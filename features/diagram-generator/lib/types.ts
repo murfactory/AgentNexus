@@ -18,8 +18,29 @@ export interface DiagramSession {
     current_code: string;
     model: string;
     is_public: boolean;
+    folder_id: string | null;
     created_at: string;
     updated_at: string;
+}
+
+export interface DiagramFolder {
+    id: string;
+    owner_user_id: number;
+    name: string;
+    description: string | null;
+    member_count: number; // convenience for UI (excl. owner)
+    is_owner: boolean;    // computed per request
+    created_at: string;
+    updated_at: string;
+}
+
+export interface DiagramFolderMember {
+    folder_id: string;
+    user_id: number;
+    user_email: string;
+    user_name: string | null;
+    added_by: number;
+    added_at: string;
 }
 
 export interface DiagramMessage {

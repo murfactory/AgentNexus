@@ -185,30 +185,9 @@ export function CanvasPanel() {
                 ><Maximize2 className="h-4 w-4" /></button>
                 <span className="text-xs text-slate-500">{Math.round(canvas.zoom * 100)}%</span>
                 <div className="ml-auto flex gap-2">
-                    {isOwner && (
-                        <button
-                            onClick={onToggleShare}
-                            className={`flex items-center gap-1 rounded border px-2 py-1 text-xs transition ${
-                                isPublic
-                                    ? "border-cyan-500 bg-cyan-500/20 text-cyan-100 hover:bg-cyan-500/30"
-                                    : "border-[#2d3136] text-slate-300 hover:border-cyan-500 hover:text-white"
-                            }`}
-                            title={isPublic ? "Aktuell für alle sichtbar — klicken zum Privatisieren" : "Session für andere User sichtbar machen"}
-                        >
-                            <Share2 className="h-3.5 w-3.5" />
-                            {isPublic ? "Geteilt" : "Teilen"}
-                        </button>
-                    )}
-                    {(isOwner ? isPublic : !!activeSession) && (
-                        <button
-                            onClick={onCopyShareLink}
-                            className="flex items-center gap-1 rounded border border-[#2d3136] px-2 py-1 text-xs text-slate-300 hover:border-cyan-500 hover:text-white"
-                            title="Link kopieren"
-                        >
-                            <Link2 className="h-3.5 w-3.5" />
-                            Link
-                        </button>
-                    )}
+                    {/* Sharing läuft jetzt über Ordner in der Sidebar — kein
+                        einzelnes "Teilen/Link"-Button mehr. is_public bleibt
+                        als DB-Spalte für Backward-Compat, hat aber keine UI. */}
                     <button
                         onClick={async () => {
                             if (!code.trim() || busy) return;

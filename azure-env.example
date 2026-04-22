@@ -14,3 +14,12 @@ AZURE_OPENAI_API_VERSION=2024-02-15-preview
 # Default already includes the Azure DevOps scope so SSO works out-of-the-box.
 # Only set this to override (e.g., drop DevOps scope for non-DevOps tenants):
 # AUTH_ENTRA_SCOPES=openid profile email offline_access 499b84ac-1321-427f-aa17-267ca6975798/user_impersonation
+
+# SharePoint connector (app-only Graph access, Sites.Selected)
+# Separate from the sign-in app so the consultant-facing SSO permissions
+# stay narrow. Create a dedicated Azure AD app, grant Sites.Selected on
+# Microsoft Graph, consent, then grant it access to individual SharePoint
+# sites via the Graph /sites/{id}/permissions endpoint.
+# SHAREPOINT_TENANT_ID=[fallback to AUTH_MICROSOFT_ENTRA_ID_TENANT_ID if unset]
+# SHAREPOINT_CLIENT_ID=[app registration id]
+# SHAREPOINT_CLIENT_SECRET=[client secret]

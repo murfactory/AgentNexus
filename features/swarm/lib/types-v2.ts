@@ -81,6 +81,7 @@ export interface FlowNodeConfig {
     can_spawn_agents?: boolean;
     max_spawn?: number;
     can_adjust_effort?: boolean;
+    can_create_channels?: boolean;
     effort_level?: EffortLevel;
     is_supervisor?: boolean;
     max_iterations?: number;

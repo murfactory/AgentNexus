@@ -8,7 +8,7 @@ import { LiveActivityFeed } from './live-activity-feed';
 import { TaskBoard } from './task-board';
 import { ControlLayer } from './control-layer';
 import { ExecutionLayer } from './execution-layer';
-import { OperatorConsole } from './operator-console';
+import { DashboardRightPanel } from './dashboard-right-panel';
 import type { SwarmAgentV2, EffortLevel } from '@/features/swarm/lib/types-v2';
 import type { SwarmAgent, SwarmAgentRole, SwarmMessage, SwarmTask } from '@/features/swarm/lib/types';
 import { ArrowLeft, Pause, Play, Wifi, WifiOff, Clock, Zap, Home, LayoutGrid, Network, RefreshCw } from 'lucide-react';
@@ -164,6 +164,29 @@ export function SwarmDashboardV2({ swarmId, onBack }: SwarmDashboardV2Props) {
     const v1Agents = useMemo(() => mapAgentsV2toV1(agents), [agents]);
     const v1Messages = useMemo(() => mapMessagesV2toV1(messages), [messages]);
     const v1Tasks = useMemo(() => mapTasksV2toV1(tasks), [tasks]);
+
+    // Send a message to a specific channel
+    const handleSendToChannel = useCallback(
+        async (channelId: string, content: string) => {
+            try {
+                const res = await fetch(
+                    `/api/swarm/${swarmId}/channels/${channelId}/messages`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ content }),
+                    },
+                );
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    console.error('Channel post failed:', err?.error ?? res.statusText);
+                }
+            } catch (err) {
+                console.error('Channel post error:', err);
+            }
+        },
+        [swarmId],
+    );
 
     // Resizable console sidebar
     const handleMouseDown = useCallback((e: React.MouseEvent) => {
@@ -434,14 +457,21 @@ export function SwarmDashboardV2({ swarmId, onBack }: SwarmDashboardV2Props) {
                         ${isResizing ? 'bg-cyan-400' : 'bg-slate-700 group-hover:bg-slate-500'}`} />
                 </div>
 
-                {/* Right: Operator Console (V1 fallback until DashboardRightPanel exists) */}
+                {/* Right: Multi-tab panel (Console / Channels / Git) */}
                 <div style={{ width: consoleWidth }} className="shrink-0 overflow-hidden">
-                    <OperatorConsole
-                        messages={v1Messages}
-                        agents={v1Agents}
-                        onSendMessage={sendMessage}
+                    <DashboardRightPanel
+                        messages={messages}
+                        agents={agents}
+                        onSendMessage={(content, toAgentId) => sendMessage(content, toAgentId ?? undefined)}
                         focusedAgentId={focusedAgentId}
                         onFocusAgent={setFocusedAgentId}
+                        channels={channels}
+                        onSendToChannel={handleSendToChannel}
+                        swarmId={swarmId}
+                        gitBranch={workspace?.git_branch ?? null}
+                        gitRepoPath={workspace?.git_repo_path ?? null}
+                        executions={executions}
+                        totalCost={totalCost}
                     />
                 </div>
             </div>

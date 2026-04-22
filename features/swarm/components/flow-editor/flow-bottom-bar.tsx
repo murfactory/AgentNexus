@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import type { EffortLevel } from '@/features/swarm/lib/types-v2';
-import { Rocket, Loader2 } from 'lucide-react';
+import { Rocket, Loader2, Save } from 'lucide-react';
 
 // ---------------------
 // Props
@@ -18,6 +18,8 @@ interface FlowBottomBarProps {
     gitRepoPath: string;
     onUpdate: (field: string, value: unknown) => void;
     onLaunch: () => void;
+    onSaveTemplate?: () => void;
+    isSavingTemplate?: boolean;
     isLaunching: boolean;
     nodeCount: number;
 }
@@ -34,14 +36,15 @@ const EFFORT_LEVELS: { value: EffortLevel; label: string }[] = [
 ];
 
 const MODEL_OPTIONS = [
-    { value: 'glm-5', label: 'GLM-5' },
-    { value: 'glm-5-turbo', label: 'GLM-5-Turbo' },
-    { value: 'glm-4.7', label: 'GLM-4.7' },
-    { value: 'glm-4.5-air', label: 'GLM-4.5-air' },
+    { value: 'azure-openai', label: 'Azure OpenAI (Foundry)' },
     { value: 'gpt-4o', label: 'GPT-4o' },
     { value: 'gpt-5.2-preview', label: 'GPT-5.2 Preview' },
     { value: 'claude-sonnet-4.5', label: 'Claude Sonnet 4.5' },
     { value: 'claude-opus-4.5', label: 'Claude Opus 4.5' },
+    { value: 'glm-5', label: 'GLM-5' },
+    { value: 'glm-5-turbo', label: 'GLM-5-Turbo' },
+    { value: 'glm-4.7', label: 'GLM-4.7' },
+    { value: 'glm-4.5-air', label: 'GLM-4.5-air' },
 ];
 
 // ---------------------
@@ -108,12 +111,15 @@ export function FlowBottomBar({
     gitRepoPath,
     onUpdate,
     onLaunch,
+    onSaveTemplate,
+    isSavingTemplate = false,
     isLaunching,
     nodeCount,
 }: FlowBottomBarProps) {
     const [missionModalOpen, setMissionModalOpen] = useState(false);
 
     const canLaunch = name.trim().length > 0 && mission.trim().length > 0 && nodeCount > 0;
+    const canSaveTemplate = name.trim().length > 0 && nodeCount > 0;
 
     return (
         <>
@@ -233,6 +239,26 @@ export function FlowBottomBar({
                             text-xs text-slate-200 placeholder:text-slate-600
                             focus:outline-none focus:border-cyan-500/50 transition-colors"
                     />
+
+                    {onSaveTemplate && (
+                        <button
+                            onClick={onSaveTemplate}
+                            disabled={!canSaveTemplate || isSavingTemplate}
+                            title="Save current flow as reusable template"
+                            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium
+                                text-slate-300 hover:text-white
+                                bg-[#1a1d21] border border-[#2d3136] hover:border-cyan-500/40
+                                disabled:opacity-40 disabled:cursor-not-allowed
+                                transition-all duration-200"
+                        >
+                            {isSavingTemplate ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                                <Save className="w-3.5 h-3.5" />
+                            )}
+                            Save as template
+                        </button>
+                    )}
 
                     <button
                         onClick={onLaunch}

@@ -19,6 +19,7 @@ import {
     generateMarkdownTool,
 } from '@/shared/lib/tools/agent-tools';
 import { createSwarmTools } from '@/shared/lib/tools/swarm-tools';
+import { createSwarmV2Tools } from '@/shared/lib/tools/swarm-v2-tools';
 import { getPool } from '@/shared/lib/db/sql-client';
 import { addSwarmMessageV2, createSwarmAgentV2 } from '@/shared/lib/db/swarm-v2-client';
 import type {
@@ -293,6 +294,21 @@ export function buildToolsForAgent(
     // --- 3. Always add swarm coordination tools ---
     const swarmTools = createSwarmTools(ctx.swarmId, agent.id);
     Object.assign(tools, swarmTools);
+
+    // --- 3b. Add V2 tools (code execution + git when available + channels) ---
+    const gitConfig = (ctx.gitRepoPath && ctx.gitBranch)
+        ? { repoPath: ctx.gitRepoPath, branch: ctx.gitBranch }
+        : undefined;
+    const canCreateChannels = !!(
+        role.permissions.can_create_channels && node.config.can_create_channels !== false
+    );
+    const swarmV2Tools = createSwarmV2Tools(
+        ctx.swarmId,
+        agent.id,
+        gitConfig,
+        { canCreateChannels },
+    );
+    Object.assign(tools, swarmV2Tools);
 
     // --- 4. Conditionally add permission-gated tools ---
     if (role.permissions.can_reset_context) {

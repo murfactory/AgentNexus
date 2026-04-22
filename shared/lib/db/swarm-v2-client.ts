@@ -487,6 +487,48 @@ export async function createFlowTemplate(
     return mapFlowTemplate(result.recordset[0]);
 }
 
+export async function getFlowTemplate(id: string): Promise<FlowTemplate | null> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('id', sql.UniqueIdentifier, id)
+        .query('SELECT * FROM SwarmFlowTemplates WHERE id = @id');
+    return result.recordset[0] ? mapFlowTemplate(result.recordset[0]) : null;
+}
+
+export async function updateFlowTemplate(
+    id: string,
+    updates: Partial<FlowTemplate>,
+): Promise<void> {
+    const pool = await getPool();
+    const setClauses: string[] = ['updated_at = GETUTCDATE()'];
+    const request = pool.request().input('id', sql.UniqueIdentifier, id);
+
+    if (updates.name !== undefined) {
+        request.input('name', sql.NVarChar, updates.name);
+        setClauses.push('name = @name');
+    }
+    if (updates.description !== undefined) {
+        request.input('description', sql.NVarChar, updates.description);
+        setClauses.push('description = @description');
+    }
+    if (updates.flow_graph !== undefined) {
+        request.input('flowGraph', sql.NVarChar, JSON.stringify(updates.flow_graph));
+        setClauses.push('flow_graph = @flowGraph');
+    }
+    if (updates.default_settings !== undefined) {
+        request.input('defaultSettings', sql.NVarChar, JSON.stringify(updates.default_settings));
+        setClauses.push('default_settings = @defaultSettings');
+    }
+    if (updates.is_published !== undefined) {
+        request.input('isPublished', sql.Bit, updates.is_published ? 1 : 0);
+        setClauses.push('is_published = @isPublished');
+    }
+
+    await request.query(
+        `UPDATE SwarmFlowTemplates SET ${setClauses.join(', ')} WHERE id = @id`,
+    );
+}
+
 export async function deleteFlowTemplate(id: string): Promise<void> {
     const pool = await getPool();
     await pool.request()
@@ -571,6 +613,40 @@ export async function subscribeChannel(
             INSERT INTO SwarmChannelSubscriptions (channel_id, agent_id)
             VALUES (@channelId, @agentId)
         `);
+}
+
+/**
+ * Returns the most recent messages from all channels an agent is subscribed to,
+ * newest first (caller can reverse for chronological).
+ * Used by the agent executor to inject channel context before each LLM call.
+ */
+export async function getSubscribedChannelMessages(
+    agentId: string,
+    limit: number = 30,
+): Promise<SwarmMessageV2[]> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('agentId', sql.UniqueIdentifier, agentId)
+        .input('limit', sql.Int, limit)
+        .query(`
+            SELECT TOP (@limit)
+                m.*,
+                fa.agent_name AS from_agent_name,
+                fr.name AS from_agent_role_name,
+                fr.color AS from_agent_role_color,
+                ta.agent_name AS to_agent_name,
+                ch.name AS channel_name
+            FROM SwarmMessages m
+            INNER JOIN SwarmChannelSubscriptions s ON m.channel_id = s.channel_id
+            LEFT JOIN SwarmAgents fa ON m.from_agent_id = fa.id
+            LEFT JOIN SwarmAgentRoles fr ON fa.role_id = fr.id
+            LEFT JOIN SwarmAgents ta ON m.to_agent_id = ta.id
+            LEFT JOIN SwarmCommChannels ch ON m.channel_id = ch.id
+            WHERE s.agent_id = @agentId
+              AND m.from_agent_id != @agentId   -- exclude own messages
+            ORDER BY m.created_at DESC
+        `);
+    return result.recordset.map(mapMessageV2);
 }
 
 /**
@@ -718,6 +794,29 @@ export async function createSwarmWorkspaceV2(
                 (@userId, @name, @mission, @flowGraph, @flowTemplateId, @effortLevel, @maxSpawnableAgents, @maxIterations, @executionConfig, @gitRepoPath, @settings)
         `);
     return mapWorkspaceV2(result.recordset[0]);
+}
+
+/**
+ * Stores the resolved git branch on the workspace so agents can find it.
+ * Also persists the (possibly normalized) repo path.
+ */
+export async function updateSwarmGitInfo(
+    swarmId: string,
+    gitRepoPath: string,
+    gitBranch: string,
+): Promise<void> {
+    const pool = await getPool();
+    await pool.request()
+        .input('id', sql.UniqueIdentifier, swarmId)
+        .input('repoPath', sql.NVarChar, gitRepoPath)
+        .input('branch', sql.NVarChar, gitBranch)
+        .query(`
+            UPDATE SwarmWorkspaces
+            SET git_repo_path = @repoPath,
+                git_branch = @branch,
+                updated_at = GETUTCDATE()
+            WHERE id = @id
+        `);
 }
 
 /**

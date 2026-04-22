@@ -1,7 +1,15 @@
 import { tool, zodSchema, type ToolSet } from 'ai';
 import { z } from 'zod';
 import { executeCode } from '@/shared/lib/aci/aci-execution-service';
-import { getCodeExecution, getCodeExecutions } from '@/shared/lib/db/swarm-v2-client';
+import {
+    getCodeExecution,
+    getCodeExecutions,
+    getChannels,
+    createChannel,
+    subscribeChannel,
+    getChannelMessages,
+    addSwarmMessageV2,
+} from '@/shared/lib/db/swarm-v2-client';
 import {
     commitAgentChanges,
     getFileContent,
@@ -57,6 +65,27 @@ const gitLogSchema = z.object({
     max_entries: z.number().optional().default(20).describe('Maximum number of log entries to return'),
 });
 
+const channelCreateSchema = z.object({
+    name: z.string().describe('Short channel name, e.g. "design-review" or "api-coordination"'),
+    description: z.string().optional().describe('Optional description of the channel purpose'),
+});
+
+const channelSubscribeSchema = z.object({
+    channel_id: z.string().describe('ID of the channel to subscribe this agent to'),
+});
+
+const channelPostSchema = z.object({
+    channel_id: z.string().describe('Target channel ID'),
+    content: z.string().describe('Message body'),
+});
+
+const channelReadSchema = z.object({
+    channel_id: z.string().describe('Channel ID to read messages from'),
+    limit: z.number().optional().default(30).describe('Max messages to return'),
+});
+
+const channelListSchema = z.object({});
+
 // =============================================
 // FACTORY
 // =============================================
@@ -71,6 +100,7 @@ export function createSwarmV2Tools(
     swarmId: string,
     agentId: string,
     gitConfig?: { repoPath: string; branch: string },
+    options?: { canCreateChannels?: boolean },
 ): ToolSet {
     const tools: ToolSet = {};
 
@@ -281,6 +311,126 @@ export function createSwarmV2Tools(
                 try {
                     const commits = await getCommitLog(repoPath, branch, max_entries);
                     return JSON.stringify({ commits });
+                } catch (err) {
+                    return JSON.stringify({
+                        error: err instanceof Error ? err.message : String(err),
+                    });
+                }
+            },
+        });
+    }
+
+    // -----------------------------------------
+    // Channel Tools (always available)
+    // -----------------------------------------
+
+    tools.channel_list = tool({
+        description:
+            'List all communication channels in this swarm. Each channel is a topic-scoped group chat between agents.',
+        inputSchema: zodSchema(channelListSchema),
+        execute: async () => {
+            try {
+                const channels = await getChannels(swarmId);
+                return JSON.stringify(
+                    channels.map((c) => ({
+                        id: c.id,
+                        name: c.name,
+                        description: c.description,
+                        subscriber_count: c.subscriber_count,
+                    })),
+                );
+            } catch (err) {
+                return JSON.stringify({
+                    error: err instanceof Error ? err.message : String(err),
+                });
+            }
+        },
+    });
+
+    tools.channel_subscribe = tool({
+        description:
+            'Subscribe yourself to a channel. Messages posted there will be visible in your context on subsequent runs.',
+        inputSchema: zodSchema(channelSubscribeSchema),
+        execute: async ({ channel_id }: z.infer<typeof channelSubscribeSchema>) => {
+            try {
+                await subscribeChannel(channel_id, agentId);
+                return JSON.stringify({ success: true, channel_id });
+            } catch (err) {
+                return JSON.stringify({
+                    error: err instanceof Error ? err.message : String(err),
+                });
+            }
+        },
+    });
+
+    tools.channel_post = tool({
+        description:
+            'Post a message to a channel. All subscribed agents will see the message.',
+        inputSchema: zodSchema(channelPostSchema),
+        execute: async ({ channel_id, content }: z.infer<typeof channelPostSchema>) => {
+            try {
+                await addSwarmMessageV2(
+                    swarmId,
+                    agentId,
+                    null,
+                    'info',
+                    content,
+                    { channelId: channel_id, messageType: 'channel' },
+                );
+                return JSON.stringify({ success: true });
+            } catch (err) {
+                return JSON.stringify({
+                    error: err instanceof Error ? err.message : String(err),
+                });
+            }
+        },
+    });
+
+    tools.channel_read = tool({
+        description:
+            'Read recent messages from a channel. Useful for catching up on discussion you were not present for.',
+        inputSchema: zodSchema(channelReadSchema),
+        execute: async ({ channel_id, limit }: z.infer<typeof channelReadSchema>) => {
+            try {
+                const messages = await getChannelMessages(channel_id);
+                const recent = messages.slice(-(limit ?? 30));
+                return JSON.stringify(
+                    recent.map((m) => ({
+                        from: m.from_agent_name ?? 'Operator',
+                        role: m.from_agent_role_name ?? null,
+                        severity: m.severity,
+                        content: m.content,
+                        time: m.created_at,
+                    })),
+                );
+            } catch (err) {
+                return JSON.stringify({
+                    error: err instanceof Error ? err.message : String(err),
+                });
+            }
+        },
+    });
+
+    if (options?.canCreateChannels) {
+        tools.channel_create = tool({
+            description:
+                'Create a new communication channel for a specific topic. Use when you want to start a focused discussion.',
+            inputSchema: zodSchema(channelCreateSchema),
+            execute: async ({ name, description }: z.infer<typeof channelCreateSchema>) => {
+                try {
+                    const channel = await createChannel(
+                        swarmId,
+                        name,
+                        description ?? null,
+                        agentId,
+                    );
+                    // Auto-subscribe creator
+                    await subscribeChannel(channel.id, agentId);
+                    return JSON.stringify({
+                        success: true,
+                        id: channel.id,
+                        name: channel.name,
+                    });
                 } catch (err) {
                     return JSON.stringify({
                         error: err instanceof Error ? err.message : String(err),

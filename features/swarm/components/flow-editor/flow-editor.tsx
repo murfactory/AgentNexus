@@ -79,9 +79,10 @@ function FlowEditorInner({ onLaunch, onBack }: FlowEditorProps) {
     const [effortLevel, setEffortLevel] = useState<EffortLevel>('standard');
     const [maxSpawnableAgents, setMaxSpawnableAgents] = useState(10);
     const [maxIterations, setMaxIterations] = useState(5);
-    const [modelId, setModelId] = useState('claude-sonnet-4.5');
+    const [modelId, setModelId] = useState('azure-openai');
     const [gitRepoPath, setGitRepoPath] = useState('');
     const [isLaunching, setIsLaunching] = useState(false);
+    const [isSavingTemplate, setIsSavingTemplate] = useState(false);
 
     // Ref to keep latest roles accessible in callbacks without stale closures
     const rolesRef = useRef<AgentRole[]>([]);
@@ -429,6 +430,75 @@ function FlowEditorInner({ onLaunch, onBack }: FlowEditorProps) {
     }, []);
 
     // ---------------------------
+    // Save-as-template handler
+    // ---------------------------
+    const handleSaveTemplate = useCallback(async () => {
+        const templateName = window.prompt(
+            'Template name (visible in the sidebar):',
+            name || 'Untitled template',
+        );
+        if (!templateName) return;
+
+        setIsSavingTemplate(true);
+        try {
+            const flowNodes: FlowNode[] = nodes.map((n) => ({
+                id: n.id,
+                type: (n.type === 'supervisor' ? 'agent' : n.type ?? 'agent') as FlowNode['type'],
+                role_id: n.data.role_id as string,
+                skill_ids: (n.data.skill_ids as string[]) ?? [],
+                label: (n.data.label as string) ?? '',
+                config: (n.data.config as FlowNode['config']) ?? {},
+                position: n.position,
+            }));
+
+            const flowEdges: FlowEdge[] = edges.map((e) => {
+                const edgeData = e.data as Record<string, unknown> | undefined;
+                return {
+                    id: e.id,
+                    source: e.source,
+                    target: e.target,
+                    condition: (edgeData?.condition as FlowEdge['condition']) ?? null,
+                    edge_type: (e.type ?? 'standard') as FlowEdge['edge_type'],
+                    label: typeof e.label === 'string' ? e.label : undefined,
+                };
+            });
+
+            const response = await fetch('/api/swarm/templates', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: templateName,
+                    description: mission ? mission.slice(0, 300) : null,
+                    flow_graph: { nodes: flowNodes, edges: flowEdges },
+                    default_settings: {
+                        effort_level: effortLevel,
+                        max_spawnable_agents: maxSpawnableAgents,
+                        max_iterations: maxIterations,
+                        model_id: modelId,
+                    },
+                }),
+            });
+
+            if (!response.ok) {
+                const errData = await response.json().catch(() => ({}));
+                throw new Error(errData.error ?? `Save failed (${response.status})`);
+            }
+
+            const result = await response.json();
+            if (result.template) {
+                setTemplates((prev) => [...prev, result.template]);
+            }
+        } catch (err) {
+            console.error('Save template error:', err);
+            window.alert(
+                err instanceof Error ? err.message : 'Failed to save template',
+            );
+        } finally {
+            setIsSavingTemplate(false);
+        }
+    }, [nodes, edges, name, mission, effortLevel, maxSpawnableAgents, maxIterations, modelId]);
+
+    // ---------------------------
     // Launch handler
     // ---------------------------
     const handleLaunch = useCallback(async () => {
@@ -607,6 +677,8 @@ function FlowEditorInner({ onLaunch, onBack }: FlowEditorProps) {
                 gitRepoPath={gitRepoPath}
                 onUpdate={handleBottomBarUpdate}
                 onLaunch={handleLaunch}
+                onSaveTemplate={handleSaveTemplate}
+                isSavingTemplate={isSavingTemplate}
                 isLaunching={isLaunching}
                 nodeCount={nodes.length}
             />

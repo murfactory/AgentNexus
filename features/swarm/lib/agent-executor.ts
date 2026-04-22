@@ -8,7 +8,12 @@
 import { generateCompletionWithTools } from '@/shared/lib/ai/ai-service';
 import { DEFAULT_AGENT_MODEL } from '@/shared/config/defaults';
 import { updateSwarmAgent } from '@/shared/lib/db/swarm-client';
-import { addSwarmMessageV2, getAgentRole, getAgentSkill } from '@/shared/lib/db/swarm-v2-client';
+import {
+    addSwarmMessageV2,
+    getAgentRole,
+    getAgentSkill,
+    getSubscribedChannelMessages,
+} from '@/shared/lib/db/swarm-v2-client';
 import { buildToolsForAgent } from './tool-registry';
 import type {
     SwarmExecutionContextV2,
@@ -96,8 +101,11 @@ async function runSingleAgent(
     // ── 4. Build tools ────────────────────────────
     const tools = buildToolsForAgent(ctx, agent, role, node);
 
-    // ── 5. Build user prompt ──────────────────────
-    const userPrompt = buildUserPrompt(ctx, node, agent);
+    // ── 5. Load channel context (messages from subscribed channels) ──
+    const channelContext = await loadChannelContext(agent.id);
+
+    // ── 6. Build user prompt ──────────────────────
+    const userPrompt = buildUserPrompt(ctx, node, agent, channelContext);
 
     // ── 6. Determine max steps ────────────────────
     const maxSteps = EFFORT_MAX_STEPS[agent.effort_level] ?? EFFORT_MAX_STEPS.standard;
@@ -192,6 +200,35 @@ async function runSingleAgent(
 }
 
 // =============================================
+// CHANNEL CONTEXT
+// =============================================
+
+/**
+ * Load recent messages from the agent's subscribed channels so they can be
+ * injected into the user prompt before each LLM call.
+ * Returns empty string when no subscriptions exist.
+ */
+async function loadChannelContext(agentId: string): Promise<string> {
+    try {
+        const messages = await getSubscribedChannelMessages(agentId, 30);
+        if (messages.length === 0) return '';
+
+        // DB returns newest-first; show chronologically for readability
+        const chronological = [...messages].reverse();
+
+        const lines = chronological.map((m) => {
+            const who = m.from_agent_name ?? 'Operator';
+            const channel = m.channel_name ?? '?';
+            return `[#${channel}] ${who}: ${m.content}`;
+        });
+        return lines.join('\n');
+    } catch (err) {
+        console.warn('[agent-executor] Failed to load channel context:', err);
+        return '';
+    }
+}
+
+// =============================================
 // ROLE & SKILL RESOLUTION
 // =============================================
 
@@ -279,10 +316,14 @@ function buildSystemPrompt(
     // Append A2A communication instructions
     prompt += '\n\n--- COMMUNICATION ---\n';
     prompt += 'You can communicate with other agents in the swarm using these tools:\n';
-    prompt += '- send_message: Send a direct message to another agent\n';
-    prompt += '- broadcast_message: Send a message to all agents\n';
-    prompt += '- read_messages: Read messages from the shared mailbox\n';
-    prompt += '\nUse communication to coordinate work, ask questions, or report findings.\n';
+    prompt += '- swarm_post_message: Send a direct or broadcast message (shared mailbox)\n';
+    prompt += '- swarm_read_messages: Read messages addressed to you or broadcast\n';
+    prompt += '- channel_list / channel_subscribe / channel_read / channel_post: Topic-scoped group chats\n';
+    if (role.permissions.can_create_channels) {
+        prompt += '- channel_create: Open a new topic channel and auto-subscribe yourself\n';
+    }
+    prompt += '\nUse shared mailbox for 1:1 coordination, channels for persistent topic threads.\n';
+    prompt += 'Channel updates are injected into your prompt each run (see CHANNEL UPDATES section below).\n';
 
     return prompt;
 }
@@ -296,11 +337,19 @@ function buildUserPrompt(
     ctx: SwarmExecutionContextV2,
     node: FlowNode,
     agent: SwarmAgentV2,
+    channelContext?: string,
 ): string {
     const parts: string[] = [];
 
     // Mission
     parts.push(`## MISSION\n${ctx.mission}`);
+
+    // Channel context — messages from subscribed channels since last run
+    if (channelContext && channelContext.trim().length > 0) {
+        parts.push(
+            `## CHANNEL UPDATES\nMessages from channels you are subscribed to (most recent last):\n${channelContext}`,
+        );
+    }
 
     // Role
     parts.push(`## YOUR ROLE\n${node.label}`);

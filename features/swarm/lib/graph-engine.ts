@@ -10,11 +10,17 @@ import {
     updateFlowState,
     addSwarmMessageV2,
     createSwarmAgentV2,
+    updateSwarmGitInfo,
 } from '@/shared/lib/db/swarm-v2-client';
 import {
     updateSwarmStatus,
     getSwarmWorkspace,
 } from '@/shared/lib/db/swarm-client';
+import {
+    initSwarmBranch,
+    tagIteration,
+    tagFinal,
+} from '@/shared/lib/git/swarm-git-service';
 import type {
     SwarmExecutionContextV2,
     FlowGraph,
@@ -146,6 +152,20 @@ export async function processCompletedNode(
                 await addSwarmMessageV2(swarmId, null, null, 'info',
                     `Loop iteration ${flowState.current_iteration}/${nodeMaxIterations} — resetting from node "${edge.target}"`
                 );
+
+                // Tag this iteration in git if configured
+                if (ctx.gitRepoPath && ctx.gitBranch) {
+                    try {
+                        await tagIteration(
+                            ctx.gitRepoPath,
+                            ctx.gitBranch,
+                            swarmId,
+                            flowState.current_iteration,
+                        );
+                    } catch (err: any) {
+                        console.warn(`[GraphEngine] tagIteration failed:`, err?.message);
+                    }
+                }
             } else {
                 // At or over limit — force-approve, do not loop
                 await addSwarmMessageV2(swarmId, null, null, 'warn',
@@ -311,6 +331,28 @@ export async function runSwarmV2(ctx: SwarmExecutionContextV2): Promise<void> {
             `Swarm V2 started. Mission: "${ctx.mission}"`
         );
 
+        // ── Initialize git branch if repo path is configured ──
+        if (ctx.gitRepoPath && !ctx.gitBranch) {
+            try {
+                const branch = await initSwarmBranch(
+                    ctx.gitRepoPath,
+                    ctx.swarmId,
+                    ctx.mission.slice(0, 40) || 'swarm',
+                );
+                ctx.gitBranch = branch;
+                await updateSwarmGitInfo(ctx.swarmId, ctx.gitRepoPath, branch);
+                await addSwarmMessageV2(ctx.swarmId, null, null, 'info',
+                    `Git branch initialized: ${branch}`,
+                );
+            } catch (err: any) {
+                await addSwarmMessageV2(ctx.swarmId, null, null, 'warn',
+                    `Git branch init failed: ${err?.message ?? err}. Continuing without git.`,
+                );
+                ctx.gitRepoPath = null;
+                ctx.gitBranch = null;
+            }
+        }
+
         // ── Initialize flow state if empty ─────────────
         if (!ctx.flowState || Object.keys(ctx.flowState.node_states).length === 0) {
             ctx.flowState = initializeFlowState(ctx.flowGraph);
@@ -451,6 +493,16 @@ export async function runSwarmV2(ctx: SwarmExecutionContextV2): Promise<void> {
 
         // ── Completion ─────────────────────────────────
         const runtimeSeconds = Math.floor((Date.now() - startTime) / 1000);
+
+        // Tag final state in git if configured
+        if (ctx.gitRepoPath && ctx.gitBranch) {
+            try {
+                await tagFinal(ctx.gitRepoPath, ctx.gitBranch, ctx.swarmId);
+            } catch (err: any) {
+                console.warn(`[GraphEngine] tagFinal failed:`, err?.message);
+            }
+        }
+
         await updateSwarmStatus(ctx.swarmId, 'completed', {
             result_summary: buildResultSummary(ctx.flowState),
             finished_at: new Date(),

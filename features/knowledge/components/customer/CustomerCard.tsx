@@ -3,10 +3,18 @@
 import Link from "next/link";
 import type { CustomerSummary } from "../../lib/customer-api";
 
-export function CustomerCard({ customer, locale }: { customer: CustomerSummary; locale: string }) {
+export function CustomerCard({
+  customer,
+  locale,
+  scope = "customers",
+}: {
+  customer: CustomerSummary;
+  locale: string;
+  scope?: "customers" | "shared";
+}) {
   return (
     <Link
-      href={`/${locale}/knowledge/customers/${customer.slug}`}
+      href={`/${locale}/knowledge/${scope}/${customer.slug}`}
       className="group block rounded-lg border border-[#2d3136] bg-[#1a1d21] p-4 transition hover:border-[#3d424a]"
     >
       <div className="flex items-start gap-3">

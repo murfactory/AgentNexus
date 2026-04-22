@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { Plus, Trash2, Edit2, ChevronDown, ChevronRight, DollarSign, Clock, Package, Target, AlertTriangle, ExternalLink, MessageSquare, Calendar, CheckCircle2, X, Send, Loader2 } from "lucide-react";
+import { PlannerProjectsSection } from "@/features/workspace/components/planner-projects-section";
 
 interface Project {
     id: number;
@@ -788,6 +789,9 @@ export function ProjectsPanel() {
                     </div>
                 </div>
             )}
+
+            {/* Projekte aus Projektplaner (neue UUID-Welt; Legacy INT-Projekte bleiben oben) */}
+            <PlannerProjectsSection />
         </div>
     );
 }

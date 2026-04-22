@@ -7,14 +7,15 @@ import { ProjectsPanel } from "@/features/workspace/components/projects-panel";
 import { TimeTrackingPanel } from "@/features/workspace/components/time-tracking-panel";
 import { DashboardPanel } from "@/features/workspace/components/dashboard-panel";
 import { TeamPanel } from "@/features/workspace/components/team-panel";
+import { MyWeekPanel } from "@/features/workspace/components/my-week-panel";
 import { TileGuard } from "@/shared/components/tile-guard";
 import { useTranslations } from "next-intl";
 import { LanguageSwitcher } from "@/shared/components/language-switcher";
 import { usePageTitle } from "@/shared/components/page-title";
 
-const TAB_IDS = ["todos", "notes", "projects", "time", "dashboard", "team"] as const;
-const TAB_ICONS = ["\ud83d\udccb", "\ud83d\udcdd", "\ud83d\udcc1", "\u23f1\ufe0f", "\ud83d\udcca", "\ud83d\udc65"];
-const TAB_KEYS = ["tasks", "notes", "projects", "timeTracking", "dashboard", "team"] as const;
+const TAB_IDS = ["todos", "notes", "projects", "time", "dashboard", "team", "my-week"] as const;
+const TAB_ICONS = ["\ud83d\udccb", "\ud83d\udcdd", "\ud83d\udcc1", "\u23f1\ufe0f", "\ud83d\udcca", "\ud83d\udc65", "\ud83d\udcc5"];
+const TAB_KEYS = ["tasks", "notes", "projects", "timeTracking", "dashboard", "team", "myWeek"] as const;
 
 export default function WorkspacePage() {
     const [activeTab, setActiveTab] = useState("todos");
@@ -62,6 +63,7 @@ export default function WorkspacePage() {
                 {activeTab === "time" && <TimeTrackingPanel />}
                 {activeTab === "dashboard" && <DashboardPanel />}
                 {activeTab === "team" && <TeamPanel />}
+                {activeTab === "my-week" && <MyWeekPanel />}
             </div>
         </div>
         </TileGuard>

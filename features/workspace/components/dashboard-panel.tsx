@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { BarChart3, TrendingDown, TrendingUp, Clock, DollarSign, Users, Target, ChevronDown, AlertTriangle, ChevronRight, Loader2, RefreshCw } from "lucide-react";
+import { MyUtilizationWidget } from "@/features/workspace/components/my-utilization-widget";
 
 interface ProjectSummary {
     id: number;
@@ -93,6 +94,9 @@ export function DashboardPanel() {
 
     return (
         <div className="space-y-6 animate-fade-in-up">
+            {/* Personal utilization widget (sourced from Resource Planner) */}
+            <MyUtilizationWidget />
+
             {/* Global KPI Cards */}
             <div className="grid grid-cols-4 gap-4">
                 <KPICard icon={<BarChart3 />} label="Aktive Projekte" value={activeProjects.length.toString()} color="blue" />

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { Plus, Trash2, CheckCircle2, Circle, Calendar, Users, User, Filter } from "lucide-react";
+import { UpcomingMilestonesSection } from "@/features/workspace/components/upcoming-milestones-section";
 
 interface Todo {
     id: number;
@@ -84,6 +85,9 @@ export function TodosPanel() {
 
     return (
         <div className="space-y-6">
+            {/* Projektplaner-Milestones (read-only) — above the editable Todos */}
+            <UpcomingMilestonesSection />
+
             {/* Add Todo */}
             <div className="bg-slate-900/60 border border-white/5 rounded-xl p-5">
                 <div className="flex gap-3">

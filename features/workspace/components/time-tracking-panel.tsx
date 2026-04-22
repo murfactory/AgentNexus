@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { Play, Square, Plus, Download, ChevronLeft, ChevronRight, Clock, Trash2, Pencil, X, TrendingUp, BarChart3, FileSpreadsheet, Mail, Loader2, Check, AlertTriangle, Target } from "lucide-react";
+import { PlannerSuggestionsChips } from "@/features/workspace/components/planner-suggestions-chips";
 
 interface Project {
     id: number;
@@ -475,6 +476,8 @@ export function TimeTrackingPanel() {
 
             {/* Timer + Controls */}
             <div className="premium-glass p-6 space-y-5 rounded-2xl animate-fade-in-up">
+                {/* Wochen-Planung aus Projektplaner (Referenz, separate Welt von Legacy-Projekten unten) */}
+                <PlannerSuggestionsChips />
                 {/* Project/WP Selection */}
                 <div className="grid grid-cols-2 gap-3">
                     <select

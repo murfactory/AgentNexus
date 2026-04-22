@@ -1,0 +1,75 @@
+export type AllocationType =
+  | "project"
+  | "vacation"
+  | "sick"
+  | "holiday"
+  | "training"
+  | "internal";
+
+export const ABSENCE_ALLOCATION_TYPES: AllocationType[] = [
+  "vacation",
+  "sick",
+  "holiday",
+  "training",
+  "internal",
+];
+
+export interface ResourceAllocation {
+  id: string;
+  user_id: number;
+  project_id: string | null;
+  allocation_type: AllocationType;
+  week_start: string; // YYYY-MM-DD (Monday)
+  days: number;       // 0.5 .. 5.0
+  assignment_group_id: string | null;
+  note: string | null;
+  created_by: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectPickerEntry {
+  id: string;
+  name: string;
+  customer_name: string | null;
+  color: string | null;
+  status: "planned" | "active";
+  is_team_member: boolean;
+}
+
+export interface ProjectTeamMemberEntry {
+  project_id: string;
+  user_id: number;
+  project_role: "pm" | "po" | "consultant" | "dev" | "tester";
+}
+
+export interface ProjectMilestone {
+  id: string;
+  project_id: string;
+  project_name: string;
+  name: string;
+  due_date: string;
+  type: string;
+}
+
+export interface OverbookingEntry {
+  user_id: number;
+  week_start: string;
+  total_days: number;
+}
+
+export interface WorkspaceUserLite {
+  id: number;
+  email: string;
+  display_name: string;
+}
+
+export interface AssignmentCreatePayload {
+  user_id: number;
+  project_id: string | null;
+  allocation_type: AllocationType;
+  from_week: string;
+  to_week: string;
+  days_per_week: number;
+  note?: string;
+}

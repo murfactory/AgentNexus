@@ -24,6 +24,7 @@ export const TILES: readonly TileDefinition[] = [
     { key: "doc-generator", label: "Doc Generator", description: "BRD/SVD aus DevOps Work Items" },
     { key: "diagram-generator", label: "Diagram Generator", description: "AI-Chat zu Mermaid-Diagrammen" },
     { key: "mcp-server", label: "MCP Server", description: "Knowledge-Base via MCP + REST für Claude Desktop/Code" },
+    { key: "resource-planner", label: "Resource Planner", description: "Wöchentliche Ressourcen-Allokation für Manager und PMs" },
 ] as const;
 
 export type TileKey = typeof TILES[number]["key"];

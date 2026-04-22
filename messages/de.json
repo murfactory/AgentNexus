@@ -68,6 +68,11 @@
             "description": "Erstelle Mermaid-Diagramme per AI-Chat und exportiere sie in hoher Qualität als PNG, SVG oder in die Zwischenablage.",
             "cta": "Diagramm erstellen"
         },
+        "resourcePlanner": {
+            "title": "Resource Planner",
+            "description": "Plane die Auslastung deines Teams auf Projekte und Abwesenheiten — wochenweise im Gantt.",
+            "cta": "Ressourcen planen"
+        },
         "admin": {
             "title": "Administration",
             "description": "Benutzerverwaltung, Rollenzuweisung und Modulfreischaltung. Steuern Sie, wer auf welche Funktionen zugreifen darf.",
@@ -86,7 +91,8 @@
             "projects": "Projekte",
             "timeTracking": "Zeiterfassung",
             "dashboard": "Dashboard",
-            "team": "Team & Kapazität"
+            "team": "Team & Kapazität",
+            "myWeek": "Meine Woche"
         }
     },
     "ALAppFactory": {

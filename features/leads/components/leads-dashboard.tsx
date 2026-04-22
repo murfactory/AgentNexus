@@ -5,11 +5,12 @@ import { Link } from "@/i18n/navigation";
 import { Input } from "@/shared/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { Button } from "@/shared/components/ui/button";
-import { Loader2, Lock } from "lucide-react";
+import { Loader2, Lock, List, LayoutGrid } from "lucide-react";
 import { StageBadge } from "./stage-badge";
 import { NewLeadModal } from "./new-lead-modal";
+import { LeadKanban } from "./lead-kanban";
 import type { LeadListItem } from "@/features/leads/lib/types";
-import { STAGES } from "@/features/leads/lib/stages";
+import { STAGES, type StageNum, type CloseReason } from "@/features/leads/lib/stages";
 
 export function LeadsDashboard() {
     const t = useTranslations("Leads");
@@ -19,6 +20,18 @@ export function LeadsDashboard() {
     const [owner, setOwner] = useState<string>("me");
     const [q, setQ] = useState("");
     const [showNewModal, setShowNewModal] = useState(false);
+    const [view, setView] = useState<"list" | "kanban">("list");
+
+    async function handleStageChange(leadId: string, toStage: StageNum, closeReason: CloseReason | null) {
+        const res = await fetch(`/api/leads/${leadId}/stage`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ to_stage: toStage, close_reason: closeReason }),
+        });
+        if (res.ok) {
+            setLeads(prev => prev.map(l => l.id === leadId ? { ...l, stage: toStage, close_reason: closeReason } : l));
+        }
+    }
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -48,15 +61,33 @@ export function LeadsDashboard() {
     return (
         <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-3">
-                <Select value={stage} onValueChange={setStage}>
-                    <SelectTrigger className="w-[200px]"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">{t("filters.allStages")}</SelectItem>
-                        {STAGES.map(s => (
-                            <SelectItem key={s.num} value={String(s.num)}>{s.num} · {t(`stages.${s.num}`)}</SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                <div className="inline-flex rounded-md border border-[#2d3136] bg-[#1a1d21] p-0.5">
+                    <button
+                        onClick={() => setView("list")}
+                        aria-pressed={view === "list"}
+                        className={`px-3 py-1 text-xs rounded inline-flex items-center gap-1.5 transition ${view === "list" ? "bg-slate-700 text-white" : "text-slate-400 hover:text-white"}`}
+                    >
+                        <List className="w-3.5 h-3.5" />{t("view.list")}
+                    </button>
+                    <button
+                        onClick={() => setView("kanban")}
+                        aria-pressed={view === "kanban"}
+                        className={`px-3 py-1 text-xs rounded inline-flex items-center gap-1.5 transition ${view === "kanban" ? "bg-slate-700 text-white" : "text-slate-400 hover:text-white"}`}
+                    >
+                        <LayoutGrid className="w-3.5 h-3.5" />{t("view.kanban")}
+                    </button>
+                </div>
+                {view === "list" && (
+                    <Select value={stage} onValueChange={setStage}>
+                        <SelectTrigger className="w-[200px]"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">{t("filters.allStages")}</SelectItem>
+                            {STAGES.map(s => (
+                                <SelectItem key={s.num} value={String(s.num)}>{s.num} · {t(`stages.${s.num}`)}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                )}
                 <Select value={owner} onValueChange={setOwner}>
                     <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -81,6 +112,8 @@ export function LeadsDashboard() {
                     <h3 className="text-white text-lg font-semibold">{t("empty.title")}</h3>
                     <p className="mt-2 text-slate-400">{t("empty.body")}</p>
                 </div>
+            ) : view === "kanban" ? (
+                <LeadKanban leads={leads} onStageChange={handleStageChange} />
             ) : (
                 <div className="overflow-x-auto rounded-xl border border-[#2d3136] bg-[#1a1d21]">
                     <table className="w-full text-sm">

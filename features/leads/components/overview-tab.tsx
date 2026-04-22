@@ -22,6 +22,8 @@ export function OverviewTab({ lead, canEdit, onReload }: { lead: LeadDetail; can
     const [cPhone, setCPhone] = useState(primary?.phone ?? "");
 
     const [saving, setSaving] = useState(false);
+    const [enriching, setEnriching] = useState(false);
+    const [enrichError, setEnrichError] = useState<string | null>(null);
 
     async function saveFields() {
         setSaving(true);
@@ -52,21 +54,46 @@ export function OverviewTab({ lead, canEdit, onReload }: { lead: LeadDetail; can
         }
     }
 
+    async function enrich() {
+        setEnriching(true);
+        setEnrichError(null);
+        try {
+            const res = await fetch(`/api/leads/${lead.id}/enrich`, { method: "POST" });
+            if (!res.ok) {
+                const text = await res.text();
+                throw new Error(text.slice(0, 200));
+            }
+            onReload();
+        } catch (e) {
+            const msg = e instanceof Error ? e.message : String(e);
+            setEnrichError(msg);
+        } finally {
+            setEnriching(false);
+        }
+    }
+
+    const enrichedBadge = lead.enriched_at
+        ? new Date(lead.enriched_at).toLocaleDateString()
+        : null;
+
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
             <section className="space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                     <h2 className="text-lg font-semibold text-white">{t("overview.companySection")}</h2>
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        disabled
-                        title={t("overview.enrichTooltip")}
-                        className="opacity-50"
-                    >
-                        <Sparkles className="w-3.5 h-3.5 mr-1.5" />{t("overview.enrichButton")}
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        {enrichedBadge && (
+                            <span className="text-xs text-slate-500">{t("overview.enrichedAt", { date: enrichedBadge })}</span>
+                        )}
+                        {canEdit && (
+                            <Button size="sm" variant="outline" onClick={enrich} disabled={enriching} className="border-lime-900/50 hover:border-lime-500/50">
+                                {enriching ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 mr-1.5" />}
+                                {t("overview.enrichButton")}
+                            </Button>
+                        )}
+                    </div>
                 </div>
+                {enrichError && <p className="text-rose-400 text-xs">{enrichError}</p>}
                 <Field label={t("fields.website")} value={website} onChange={setWebsite} disabled={!canEdit} />
                 <Field label={t("fields.industry")} value={industry} onChange={setIndustry} disabled={!canEdit} />
                 <Field label={t("fields.employeeRange")} value={employees} onChange={setEmployees} disabled={!canEdit} />

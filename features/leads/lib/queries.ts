@@ -286,6 +286,48 @@ export async function changeStage(
     }
 }
 
+export async function patchEnrichment(
+    leadId: string,
+    fields: {
+        industry?: string | null;
+        employee_range?: string | null;
+        country?: string | null;
+        hq_city?: string | null;
+        website?: string | null;
+    },
+    rawJson: string,
+    user: UserContext,
+    forceOverwrite: boolean = false
+): Promise<Lead | null> {
+    const pool = await getPool();
+    const existingRes = await pool.request()
+        .input("id", sql.UniqueIdentifier, leadId)
+        .query("SELECT * FROM Leads WHERE id = @id");
+    if (existingRes.recordset.length === 0) return null;
+    const existing = rowToLead(existingRes.recordset[0]);
+    if (!canEditLead(existing, user)) throw new Error("FORBIDDEN");
+
+    const sets: string[] = ["enrichment_json = @enrichment_json", "enriched_at = GETUTCDATE()", "updated_at = GETUTCDATE()"];
+    const req = pool.request()
+        .input("id", sql.UniqueIdentifier, leadId)
+        .input("enrichment_json", sql.NVarChar, rawJson);
+
+    const addIfEmpty = (col: "industry" | "employee_range" | "country" | "hq_city" | "website", val: string | null | undefined, current: string | null) => {
+        if (val === undefined || val === null) return;
+        if (!forceOverwrite && current !== null && current !== "") return;
+        sets.push(`${col} = @${col}`);
+        req.input(col, sql.NVarChar, val);
+    };
+    addIfEmpty("industry", fields.industry, existing.industry);
+    addIfEmpty("employee_range", fields.employee_range, existing.employee_range);
+    addIfEmpty("country", fields.country, existing.country);
+    addIfEmpty("hq_city", fields.hq_city, existing.hq_city);
+    addIfEmpty("website", fields.website, existing.website);
+
+    const res = await req.query(`UPDATE Leads SET ${sets.join(", ")} OUTPUT INSERTED.* WHERE id = @id`);
+    return rowToLead(res.recordset[0]);
+}
+
 export async function upsertPrimaryContact(
     leadId: string,
     input: { name: string; role?: string | null; email?: string | null; phone?: string | null },

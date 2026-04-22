@@ -357,7 +357,7 @@
         "overview": {
             "companySection": "Company",
             "enrichButton": "Enrich from web",
-            "enrichTooltip": "Coming in M2",
+            "enrichedAt": "Enriched on {date}",
             "saveContact": "Save contact"
         }
     }

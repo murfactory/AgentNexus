@@ -357,7 +357,7 @@
         "overview": {
             "companySection": "Firma",
             "enrichButton": "Daten aus Internet anreichern",
-            "enrichTooltip": "Kommt in M2",
+            "enrichedAt": "Angereichert am {date}",
             "saveContact": "Kontakt speichern"
         }
     }

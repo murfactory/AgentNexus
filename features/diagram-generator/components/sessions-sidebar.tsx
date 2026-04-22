@@ -55,6 +55,8 @@ export function SessionsSidebar() {
     const [folderMenuOpen, setFolderMenuOpen] = useState<string | null>(null);
     const [sessionMenuOpen, setSessionMenuOpen] = useState<string | null>(null);
     const [moveDialogSession, setMoveDialogSession] = useState<DiagramSession | null>(null);
+    // null = "Privat", string = folder id, undefined = no hover
+    const [dropTarget, setDropTarget] = useState<string | null | undefined>(undefined);
 
     useEffect(() => {
         setIsLoading(true);
@@ -169,6 +171,51 @@ export function SessionsSidebar() {
         });
     }
 
+    async function moveSessionToFolder(sessionId: string, folderId: string | null) {
+        const s = sessions.find((x) => x.id === sessionId);
+        if (!s) return;
+        // skip no-op
+        if ((s.folder_id ?? null) === (folderId ?? null)) return;
+        // must own the session
+        if (currentUserId == null || s.user_id !== currentUserId) return;
+        const res = await fetch(`/api/diagram-generator/sessions/${sessionId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ folder_id: folderId }),
+        });
+        const data = await res.json();
+        if (data.session) upsertSession(data.session);
+    }
+
+    function onDragStart(e: React.DragEvent, s: DiagramSession) {
+        // only own sessions are draggable — others fail the PATCH anyway
+        if (currentUserId == null || s.user_id !== currentUserId) {
+            e.preventDefault();
+            return;
+        }
+        e.dataTransfer.setData("text/plain", s.id);
+        e.dataTransfer.effectAllowed = "move";
+    }
+
+    function onFolderDragOver(e: React.DragEvent, folderId: string | null) {
+        if (e.dataTransfer.types.includes("text/plain")) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+            setDropTarget(folderId);
+        }
+    }
+
+    function onFolderDragLeave(folderId: string | null) {
+        setDropTarget((prev) => (prev === folderId ? undefined : prev));
+    }
+
+    function onFolderDrop(e: React.DragEvent, folderId: string | null) {
+        e.preventDefault();
+        const sessionId = e.dataTransfer.getData("text/plain");
+        setDropTarget(undefined);
+        if (sessionId) moveSessionToFolder(sessionId, folderId);
+    }
+
     function renderSession(s: DiagramSession) {
         const isActive = s.id === activeId;
         const isSessionOwner = currentUserId != null && s.user_id === currentUserId;
@@ -176,8 +223,10 @@ export function SessionsSidebar() {
         return (
             <div
                 key={s.id}
+                draggable={isSessionOwner}
+                onDragStart={(e) => onDragStart(e, s)}
                 onClick={() => setActive(s.id)}
-                className={`group mb-1 cursor-pointer rounded-md border px-3 py-2 text-sm transition ${
+                className={`group mb-1 rounded-md border px-3 py-2 text-sm transition ${isSessionOwner ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"} ${
                     isActive
                         ? "border-cyan-500 bg-cyan-500/10"
                         : "border-transparent hover:border-[#2d3136] hover:bg-[#111827]"
@@ -268,8 +317,17 @@ export function SessionsSidebar() {
                             const isCollapsed = collapsedFolders.has(f.id);
                             const list = sessionsByFolder.get(f.id) ?? [];
                             const isMenuOpen = folderMenuOpen === f.id;
+                            const isDropTarget = dropTarget === f.id;
                             return (
-                                <div key={f.id} className="mb-2">
+                                <div
+                                    key={f.id}
+                                    className={`mb-2 rounded-md transition ${
+                                        isDropTarget ? "bg-cyan-500/10 ring-2 ring-cyan-500/60 ring-inset" : ""
+                                    }`}
+                                    onDragOver={(e) => onFolderDragOver(e, f.id)}
+                                    onDragLeave={() => onFolderDragLeave(f.id)}
+                                    onDrop={(e) => onFolderDrop(e, f.id)}
+                                >
                                     <div className="group flex items-center gap-1 rounded-md px-2 py-1.5 text-sm hover:bg-[#111827]">
                                         <button onClick={() => toggleFolder(f.id)} className="text-slate-400 hover:text-white">
                                             {isCollapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -317,7 +375,14 @@ export function SessionsSidebar() {
                                     {!isCollapsed && (
                                         <div className="ml-6 mt-1">
                                             {list.length === 0 ? (
-                                                <div className="px-2 py-1.5 text-xs text-slate-500 italic">Leer</div>
+                                                <button
+                                                    onClick={() => onCreateSession(f.id)}
+                                                    className="flex w-full items-center gap-1.5 rounded-md border border-dashed border-[#2d3136] px-2 py-2 text-left text-xs text-slate-500 italic hover:border-cyan-500/60 hover:bg-[#111827] hover:text-cyan-300 hover:not-italic"
+                                                    title="Neue Session in diesem Ordner anlegen"
+                                                >
+                                                    <Plus className="h-3 w-3" />
+                                                    Leer — klicken für neue Session hier
+                                                </button>
                                             ) : (
                                                 list.map((s) => renderSession(s))
                                             )}
@@ -327,9 +392,16 @@ export function SessionsSidebar() {
                             );
                         })}
 
-                        {/* Unfiled (Private) — nur own */}
+                        {/* Unfiled (Private) — nur own; drop-target für Drag-out-of-Folder */}
                         {(unfiledOwn.length > 0 || folders.length === 0) && (
-                            <div className="mb-2">
+                            <div
+                                className={`mb-2 rounded-md transition ${
+                                    dropTarget === null ? "bg-cyan-500/10 ring-2 ring-cyan-500/60 ring-inset" : ""
+                                }`}
+                                onDragOver={(e) => onFolderDragOver(e, null)}
+                                onDragLeave={() => onFolderDragLeave(null)}
+                                onDrop={(e) => onFolderDrop(e, null)}
+                            >
                                 <div className="flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium uppercase tracking-wide text-slate-500">
                                     <Lock className="h-3 w-3" /> Privat
                                 </div>

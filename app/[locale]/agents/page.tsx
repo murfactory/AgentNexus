@@ -290,7 +290,7 @@ export default function AgentsPage() {
 
     return (
         <TileGuard tileKey="agents">
-        <div className="h-[calc(100vh-3.5rem)] bg-[#020617] text-white flex overflow-hidden">
+        <div className="h-[calc(100vh-3.5rem-2.5rem)] bg-[#020617] text-white flex overflow-hidden">
             
             {/* Resizable Sidebar */}
             <div 

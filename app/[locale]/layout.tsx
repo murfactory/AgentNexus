@@ -35,7 +35,7 @@ export default async function LocaleLayout({ children, params }: Props) {
         <AgentConfigProvider>
           <ConsoleBufferProvider>
             <PageTitleProvider>
-              <div className="flex min-h-screen flex-col bg-[#0B1120]">
+              <div className="flex min-h-screen flex-col bg-[#0B1120] pb-10 md:pb-10">
                 <TopBar />
                 <div className="flex flex-1 flex-col">{children}</div>
                 <FeedbackFooter />

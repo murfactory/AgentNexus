@@ -107,10 +107,10 @@ export default function ChatPage() {
 
     return (
         <TileGuard tileKey="al-app-factory">
-        <div className="flex min-h-[calc(100vh-3.5rem)] w-full text-gray-100 font-sans">
+        <div className="flex min-h-[calc(100vh-3.5rem-2.5rem)] w-full text-gray-100 font-sans">
             {/* Sidebar - Collapsible */}
             <div
-                className={`${sidebarOpen ? 'w-64' : 'w-0'} bg-slate-900/50 border-r border-white/10 transition-all duration-300 flex flex-col overflow-hidden sticky top-14 h-[calc(100vh-3.5rem)]`}
+                className={`${sidebarOpen ? 'w-64' : 'w-0'} bg-slate-900/50 border-r border-white/10 transition-all duration-300 flex flex-col overflow-hidden sticky top-14 h-[calc(100vh-3.5rem-2.5rem)]`}
             >
                 <div className="p-4 border-b border-white/10 flex items-center gap-3">
                     <span className="font-semibold text-lg tracking-tight">{t("ALAppFactory.title")}</span>

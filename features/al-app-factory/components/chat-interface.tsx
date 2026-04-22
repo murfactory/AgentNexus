@@ -395,7 +395,7 @@ export function ChatInterface(props: ChatInterfaceProps = {}) {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-3.5rem)] bg-[#020617] text-slate-200 overflow-hidden font-sans selection:bg-cyan-500/30">
+    <div className="flex flex-col h-[calc(100vh-3.5rem-2.5rem)] bg-[#020617] text-slate-200 overflow-hidden font-sans selection:bg-cyan-500/30">
       {/* Background Glow */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-600/10 rounded-full blur-[120px]" />

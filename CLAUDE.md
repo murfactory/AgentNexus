@@ -70,9 +70,10 @@ Diese Regeln gelten verbindlich für **jede neue Page und Subpage**. Sie sichern
 1. **Keine eigenen Header-Aktionen.** Back-Button, Settings-Button und User-Anzeige werden global von [shared/components/top-bar.tsx](shared/components/top-bar.tsx) gerendert. Pages dürfen keine eigenen `Link href="/settings"`, `ArrowLeft`-Back-Buttons o.ä. im Page-Header rendern.
 2. **Page-Titel via Hook.** Den Titel im TopBar-Center setzen über `usePageTitle("Knowledge Base")` (Client-Components) oder `<PageTitle title={t("Foo.title")} />` (Server-Components). Beide aus [shared/components/page-title.tsx](shared/components/page-title.tsx).
 3. **Volle Seitenbreite.** Pages dürfen keinen Outer-Wrapper mit `max-w-4xl mx-auto` o.ä. haben. Padding (`p-6`) ist OK. Interne Sub-Blocks (z.B. ein Lese-Text, ein schmales Formular) dürfen sich selbst begrenzen.
-4. **Kein eigenes `min-h-screen` + `bg-[#0B1120]`.** Beides liefert das Locale-Layout. Pages, die eine Mindesthöhe brauchen, nutzen `min-h-[calc(100vh-3.5rem)]` (TopBar = 3.5rem).
-5. **URL-Konvention: Plural für Listen UND Details.** `/feature/items` (Liste) + `/feature/items/[id]` (Detail). Niemals `/feature/item/[id]`. Damit funktioniert Parent-Route-Ableitung (`/feature/items/[id]` → `/feature/items`) automatisch.
-6. **Admin-only Pages**: Server-seitiger Schutz im API-Endpoint UND im Page-Component (`accessDenied`-Screen). Der Settings-Button im TopBar ist nur defense-in-depth (wird bei `role !== admin` ausgeblendet), nie der einzige Schutz.
+4. **Kein eigenes `min-h-screen` + `bg-[#0B1120]`.** Beides liefert das Locale-Layout. Pages, die eine Mindesthöhe brauchen, nutzen `min-h-[calc(100vh-3.5rem-2.5rem)]` (TopBar = 3.5rem, FeedbackFooter = 2.5rem).
+5. **Full-Screen-Shells subtrahieren TopBar UND Footer.** Dashboards, die den sichtbaren Bereich komplett einnehmen (Diagram Generator, Agents, AL-App Factory, Doc Generator, Swarm, Flow Editor, Settings), nutzen `h-[calc(100vh-3.5rem-2.5rem)]` — nie nur `-3.5rem`, sonst liegen sie unter dem fixen FeedbackFooter. Der Footer selbst wird global von [features/feedback/components/feedback-footer.tsx](features/feedback/components/feedback-footer.tsx) gerendert; Pages dürfen ihn nicht duplizieren oder überdecken.
+6. **URL-Konvention: Plural für Listen UND Details.** `/feature/items` (Liste) + `/feature/items/[id]` (Detail). Niemals `/feature/item/[id]`. Damit funktioniert Parent-Route-Ableitung (`/feature/items/[id]` → `/feature/items`) automatisch.
+7. **Admin-only Pages**: Server-seitiger Schutz im API-Endpoint UND im Page-Component (`accessDenied`-Screen). Der Settings-Button im TopBar ist nur defense-in-depth (wird bei `role !== admin` ausgeblendet), nie der einzige Schutz.
 
 ## Testing im Browser
 

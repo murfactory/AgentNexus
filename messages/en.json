@@ -151,6 +151,9 @@
     },
     "feedback": {
         "footerLink": "Send feedback",
+        "footer": {
+            "disclaimer": "We use Azure AI Foundry models from our EU tenant. AI can make mistakes — please verify results."
+        },
         "dialog": {
             "title": "Feedback"
         },

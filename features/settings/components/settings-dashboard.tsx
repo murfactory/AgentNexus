@@ -66,10 +66,10 @@ export function SettingsDashboard() {
         }
     };
 
-    if (loading) return <div className="flex h-[calc(100vh-3.5rem)] items-center justify-center text-white"><Loader2 className="animate-spin w-8 h-8" /></div>;
+    if (loading) return <div className="flex h-[calc(100vh-3.5rem-2.5rem)] items-center justify-center text-white"><Loader2 className="animate-spin w-8 h-8" /></div>;
 
     if (accessDenied) return (
-        <div className="flex flex-col h-[calc(100vh-3.5rem)] items-center justify-center text-white gap-4">
+        <div className="flex flex-col h-[calc(100vh-3.5rem-2.5rem)] items-center justify-center text-white gap-4">
             <ShieldAlert className="w-16 h-16 text-red-400" />
             <h1 className="text-2xl font-bold">Zugriff verweigert</h1>
             <p className="text-slate-400 max-w-md text-center">Nur Administratoren können die Systemkonfiguration einsehen und bearbeiten.</p>

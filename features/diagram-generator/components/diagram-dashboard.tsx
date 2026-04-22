@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Link } from "@/i18n/navigation";
-import { ArrowLeft, Menu, MessagesSquare, Image as ImageIcon } from "lucide-react";
+import { Menu, MessagesSquare, Image as ImageIcon } from "lucide-react";
 import { SessionsSidebar } from "./sessions-sidebar";
 import { ChatPanel } from "./chat-panel";
 import { CanvasPanel } from "./canvas-panel";
@@ -73,10 +72,6 @@ export function DiagramDashboard() {
                 >
                     <Menu className="h-5 w-5" />
                 </button>
-                <Link href="/" className="flex items-center gap-2 text-slate-400 hover:text-white">
-                    <ArrowLeft className="h-4 w-4" />
-                    <span className="hidden sm:inline">Zurück</span>
-                </Link>
                 <h1 className="text-lg font-semibold">Diagram Generator</h1>
                 <div className="ml-auto flex gap-1 md:hidden">
                     <button

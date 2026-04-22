@@ -3,8 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import type { SwarmWorkspace } from '@/features/swarm/lib/types';
 import { SWARM_ROLES } from '@/features/swarm/lib/types';
-import { Loader2, Plus, Trash2, Clock, Users, Zap, ArrowLeft } from 'lucide-react';
-import { Link } from '@/i18n/navigation';
+import { Loader2, Plus, Trash2, Clock, Users, Zap } from 'lucide-react';
 import type { SwarmAgentRole } from '@/features/swarm/lib/types';
 
 const ROLE_PILL_STYLES: Record<SwarmAgentRole, string> = {
@@ -85,13 +84,6 @@ export function WorkspaceList({ onSelect, onNew, onManageRoles, onManageSkills }
             <div className="relative z-10 border-b border-white/5 bg-slate-950/50 backdrop-blur-xl">
                 <div className="container mx-auto px-6 py-5 flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                        <Link
-                            href="/"
-                            className="p-2 rounded-lg hover:bg-white/5 text-slate-400 hover:text-white transition-colors"
-                            title="Zurück zum Hauptmenü"
-                        >
-                            <ArrowLeft className="w-5 h-5" />
-                        </Link>
                         <div>
                             <h1 className="text-2xl font-bold bg-gradient-to-r from-purple-400 via-cyan-400 to-emerald-400 bg-clip-text text-transparent">
                                 Swarm Command Center

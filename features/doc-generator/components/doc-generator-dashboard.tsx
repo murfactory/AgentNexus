@@ -5,7 +5,6 @@ import { Link } from "@/i18n/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
-    ArrowLeft,
     FileText,
     ClipboardCheck,
     Loader2,
@@ -241,11 +240,6 @@ export function DocGeneratorDashboard() {
                 {/* Header */}
                 <div className="p-4 border-b border-slate-700">
                     <div className="flex items-center gap-3 mb-4">
-                        <Link href="/">
-                            <Button variant="ghost" size="icon" className="-ml-2 text-slate-400 hover:text-white">
-                                <ArrowLeft className="w-5 h-5" />
-                            </Button>
-                        </Link>
                         <div className="flex-1">
                             <h1 className="font-bold text-lg">Doc Generator</h1>
                             <p className="text-xs text-slate-300">BRD & SVD per KI erstellen</p>

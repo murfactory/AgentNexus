@@ -99,7 +99,24 @@
         "proposalCreated": "I've created a technical proposal based on your requirements. Review it in the panel.",
         "building": "Building...",
         "error": "I encountered an error while processing your request. Please try again.",
-        "selectModel": "Select AI Model"
+        "selectModel": "Select AI Model",
+        "sidebar": {
+            "tabMine": "Mine",
+            "tabTeam": "Team",
+            "empty": "No sessions yet.",
+            "renameAction": "Rename",
+            "shareAction": "Share with team",
+            "unshareAction": "Unshare",
+            "archiveAction": "Archive",
+            "newSession": "New Session",
+            "sharedBadge": "Shared"
+        },
+        "save": {
+            "saved": "Saved",
+            "saving": "Saving…",
+            "error": "Changes not saved"
+        },
+        "sessionShared": "This session was shared by {author}. You can view but not edit it."
     },
     "DevOps": {
         "title": "DevOps Management",

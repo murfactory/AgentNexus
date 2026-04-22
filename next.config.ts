@@ -19,6 +19,15 @@ const nextConfig: NextConfig = {
     },
     proxyClientMaxBodySize: '1gb', // Route Handler body size limit
   },
+  async redirects() {
+    return [
+      {
+        source: '/:locale(de|en)/knowledge/customer/:slug',
+        destination: '/:locale/knowledge/customers/:slug',
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default withNextIntl(nextConfig);

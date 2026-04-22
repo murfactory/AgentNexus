@@ -3,15 +3,16 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
-import { Loader2, Save, ArrowLeft, ShieldAlert } from "lucide-react";
-import { Link } from "@/i18n/navigation";
+import { Loader2, Save, ShieldAlert } from "lucide-react";
 import { TooltipProvider } from "@/shared/components/ui/tooltip";
 import { SettingInput } from "@/features/settings/components/setting-input";
 import { SettingSelect } from "@/features/settings/components/setting-select";
 import { SettingTextAreaWithFile } from "@/features/settings/components/setting-textarea-with-file";
 import { AVAILABLE_MODELS } from "@/shared/config/models";
+import { usePageTitle } from "@/shared/components/page-title";
 
 export function SettingsDashboard() {
+    usePageTitle("System Configuration");
     const [settings, setSettings] = useState<Record<string, string>>({});
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -65,46 +66,25 @@ export function SettingsDashboard() {
         }
     };
 
-    const [backUrl, setBackUrl] = useState("/");
-
-    useEffect(() => {
-        // Client-side only: Determine back URL from query param or history
-        const params = new URLSearchParams(window.location.search);
-        const from = params.get("from");
-        if (from) setBackUrl(from);
-    }, []);
-
-    if (loading) return <div className="flex h-screen items-center justify-center bg-[#0B1120] text-white"><Loader2 className="animate-spin w-8 h-8" /></div>;
+    if (loading) return <div className="flex h-[calc(100vh-3.5rem)] items-center justify-center text-white"><Loader2 className="animate-spin w-8 h-8" /></div>;
 
     if (accessDenied) return (
-        <div className="flex flex-col h-screen items-center justify-center bg-[#0B1120] text-white gap-4">
+        <div className="flex flex-col h-[calc(100vh-3.5rem)] items-center justify-center text-white gap-4">
             <ShieldAlert className="w-16 h-16 text-red-400" />
             <h1 className="text-2xl font-bold">Zugriff verweigert</h1>
             <p className="text-slate-400 max-w-md text-center">Nur Administratoren können die Systemkonfiguration einsehen und bearbeiten.</p>
-            <Link href="/">
-                <Button variant="outline" className="mt-4 border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700">
-                    <ArrowLeft className="w-4 h-4 mr-2" /> Zurück zum Dashboard
-                </Button>
-            </Link>
         </div>
     );
 
     return (
         <TooltipProvider>
-            <div className="min-h-screen bg-[#0B1120] text-slate-100 p-8">
-                <div className="max-w-4xl mx-auto space-y-8">
+            <div className="text-slate-100 p-8">
+                <div className="space-y-8">
 
                     {/* Header */}
-                    <div className="flex items-center gap-6 border-b border-slate-800/50 pb-6">
-                         <Link href={backUrl}>
-                            <Button variant="outline" size="icon" className="border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700">
-                                <ArrowLeft className="w-5 h-5" />
-                            </Button>
-                        </Link>
-                        <div>
-                            <h1 className="text-3xl font-bold text-white">System Configuration</h1>
-                            <p className="text-slate-400 mt-1">Manage API Keys, Endpoints, and Integrations.</p>
-                        </div>
+                    <div className="border-b border-slate-800/50 pb-6">
+                        <h1 className="text-3xl font-bold text-white">System Configuration</h1>
+                        <p className="text-slate-400 mt-1">Manage API Keys, Endpoints, and Integrations.</p>
                     </div>
 
                 {/* MASTER CONFIGURATION CARD */}

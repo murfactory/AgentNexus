@@ -203,7 +203,7 @@ export function CardDetailDrawer({ card, config, onClose, onAnalyze, onAutomate,
                         {card.devops_project} / {card.iteration_path?.split("\\").pop()}
                         {customerSlug && (
                             <Link
-                                href={`/${locale}/knowledge/customer/${customerSlug}`}
+                                href={`/${locale}/knowledge/customers/${customerSlug}`}
                                 className="ml-2 text-xs text-blue-400 hover:underline"
                                 target="_blank"
                             >

@@ -12,12 +12,14 @@ import { ScrollArea } from "@/shared/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
 import { Switch } from "@/shared/components/ui/switch"; 
 import { Label } from "@/shared/components/ui/label";
-import { Upload, FileText, Trash2, Loader2, CheckCircle, XCircle, RefreshCw, Server, Search, MessageSquare, Send, Bot, ArrowLeft, Github, BrainCircuit, Settings, User, Sparkles, Copy, Check, ThumbsUp, ThumbsDown, Coins, Users } from "lucide-react";
+import { Upload, FileText, Trash2, Loader2, CheckCircle, XCircle, RefreshCw, Server, Search, MessageSquare, Send, Bot, Github, BrainCircuit, User, Sparkles, Copy, Check, ThumbsUp, ThumbsDown, Coins, Users } from "lucide-react";
 import { TileGuard } from "@/shared/components/tile-guard";
 import { Link } from "@/i18n/navigation";
+import { usePageTitle } from "@/shared/components/page-title";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/components/ui/dialog";
 
 export default function KnowledgeBasePage() {
+    usePageTitle("Knowledge Base");
     const [file, setFile] = useState<File | null>(null);
     const [githubUrl, setGithubUrl] = useState("");
     const [useDeepAnalysis, setUseDeepAnalysis] = useState(true);
@@ -431,38 +433,24 @@ export default function KnowledgeBasePage() {
 
     return (
         <TileGuard tileKey="knowledge">
-        <div className="min-h-screen bg-[#0B1120] text-slate-100 p-4 md:p-8 transition-all duration-500">
-            <div className={`mx-auto space-y-8 transition-all duration-500 ease-in-out ${tab === 'chat' ? 'max-w-[1800px]' : 'max-w-6xl'}`}>
-                
+        <div className="text-slate-100 p-4 md:p-8 transition-all duration-500">
+            <div className="space-y-8 transition-all duration-500 ease-in-out">
+
                 {/* Header */}
                 <div className="flex justify-between items-start border-b border-slate-800/50 pb-6 mb-10">
-                    <div className="flex flex-col gap-4">
-                        <Link href="/">
-                            <Button variant="ghost" className="pl-0 text-slate-500 hover:text-white hover:bg-transparent -ml-2 w-fit">
-                                <ArrowLeft className="w-4 h-4 mr-2" />
-                                Back to Home
-                            </Button>
-                        </Link>
-                        <div>
-                            <h1 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-orange-500 to-amber-500">
-                                RSM Knowledge Manager
-                            </h1>
-                            <p className="text-slate-400 mt-2">
-                                Empower your AI with superhuman knowledge of your processes and codebase.
-                            </p>
-                        </div>
+                    <div>
+                        <h1 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-orange-500 to-amber-500">
+                            RSM Knowledge Manager
+                        </h1>
+                        <p className="text-slate-400 mt-2">
+                            Empower your AI with superhuman knowledge of your processes and codebase.
+                        </p>
                     </div>
                     <div className="flex gap-2 mt-2">
                         <Link href="/knowledge/customers">
                             <Button variant="outline" className="border-orange-600/50 bg-orange-950/20 text-orange-300 hover:text-orange-200 hover:bg-orange-950/40 hover:border-orange-500">
                                 <Users className="w-4 h-4 mr-2" />
                                 Kunden-Hub
-                            </Button>
-                        </Link>
-                        <Link href="/settings?from=/knowledge">
-                            <Button variant="outline" className="text-slate-400 border-slate-700 hover:text-white hover:bg-slate-800">
-                                <Settings className="w-4 h-4 mr-2" />
-                                Configure System
                             </Button>
                         </Link>
                     </div>

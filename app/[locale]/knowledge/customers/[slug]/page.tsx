@@ -1,13 +1,13 @@
-// app/[locale]/knowledge/customer/[slug]/page.tsx
+// app/[locale]/knowledge/customers/[slug]/page.tsx
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
 import {
   customerApi,
   type CustomerDetail,
   type SourceRow,
 } from "@/features/knowledge/lib/customer-api";
+import { usePageTitle } from "@/shared/components/page-title";
 import { CustomerProfileCard } from "@/features/knowledge/components/customer/CustomerProfileCard";
 import { CustomerSourcesList } from "@/features/knowledge/components/customer/CustomerSourcesList";
 import { CustomerNotesEditor } from "@/features/knowledge/components/customer/CustomerNotesEditor";
@@ -29,6 +29,8 @@ export default function CustomerHubPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
+
+  usePageTitle(detail?.name ?? "Kunde");
 
   const load = useCallback(async () => {
     setLoading(true); setErr(null);
@@ -88,15 +90,12 @@ export default function CustomerHubPage() {
   if (err || !detail) return <div className="p-6 text-red-400">{err ?? "Kunde nicht gefunden"}</div>;
 
   return (
-    <div className="min-h-screen bg-[#0B1120] p-6">
-      <div className="mx-auto max-w-6xl space-y-6">
+    <div className="p-6">
+      <div className="space-y-6">
         {/* Header */}
         <div className="flex items-start justify-between gap-4">
           <div>
-            <nav className="text-xs text-gray-500">
-              <Link href={`/${locale}/knowledge/customers`} className="hover:text-gray-300">Knowledge › Kunden</Link> › {detail.name}
-            </nav>
-            <div className="mt-1 flex items-center gap-3">
+            <div className="flex items-center gap-3">
               <div className="h-7 w-1 rounded-full" style={{ backgroundColor: detail.color || "#4a5060" }} />
               <h1 className="text-2xl font-semibold text-white">{detail.name}</h1>
               {detail.bc_version && (

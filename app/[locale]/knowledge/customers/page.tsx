@@ -5,10 +5,12 @@ import { useParams } from "next/navigation";
 import { customerApi, type CustomerSummary, type CustomerIndexLimit } from "@/features/knowledge/lib/customer-api";
 import { CustomerCard } from "@/features/knowledge/components/customer/CustomerCard";
 import { CustomerSettingsDialog } from "@/features/knowledge/components/customer/CustomerSettingsDialog";
+import { usePageTitle } from "@/shared/components/page-title";
 
 export default function CustomersOverviewPage() {
   const params = useParams<{ locale: string }>();
   const locale = params?.locale ?? "de";
+  usePageTitle("Kunden");
 
   const [customers, setCustomers] = useState<CustomerSummary[]>([]);
   const [limit, setLimit] = useState<CustomerIndexLimit | null>(null);
@@ -47,12 +49,11 @@ export default function CustomersOverviewPage() {
   const nearLimit = !!limit && !atLimit && limit.current >= Math.floor(limit.max * 0.8);
 
   return (
-    <div className="min-h-screen bg-[#0B1120] p-6">
-      <div className="mx-auto max-w-6xl">
+    <div className="p-6">
+      <div>
         <div className="mb-6 flex items-center justify-between gap-3">
           <div>
-            <nav className="text-xs text-gray-500">Knowledge › Kunden</nav>
-            <h1 className="mt-1 text-2xl font-semibold text-white">Kunden</h1>
+            <h1 className="text-2xl font-semibold text-white">Kunden</h1>
           </div>
           <button
             onClick={() => setDialogOpen(true)}

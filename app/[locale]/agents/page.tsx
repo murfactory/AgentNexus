@@ -1,16 +1,16 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Link } from '@/i18n/navigation';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { ArrowLeft, Plus, Trash2, Send, Settings, ClipboardList, Bot } from 'lucide-react';
+import { Plus, Trash2, Send, ClipboardList, Bot } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import { Input } from '@/shared/components/ui/input';
 import { ScrollArea } from '@/shared/components/ui/scroll-area';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/shared/components/ui/dialog';
 import { Label } from '@/shared/components/ui/label';
 import { TileGuard } from '@/shared/components/tile-guard';
+import { usePageTitle } from '@/shared/components/page-title';
 
 
 
@@ -129,6 +129,7 @@ const createSession = (id: string = `session-${Date.now()}`): Session => ({
 const initialSessions: Session[] = [createSession('default-session')];
 
 export default function AgentsPage() {
+    usePageTitle("Agents");
     // Layout State
     const [sidebarWidth, setSidebarWidth] = useState(300);
     const [isResizing, setIsResizing] = useState(false);
@@ -298,14 +299,7 @@ export default function AgentsPage() {
             >
                 {/* Sidebar Header */}
                 <div className="p-4 border-b border-slate-800 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                        <Link href="/">
-                            <Button variant="ghost" size="icon" className="-ml-2 text-slate-400 hover:text-white">
-                                <ArrowLeft className="w-5 h-5" />
-                            </Button>
-                        </Link>
-                        <span className="font-bold">Chats</span>
-                    </div>
+                    <span className="font-bold">Chats</span>
                     <Button onClick={createNewChat} size="sm" className="bg-blue-600 hover:bg-blue-500">
                         <Plus className="w-4 h-4 mr-1" /> Neu
                     </Button>
@@ -400,12 +394,6 @@ export default function AgentsPage() {
                     </ScrollArea>
 
                     <div className="flex items-center gap-3 pl-4 border-l border-slate-800 ml-4">
-                         <Link href="/settings?from=/agents">
-                            <button className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/50 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 hover:border-slate-500 transition-all text-xs font-medium backdrop-blur-sm">
-                                <Settings className="w-3.5 h-3.5" />
-                                <span>Configure System</span>
-                            </button>
-                        </Link>
                         <Button variant="ghost" size="icon" onClick={() => setShowSettings(true)} className="hover:bg-slate-800 text-slate-400 hover:text-white" title="Agent Config">
                             <Bot className="w-5 h-5" />
                         </Button>

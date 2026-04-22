@@ -6,7 +6,7 @@ import type { CustomerSummary } from "../../lib/customer-api";
 export function CustomerCard({ customer, locale }: { customer: CustomerSummary; locale: string }) {
   return (
     <Link
-      href={`/${locale}/knowledge/customer/${customer.slug}`}
+      href={`/${locale}/knowledge/customers/${customer.slug}`}
       className="group block rounded-lg border border-[#2d3136] bg-[#1a1d21] p-4 transition hover:border-[#3d424a]"
     >
       <div className="flex items-start gap-3">

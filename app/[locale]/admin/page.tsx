@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "@/i18n/navigation";
-import { ArrowLeft, Users, Shield, Loader2, UserCheck, UserX, Search, Eye, Key } from "lucide-react";
-import { Link } from "@/i18n/navigation";
+import { Users, Shield, Loader2, UserCheck, UserX, Search, Eye, Key } from "lucide-react";
 import { CustomerTilesSection } from "@/features/workspace/components/customer-tiles-section";
 import { TILES } from "@/shared/lib/tiles/tile-registry";
+import { usePageTitle } from "@/shared/components/page-title";
 
 interface TilePermission {
     isVisible: boolean;
@@ -23,6 +23,7 @@ interface UserWithPermissions {
 }
 
 export default function AdminPage() {
+    usePageTitle("Benutzerverwaltung");
     const router = useRouter();
     const [users, setUsers] = useState<UserWithPermissions[]>([]);
     const [loading, setLoading] = useState(true);
@@ -208,17 +209,12 @@ export default function AdminPage() {
         : inactiveUsers;
 
     return (
-        <div className="min-h-screen bg-[#0B1120] text-white">
-            <div className="border-b border-white/5 bg-[#0B1120]/80 backdrop-blur-md sticky top-0 z-50">
-                <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                        <Link href="/" className="flex items-center gap-2 p-2 bg-slate-900/80 border border-white/10 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
-                            <ArrowLeft className="h-4 w-4" />
-                        </Link>
-                        <div className="flex items-center gap-3">
-                            <Users className="h-5 w-5 text-[#009cde]" />
-                            <h1 className="text-xl font-bold">Benutzerverwaltung</h1>
-                        </div>
+        <div className="text-white">
+            <div className="border-b border-white/5 bg-[#0B1120]/60 sticky top-14 z-30">
+                <div className="px-6 py-4 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                        <Users className="h-5 w-5 text-[#009cde]" />
+                        <h1 className="text-xl font-bold">Benutzerverwaltung</h1>
                     </div>
                     <div className="flex items-center gap-3 text-sm text-slate-400">
                         <span className="flex items-center gap-1.5">
@@ -233,7 +229,7 @@ export default function AdminPage() {
                 </div>
             </div>
 
-            <main className="max-w-7xl mx-auto px-6 py-8">
+            <main className="px-6 py-8">
                 <div className="relative mb-8">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                     <input

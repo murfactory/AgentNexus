@@ -5,11 +5,11 @@ import { ChatInterface } from "@/features/al-app-factory/components/chat-interfa
 import { LandingScreen } from "@/features/al-app-factory/components/landing-screen";
 import { RepoPicker } from "@/features/al-app-factory/components/repo-picker";
 import { Button } from "@/shared/components/ui/button";
-import { Plus, MessageSquare, Menu, Settings, ArrowLeft } from "lucide-react";
-import { Link } from "@/i18n/navigation";
+import { Plus, MessageSquare, Menu } from "lucide-react";
 import { TileGuard } from "@/shared/components/tile-guard";
 import { useTranslations } from "next-intl";
 import { LanguageSwitcher } from "@/shared/components/language-switcher";
+import { usePageTitle } from "@/shared/components/page-title";
 import type { FactoryRepoSummary } from "@/features/al-app-factory/lib/repo-source";
 import type { ProposalBlueprint } from "@/features/al-app-factory/types/blueprint";
 
@@ -26,6 +26,7 @@ export default function ChatPage() {
     const [projectTitle, setProjectTitle] = useState("");
     const [screen, setScreen] = useState<Screen>({ kind: "landing" });
     const t = useTranslations();
+    usePageTitle(t("ALAppFactory.title"));
 
     async function handleSelectRepo(repo: FactoryRepoSummary) {
         setScreen({ kind: "extend-loading", repo });
@@ -106,17 +107,12 @@ export default function ChatPage() {
 
     return (
         <TileGuard tileKey="al-app-factory">
-        <div className="flex min-h-screen w-full bg-[#0B1120] text-gray-100 font-sans">
+        <div className="flex min-h-[calc(100vh-3.5rem)] w-full text-gray-100 font-sans">
             {/* Sidebar - Collapsible */}
             <div
                 className={`${sidebarOpen ? 'w-64' : 'w-0'} bg-slate-900/50 border-r border-white/10 transition-all duration-300 flex flex-col overflow-hidden sticky top-14 h-[calc(100vh-3.5rem)]`}
             >
                 <div className="p-4 border-b border-white/10 flex items-center gap-3">
-                    <Link href="/">
-                        <Button variant="ghost" size="icon" className="-ml-2 text-slate-400 hover:text-white" title={t("Common.BackToHome")}>
-                            <ArrowLeft className="w-5 h-5" />
-                        </Button>
-                    </Link>
                     <span className="font-semibold text-lg tracking-tight">{t("ALAppFactory.title")}</span>
                 </div>
 
@@ -160,15 +156,9 @@ export default function ChatPage() {
                         </div>
                     </div>
 
-                    {/* Top Right Configure Button */}
+                    {/* Top Right */}
                     <div className="flex items-center gap-2">
                         <LanguageSwitcher />
-                        <Link href="/settings">
-                            <button className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/50 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 hover:border-slate-500 transition-all text-xs font-medium backdrop-blur-sm">
-                                <Settings className="w-3.5 h-3.5" />
-                                <span>{t("Common.ConfigureSystem")}</span>
-                            </button>
-                        </Link>
                     </div>
                 </div>
 

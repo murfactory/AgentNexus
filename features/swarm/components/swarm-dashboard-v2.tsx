@@ -11,7 +11,7 @@ import { ExecutionLayer } from './execution-layer';
 import { DashboardRightPanel } from './dashboard-right-panel';
 import type { SwarmAgentV2, EffortLevel } from '@/features/swarm/lib/types-v2';
 import type { SwarmAgent, SwarmAgentRole, SwarmMessage, SwarmTask } from '@/features/swarm/lib/types';
-import { ArrowLeft, Pause, Play, Wifi, WifiOff, Clock, Zap, Home, LayoutGrid, Network, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Pause, Play, Wifi, WifiOff, Clock, Zap, Home, LayoutGrid, Network, RefreshCw, Download } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 
 interface SwarmDashboardV2Props {
@@ -346,6 +346,17 @@ export function SwarmDashboardV2({ swarmId, onBack }: SwarmDashboardV2Props) {
                     </div>
 
                     <TaskBoard tasks={v1Tasks} agents={v1Agents} />
+
+                    <a
+                        href={`/api/swarm/v2/${swarmId}/export`}
+                        download
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border
+                            border-cyan-500/20 text-cyan-400 hover:bg-cyan-500/10 transition-colors"
+                        title="Ergebnisse als ZIP herunterladen"
+                    >
+                        <Download className="w-3.5 h-3.5" />
+                        Export
+                    </a>
 
                     {(workspace.status === 'running' || workspace.status === 'paused') && (
                         <button

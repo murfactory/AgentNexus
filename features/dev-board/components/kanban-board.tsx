@@ -80,6 +80,15 @@ const LANES = [
     { id: "done", title: "Done", color: "green", description: "Abgeschlossen" },
 ] as const;
 
+// Step label for lane header: main-flow lanes get numbered 1..N; "failed_*"
+// lanes are side-branches off the main flow and get the ↳ glyph instead.
+const MAIN_FLOW_LANE_IDS = LANES.filter(l => !l.id.startsWith("failed_")).map(l => l.id);
+function laneStepLabel(laneId: string): string {
+    if (laneId.startsWith("failed_")) return "↳";
+    const idx = MAIN_FLOW_LANE_IDS.indexOf(laneId as typeof MAIN_FLOW_LANE_IDS[number]);
+    return idx >= 0 ? `${idx + 1}.` : "";
+}
+
 export function KanbanBoard() {
     const { data: session } = useSession();
     const [cards, setCards] = useState<BoardCard[]>([]);
@@ -92,7 +101,7 @@ export function KanbanBoard() {
     const [draggedCard, setDraggedCard] = useState<string | null>(null);
     const [onlyMyTickets, setOnlyMyTickets] = useState(false);
     const [layout, setLayout] = useState<"horizontal" | "vertical">("horizontal");
-    const [horizontalRows, setHorizontalRows] = useState<"auto" | 1 | 2 | 3 | 4>("auto");
+    const [horizontalRows, setHorizontalRows] = useState<"auto" | 1 | 2 | 3 | 4 | 5 | 6>("auto");
     const [rowsMenuOpen, setRowsMenuOpen] = useState(false);
     const rowsMenuRef = useRef<HTMLDivElement>(null);
     const [visibleLanes, setVisibleLanes] = useState<Set<string>>(() => new Set(LANES.map(l => l.id)));
@@ -106,8 +115,8 @@ export function KanbanBoard() {
             if (savedLayout === "horizontal" || savedLayout === "vertical") setLayout(savedLayout);
             const savedRows = localStorage.getItem("devBoard.horizontalRows");
             if (savedRows === "auto") setHorizontalRows("auto");
-            else if (savedRows === "1" || savedRows === "2" || savedRows === "3" || savedRows === "4") {
-                setHorizontalRows(Number(savedRows) as 1 | 2 | 3 | 4);
+            else if (savedRows && /^[1-6]$/.test(savedRows)) {
+                setHorizontalRows(Number(savedRows) as 1 | 2 | 3 | 4 | 5 | 6);
             }
             const savedLanes = localStorage.getItem("devBoard.visibleLanes");
             if (savedLanes) {
@@ -531,7 +540,7 @@ export function KanbanBoard() {
                             {rowsMenuOpen && (
                                 <div className="absolute right-0 top-full mt-1 w-40 bg-slate-900 border border-slate-700 rounded-lg shadow-xl z-40 py-1">
                                     <div className="px-3 py-1.5 text-xs text-slate-500 border-b border-slate-800">Zeilen</div>
-                                    {(["auto", 1, 2, 3, 4] as const).map(opt => {
+                                    {(["auto", 1, 2, 3, 4, 5, 6] as const).map(opt => {
                                         const selected = horizontalRows === opt;
                                         const label = opt === "auto" ? "Auto" : `${opt} Zeile${opt === 1 ? "" : "n"}`;
                                         return (
@@ -626,6 +635,7 @@ export function KanbanBoard() {
                                 title={lane.title}
                                 color={lane.color}
                                 description={lane.description}
+                                stepLabel={laneStepLabel(lane.id)}
                                 cards={filteredCards.filter(c => c.lane === lane.id)}
                                 orientation={layout}
                                 maxHeight={laneMaxHeight}

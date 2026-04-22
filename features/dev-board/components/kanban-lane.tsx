@@ -22,6 +22,7 @@ interface KanbanLaneProps {
     title: string;
     color: string;
     description: string;
+    stepLabel?: string;
     cards: BoardCard[];
     orientation?: "horizontal" | "vertical";
     maxHeight?: string;
@@ -39,6 +40,7 @@ export function KanbanLane({
     title,
     color,
     description,
+    stepLabel,
     cards,
     orientation = "horizontal",
     maxHeight,
@@ -64,7 +66,14 @@ export function KanbanLane({
             {/* Lane Header */}
             <div className="px-3 py-3 border-b border-white/5">
                 <div className="flex items-center justify-between mb-1">
-                    <h3 className={`text-sm font-semibold ${colors.text}`}>{title}</h3>
+                    <h3 className={`text-sm font-semibold ${colors.text}`}>
+                        {stepLabel && (
+                            <span className="mr-1.5 font-mono text-xs font-normal text-slate-500">
+                                {stepLabel}
+                            </span>
+                        )}
+                        {title}
+                    </h3>
                     <span className={`text-xs px-1.5 py-0.5 rounded-full ${colors.count}`}>
                         {cards.length}
                     </span>

@@ -29,6 +29,7 @@ const ALL_TILES: TileConfig[] = [
     { key: "doc-generator", href: "/doc-generator", icon: "\ud83d\udcc4", tileKey: "docGenerator", color: "rose" },
     { key: "diagram-generator", href: "/diagram-generator", icon: "\ud83d\udcca", tileKey: "diagramGenerator", color: "purple" },
     { key: "resource-planner", href: "/resource-planner", icon: "\ud83d\udcc5", tileKey: "resourcePlanner", color: "emerald" },
+    { key: "leads", href: "/leads", icon: "\ud83e\uddf2", tileKey: "leads", color: "lime" },
     { key: "admin", href: "/admin", icon: "\ud83d\udee1\ufe0f", tileKey: "admin", color: "amber", adminOnly: true },
 ];
 
@@ -135,7 +136,8 @@ const GRADIENTS: Record<string, string> = {
     orange: "from-orange-500/80 via-transparent to-orange-500/80",
     emerald: "from-emerald-500/80 via-transparent to-emerald-500/80",
     amber: "from-amber-500/80 via-transparent to-amber-500/80",
-    rose: "from-rose-500/80 via-transparent to-rose-500/80"
+    rose: "from-rose-500/80 via-transparent to-rose-500/80",
+    lime: "from-lime-500/80 via-transparent to-lime-500/80"
 };
 
 const TEXT_COLORS: Record<string, string> = {
@@ -145,7 +147,8 @@ const TEXT_COLORS: Record<string, string> = {
     orange: "group-hover:text-orange-300 text-orange-400",
     emerald: "group-hover:text-emerald-300 text-emerald-400",
     amber: "group-hover:text-amber-300 text-amber-400",
-    rose: "group-hover:text-rose-300 text-rose-400"
+    rose: "group-hover:text-rose-300 text-rose-400",
+    lime: "group-hover:text-lime-300 text-lime-400"
 };
 
 interface SpotlightCardProps {

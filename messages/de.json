@@ -73,6 +73,11 @@
             "description": "Plane die Auslastung deines Teams auf Projekte und Abwesenheiten — wochenweise im Gantt.",
             "cta": "Ressourcen planen"
         },
+        "leads": {
+            "title": "Leads",
+            "description": "Neue Projekte auf dem Radar — Kontakte, Status, Notizen und KI-gestützte Recherche für den Vertrieb.",
+            "cta": "Pipeline öffnen"
+        },
         "admin": {
             "title": "Administration",
             "description": "Benutzerverwaltung, Rollenzuweisung und Modulfreischaltung. Steuern Sie, wer auf welche Funktionen zugreifen darf.",
@@ -262,6 +267,98 @@
         },
         "error": {
             "prefix": "Fehler"
+        }
+    },
+    "Leads": {
+        "title": "Leads",
+        "filters": {
+            "allStages": "Alle Stages",
+            "myLeads": "Meine Leads",
+            "allOwners": "Alle Owner",
+            "search": "Firma oder Notiz suchen…"
+        },
+        "view": {
+            "list": "Liste",
+            "kanban": "Kanban"
+        },
+        "actions": {
+            "newLead": "+ Neuer Lead",
+            "deleteLead": "Lead löschen",
+            "confirmDelete": "Lead wirklich löschen? Das kann nicht rückgängig gemacht werden.",
+            "changeStage": "Stage ändern",
+            "markPrivate": "Privat/Öffentlich",
+            "save": "Speichern",
+            "cancel": "Abbrechen"
+        },
+        "tabs": {
+            "overview": "Übersicht",
+            "contacts": "Kontakte",
+            "notes": "Notizen",
+            "research": "Recherche",
+            "history": "Historie"
+        },
+        "fields": {
+            "companyName": "Firma",
+            "website": "Website",
+            "industry": "Branche",
+            "employeeRange": "Mitarbeiter",
+            "country": "Land",
+            "hqCity": "HQ-Stadt",
+            "owner": "Owner",
+            "stage": "Stage",
+            "primaryContact": "Hauptkontakt",
+            "name": "Name",
+            "role": "Rolle",
+            "email": "E-Mail",
+            "phone": "Telefon"
+        },
+        "stages": {
+            "0": "TBD",
+            "1": "Kontakt aufnehmen",
+            "2": "RFP",
+            "3": "Discovery",
+            "4": "Demo",
+            "5": "Angebot",
+            "6": "Vertrag",
+            "7": "Gewonnen",
+            "8": "Hold",
+            "9": "Closed"
+        },
+        "closeReasons": {
+            "Lost": "Verloren",
+            "Withdrawn": "Zurückgezogen",
+            "NoDecision": "Keine Entscheidung",
+            "none": "Ohne Begründung"
+        },
+        "toasts": {
+            "created": "Lead angelegt",
+            "updated": "Gespeichert",
+            "stageChanged": "Stage aktualisiert",
+            "deleted": "Lead gelöscht",
+            "error": "Fehler beim Speichern"
+        },
+        "empty": {
+            "title": "Noch keine Leads",
+            "body": "Leg den ersten Lead an und erfasse potenzielle Neukunden."
+        },
+        "notes": {
+            "placeholder": "Notizen (Markdown unterstützt)…",
+            "savedAt": "Gespeichert um {time}",
+            "edit": "Bearbeiten",
+            "preview": "Vorschau",
+            "empty": "(leer)"
+        },
+        "history": {
+            "title": "Stage-Historie",
+            "empty": "Keine Historie.",
+            "created": "angelegt",
+            "notFound": "Lead nicht gefunden oder kein Zugriff."
+        },
+        "overview": {
+            "companySection": "Firma",
+            "enrichButton": "Daten aus Internet anreichern",
+            "enrichTooltip": "Kommt in M2",
+            "saveContact": "Kontakt speichern"
         }
     }
 }

@@ -146,5 +146,47 @@
         "label": "Sprache",
         "de": "DE",
         "en": "EN"
+    },
+    "feedback": {
+        "footerLink": "Feedback senden",
+        "dialog": {
+            "title": "Feedback"
+        },
+        "type": {
+            "bug": "🐞 Bug",
+            "feature": "✨ Feature-Wunsch"
+        },
+        "field": {
+            "title": "Titel",
+            "whatBroke": "Was funktioniert nicht?",
+            "expected": "Was hast du erwartet?",
+            "description": "Beschreibung"
+        },
+        "screenshot": {
+            "label": "Screenshot (optional)",
+            "dropHint": "Bild hier ablegen oder klicken",
+            "remove": "Entfernen",
+            "tooLarge": "Datei zu groß (max. 5 MB).",
+            "wrongType": "Nur PNG, JPG oder WebP erlaubt."
+        },
+        "context": {
+            "label": "Automatisch mitgesendet",
+            "privacy": "Keine sensiblen Daten in die Konsole schreiben."
+        },
+        "validation": {
+            "incomplete": "Bitte alle Pflichtfelder ausfüllen."
+        },
+        "submit": "Absenden",
+        "submitting": "Wird gesendet...",
+        "cancel": "Abbrechen",
+        "close": "Schließen",
+        "success": {
+            "title": "Danke!",
+            "body": "Dein Feedback wurde als Issue #{n} aufgenommen und wird schnellstmöglich bearbeitet.",
+            "link": "Issue auf GitHub öffnen →"
+        },
+        "error": {
+            "prefix": "Fehler"
+        }
     }
 }

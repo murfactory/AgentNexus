@@ -14,8 +14,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ slug: stri
   const access = await requireCustomerAccess(slug);
   if (!access.ok) return access.response;
 
-  const c = await getCustomerBySlug(slug);
-  if (!c) return NextResponse.json({ error: "not found" }, { status: 404 });
+  const c = access.customer;
 
   return NextResponse.json({
     customer: {

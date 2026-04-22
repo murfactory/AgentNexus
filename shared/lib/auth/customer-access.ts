@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { getUserByEmail } from "@/shared/lib/db/workspace-client";
 import { getAllowedCustomerSlugs } from "@/shared/lib/mcp/auth/scope";
+import { getCustomerBySlug, type Customer } from "@/shared/lib/db/customers-client";
 
 export interface CustomerAccessContext {
   userId: number;
@@ -43,32 +44,49 @@ export async function loadCustomerAccess(): Promise<
 export function canAccessCustomer(
   ctx: CustomerAccessContext,
   slug: string,
+  isShared = false,
 ): boolean {
+  if (isShared) return true;
   if (ctx.isAdmin) return true;
   if (ctx.allowed === "*") return true;
   return ctx.allowed.includes(slug);
 }
 
 /**
- * Guard for `/api/knowledge-base/customers/[slug]/**` routes — requires
- * the base knowledge tile AND explicit customer access.
+ * Guard for `/api/knowledge-base/customers/[slug]/**` routes. Loads the
+ * customer row up front so callers don't need a second DB hit, and
+ * transparently treats shared hubs as readable by everyone with the
+ * knowledge tile — write-level gating (delete etc.) stays in the route.
  *
- * Returns the access context on success so the handler can short-circuit
- * follow-up DB calls, or a NextResponse with the proper status code on denial.
+ * Returns the access context + customer on success, or a NextResponse
+ * with the proper 401/403/404 on denial.
  */
 export async function requireCustomerAccess(
   slug: string,
-): Promise<{ ok: true; ctx: CustomerAccessContext } | { ok: false; response: NextResponse }> {
+): Promise<
+  | { ok: true; ctx: CustomerAccessContext; customer: Customer }
+  | { ok: false; response: NextResponse }
+> {
   const loaded = await loadCustomerAccess();
   if (!loaded.ok) return loaded;
-  if (!canAccessCustomer(loaded.ctx, slug)) {
+
+  const customer = await getCustomerBySlug(slug);
+  if (!customer) {
+    return {
+      ok: false,
+      response: NextResponse.json({ error: "not found" }, { status: 404 }),
+    };
+  }
+
+  if (!canAccessCustomer(loaded.ctx, slug, customer.is_shared)) {
     return {
       ok: false,
       response: NextResponse.json(
-        { error: `Access denied to customer "${slug}"` },
+        { error: `Access denied to "${slug}"` },
         { status: 403 },
       ),
     };
   }
-  return loaded;
+
+  return { ok: true, ctx: loaded.ctx, customer };
 }

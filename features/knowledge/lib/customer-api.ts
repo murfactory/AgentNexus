@@ -10,6 +10,7 @@ export interface CustomerSummary {
   teams_channel_id: string | null;
   profile_updated_at: string | null;
   chunk_count: number;
+  is_shared?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -27,6 +28,7 @@ export interface CustomerDetail extends CustomerSummary {
   profile: CustomerProfile | null;
   profile_chunk_count_at_last_gen: number | null;
   notes_markdown: string | null;
+  is_shared: boolean;
   can_delete: boolean;
 }
 
@@ -89,7 +91,9 @@ async function j<T>(r: Response): Promise<T> {
 }
 
 export const customerApi = {
-  list: () => fetch(`/api/knowledge-base/customers`).then((r) => j<{ customers: CustomerSummary[]; limit: CustomerIndexLimit }>(r)),
+  list: (scope: "customers" | "shared" = "customers") =>
+    fetch(`/api/knowledge-base/customers?scope=${scope}`)
+      .then((r) => j<{ customers: CustomerSummary[]; limit: CustomerIndexLimit; isAdmin?: boolean }>(r)),
 
   get: (slug: string) => fetch(`/api/knowledge-base/customers/${encodeURIComponent(slug)}`).then((r) => j<{ customer: CustomerDetail }>(r)),
 

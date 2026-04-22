@@ -23,7 +23,7 @@ interface AvailableIndex {
     name: string;
     documentCount: number;
     isDefault: boolean;
-    group: "global" | "customer";
+    group: "global" | "customer" | "shared";
     label: string;
     customerSlug?: string;
     color?: string | null;
@@ -481,8 +481,9 @@ export default function KnowledgeBasePage() {
                                 ) : (
                                     (() => {
                                         const globals = availableIndices.filter((i) => i.group === "global");
+                                        const shared = availableIndices.filter((i) => i.group === "shared");
                                         const customers = availableIndices.filter((i) => i.group === "customer");
-                                        const renderRow = (idx: AvailableIndex) => {
+                                        const renderRow = (idx: AvailableIndex, hubScope?: "customers" | "shared") => {
                                             const active = idx.name === exploreIndex;
                                             const dotColor = idx.color || (active ? "#06b6d4" : "#475569");
                                             return (
@@ -507,12 +508,12 @@ export default function KnowledgeBasePage() {
                                                         <Badge variant="outline" className={`text-[10px] border-0 h-5 px-1.5 ${active ? 'bg-cyan-950 text-cyan-400' : 'bg-slate-900 text-slate-500'}`}>
                                                             {idx.documentCount}
                                                         </Badge>
-                                                        {idx.customerSlug && (
+                                                        {idx.customerSlug && hubScope && (
                                                             <Link
-                                                                href={`/knowledge/customers/${idx.customerSlug}`}
+                                                                href={`/knowledge/${hubScope}/${idx.customerSlug}`}
                                                                 onClick={(e) => e.stopPropagation()}
                                                                 className="text-[10px] text-cyan-400 hover:underline whitespace-nowrap"
-                                                                title="Kundenhub öffnen"
+                                                                title="Hub öffnen"
                                                             >
                                                                 Hub →
                                                             </Link>
@@ -526,7 +527,18 @@ export default function KnowledgeBasePage() {
                                                 {globals.length > 0 && (
                                                     <div className="space-y-2">
                                                         <div className="text-[10px] uppercase tracking-wider text-slate-500 font-bold px-1">Global</div>
-                                                        {globals.map(renderRow)}
+                                                        {globals.map((i) => renderRow(i))}
+                                                    </div>
+                                                )}
+                                                {shared.length > 0 && (
+                                                    <div className="space-y-2 mt-4">
+                                                        <div className="flex items-center justify-between px-1">
+                                                            <div className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Geteilt</div>
+                                                            <Link href="/knowledge/shared" className="text-[10px] text-indigo-400 hover:underline">
+                                                                Alle anzeigen →
+                                                            </Link>
+                                                        </div>
+                                                        {shared.map((i) => renderRow(i, "shared"))}
                                                     </div>
                                                 )}
                                                 {customers.length > 0 && (
@@ -537,7 +549,7 @@ export default function KnowledgeBasePage() {
                                                                 Alle anzeigen →
                                                             </Link>
                                                         </div>
-                                                        {customers.map(renderRow)}
+                                                        {customers.map((i) => renderRow(i, "customers"))}
                                                     </div>
                                                 )}
                                             </>
@@ -558,6 +570,12 @@ export default function KnowledgeBasePage() {
                                         className="h-12 px-6 border-2 border-transparent data-[state=active]:border-blue-500 text-slate-300 data-[state=active]:bg-slate-800 data-[state=active]:text-blue-400 hover:text-white hover:bg-slate-900/50 transition-all rounded-md mx-1"
                                     >
                                         <Users className="w-4 h-4 mr-2" /> Kunden
+                                    </TabsTrigger>
+                                    <TabsTrigger
+                                        value="shared"
+                                        className="h-12 px-6 border-2 border-transparent data-[state=active]:border-indigo-500 text-slate-300 data-[state=active]:bg-slate-800 data-[state=active]:text-indigo-400 hover:text-white hover:bg-slate-900/50 transition-all rounded-md mx-1"
+                                    >
+                                        <BrainCircuit className="w-4 h-4 mr-2" /> Geteiltes Wissen
                                     </TabsTrigger>
                                     <TabsTrigger
                                         value="upload"
@@ -584,6 +602,11 @@ export default function KnowledgeBasePage() {
                                 {/* Kunden Tab */}
                                 <TabsContent value="customers" className="m-0 p-6">
                                     <CustomersOverview compact />
+                                </TabsContent>
+
+                                {/* Geteiltes Wissen Tab */}
+                                <TabsContent value="shared" className="m-0 p-6">
+                                    <CustomersOverview compact scope="shared" />
                                 </TabsContent>
 
                                 {/* Upload Tab */}
@@ -650,6 +673,7 @@ export default function KnowledgeBasePage() {
                                                         >
                                                             {(() => {
                                                                 const globals = availableIndices.filter((i) => i.group === "global");
+                                                                const shared = availableIndices.filter((i) => i.group === "shared");
                                                                 const customers = availableIndices.filter((i) => i.group === "customer");
                                                                 return (
                                                                     <>
@@ -658,6 +682,15 @@ export default function KnowledgeBasePage() {
                                                                                 {globals.map((idx) => (
                                                                                     <option key={idx.name} value={idx.name}>
                                                                                         {idx.label}{idx.isDefault ? " (Default)" : ""}
+                                                                                    </option>
+                                                                                ))}
+                                                                            </optgroup>
+                                                                        )}
+                                                                        {shared.length > 0 && (
+                                                                            <optgroup label="Geteiltes Wissen">
+                                                                                {shared.map((idx) => (
+                                                                                    <option key={idx.name} value={idx.name}>
+                                                                                        {idx.label}
                                                                                     </option>
                                                                                 ))}
                                                                             </optgroup>

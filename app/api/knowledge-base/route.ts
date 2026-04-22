@@ -128,27 +128,29 @@ export async function GET(req: NextRequest) {
             const access = await loadCustomerAccess();
             if (!access.ok) return access.response;
 
-            const customers = await listCustomers();
-            const customerByIndex = new Map(
-                customers.map((c) => [c.primary_index, c] as const),
+            const allHubs = await listCustomers("all");
+            const hubByIndex = new Map(
+                allHubs.map((c) => [c.primary_index, c] as const),
             );
 
+            type IndexGroup = "global" | "customer" | "shared";
             const indexClient = new SearchIndexClient(SEARCH_ENDPOINT, new AzureKeyCredential(SEARCH_KEY));
             const indices: Array<{
                 name: string;
                 documentCount: number;
                 isDefault: boolean;
-                group: "global" | "customer";
+                group: IndexGroup;
                 label: string;
                 customerSlug?: string;
                 color?: string | null;
             }> = [];
 
             for await (const index of indexClient.listIndexes()) {
-                const customer = customerByIndex.get(index.name);
+                const hub = hubByIndex.get(index.name);
 
                 // Hide customer indices the caller has no access to.
-                if (customer && !canAccessCustomer(access.ctx, customer.slug)) continue;
+                // Shared hubs stay visible for every knowledge-tile user.
+                if (hub && !hub.is_shared && !canAccessCustomer(access.ctx, hub.slug)) continue;
 
                 let docCount = 0;
                 try {
@@ -158,15 +160,15 @@ export async function GET(req: NextRequest) {
                     console.warn(`Failed to get stats for ${index.name}`, e);
                 }
 
-                if (customer) {
+                if (hub) {
                     indices.push({
                         name: index.name,
                         documentCount: docCount,
                         isDefault: false,
-                        group: "customer",
-                        label: customer.name,
-                        customerSlug: customer.slug,
-                        color: customer.color,
+                        group: hub.is_shared ? "shared" : "customer",
+                        label: hub.name,
+                        customerSlug: hub.slug,
+                        color: hub.color,
                     });
                 } else {
                     indices.push({
@@ -179,9 +181,10 @@ export async function GET(req: NextRequest) {
                 }
             }
 
-            // Stable order: global first (default on top), then customers by name.
+            // Stable order: global → shared → customers, each alphabetized.
+            const rank: Record<IndexGroup, number> = { global: 0, shared: 1, customer: 2 };
             indices.sort((a, b) => {
-                if (a.group !== b.group) return a.group === "global" ? -1 : 1;
+                if (a.group !== b.group) return rank[a.group] - rank[b.group];
                 if (a.isDefault !== b.isDefault) return a.isDefault ? -1 : 1;
                 return a.label.localeCompare(b.label, "de");
             });

@@ -19,12 +19,17 @@ function getCustomerIndexLimit(): number {
   return Number.isFinite(n) && n > 0 ? n : 50;
 }
 
-export async function GET(_req: NextRequest) {
+export async function GET(req: NextRequest) {
   const denied = await requireTileAccess("knowledge");
   if (denied) return denied;
 
   const access = await loadCustomerAccess();
   if (!access.ok) return access.response;
+
+  const url = new URL(req.url);
+  const scopeParam = url.searchParams.get("scope");
+  const scope: "customers" | "shared" =
+    scopeParam === "shared" ? "shared" : "customers";
 
   // Lazy auto-migration on first call (idempotent)
   await migrateCustomersFromDevBoard().catch((e) => {
@@ -33,8 +38,10 @@ export async function GET(_req: NextRequest) {
 
   // Load customers + per-customer chunk counts + last source update
   const infos = await indexManager.listCustomerIndices();
-  const allCustomers = await listCustomers();
-  const customers = allCustomers.filter((c) => canAccessCustomer(access.ctx, c.slug));
+  const allCustomers = await listCustomers(scope);
+  const customers = scope === "shared"
+    ? allCustomers // shared hubs are readable by every knowledge-tile user
+    : allCustomers.filter((c) => canAccessCustomer(access.ctx, c.slug));
 
   const payload = customers.map((c) => {
     const info = infos.find((i) => i.indexName === c.primary_index);
@@ -49,18 +56,23 @@ export async function GET(_req: NextRequest) {
       teams_channel_id: c.teams_channel_id,
       profile_updated_at: c.profile_updated_at,
       chunk_count: info?.chunkCount ?? 0,
+      is_shared: c.is_shared,
       created_at: c.created_at,
       updated_at: c.updated_at,
     };
   });
 
   const max = getCustomerIndexLimit();
-  // `limit.current` must reflect the global index-count so non-admins still see
-  // an accurate "X/max indices used" warning even if they can only see a subset.
+  // Limit reflects real-customer count regardless of scope — that's what the
+  // Azure-tier ceiling actually caps, not shared hubs.
+  const realCustomerCount = scope === "customers"
+    ? allCustomers.length
+    : (await listCustomers("customers")).length;
   return NextResponse.json({
     customers: payload,
-    limit: { current: allCustomers.length, max },
+    limit: { current: realCustomerCount, max },
     isAdmin: access.ctx.isAdmin,
+    scope,
   });
 }
 

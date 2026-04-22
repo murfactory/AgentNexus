@@ -15,6 +15,7 @@ export interface Customer {
   profile_json: string | null;
   profile_updated_at: string | null;
   profile_chunk_count_at_last_gen: number | null;
+  is_shared: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -29,8 +30,14 @@ export interface CustomerInsert {
   teams_channel_id?: string | null;
 }
 
-export async function listCustomers(): Promise<Customer[]> {
+export type CustomerScope = "customers" | "shared" | "all";
+
+export async function listCustomers(scope: CustomerScope = "customers"): Promise<Customer[]> {
   const pool = await getPool();
+  const whereClause =
+    scope === "customers" ? "WHERE is_shared = 0"
+    : scope === "shared"  ? "WHERE is_shared = 1"
+    : "";
   // Explicit columns: skip profile_json and notes_markdown — those are NVARCHAR(MAX)
   // and only needed on detail views, not on the list.
   const r = await pool.request().query(`
@@ -38,11 +45,16 @@ export async function listCustomers(): Promise<Customer[]> {
            sharepoint_url, teams_channel_id,
            NULL AS notes_markdown, NULL AS profile_json,
            profile_updated_at, profile_chunk_count_at_last_gen,
-           created_at, updated_at
+           is_shared, created_at, updated_at
     FROM Customers
+    ${whereClause}
     ORDER BY name ASC
   `);
-  return r.recordset;
+  return r.recordset.map((row: any) => ({ ...row, is_shared: !!row.is_shared }));
+}
+
+function mapCustomer(row: any): Customer {
+  return { ...row, is_shared: !!row.is_shared };
 }
 
 export async function getCustomerBySlug(slug: string): Promise<Customer | null> {
@@ -50,7 +62,7 @@ export async function getCustomerBySlug(slug: string): Promise<Customer | null> 
   const r = await pool.request()
     .input("slug", sql.NVarChar, slug)
     .query(`SELECT TOP 1 * FROM Customers WHERE slug = @slug`);
-  return r.recordset[0] ?? null;
+  return r.recordset[0] ? mapCustomer(r.recordset[0]) : null;
 }
 
 export async function getCustomerByIndex(primaryIndex: string): Promise<Customer | null> {

@@ -1,0 +1,22 @@
+# scripts/feedback-worker/feedback-worker.service.template
+# Copy to /etc/systemd/system/feedback-worker.service, then:
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable feedback-worker
+#   sudo systemctl start feedback-worker
+[Unit]
+Description=Feedback Auto-Fix Worker (Phase 2)
+After=network.target
+
+[Service]
+Type=simple
+User=azureuser
+WorkingDirectory=/opt/feedback-worker
+EnvironmentFile=/etc/feedback-worker.env
+ExecStart=/usr/bin/node /opt/feedback-worker/worker.mjs
+Restart=always
+RestartSec=30
+StandardOutput=append:/var/log/feedback-worker.log
+StandardError=append:/var/log/feedback-worker.log
+
+[Install]
+WantedBy=multi-user.target

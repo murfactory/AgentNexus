@@ -4,6 +4,9 @@ import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { ProposalBlueprint } from '@/features/al-app-factory/types/blueprint';
 import { ALGenerator } from '@/features/al-app-factory/lib/al-generator';
 import { githubService } from '@/shared/lib/services/github-service';
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 export const runtime = 'nodejs';
 
@@ -117,27 +120,30 @@ export async function POST(req: Request) {
                     const { executeClaudeCode } = await import('@/shared/lib/services/claude-code-service');
                     const prompt = buildClaudePrompt(blueprint, context, skills);
 
-                    const result = await executeClaudeCode({
-                        prompt,
-                        outputDir: '/tmp/al-gen',
-                        model: modelId,
-                        apiKey: process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_API_KEY
-                    });
+                    const workDir = await mkdtemp(path.join(tmpdir(), "al-gen-"));
+                    try {
+                        const result = await executeClaudeCode({
+                            prompt,
+                            outputDir: workDir,
+                            model: modelId,
+                            apiKey: process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_API_KEY
+                        });
 
-                    if (result.success && result.files) {
-                        files = result.files;
-                        sendLog('success', `Claude generated ${files.length} AL files`);
+                        if (result.success && result.files) {
+                            files = result.files;
+                            sendLog('success', `Claude generated ${files.length} AL files`);
 
-                        // Stream logs from Claude process if available
-                        if (result.logs) {
-                            result.logs.forEach(msg => sendLog('info', `[Claude] ${msg}`));
+                            if (result.logs) {
+                                result.logs.forEach(msg => sendLog('info', `[Claude] ${msg}`));
+                            }
+                        } else {
+                            sendLog('warning', `Claude Code failed: ${result.error}. Falling back to template generator.`);
+                            const genResult = ALGenerator.generate(blueprint);
+                            files = genResult.files;
+                            blueprint.idRegistry = genResult.registry;
                         }
-                    } else {
-                        sendLog('warning', `Claude Code failed: ${result.error}. Falling back to template generator.`);
-                        const genResult = ALGenerator.generate(blueprint);
-                        files = genResult.files;
-                        // Persist updated registry back into the blueprint for the upcoming blueprint.json commit (Task 9)
-                        blueprint.idRegistry = genResult.registry;
+                    } finally {
+                        await rm(workDir, { recursive: true, force: true }).catch(() => {});
                     }
                 } else {
                     sendLog('info', 'Using template-based code generation...');
@@ -181,12 +187,14 @@ export async function POST(req: Request) {
                     while (true) {
                         let runCompleted = false;
                         let attempts = 0;
-                        const maxAttempts = 30; // 30 * 10s = 5 minutes
+                        const pollIntervalMs = 10_000;
+                        const timeoutMs = Number(process.env.AL_BUILD_TIMEOUT_MS) || 600_000; // default 10 min
+                        const maxAttempts = Math.ceil(timeoutMs / pollIntervalMs);
                         let lastStatus = '';
 
                         while (!runCompleted && attempts < maxAttempts) {
                             attempts++;
-                            await new Promise(r => setTimeout(r, 10000));
+                            await new Promise(r => setTimeout(r, pollIntervalMs));
 
                             const run = await githubService.getLatestWorkflowRun(repoOwnerForBuild, repoNameForBuild, branchForBuild);
 

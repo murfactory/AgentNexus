@@ -83,6 +83,30 @@ class GitHubService {
     }
   }
 
+  async listRecentCommits(owner: string, repo: string, sha: string, perPage = 5): Promise<Array<{ sha: string; message: string; authorDate: string }>> {
+    const octokit = this.getOctokit();
+    try {
+      const { data } = await octokit.rest.repos.listCommits({ owner, repo, sha, per_page: perPage });
+      return data.map(c => ({
+        sha: c.sha,
+        message: c.commit.message,
+        authorDate: c.commit.author?.date || "",
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  async getWorkflowRun(owner: string, repo: string, run_id: number): Promise<{ id: number; createdAt: string; status: string } | null> {
+    const octokit = this.getOctokit();
+    try {
+      const { data } = await octokit.rest.actions.getWorkflowRun({ owner, repo, run_id });
+      return { id: data.id, createdAt: data.created_at, status: data.status || "" };
+    } catch {
+      return null;
+    }
+  }
+
   async createBranchFromMain(owner: string, repo: string, branch: string): Promise<void> {
     const octokit = this.getOctokit();
     const { data: main } = await octokit.rest.git.getRef({ owner, repo, ref: 'heads/main' });

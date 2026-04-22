@@ -41,6 +41,27 @@ export async function POST(req: NextRequest) {
             });
         }
 
+        // Idempotency: skip if the branch already has an auto-fix commit newer than the failing run
+        if (failingRunId) {
+            try {
+                const commits = await githubService.listRecentCommits(owner, repo, branch, 5);
+                const autofixCommit = commits.find(c => c.message.startsWith("AI auto-fix by Debug Agent"));
+                if (autofixCommit) {
+                    const failingRun = await githubService.getWorkflowRun(owner, repo, failingRunId);
+                    if (failingRun && new Date(autofixCommit.authorDate).getTime() > new Date(failingRun.createdAt).getTime()) {
+                        return NextResponse.json({
+                            status: "already_fixed",
+                            message: "Auto-fix for this run already applied",
+                            skipped: true,
+                            failingRunId,
+                        });
+                    }
+                }
+            } catch (e) {
+                console.warn("Idempotency check failed, proceeding anyway:", e);
+            }
+        }
+
         // 2. Troubleshoot
         const analysis = await debugAgent.troubleshootBuild(owner, repo);
 
@@ -56,7 +77,7 @@ export async function POST(req: NextRequest) {
         // 3. Apply Fixes directly on the target branch (branch-aware commit)
         const filesToPush: Array<{ path: string; content: string }> = [];
         for (const fix of analysis.fixes) {
-            const codeBlockMatch = fix.suggestion.match(/```(?:al)?\n([\s\S]*?)\n```/);
+            const codeBlockMatch = fix.suggestion.match(/```(?:al)?\s*([\s\S]*?)\s*```/);
             const content = codeBlockMatch ? codeBlockMatch[1] : fix.suggestion;
             filesToPush.push({ path: fix.error.file, content });
         }

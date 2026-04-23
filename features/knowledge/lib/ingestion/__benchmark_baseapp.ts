@@ -6,7 +6,7 @@
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { extractSymbols, type ALSymbol } from './al-symbols.ts';
+import { extractSymbols, type ALSymbol } from './al-symbols';
 
 const ROOT = process.argv[2];
 if (!ROOT) {

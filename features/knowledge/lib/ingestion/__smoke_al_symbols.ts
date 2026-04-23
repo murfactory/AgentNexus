@@ -1,4 +1,4 @@
-import { extractSymbols } from './al-symbols.ts';
+import { extractSymbols } from './al-symbols';
 
 const SAMPLE = `
 // A sample AL file exercising every v1 symbol type.

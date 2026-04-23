@@ -4,8 +4,10 @@ import { useTranslations } from "next-intl";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { Button } from "@/shared/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { Sparkles, Loader2 } from "lucide-react";
 import type { LeadDetail } from "@/features/leads/lib/types";
+import { INDUSTRIES } from "@/features/leads/lib/industries";
 
 export function OverviewTab({ lead, canEdit, onReload }: { lead: LeadDetail; canEdit: boolean; onReload: () => void }) {
     const t = useTranslations("Leads");
@@ -95,7 +97,17 @@ export function OverviewTab({ lead, canEdit, onReload }: { lead: LeadDetail; can
                 </div>
                 {enrichError && <p className="text-rose-400 text-xs">{enrichError}</p>}
                 <Field label={t("fields.website")} value={website} onChange={setWebsite} disabled={!canEdit} />
-                <Field label={t("fields.industry")} value={industry} onChange={setIndustry} disabled={!canEdit} />
+                <div>
+                    <Label className="text-white/60 text-xs">{t("fields.industry")}</Label>
+                    <Select value={industry || ""} onValueChange={setIndustry} disabled={!canEdit}>
+                        <SelectTrigger className="h-9 bg-[#0F1629] border-[#2d3136] text-white focus:border-blue-500 data-[placeholder]:text-white/40">
+                            <SelectValue placeholder={t("fields.industryPlaceholder")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {INDUSTRIES.map(i => <SelectItem key={i} value={i}>{i}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                </div>
                 <Field label={t("fields.employeeRange")} value={employees} onChange={setEmployees} disabled={!canEdit} />
                 <Field label={t("fields.country")} value={country} onChange={setCountry} disabled={!canEdit} />
                 <Field label={t("fields.hqCity")} value={city} onChange={setCity} disabled={!canEdit} />

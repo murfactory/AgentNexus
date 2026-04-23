@@ -336,6 +336,7 @@
             "companyName": "Firma",
             "website": "Website",
             "industry": "Branche",
+            "industryPlaceholder": "Branche wählen …",
             "employeeRange": "Mitarbeiter",
             "country": "Land",
             "hqCity": "HQ-Stadt",

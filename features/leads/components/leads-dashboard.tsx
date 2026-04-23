@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { Input } from "@/shared/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/components/ui/select";
 import { Button } from "@/shared/components/ui/button";
@@ -14,10 +14,11 @@ import { STAGES, type StageNum, type CloseReason } from "@/features/leads/lib/st
 
 export function LeadsDashboard() {
     const t = useTranslations("Leads");
+    const router = useRouter();
     const [leads, setLeads] = useState<LeadListItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [stage, setStage] = useState<string>("all");
-    const [owner, setOwner] = useState<string>("me");
+    const [owner, setOwner] = useState<string>("all");
     const [q, setQ] = useState("");
     const [showNewModal, setShowNewModal] = useState(false);
     const [view, setView] = useState<"list" | "kanban">("list");
@@ -161,7 +162,7 @@ export function LeadsDashboard() {
                 <NewLeadModal
                     open={showNewModal}
                     onClose={() => setShowNewModal(false)}
-                    onCreated={() => { setShowNewModal(false); load(); }}
+                    onCreated={(id) => { setShowNewModal(false); router.push(`/leads/${id}`); }}
                 />
             )}
         </div>

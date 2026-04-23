@@ -19,10 +19,10 @@ export function TopBarBackButton() {
     return (
         <Link
             href={parent}
-            className="flex items-center gap-1.5 rounded-md border border-[#2d3136] bg-slate-900/60 px-2.5 py-1.5 text-xs text-gray-300 transition-colors hover:bg-slate-800/80 hover:text-white"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#2d3136] bg-[#0F1629] px-3 text-sm font-medium text-white/85 transition-colors hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-white focus-visible:outline-none focus-visible:border-blue-500"
             aria-label={t("Back")}
         >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-4 w-4" />
             <span className="hidden sm:inline">{t("Back")}</span>
         </Link>
     );

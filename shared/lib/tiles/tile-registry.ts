@@ -26,6 +26,7 @@ export const TILES: readonly TileDefinition[] = [
     { key: "mcp-server", label: "MCP Server", description: "Knowledge-Base via MCP + REST für Claude Desktop/Code" },
     { key: "resource-planner", label: "Resource Planner", description: "Wöchentliche Ressourcen-Allokation für Manager und PMs" },
     { key: "leads", label: "Leads", description: "Vertriebs-CRM für neue Projekt-Leads mit KI-Research" },
+    { key: "projektplaner", label: "Projektplaner", description: "ERP-Projektplan mit 5 Phasen, Status-Erfassung und PPT-Weekly-Report" },
 ] as const;
 
 export type TileKey = typeof TILES[number]["key"];

@@ -44,6 +44,8 @@ Gilt auch für kleine Fixes — prod bleibt sonst zurück. Vor dem Prod-Deploy g
 | Doc Generator | `features/doc-generator/` | `/doc-generator` | BRD/SVD Dokument-Generator |
 | Agents | `features/agents/` | `/agents` | LangGraph Agent Sessions |
 | Workspace | `features/workspace/` | `/workspace` | Workspace/Tenant-Verwaltung |
+| Resource Planner | `features/resource-planner/` | `/resource-planner` | Wöchentliche Ressourcen-Allokation (Gantt) für Manager und PMs |
+| Projektplaner | `features/projektplaner/` | `/projektplaner` | ERP-Projektplan mit 5 Phasen + PPT-Weekly-Status-Export |
 
 ## Tech Stack
 

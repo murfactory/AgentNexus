@@ -18,6 +18,7 @@ const ROUTE_TILE_MAP: Record<string, string> = {
     "/api/mcp": "knowledge",
     "/api/public/v1": "knowledge",
     "/api/leads": "leads",
+    "/api/projektplaner": "projektplaner",
 };
 
 /**

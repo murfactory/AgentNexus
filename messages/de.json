@@ -73,6 +73,11 @@
             "description": "Plane die Auslastung deines Teams auf Projekte und Abwesenheiten — wochenweise im Gantt.",
             "cta": "Ressourcen planen"
         },
+        "projektplaner": {
+            "title": "Projektplaner",
+            "description": "ERP-Projektplan mit 5 Phasen + PPT-Weekly-Status-Export.",
+            "cta": "Projekte planen"
+        },
         "leads": {
             "title": "Leads",
             "description": "Neue Projekte auf dem Radar — Kontakte, Status, Notizen und KI-gestützte Recherche für den Vertrieb.",

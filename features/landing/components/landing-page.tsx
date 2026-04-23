@@ -29,6 +29,7 @@ const ALL_TILES: TileConfig[] = [
     { key: "doc-generator", href: "/doc-generator", icon: "\ud83d\udcc4", tileKey: "docGenerator", color: "rose" },
     { key: "diagram-generator", href: "/diagram-generator", icon: "\ud83d\udcca", tileKey: "diagramGenerator", color: "purple" },
     { key: "resource-planner", href: "/resource-planner", icon: "\ud83d\udcc5", tileKey: "resourcePlanner", color: "emerald" },
+    { key: "projektplaner", href: "/projektplaner", icon: "\ud83d\uddd3\ufe0f", tileKey: "projektplaner", color: "blue" },
     { key: "leads", href: "/leads", icon: "\ud83e\uddf2", tileKey: "leads", color: "lime" },
     { key: "admin", href: "/admin", icon: "\ud83d\udee1\ufe0f", tileKey: "admin", color: "amber", adminOnly: true },
 ];

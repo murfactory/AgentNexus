@@ -73,6 +73,11 @@
             "description": "Plan your team's weekly allocation across projects and absences — Gantt view.",
             "cta": "Plan resources"
         },
+        "projektplaner": {
+            "title": "Projektplaner",
+            "description": "ERP project plan with 5 phases + PPT weekly status export.",
+            "cta": "Plan projects"
+        },
         "leads": {
             "title": "Leads",
             "description": "New projects on the radar — contacts, status, notes and AI-powered research for your sales team.",

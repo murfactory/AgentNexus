@@ -5,7 +5,7 @@ import { WorkspaceList } from '@/features/swarm/components/workspace-list';
 import { SetupWizard } from '@/features/swarm/components/setup-wizard';
 import { SwarmDashboard } from '@/features/swarm/components/swarm-dashboard';
 import { SwarmDashboardV2 } from '@/features/swarm/components/swarm-dashboard-v2';
-import { FlowEditor } from '@/features/swarm/components/flow-editor/flow-editor';
+import { FlowEditor, type FlowPresetId } from '@/features/swarm/components/flow-editor/flow-editor';
 import { RoleList } from '@/features/swarm/components/role-management';
 import { SkillList } from '@/features/swarm/components/skill-management';
 import { TileGuard } from '@/shared/components/tile-guard';
@@ -15,6 +15,7 @@ type SwarmView = 'workspace-list' | 'setup-wizard' | 'flow-editor' | 'dashboard'
 export default function SwarmCommandCenter() {
     const [view, setView] = useState<SwarmView>('workspace-list');
     const [activeSwarmId, setActiveSwarmId] = useState<string | null>(null);
+    const [flowPreset, setFlowPreset] = useState<FlowPresetId | null>(null);
 
     const handleOpenSwarm = async (swarmId: string) => {
         // Check if this is a V2 swarm (has flow_graph)
@@ -34,6 +35,12 @@ export default function SwarmCommandCenter() {
     };
 
     const handleNewSwarm = () => {
+        setFlowPreset(null);
+        setView('flow-editor');
+    };
+
+    const handleQuickStart = () => {
+        setFlowPreset('standard');
         setView('flow-editor');
     };
 
@@ -46,10 +53,11 @@ export default function SwarmCommandCenter() {
     const handleBack = () => {
         setView('workspace-list');
         setActiveSwarmId(null);
+        setFlowPreset(null);
     };
 
     if (view === 'flow-editor') {
-        return <TileGuard tileKey="factory"><FlowEditor onLaunch={handleLaunch} onBack={handleBack} /></TileGuard>;
+        return <TileGuard tileKey="factory"><FlowEditor onLaunch={handleLaunch} onBack={handleBack} initialPreset={flowPreset} /></TileGuard>;
     }
 
     if (view === 'setup-wizard') {
@@ -77,6 +85,7 @@ export default function SwarmCommandCenter() {
             <WorkspaceList
                 onSelect={handleOpenSwarm}
                 onNew={handleNewSwarm}
+                onQuickStart={handleQuickStart}
                 onManageRoles={() => setView('role-management')}
                 onManageSkills={() => setView('skill-management')}
             />

@@ -32,6 +32,11 @@ import type {
     FlowNode,
     FlowEdge,
 } from '@/features/swarm/lib/types-v2';
+import {
+    buildStandardWorkflow,
+    getPresetDefaults,
+    type FlowPresetId,
+} from '@/features/swarm/lib/flow-presets';
 
 // ---------------------
 // Props
@@ -40,13 +45,14 @@ import type {
 interface FlowEditorProps {
     onLaunch: (swarmId: string) => void;
     onBack: () => void;
+    initialPreset?: FlowPresetId | null;
 }
 
 // ---------------------
 // Inner component (needs ReactFlowProvider ancestor)
 // ---------------------
 
-function FlowEditorInner({ onLaunch, onBack }: FlowEditorProps) {
+function FlowEditorInner({ onLaunch, onBack, initialPreset }: FlowEditorProps) {
     const { screenToFlowPosition } = useReactFlow();
 
     // ---------------------------
@@ -131,6 +137,28 @@ function FlowEditorInner({ onLaunch, onBack }: FlowEditorProps) {
         fetchData();
         return () => { cancelled = true; };
     }, []);
+
+    // ---------------------------
+    // Apply initialPreset once roles have loaded
+    // ---------------------------
+    const presetAppliedRef = useRef(false);
+    useEffect(() => {
+        if (!initialPreset || presetAppliedRef.current) return;
+        if (loading || roles.length === 0) return;
+
+        if (initialPreset === 'standard') {
+            const flow = buildStandardWorkflow(roles);
+            if (flow) {
+                setNodes(flow.nodes);
+                setEdges(flow.edges);
+                const defaults = getPresetDefaults('standard');
+                setName(defaults.name);
+                setEffortLevel(defaults.effortLevel);
+                setMaxIterations(defaults.maxIterations);
+                presetAppliedRef.current = true;
+            }
+        }
+    }, [initialPreset, loading, roles, setNodes, setEdges]);
 
     // ---------------------------
     // Keep selectedNode in sync when nodes change
@@ -697,3 +725,5 @@ export function FlowEditor(props: FlowEditorProps) {
         </ReactFlowProvider>
     );
 }
+
+export type { FlowPresetId };

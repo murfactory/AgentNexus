@@ -25,7 +25,7 @@ interface KanbanLaneProps {
     stepLabel?: string;
     cards: BoardCard[];
     orientation?: "horizontal" | "vertical";
-    maxHeight?: string;
+    compact?: boolean;
     onCardClick: (card: BoardCard) => void;
     onAnalyze: (cardId: string) => void;
     onAutomate: (cardId: string) => void;
@@ -43,7 +43,7 @@ export function KanbanLane({
     stepLabel,
     cards,
     orientation = "horizontal",
-    maxHeight,
+    compact = false,
     onCardClick,
     onAnalyze,
     onAutomate,
@@ -57,14 +57,13 @@ export function KanbanLane({
 
     return (
         <div
-            className={`min-w-0 rounded-xl ${colors.bg} border ${colors.border} flex flex-col transition-all ${isDragTarget ? 'ring-2 ring-cyan-500/30' : ''}`}
-            style={maxHeight ? { maxHeight } : undefined}
+            className={`min-w-0 min-h-0 rounded-xl ${colors.bg} border ${colors.border} flex flex-col transition-all ${isDragTarget ? 'ring-2 ring-cyan-500/30' : ''}`}
             onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('ring-2', 'ring-cyan-400/50'); }}
             onDragLeave={(e) => { e.currentTarget.classList.remove('ring-2', 'ring-cyan-400/50'); }}
             onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove('ring-2', 'ring-cyan-400/50'); onDrop(id); }}
         >
             {/* Lane Header */}
-            <div className="px-3 py-3 border-b border-white/5">
+            <div className="px-3 py-3 border-b border-white/5 shrink-0">
                 <div className="flex items-center justify-between mb-1">
                     <h3 className={`text-sm font-semibold ${colors.text}`}>
                         {stepLabel && (
@@ -81,12 +80,14 @@ export function KanbanLane({
                 <p className="text-xs text-slate-500">{description}</p>
             </div>
 
-            {/* Cards */}
+            {/* Cards — overflow-y-auto is a fallback when more cards fit than the
+                 row height allows; in normal cases the lane height is driven by the
+                 grid row, so the scrollbar only appears when truly needed. */}
             <div
                 className={
                     isVertical
                         ? "p-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2"
-                        : "flex-1 overflow-y-auto p-2 space-y-2"
+                        : "flex-1 min-h-0 overflow-y-auto p-2 space-y-2"
                 }
             >
                 {cards.length === 0 && (
@@ -98,6 +99,7 @@ export function KanbanLane({
                     <KanbanCard
                         key={card.id}
                         card={card}
+                        compact={compact}
                         onClick={() => onCardClick(card)}
                         onAnalyze={() => onAnalyze(card.id)}
                         onAutomate={() => onAutomate(card.id)}

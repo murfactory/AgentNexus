@@ -5,7 +5,7 @@ import { useSession } from "next-auth/react";
 import { KanbanLane } from "./kanban-lane";
 import { CardDetailDrawer } from "./card-detail-drawer";
 import { BoardConfigDialog } from "./board-config-dialog";
-import { RefreshCw, Settings, Loader2, AlertCircle, Clock, User, LayoutGrid, LayoutList, Filter, Check, ChevronDown } from "lucide-react";
+import { RefreshCw, Settings, Loader2, AlertCircle, Clock, User, LayoutGrid, LayoutList, Filter, Check, ChevronDown, Minimize2 } from "lucide-react";
 
 export interface BoardCard {
     id: string;
@@ -84,10 +84,40 @@ const LANES = [
 // lanes are side-branches off the main flow and get the ↳ glyph instead.
 const MAIN_FLOW_LANE_IDS = LANES.filter(l => !l.id.startsWith("failed_")).map(l => l.id);
 function laneStepLabel(laneId: string): string {
-    if (laneId.startsWith("failed_")) return "↳";
+    if (laneId.startsWith("failed_")) return "↩";
     const idx = MAIN_FLOW_LANE_IDS.indexOf(laneId as typeof MAIN_FLOW_LANE_IDS[number]);
     return idx >= 0 ? `${idx + 1}.` : "";
 }
+
+// Divisors of n that are ≥ 2 and < n. For prime-ish lane counts the list is
+// empty and the caller falls back to the ideal column count (accepting a
+// jagged last row rather than collapsing to 1 column).
+function divisorsBetween(n: number): number[] {
+    const out: number[] = [];
+    for (let i = 2; i < n; i++) if (n % i === 0) out.push(i);
+    return out;
+}
+
+// Pick a column count close to `idealCols` that divides `laneCount` evenly,
+// so every row has the same number of lanes. If no suitable divisor exists
+// (e.g. prime lane counts), fall back to ideal to avoid a single huge column.
+function chooseBalancedCols(laneCount: number, idealCols: number): number {
+    if (laneCount <= 1) return Math.max(1, laneCount);
+    const ideal = Math.max(1, Math.min(idealCols, laneCount));
+    if (ideal === laneCount) return laneCount;
+    const divs = divisorsBetween(laneCount);
+    if (divs.length === 0) return ideal;
+    let best = divs[0];
+    let bestDiff = Math.abs(best - ideal);
+    for (const d of divs) {
+        const diff = Math.abs(d - ideal);
+        if (diff < bestDiff) { best = d; bestDiff = diff; }
+    }
+    return best;
+}
+
+const MIN_LANE_HEIGHT_PX = 180;
+const MIN_LANE_WIDTH_PX = 300;
 
 export function KanbanBoard() {
     const { data: session } = useSession();
@@ -100,13 +130,19 @@ export function KanbanBoard() {
     const [error, setError] = useState<string | null>(null);
     const [draggedCard, setDraggedCard] = useState<string | null>(null);
     const [onlyMyTickets, setOnlyMyTickets] = useState(false);
-    const [layout, setLayout] = useState<"horizontal" | "vertical">("horizontal");
-    const [horizontalRows, setHorizontalRows] = useState<"auto" | 1 | 2 | 3 | 4 | 5 | 6>("auto");
+    // Default to vertical for first-time users — horizontal view with many
+    // lanes is dense and benefits from the user opting in explicitly.
+    const [layout, setLayout] = useState<"horizontal" | "vertical">("vertical");
+    const [horizontalRows, setHorizontalRows] = useState<"auto" | 1 | 2 | 3 | 4 | 6>("auto");
     const [rowsMenuOpen, setRowsMenuOpen] = useState(false);
     const rowsMenuRef = useRef<HTMLDivElement>(null);
     const [visibleLanes, setVisibleLanes] = useState<Set<string>>(() => new Set(LANES.map(l => l.id)));
     const [laneFilterOpen, setLaneFilterOpen] = useState(false);
     const laneFilterRef = useRef<HTMLDivElement>(null);
+    const [compactMode, setCompactMode] = useState(false);
+    // Measure the grid container to pick a balanced column count in auto mode
+    const [gridEl, setGridEl] = useState<HTMLDivElement | null>(null);
+    const [gridWidth, setGridWidth] = useState(0);
 
     // Persist layout + visible lanes in localStorage so the user's choice sticks across reloads
     useEffect(() => {
@@ -115,19 +151,33 @@ export function KanbanBoard() {
             if (savedLayout === "horizontal" || savedLayout === "vertical") setLayout(savedLayout);
             const savedRows = localStorage.getItem("devBoard.horizontalRows");
             if (savedRows === "auto") setHorizontalRows("auto");
-            else if (savedRows && /^[1-6]$/.test(savedRows)) {
-                setHorizontalRows(Number(savedRows) as 1 | 2 | 3 | 4 | 5 | 6);
+            else if (savedRows && /^[12346]$/.test(savedRows)) {
+                setHorizontalRows(Number(savedRows) as 1 | 2 | 3 | 4 | 6);
             }
             const savedLanes = localStorage.getItem("devBoard.visibleLanes");
             if (savedLanes) {
                 const parsed = JSON.parse(savedLanes);
                 if (Array.isArray(parsed) && parsed.length > 0) setVisibleLanes(new Set(parsed));
             }
+            const savedCompact = localStorage.getItem("devBoard.compactMode");
+            if (savedCompact === "true") setCompactMode(true);
         } catch {}
     }, []);
     useEffect(() => { try { localStorage.setItem("devBoard.layout", layout); } catch {} }, [layout]);
     useEffect(() => { try { localStorage.setItem("devBoard.horizontalRows", String(horizontalRows)); } catch {} }, [horizontalRows]);
     useEffect(() => { try { localStorage.setItem("devBoard.visibleLanes", JSON.stringify([...visibleLanes])); } catch {} }, [visibleLanes]);
+    useEffect(() => { try { localStorage.setItem("devBoard.compactMode", String(compactMode)); } catch {} }, [compactMode]);
+
+    // Observe grid container width for the auto-balance calculation
+    useEffect(() => {
+        if (!gridEl) return;
+        setGridWidth(gridEl.clientWidth);
+        const ro = new ResizeObserver(entries => {
+            for (const entry of entries) setGridWidth(entry.contentRect.width);
+        });
+        ro.observe(gridEl);
+        return () => ro.disconnect();
+    }, [gridEl]);
 
     // Close lane filter popover when clicking outside
     useEffect(() => {
@@ -540,7 +590,7 @@ export function KanbanBoard() {
                             {rowsMenuOpen && (
                                 <div className="absolute right-0 top-full mt-1 w-40 bg-slate-900 border border-slate-700 rounded-lg shadow-xl z-40 py-1">
                                     <div className="px-3 py-1.5 text-xs text-slate-500 border-b border-slate-800">Zeilen</div>
-                                    {(["auto", 1, 2, 3, 4, 5, 6] as const).map(opt => {
+                                    {(["auto", 1, 2, 3, 4, 6] as const).map(opt => {
                                         const selected = horizontalRows === opt;
                                         const label = opt === "auto" ? "Auto" : `${opt} Zeile${opt === 1 ? "" : "n"}`;
                                         return (
@@ -567,6 +617,18 @@ export function KanbanBoard() {
                             <LayoutList className="h-4 w-4" />
                         </button>
                     </div>
+                    <button
+                        onClick={() => setCompactMode(v => !v)}
+                        className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-all text-sm ${
+                            compactMode
+                                ? 'bg-cyan-600/20 border-cyan-500/30 text-cyan-300'
+                                : 'bg-slate-800/50 border-slate-700/50 text-slate-400 hover:text-white hover:bg-slate-700/50'
+                        }`}
+                        title="Karten kompakt darstellen (nur Titel & Symbole)"
+                    >
+                        <Minimize2 className="h-4 w-4" />
+                        Kompakt
+                    </button>
                     <button
                         onClick={() => setShowConfig(true)}
                         className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-800/50 border border-slate-700/50 text-slate-400 hover:text-white hover:bg-slate-700/50 transition-all text-sm"
@@ -611,22 +673,36 @@ export function KanbanBoard() {
             {/* Kanban Board */}
             {cards.length > 0 && (() => {
                 const isHorizontal = layout === "horizontal";
-                // Column count per row: auto = auto-fit with min width; explicit N = ceil(lanes/N)
-                const gridTemplateColumns = !isHorizontal
-                    ? undefined
+                const laneCount = Math.max(1, lanesToRender.length);
+                // In auto mode, pick a column count that divides laneCount evenly so
+                // every row has the same number of lanes (no 5+5+2 leftovers). The
+                // ideal count is derived from the measured container width.
+                const idealCols = Math.max(1, Math.floor((gridWidth || 1200) / MIN_LANE_WIDTH_PX));
+                const cols = !isHorizontal
+                    ? 1
                     : horizontalRows === "auto"
-                        ? "repeat(auto-fit, minmax(320px, 1fr))"
-                        : `repeat(${Math.ceil(lanesToRender.length / horizontalRows)}, minmax(0, 1fr))`;
-                // Per-lane max height: divide viewport by explicit row count so all rows fit on screen
-                const laneMaxHeight = isHorizontal && typeof horizontalRows === "number" && horizontalRows > 1
-                    ? `calc((100vh - 240px) / ${horizontalRows})`
-                    : isHorizontal
-                        ? "calc(100vh - 220px)"
-                        : undefined;
+                        ? chooseBalancedCols(laneCount, idealCols)
+                        : Math.ceil(laneCount / horizontalRows);
+                const rows = !isHorizontal
+                    ? laneCount
+                    : horizontalRows === "auto"
+                        ? Math.ceil(laneCount / cols)
+                        : horizontalRows;
+                const gridTemplateColumns = isHorizontal
+                    ? `repeat(${cols}, minmax(0, 1fr))`
+                    : undefined;
+                // Enforce equal row heights via explicit grid-template-rows. Each row
+                // has a floor of MIN_LANE_HEIGHT_PX so a single-card lane never gets
+                // squeezed small enough to trigger an inner scrollbar; rows grow
+                // together (1fr) to share available space above that floor.
+                const gridTemplateRows = isHorizontal
+                    ? `repeat(${rows}, minmax(${MIN_LANE_HEIGHT_PX}px, 1fr))`
+                    : undefined;
                 return (
                     <div
+                        ref={setGridEl}
                         className={isHorizontal ? "grid gap-2 pb-4" : "flex flex-col gap-3 pb-4"}
-                        style={isHorizontal ? { gridTemplateColumns } : undefined}
+                        style={isHorizontal ? { gridTemplateColumns, gridTemplateRows } : undefined}
                     >
                         {lanesToRender.map(lane => (
                             <KanbanLane
@@ -638,7 +714,7 @@ export function KanbanBoard() {
                                 stepLabel={laneStepLabel(lane.id)}
                                 cards={filteredCards.filter(c => c.lane === lane.id)}
                                 orientation={layout}
-                                maxHeight={laneMaxHeight}
+                                compact={compactMode}
                                 onCardClick={setSelectedCard}
                                 onAnalyze={handleAnalyze}
                                 onAutomate={handleAutomate}

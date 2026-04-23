@@ -25,6 +25,7 @@ const PRIORITY_LABELS: Record<number, { label: string; color: string }> = {
 
 interface KanbanCardProps {
     card: BoardCard;
+    compact?: boolean;
     onClick: () => void;
     onAnalyze: () => void;
     onAutomate: () => void;
@@ -36,6 +37,7 @@ interface KanbanCardProps {
 
 export function KanbanCard({
     card,
+    compact = false,
     onClick,
     onAnalyze,
     onAutomate,
@@ -62,6 +64,49 @@ export function KanbanCard({
         setAutomating(true);
         try { await onAutomate(); } finally { setAutomating(false); }
     };
+
+    if (compact) {
+        return (
+            <div
+                draggable
+                onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; onDragStart(); }}
+                onDragEnd={onDragEnd}
+                onClick={onClick}
+                title={card.title || "Untitled"}
+                className="group flex items-center gap-1.5 px-2 py-1.5 rounded-md bg-slate-900/60 border border-white/5 hover:border-white/15 hover:bg-slate-900/80 cursor-pointer transition-all min-w-0"
+            >
+                <span className={`shrink-0 text-[10px] px-1 py-0.5 rounded border ${typeColor}`}>
+                    {(card.work_item_type || "?").slice(0, 3)}
+                </span>
+                <span className={`shrink-0 text-[10px] font-mono ${priority.color}`}>
+                    #{card.work_item_id}
+                </span>
+                <span className="flex-1 truncate text-xs text-slate-200">
+                    {card.title || "Untitled"}
+                </span>
+                {analysis && (
+                    <span
+                        className={`shrink-0 text-[10px] font-mono ${
+                            analysis.score >= 80 ? 'text-emerald-400' :
+                            analysis.score >= 50 ? 'text-amber-400' : 'text-red-400'
+                        }`}
+                        title={`AI Score: ${analysis.score}`}
+                    >
+                        {analysis.score}
+                    </span>
+                )}
+                {card.auto_development && (
+                    <Zap className="shrink-0 h-3 w-3 text-emerald-400" aria-label="Auto-Development aktiviert" />
+                )}
+                {card.pr_url && (
+                    <ExternalLink className="shrink-0 h-3 w-3 text-cyan-400" aria-label="Pull Request" />
+                )}
+                {card.automation_status === 'running' && (
+                    <Loader2 className="shrink-0 h-3 w-3 animate-spin text-cyan-400" aria-label="Automation läuft" />
+                )}
+            </div>
+        );
+    }
 
     return (
         <div

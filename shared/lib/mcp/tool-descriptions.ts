@@ -15,7 +15,7 @@ export const TOOL_DESCRIPTIONS = [
   },
   {
     name: "search",
-    description: "Semantische Suche. Mit `slug` federated über Kunden-Index + Global-Patterns; ohne slug nur Global-Patterns.",
+    description: "Semantische Suche. Mit `slug` federated über Kunden-Index + Global-Patterns; ohne slug nur Global-Patterns. Für konzeptuelle Fragen ('wie funktioniert der Sales-Prozess?'). Für exakte Code-Lookups lieber find_symbol / search_code nutzen.",
     inputSchema: {
       type: "object", required: ["query"],
       properties: {
@@ -48,6 +48,77 @@ export const TOOL_DESCRIPTIONS = [
           },
         },
         threadId: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "find_symbol",
+    description: "Deterministische Symbol-Suche im Kunden-Code: findet EXAKTE Procedures, Tables, Fields, Events etc. mit File:Line-Location. Gibt ein leeres Ergebnis zurück wenn das Symbol nicht existiert — NIE raten. Primäres Anti-Halluzinations-Tool.",
+    inputSchema: {
+      type: "object", required: ["slug", "name"],
+      properties: {
+        slug: { type: "string" },
+        name: { type: "string", description: "Exakter Symbol-Name (case-sensitive), z.B. 'PostSalesLine' oder 'Sales Header'" },
+        type: {
+          description: "Optional: Symbol-Typ filtern. Einzel-String oder Array (z.B. ['procedure', 'event']).",
+          oneOf: [
+            { type: "string" },
+            { type: "array", items: { type: "string" } },
+          ],
+        },
+        parent: { type: "string", description: "Optional: nur Symbole innerhalb dieses Objekts (z.B. 'Sales Header')." },
+        includeObsolete: { type: "boolean", default: false, description: "Wenn true, auch obsoleted (ObsoleteState='Removed') Symbole einschließen." },
+        topK: { type: "integer", minimum: 1, maximum: 50, default: 20 },
+      },
+    },
+  },
+  {
+    name: "list_files",
+    description: "Listet alle bekannten Source-Files im Kunden-Index. Unterstützt Glob-Pattern ('*.Table.al', '**/Sales*') und Object-Typ-Filter. Für jedes File kommen Object-Info (Typ, ID, Name) + Symbol-Count zurück. Ideal als erster Orientierungs-Call bevor find_symbol / read_file.",
+    inputSchema: {
+      type: "object", required: ["slug"],
+      properties: {
+        slug: { type: "string" },
+        pattern: { type: "string", description: "Glob, z.B. '*.Table.al', '**/Purchase*', 'Finance/**'" },
+        objectType: { type: "string", description: "Filter: 'table', 'codeunit', 'page', 'report', 'interface' etc." },
+        topK: { type: "integer", minimum: 1, maximum: 500, default: 200 },
+      },
+    },
+  },
+  {
+    name: "read_file",
+    description: "Holt den exakten Inhalt einer Datei, optional per Line-Range. Gibt found=false zurück wenn das File nicht indexiert ist — nie einen erfundenen Inhalt erzeugen. Max 100KB pro Response (truncated=true falls Overflow).",
+    inputSchema: {
+      type: "object", required: ["slug", "path"],
+      properties: {
+        slug: { type: "string" },
+        path: { type: "string", description: "Pfad wie von find_symbol / list_files zurückgegeben" },
+        lineStart: { type: "integer", minimum: 1, description: "1-basiert, inklusiv" },
+        lineEnd: { type: "integer", minimum: 1, description: "1-basiert, inklusiv" },
+      },
+    },
+  },
+  {
+    name: "search_code",
+    description: "Keyword-Suche (ripgrep-Stil) über den indizierten Code. Für 'ich weiß diese Zeichenkette steht irgendwo im Code' Suchen. Für semantische Fragen 'search' nutzen, für exakten Symbol-Lookup 'find_symbol'.",
+    inputSchema: {
+      type: "object", required: ["slug", "query"],
+      properties: {
+        slug: { type: "string" },
+        query: { type: "string", description: "Zu findende Zeichenkette(n), z.B. 'CalcSums SalesAmount'" },
+        topK: { type: "integer", minimum: 1, maximum: 50, default: 10 },
+      },
+    },
+  },
+  {
+    name: "find_references",
+    description: "Wo wird ein Symbol benutzt? Kombiniert strukturierte EventSubscriber-Treffer (aus dem Symbol-Index) mit Keyword-Matches (aus dem Chunk-Index). Hits werden nach File:Line dedupliziert.",
+    inputSchema: {
+      type: "object", required: ["slug", "name"],
+      properties: {
+        slug: { type: "string" },
+        name: { type: "string", description: "Symbol-Name, z.B. 'OnBeforePost' oder 'PostSalesLine'" },
+        topK: { type: "integer", minimum: 1, maximum: 50, default: 20 },
       },
     },
   },

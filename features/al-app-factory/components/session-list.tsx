@@ -8,7 +8,6 @@ import { useTranslations, useLocale } from "next-intl";
 import { formatDistanceToNow } from "date-fns";
 import { de, enUS } from "date-fns/locale";
 import { MessageSquare, MoreVertical, Share2, Archive, Pencil, Users, User as UserIcon } from "lucide-react";
-import { Button } from "@/shared/components/ui/button";
 
 interface SessionSummary {
     id: string;
@@ -123,7 +122,7 @@ export function SessionList() {
                                 </div>
                             </Link>
                             {canEdit && (
-                                <div className="absolute right-1 top-1 opacity-0 group-hover:opacity-100 transition">
+                                <div className={`absolute right-1 top-1 transition ${menuOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}>
                                     <button
                                         onClick={(e) => { e.stopPropagation(); e.preventDefault(); setMenuOpenId(menuOpen ? null : row.id); }}
                                         className="p-1 rounded hover:bg-white/10 text-gray-400 hover:text-white"
@@ -131,17 +130,21 @@ export function SessionList() {
                                         <MoreVertical className="w-4 h-4" />
                                     </button>
                                     {menuOpen && (
-                                        <div className="absolute right-0 top-full mt-1 w-48 bg-slate-900 border border-white/10 rounded shadow-xl z-20">
-                                            <button onClick={() => onRename(row.id, row.title)} className="flex items-center gap-2 w-full px-3 py-2 text-xs text-white hover:bg-white/5">
-                                                <Pencil className="w-3.5 h-3.5" /> {t("renameAction")}
-                                            </button>
-                                            <button onClick={() => onToggleShare(row.id, row.is_shared)} className="flex items-center gap-2 w-full px-3 py-2 text-xs text-white hover:bg-white/5">
-                                                <Share2 className="w-3.5 h-3.5" /> {row.is_shared ? t("unshareAction") : t("shareAction")}
-                                            </button>
-                                            <button onClick={() => onArchive(row.id)} className="flex items-center gap-2 w-full px-3 py-2 text-xs text-red-300 hover:bg-red-500/10">
-                                                <Archive className="w-3.5 h-3.5" /> {t("archiveAction")}
-                                            </button>
-                                        </div>
+                                        <>
+                                            {/* Click-outside catcher */}
+                                            <div className="fixed inset-0 z-10" onClick={() => setMenuOpenId(null)} />
+                                            <div className="absolute right-0 top-full mt-1 w-48 bg-slate-900 border border-white/10 rounded shadow-xl z-20">
+                                                <button onClick={() => onRename(row.id, row.title)} className="flex items-center gap-2 w-full px-3 py-2 text-xs text-white hover:bg-white/5">
+                                                    <Pencil className="w-3.5 h-3.5" /> {t("renameAction")}
+                                                </button>
+                                                <button onClick={() => onToggleShare(row.id, row.is_shared)} className="flex items-center gap-2 w-full px-3 py-2 text-xs text-white hover:bg-white/5">
+                                                    <Share2 className="w-3.5 h-3.5" /> {row.is_shared ? t("unshareAction") : t("shareAction")}
+                                                </button>
+                                                <button onClick={() => onArchive(row.id)} className="flex items-center gap-2 w-full px-3 py-2 text-xs text-red-300 hover:bg-red-500/10">
+                                                    <Archive className="w-3.5 h-3.5" /> {t("archiveAction")}
+                                                </button>
+                                            </div>
+                                        </>
                                     )}
                                 </div>
                             )}

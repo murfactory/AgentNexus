@@ -8,7 +8,6 @@ import {
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Button } from "@/shared/components/ui/button";
-import { Badge } from "@/shared/components/ui/badge";
 import { ProposalViewer } from "./proposal-viewer";
 import { AppDeliveryPanel, type BuildStep } from "./app-delivery-panel";
 import { SaveIndicator, type SaveStatus } from "./save-indicator";

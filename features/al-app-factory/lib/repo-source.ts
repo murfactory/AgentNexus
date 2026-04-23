@@ -13,13 +13,27 @@ export interface FactoryRepoSummary {
     version?: string;
 }
 
-/** Single source of repo candidates. Future: multi-org, URL-paste. */
-export async function listFactoryRepos(): Promise<FactoryRepoSummary[]> {
-    const org = process.env.GH_AL_APP_FACTORY_ORG;
+/** Resolve the GitHub org that hosts the factory apps.
+ *  Prefer the explicit env var; otherwise fall back to the org slug derived
+ *  from the template URL (e.g. ".../RSM-DS-AL-App-Factory/RSM-AL-App-Template.git" → "RSM-DS-AL-App-Factory").
+ *  Returns null when neither source provides an org — caller decides how to handle it. */
+export function resolveFactoryOrg(): string | null {
+    const explicit = process.env.GH_AL_APP_FACTORY_ORG?.trim();
+    if (explicit) return explicit;
     const templateFullName = (process.env.GH_AL_APP_FACTORY_TEMPLATE || "")
         .replace(/^https?:\/\/[^\/]+\//, "")
         .replace(/\.git$/, "");
-    if (!org) throw new Error("GH_AL_APP_FACTORY_ORG ist nicht gesetzt.");
+    const [orgFromTemplate] = templateFullName.split("/");
+    return orgFromTemplate || null;
+}
+
+/** Single source of repo candidates. Future: multi-org, URL-paste. */
+export async function listFactoryRepos(): Promise<FactoryRepoSummary[]> {
+    const org = resolveFactoryOrg();
+    const templateFullName = (process.env.GH_AL_APP_FACTORY_TEMPLATE || "")
+        .replace(/^https?:\/\/[^\/]+\//, "")
+        .replace(/\.git$/, "");
+    if (!org) throw new Error("Weder GH_AL_APP_FACTORY_ORG noch GH_AL_APP_FACTORY_TEMPLATE ist gesetzt — Factory-Org kann nicht ermittelt werden.");
 
     const repos = await githubService.listOrgRepos(org);
 

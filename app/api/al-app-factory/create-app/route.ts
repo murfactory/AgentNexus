@@ -4,6 +4,7 @@ import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { ProposalBlueprint } from '@/features/al-app-factory/types/blueprint';
 import { ALGenerator } from '@/features/al-app-factory/lib/al-generator';
 import { githubService } from '@/shared/lib/services/github-service';
+import { resolveFactoryOrg } from '@/features/al-app-factory/lib/repo-source';
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -310,8 +311,8 @@ export async function POST(req: Request) {
                     }
 
                     try {
-                        // Use Org from ENV if available
-                        const targetOrg = process.env.GH_AL_APP_FACTORY_ORG || undefined;
+                        // Use Org from ENV if available, otherwise derive from template URL
+                        const targetOrg = resolveFactoryOrg() || undefined;
 
                         const repo = await githubService.createRepository(
                             repoName,

@@ -80,15 +80,18 @@ export const SYMBOL_INDEX_FIELDS: any[] = [
 
 /**
  * Map `customer-acme` → `symbols-acme`. Any name that already starts with
- * `symbols-` is returned unchanged.
+ * `symbols-` is returned unchanged. For anything else — e.g. the default
+ * global index `bc-expert-index` or `nexus-patterns-global` — returns
+ * `null` so callers can skip symbol-index provisioning / ingest entirely.
+ * The symbols-<slug> pattern is a per-customer concept; a non-customer
+ * ingest should not silently spawn a companion index it doesn't own.
  */
-export function symbolsIndexNameFromCustomerIndex(customerIndex: string): string {
+export function symbolsIndexNameFromCustomerIndex(customerIndex: string): string | null {
     if (customerIndex.startsWith("symbols-")) return customerIndex;
     if (customerIndex.startsWith("customer-")) {
         return "symbols-" + customerIndex.slice("customer-".length);
     }
-    // Fallback: prefix the raw name so the two indices stay co-located.
-    return "symbols-" + customerIndex;
+    return null;
 }
 
 /**

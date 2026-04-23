@@ -169,18 +169,25 @@ export class IndexManager {
      * derived from the chunk-index name via `customer-<slug>` → `symbols-<slug>`.
      * Called alongside `ensureCustomerIndex` on customer provisioning and
      * lazily on first AL-file ingest for existing customers.
+     *
+     * Returns null for non-customer indices (e.g. the global `bc-expert-index`)
+     * — the symbols-* concept is per-customer and we intentionally don't spawn
+     * companion indices for shared / global indices.
      */
-    public async ensureSymbolsIndex(customerIndexName: string): Promise<string> {
+    public async ensureSymbolsIndex(customerIndexName: string): Promise<string | null> {
       const symbolsIndex = symbolsIndexNameFromCustomerIndex(customerIndexName);
+      if (!symbolsIndex) return null;
       await ensureSymbolsIndexExists(symbolsIndex);
       return symbolsIndex;
     }
 
     /**
-     * Delete the companion symbols index. Idempotent.
+     * Delete the companion symbols index. Idempotent. No-op for non-customer
+     * indices (they never had a companion).
      */
     public async deleteSymbolsIndex(customerIndexName: string): Promise<void> {
       const symbolsIndex = symbolsIndexNameFromCustomerIndex(customerIndexName);
+      if (!symbolsIndex) return;
       await deleteSymbolsIndex(symbolsIndex);
       this.searchClients.delete(symbolsIndex);
     }

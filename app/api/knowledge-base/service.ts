@@ -615,18 +615,23 @@ export async function indexContent(
     // the same repo under a different zip name produces parallel symbols under
     // two different file_paths until we add repo-relative path normalization.
     try {
-      const symbols = extractSymbols(scrubbedText, file.name);
-      if (symbols.length > 0) {
-        const symbolsIndex = symbolsIndexNameFromCustomerIndex(searchClient.indexName);
-        if (!ensuredSymbolsIndexes.has(symbolsIndex)) {
-          await ensureSymbolsIndexExists(symbolsIndex);
-          ensuredSymbolsIndexes.add(symbolsIndex);
+      const symbolsIndex = symbolsIndexNameFromCustomerIndex(searchClient.indexName);
+      // Skip symbol extraction entirely when ingesting into a non-customer
+      // index (global patterns, bc-expert-index, etc.) — symbols-* is a
+      // per-customer companion, not a shared/global concept.
+      if (symbolsIndex) {
+        const symbols = extractSymbols(scrubbedText, file.name);
+        if (symbols.length > 0) {
+          if (!ensuredSymbolsIndexes.has(symbolsIndex)) {
+            await ensureSymbolsIndexExists(symbolsIndex);
+            ensuredSymbolsIndexes.add(symbolsIndex);
+          }
+          const result = await indexSymbolsForFile(symbolsIndex, file.name, symbols);
+          sendLog(
+            `  > [Symbol-Index] ${symbols.length} symbols → ${symbolsIndex}` +
+              (result.deleted > 0 ? ` (replaced ${result.deleted} stale)` : ""),
+          );
         }
-        const result = await indexSymbolsForFile(symbolsIndex, file.name, symbols);
-        sendLog(
-          `  > [Symbol-Index] ${symbols.length} symbols → ${symbolsIndex}` +
-            (result.deleted > 0 ? ` (replaced ${result.deleted} stale)` : ""),
-        );
       }
     } catch (e: any) {
       sendLog(`  > [Symbol-Index] skipped (${e.message})`, "error");

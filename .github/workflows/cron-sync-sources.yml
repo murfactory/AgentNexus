@@ -2,8 +2,8 @@ name: Kundenhub Source Sync (Cron)
 
 on:
   schedule:
-    # Every 15 minutes. GitHub Actions cron runs in UTC.
-    - cron: '*/15 * * * *'
+    # Once per day at 04:00 UTC (~05:00/06:00 Europe/Berlin). GitHub Actions cron runs in UTC.
+    - cron: '0 4 * * *'
   workflow_dispatch:
     inputs:
       environment:

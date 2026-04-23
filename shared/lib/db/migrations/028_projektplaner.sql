@@ -185,7 +185,27 @@ BEGIN
 END
 GO
 
--- Back-fill FK on ResourceAllocations (Migration 027 left conditional)
+-- Back-fill FK on ResourceAllocations (Migration 027 left conditional).
+-- Clean up orphan allocations first: during Resource-Planner's stub-mode window
+-- (between 027 live and 028 live), users may have created allocations referencing
+-- stub project_ids (00000000-0000-0000-0000-00000000000X) that don't exist in Projects.
+-- Those orphan rows must be removed or their project_id nulled before we can enforce the FK.
+-- Strategy: convert orphans to allocation_type='internal' with project_id=NULL — preserves
+-- the planned days so nobody loses a week of planning, just re-categorizes them as internal work.
+IF OBJECT_ID('dbo.ResourceAllocations', 'U') IS NOT NULL
+    AND OBJECT_ID('dbo.Projects', 'U') IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_Alloc_Project')
+BEGIN
+    UPDATE ResourceAllocations
+    SET allocation_type = 'internal',
+        project_id = NULL,
+        note = ISNULL(note + ' | ', '') + 'auto-migrated from stub project'
+    WHERE project_id IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM Projects WHERE id = ResourceAllocations.project_id);
+    PRINT CONCAT('Orphan stub-allocations re-categorized: ', @@ROWCOUNT);
+END
+GO
+
 IF OBJECT_ID('dbo.ResourceAllocations', 'U') IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_Alloc_Project')
 BEGIN

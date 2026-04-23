@@ -89,7 +89,7 @@ export function ResearchTab({ leadId, canEdit }: { leadId: string; canEdit: bool
             <div className="flex items-center justify-between gap-3 flex-wrap">
                 <h2 className="text-lg font-semibold text-white">{t("tabs.research")}</h2>
                 {canEdit && (
-                    <Button size="sm" onClick={startResearch} disabled={starting} className="border-lime-900/50 hover:border-lime-500/50" variant="outline">
+                    <Button size="sm" onClick={startResearch} disabled={starting} className="border-blue-500/40 text-blue-300 hover:border-blue-500 hover:bg-blue-500/10 hover:text-blue-200" variant="outline">
                         {starting ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 mr-1.5" />}
                         {t("research.startNew")}
                     </Button>
@@ -105,10 +105,10 @@ export function ResearchTab({ leadId, canEdit }: { leadId: string; canEdit: bool
                             <button
                                 key={r.id}
                                 onClick={() => setSelectedId(r.id)}
-                                className={`w-full text-left rounded-md border p-2 text-xs transition ${
+                                className={`w-full text-left rounded-md border p-2 text-xs transition-colors ${
                                     r.id === selectedId
-                                        ? "border-lime-500/50 bg-lime-500/10 text-lime-300"
-                                        : "border-[#2d3136] bg-[#1a1d21] text-slate-300 hover:border-slate-600"
+                                        ? "border-blue-500/60 bg-blue-500/10 text-blue-200"
+                                        : "border-[#2d3136] bg-[#1a1d21] text-white/80 hover:border-white/20 hover:bg-white/[0.03]"
                                 }`}
                             >
                                 <div className="flex items-center justify-between">
@@ -184,7 +184,7 @@ function ReportView({ report, onRetry, canRetry }: { report: ReportFull; onRetry
                     <ul className="space-y-1 text-sm">
                         {structured.sources.map((s, i) => (
                             <li key={i}>
-                                <a href={s.url} target="_blank" rel="noreferrer" className="text-lime-400 hover:text-lime-300 break-all">{s.title || s.url}</a>
+                                <a href={s.url} target="_blank" rel="noreferrer" className="text-blue-400 hover:text-blue-300 break-all">{s.title || s.url}</a>
                             </li>
                         ))}
                     </ul>
@@ -210,8 +210,8 @@ function StructuredGrid({ data }: { data: DeepResearchPayload }) {
                 <Row label="Digitalisierung" value={data.erp_status.digitalisierungsgrad} />
                 {data.erp_status.signale.length > 0 && (
                     <div className="mt-2">
-                        <div className="text-xs text-slate-500 mb-1">Signale</div>
-                        <ul className="text-xs text-slate-300 space-y-0.5 list-disc list-inside">
+                        <div className="text-xs text-white/60 mb-1">Signale</div>
+                        <ul className="text-xs text-white/80 space-y-0.5 list-disc list-inside">
                             {data.erp_status.signale.slice(0, 5).map((s, i) => <li key={i}>{s}</li>)}
                         </ul>
                     </div>
@@ -219,10 +219,10 @@ function StructuredGrid({ data }: { data: DeepResearchPayload }) {
             </Card>
             <Card title={t("cards.opportunity")}>
                 {data.rsm_opportunity.angle.length > 0 ? (
-                    <ul className="text-xs text-slate-300 space-y-1 list-disc list-inside">
-                        {data.rsm_opportunity.angle.slice(0, 4).map((a, i) => <li key={i}><span className="text-white">{a.thema}:</span> {a.begruendung}</li>)}
+                    <ul className="text-xs text-white/80 space-y-1 list-disc list-inside">
+                        {data.rsm_opportunity.angle.slice(0, 4).map((a, i) => <li key={i}><span className="text-white font-medium">{a.thema}:</span> {a.begruendung}</li>)}
                     </ul>
-                ) : <span className="text-xs text-slate-500">—</span>}
+                ) : <span className="text-xs text-white/50">—</span>}
             </Card>
         </div>
     );
@@ -231,7 +231,7 @@ function StructuredGrid({ data }: { data: DeepResearchPayload }) {
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
     return (
         <div className="rounded-md border border-[#2d3136] bg-[#1a1d21] p-3 space-y-1">
-            <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">{title}</h3>
+            <h3 className="text-xs font-semibold text-white/70 uppercase tracking-wider">{title}</h3>
             {children}
         </div>
     );
@@ -240,8 +240,8 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 function Row({ label, value }: { label: string; value: string | null | undefined }) {
     return (
         <div className="flex justify-between gap-2 text-xs">
-            <span className="text-slate-500">{label}</span>
-            <span className="text-slate-200 text-right">{value || "—"}</span>
+            <span className="text-white/60">{label}</span>
+            <span className="text-white/90 text-right">{value || "—"}</span>
         </div>
     );
 }

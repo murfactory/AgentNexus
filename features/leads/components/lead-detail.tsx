@@ -80,7 +80,7 @@ export function LeadDetail({ leadId }: { leadId: string }) {
                 <div className="space-y-2 min-w-0 flex-1">
                     <h1 className="text-3xl font-bold text-white truncate">{lead.company_name}</h1>
                     {lead.website && (
-                        <a href={lead.website} target="_blank" rel="noreferrer" className="text-lime-400 hover:text-lime-300 inline-flex items-center gap-1 text-sm">
+                        <a href={lead.website} target="_blank" rel="noreferrer" className="text-blue-400 hover:text-blue-300 inline-flex items-center gap-1 text-sm">
                             {lead.website}<ExternalLink className="w-3 h-3" />
                         </a>
                     )}
@@ -93,9 +93,9 @@ export function LeadDetail({ leadId }: { leadId: string }) {
                         >
                             <StageBadge stage={lead.stage} closeReason={lead.close_reason} />
                         </button>
-                        <span className="text-slate-400 text-sm">Owner: {lead.owner_name}</span>
+                        <span className="text-white/60 text-sm">Owner: <span className="text-white/90">{lead.owner_name}</span></span>
                         {canEdit && (
-                            <Button size="sm" variant="ghost" onClick={togglePrivate} className="text-slate-400 hover:text-white">
+                            <Button size="sm" variant="ghost" onClick={togglePrivate} className="text-white/60 hover:text-white">
                                 {lead.is_private ? <Lock className="w-3.5 h-3.5 mr-1" /> : <LockOpen className="w-3.5 h-3.5 mr-1" />}
                                 {t("actions.markPrivate")}
                             </Button>
@@ -103,7 +103,7 @@ export function LeadDetail({ leadId }: { leadId: string }) {
                     </div>
                 </div>
                 {canEdit && (
-                    <Button variant="outline" size="icon" onClick={onDelete} className="text-rose-400 hover:text-rose-300 border-rose-900/50" aria-label={t("actions.deleteLead")}>
+                    <Button variant="outline" size="icon" onClick={onDelete} className="text-rose-400 hover:text-rose-300 border-rose-900/50 hover:bg-rose-500/10" aria-label={t("actions.deleteLead")}>
                         <Trash2 className="w-4 h-4" />
                     </Button>
                 )}

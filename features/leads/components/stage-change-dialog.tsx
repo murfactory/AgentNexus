@@ -35,14 +35,14 @@ export function StageChangeDialog({
                 <DialogHeader><DialogTitle>{t("actions.changeStage")}</DialogTitle></DialogHeader>
                 <div className="space-y-3">
                     <Select value={String(stage)} onValueChange={(v) => setStage(Number(v) as StageNum)}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectTrigger className="bg-[#0B1120] border-[#2d3136] text-white focus:border-blue-500"><SelectValue /></SelectTrigger>
                         <SelectContent>
                             {STAGES.map(s => <SelectItem key={s.num} value={String(s.num)}>{s.num} · {t(`stages.${s.num}`)}</SelectItem>)}
                         </SelectContent>
                     </Select>
                     {stage === 9 && (
                         <Select value={reason} onValueChange={(v) => setReason(v as CloseReason | "none")}>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectTrigger className="bg-[#0B1120] border-[#2d3136] text-white focus:border-blue-500"><SelectValue /></SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="none">{t("closeReasons.none")}</SelectItem>
                                 {CLOSE_REASONS.map(r => <SelectItem key={r} value={r}>{t(`closeReasons.${r}`)}</SelectItem>)}
@@ -51,7 +51,7 @@ export function StageChangeDialog({
                     )}
                     <div className="flex justify-end gap-2 pt-2">
                         <Button variant="outline" onClick={onClose} disabled={saving}>{t("actions.cancel")}</Button>
-                        <Button onClick={confirm} disabled={saving}>
+                        <Button onClick={confirm} disabled={saving} className="bg-blue-600 hover:bg-blue-500 text-white">
                             {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}OK
                         </Button>
                     </div>

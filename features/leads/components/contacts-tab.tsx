@@ -61,14 +61,14 @@ export function ContactsTab({ leadId, canEdit }: { leadId: string; canEdit: bool
             <div className="flex items-center justify-between">
                 <h2 className="text-lg font-semibold text-white">{t("tabs.contacts")}</h2>
                 {canEdit && (
-                    <Button size="sm" onClick={() => setAdding(true)}>
+                    <Button size="sm" onClick={() => setAdding(true)} className="bg-blue-600 hover:bg-blue-500 text-white">
                         <Plus className="w-3.5 h-3.5 mr-1.5" />{t("contacts.add")}
                     </Button>
                 )}
             </div>
 
             {contacts.length === 0 && !adding && (
-                <p className="text-slate-400 text-sm">{t("contacts.empty")}</p>
+                <p className="text-white/60 text-sm">{t("contacts.empty")}</p>
             )}
 
             {adding && (
@@ -122,25 +122,25 @@ function ContactRow({ contact, canEdit, onSave, onDelete }: {
             <div className="space-y-1 min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                     <span className="text-white font-medium truncate">{contact.name}</span>
-                    {contact.is_primary && <span className="inline-flex items-center gap-1 rounded bg-lime-500/10 px-1.5 py-0.5 text-xs text-lime-300 border border-lime-500/30"><Star className="w-3 h-3" />{t("contacts.primaryBadge")}</span>}
+                    {contact.is_primary && <span className="inline-flex items-center gap-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-xs text-blue-300 border border-blue-500/40"><Star className="w-3 h-3" />{t("contacts.primaryBadge")}</span>}
                 </div>
-                {contact.role && <p className="text-slate-400 text-sm">{contact.role}</p>}
+                {contact.role && <p className="text-white/70 text-sm">{contact.role}</p>}
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                    {contact.email && <a className="text-slate-300 hover:text-lime-300" href={`mailto:${contact.email}`}>{contact.email}</a>}
-                    {contact.phone && <a className="text-slate-300 hover:text-lime-300" href={`tel:${contact.phone}`}>{contact.phone}</a>}
-                    {contact.linkedin && <a className="text-slate-300 hover:text-lime-300 inline-flex items-center gap-1" href={contact.linkedin} target="_blank" rel="noreferrer">LinkedIn<ExternalLink className="w-3 h-3" /></a>}
+                    {contact.email && <a className="text-white/80 hover:text-blue-300" href={`mailto:${contact.email}`}>{contact.email}</a>}
+                    {contact.phone && <a className="text-white/80 hover:text-blue-300" href={`tel:${contact.phone}`}>{contact.phone}</a>}
+                    {contact.linkedin && <a className="text-white/80 hover:text-blue-300 inline-flex items-center gap-1" href={contact.linkedin} target="_blank" rel="noreferrer">LinkedIn<ExternalLink className="w-3 h-3" /></a>}
                 </div>
-                {contact.note && <p className="text-slate-500 text-xs italic">{contact.note}</p>}
+                {contact.note && <p className="text-white/50 text-xs italic">{contact.note}</p>}
             </div>
             {canEdit && (
                 <div className="flex items-center gap-1 shrink-0">
                     {!contact.is_primary && (
-                        <Button variant="ghost" size="icon" onClick={() => onSave({ is_primary: true })} aria-label={t("contacts.makePrimary")} title={t("contacts.makePrimary")}>
-                            <StarOff className="w-4 h-4 text-slate-500" />
+                        <Button variant="ghost" size="icon" onClick={() => onSave({ is_primary: true })} aria-label={t("contacts.makePrimary")} title={t("contacts.makePrimary")} className="hover:bg-white/5">
+                            <StarOff className="w-4 h-4 text-white/50" />
                         </Button>
                     )}
-                    <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>{t("actions.edit")}</Button>
-                    <Button variant="ghost" size="icon" onClick={onDelete} aria-label={t("actions.deleteLead")}>
+                    <Button variant="ghost" size="sm" onClick={() => setEditing(true)} className="text-white/80 hover:text-white hover:bg-white/5">{t("actions.edit")}</Button>
+                    <Button variant="ghost" size="icon" onClick={onDelete} aria-label={t("actions.deleteLead")} className="hover:bg-rose-500/10">
                         <Trash2 className="w-4 h-4 text-rose-400" />
                     </Button>
                 </div>
@@ -187,38 +187,38 @@ function ContactForm({ initial, onSave, onCancel, primaryPickable }: {
     return (
         <form onSubmit={submit} className="grid grid-cols-1 md:grid-cols-2 gap-3 rounded-md border border-[#2d3136] bg-[#1a1d21] p-4">
             <div>
-                <Label className="text-slate-400 text-xs">{t("fields.name")} *</Label>
+                <Label className="text-white/60 text-xs">{t("fields.name")} *</Label>
                 <Input value={name} onChange={e => setName(e.target.value)} required autoFocus />
             </div>
             <div>
-                <Label className="text-slate-400 text-xs">{t("fields.role")}</Label>
+                <Label className="text-white/60 text-xs">{t("fields.role")}</Label>
                 <Input value={role ?? ""} onChange={e => setRole(e.target.value)} />
             </div>
             <div>
-                <Label className="text-slate-400 text-xs">{t("fields.email")}</Label>
+                <Label className="text-white/60 text-xs">{t("fields.email")}</Label>
                 <Input type="email" value={email ?? ""} onChange={e => setEmail(e.target.value)} />
             </div>
             <div>
-                <Label className="text-slate-400 text-xs">{t("fields.phone")}</Label>
+                <Label className="text-white/60 text-xs">{t("fields.phone")}</Label>
                 <Input value={phone ?? ""} onChange={e => setPhone(e.target.value)} />
             </div>
             <div className="md:col-span-2">
-                <Label className="text-slate-400 text-xs">LinkedIn</Label>
+                <Label className="text-white/60 text-xs">LinkedIn</Label>
                 <Input value={linkedin ?? ""} onChange={e => setLinkedin(e.target.value)} placeholder="https://linkedin.com/in/..." />
             </div>
             <div className="md:col-span-2">
-                <Label className="text-slate-400 text-xs">{t("contacts.note")}</Label>
+                <Label className="text-white/60 text-xs">{t("contacts.note")}</Label>
                 <Input value={note ?? ""} onChange={e => setNote(e.target.value)} />
             </div>
             {primaryPickable && (
                 <div className="md:col-span-2 flex items-center gap-2">
-                    <input type="checkbox" id="primary" checked={isPrimary} onChange={e => setIsPrimary(e.target.checked)} className="accent-lime-500" />
-                    <Label htmlFor="primary" className="text-slate-300 text-sm cursor-pointer">{t("contacts.makePrimary")}</Label>
+                    <input type="checkbox" id="primary" checked={isPrimary} onChange={e => setIsPrimary(e.target.checked)} className="accent-blue-500" />
+                    <Label htmlFor="primary" className="text-white/80 text-sm cursor-pointer">{t("contacts.makePrimary")}</Label>
                 </div>
             )}
             <div className="md:col-span-2 flex justify-end gap-2 pt-2">
                 <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>{t("actions.cancel")}</Button>
-                <Button type="submit" disabled={saving || !name.trim()}>
+                <Button type="submit" disabled={saving || !name.trim()} className="bg-blue-600 hover:bg-blue-500 text-white">
                     {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}{t("actions.save")}
                 </Button>
             </div>

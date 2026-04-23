@@ -83,10 +83,10 @@ export function OverviewTab({ lead, canEdit, onReload }: { lead: LeadDetail; can
                     <h2 className="text-lg font-semibold text-white">{t("overview.companySection")}</h2>
                     <div className="flex items-center gap-2">
                         {enrichedBadge && (
-                            <span className="text-xs text-slate-500">{t("overview.enrichedAt", { date: enrichedBadge })}</span>
+                            <span className="text-xs text-white/50">{t("overview.enrichedAt", { date: enrichedBadge })}</span>
                         )}
                         {canEdit && (
-                            <Button size="sm" variant="outline" onClick={enrich} disabled={enriching} className="border-lime-900/50 hover:border-lime-500/50">
+                            <Button size="sm" variant="outline" onClick={enrich} disabled={enriching} className="border-blue-500/40 text-blue-300 hover:border-blue-500 hover:bg-blue-500/10 hover:text-blue-200">
                                 {enriching ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 mr-1.5" />}
                                 {t("overview.enrichButton")}
                             </Button>
@@ -100,7 +100,7 @@ export function OverviewTab({ lead, canEdit, onReload }: { lead: LeadDetail; can
                 <Field label={t("fields.country")} value={country} onChange={setCountry} disabled={!canEdit} />
                 <Field label={t("fields.hqCity")} value={city} onChange={setCity} disabled={!canEdit} />
                 {canEdit && (
-                    <Button onClick={saveFields} disabled={saving}>
+                    <Button onClick={saveFields} disabled={saving} className="bg-blue-600 hover:bg-blue-500 text-white">
                         {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}{t("actions.save")}
                     </Button>
                 )}
@@ -113,7 +113,7 @@ export function OverviewTab({ lead, canEdit, onReload }: { lead: LeadDetail; can
                 <Field label={t("fields.email")} value={cEmail ?? ""} onChange={setCEmail} type="email" disabled={!canEdit} />
                 <Field label={t("fields.phone")} value={cPhone ?? ""} onChange={setCPhone} disabled={!canEdit} />
                 {canEdit && (
-                    <Button onClick={saveContact} disabled={!cName.trim() || saving}>
+                    <Button onClick={saveContact} disabled={!cName.trim() || saving} className="bg-blue-600 hover:bg-blue-500 text-white">
                         {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}{t("overview.saveContact")}
                     </Button>
                 )}
@@ -131,8 +131,8 @@ function Field({ label, value, onChange, disabled, type = "text" }: {
 }) {
     return (
         <div>
-            <Label className="text-slate-400 text-xs">{label}</Label>
-            <Input value={value ?? ""} onChange={(e) => onChange(e.target.value)} disabled={disabled} type={type} />
+            <Label className="text-white/60 text-xs">{label}</Label>
+            <Input value={value ?? ""} onChange={(e) => onChange(e.target.value)} disabled={disabled} type={type} className="bg-[#0F1629] border-[#2d3136] text-white focus-visible:border-blue-500" />
         </div>
     );
 }

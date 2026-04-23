@@ -55,37 +55,37 @@ export function NewLeadModal({
             <DialogContent className="bg-[#0F1629] border-[#2d3136] text-white">
                 <DialogHeader><DialogTitle>{t("actions.newLead")}</DialogTitle></DialogHeader>
                 <form onSubmit={submit} className="space-y-3">
-                    <div>
-                        <Label>{t("fields.companyName")} *</Label>
-                        <Input value={company} onChange={(e) => setCompany(e.target.value)} required autoFocus />
+                    <div className="space-y-1">
+                        <Label className="text-white/70 text-xs">{t("fields.companyName")} *</Label>
+                        <Input value={company} onChange={(e) => setCompany(e.target.value)} required autoFocus className="bg-[#0B1120] border-[#2d3136] text-white focus-visible:border-blue-500" />
                     </div>
-                    <div>
-                        <Label>{t("fields.website")}</Label>
-                        <Input value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://" />
+                    <div className="space-y-1">
+                        <Label className="text-white/70 text-xs">{t("fields.website")}</Label>
+                        <Input value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://" className="bg-[#0B1120] border-[#2d3136] text-white placeholder:text-white/40 focus-visible:border-blue-500" />
                     </div>
-                    <div>
-                        <Label>{t("fields.industry")}</Label>
-                        <Input value={industry} onChange={(e) => setIndustry(e.target.value)} />
+                    <div className="space-y-1">
+                        <Label className="text-white/70 text-xs">{t("fields.industry")}</Label>
+                        <Input value={industry} onChange={(e) => setIndustry(e.target.value)} className="bg-[#0B1120] border-[#2d3136] text-white focus-visible:border-blue-500" />
                     </div>
-                    <div className="pt-2 border-t border-[#2d3136]">
-                        <Label className="text-slate-400">{t("fields.primaryContact")}</Label>
+                    <div className="pt-3 border-t border-[#2d3136]">
+                        <Label className="text-white/60 text-xs uppercase tracking-wider">{t("fields.primaryContact")}</Label>
                     </div>
-                    <div>
-                        <Label>{t("fields.name")}</Label>
-                        <Input value={contactName} onChange={(e) => setContactName(e.target.value)} />
+                    <div className="space-y-1">
+                        <Label className="text-white/70 text-xs">{t("fields.name")}</Label>
+                        <Input value={contactName} onChange={(e) => setContactName(e.target.value)} className="bg-[#0B1120] border-[#2d3136] text-white focus-visible:border-blue-500" />
                     </div>
-                    <div>
-                        <Label>{t("fields.email")}</Label>
-                        <Input value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} type="email" />
+                    <div className="space-y-1">
+                        <Label className="text-white/70 text-xs">{t("fields.email")}</Label>
+                        <Input value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} type="email" className="bg-[#0B1120] border-[#2d3136] text-white focus-visible:border-blue-500" />
                     </div>
-                    <div className="flex items-center justify-between pt-2 border-t border-[#2d3136]">
-                        <Label htmlFor="priv">{t("actions.markPrivate")}</Label>
+                    <div className="flex items-center justify-between pt-3 border-t border-[#2d3136]">
+                        <Label htmlFor="priv" className="text-white/80 cursor-pointer">{t("actions.markPrivate")}</Label>
                         <Switch id="priv" checked={isPrivate} onCheckedChange={setIsPrivate} />
                     </div>
                     {err && <p className="text-rose-400 text-sm">{err}</p>}
                     <div className="flex justify-end gap-2 pt-2">
                         <Button type="button" variant="outline" onClick={onClose}>{t("actions.cancel")}</Button>
-                        <Button type="submit" disabled={saving || !company.trim()}>
+                        <Button type="submit" disabled={saving || !company.trim()} className="bg-blue-600 hover:bg-blue-500 text-white">
                             {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}{t("actions.newLead")}
                         </Button>
                     </div>

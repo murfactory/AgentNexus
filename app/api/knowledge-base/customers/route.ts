@@ -120,6 +120,12 @@ export async function POST(req: NextRequest) {
   // Create Azure Search indices lazily — chunk index + companion symbols index
   // (symbols-<slug> is the deterministic code-symbol store used by
   // tool-based retrieval to prevent hallucination).
+  //
+  // Sequential and intentionally non-atomic: if ensureSymbolsIndex throws
+  // after ensureCustomerIndex succeeded, the customer ends up with a chunk
+  // index but no symbols index. This self-heals on first AL-file ingest via
+  // the `ensuredSymbolsIndexes` cache in indexContent(), so no rollback /
+  // retry is needed here.
   await indexManager.ensureCustomerIndex(primaryIndex);
   await indexManager.ensureSymbolsIndex(primaryIndex);
 

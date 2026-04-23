@@ -605,6 +605,15 @@ export async function indexContent(
     // with deterministic symbols for tool-based retrieval / verification.
     // Failures here must not break chunk ingestion — the symbol index is an
     // enhancement on top of the existing RAG flow.
+    //
+    // Using `scrubbedText` (post PII-scrub) is safe: al-symbols' sanitize
+    // strips all string literals and comments before structural parsing, so
+    // PII substitutions inside strings can't affect symbol extraction.
+    //
+    // `file.name` is used as the symbol `file_path`. For ZIP ingests this is
+    // `${zipName}/${entryName}` (see zip-handling branch below) — re-uploading
+    // the same repo under a different zip name produces parallel symbols under
+    // two different file_paths until we add repo-relative path normalization.
     try {
       const symbols = extractSymbols(scrubbedText, file.name);
       if (symbols.length > 0) {

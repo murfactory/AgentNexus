@@ -105,22 +105,42 @@ async function deleteExistingSymbolsForFile(
     client: SearchClient<any>,
     filePath: string,
 ): Promise<number> {
-    // Paginate over existing docs for this file and delete in batches.
-    // `escape single-quote for OData filter` (Azure Search v2 OData syntax).
+    // Paginate over existing docs for this file, then delete them all.
+    //
+    // Azure Search caps `top` at 1000. BC's biggest tables (SalesLine ~1k
+    // symbols) blow past that, so we must paginate via `$skip` and collect
+    // every id before issuing deletes. We fetch-all-then-delete (rather than
+    // interleaving) to sidestep Azure Search's eventual consistency — once
+    // we've started deleting, a re-query could either skip live docs or
+    // re-surface already-deleted ones.
     const escaped = filePath.replace(/'/g, "''");
     const filter = `file_path eq '${escaped}'`;
+    const PAGE = 1000;
+    // Safety cap: 100k symbols per single AL file is already an order of
+    // magnitude more than any real-world object. Guards against runaway loops
+    // if the service misbehaves.
+    const MAX_PAGES = 100;
 
     const idsToDelete: string[] = [];
+    let skip = 0;
     try {
-        const results = await client.search("*", {
-            filter,
-            top: 1000,
-            select: ["id"],
-            includeTotalCount: false,
-        });
-        for await (const r of results.results) {
-            const doc = r.document as any;
-            if (doc.id) idsToDelete.push(doc.id);
+        for (let page = 0; page < MAX_PAGES; page++) {
+            const results = await client.search("*", {
+                filter,
+                top: PAGE,
+                skip,
+                select: ["id"],
+            });
+            let pageCount = 0;
+            for await (const r of results.results) {
+                const doc = r.document as any;
+                if (doc.id) {
+                    idsToDelete.push(doc.id);
+                    pageCount++;
+                }
+            }
+            if (pageCount < PAGE) break;
+            skip += PAGE;
         }
     } catch (e: any) {
         const status = e?.statusCode ?? e?.code;

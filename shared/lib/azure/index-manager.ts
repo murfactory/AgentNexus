@@ -7,6 +7,11 @@ import {
 } from "@azure/search-documents";
 import { listCustomers } from "../db/customers-client";
 import { ensureIndexExists } from "@/app/api/knowledge-base/service";
+import {
+    ensureSymbolsIndexExists,
+    deleteSymbolsIndex,
+} from "../rag/symbol-upload";
+import { symbolsIndexNameFromCustomerIndex } from "../rag/symbol-index-schema";
 
 // Configuration
 const SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT!;
@@ -157,6 +162,27 @@ export class IndexManager {
       } finally {
         this.searchClients.delete(indexName);
       }
+    }
+
+    /**
+     * Ensures the companion symbols index exists for a customer. The name is
+     * derived from the chunk-index name via `customer-<slug>` → `symbols-<slug>`.
+     * Called alongside `ensureCustomerIndex` on customer provisioning and
+     * lazily on first AL-file ingest for existing customers.
+     */
+    public async ensureSymbolsIndex(customerIndexName: string): Promise<string> {
+      const symbolsIndex = symbolsIndexNameFromCustomerIndex(customerIndexName);
+      await ensureSymbolsIndexExists(symbolsIndex);
+      return symbolsIndex;
+    }
+
+    /**
+     * Delete the companion symbols index. Idempotent.
+     */
+    public async deleteSymbolsIndex(customerIndexName: string): Promise<void> {
+      const symbolsIndex = symbolsIndexNameFromCustomerIndex(customerIndexName);
+      await deleteSymbolsIndex(symbolsIndex);
+      this.searchClients.delete(symbolsIndex);
     }
 
     /**

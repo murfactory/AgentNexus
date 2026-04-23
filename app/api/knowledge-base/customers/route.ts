@@ -117,8 +117,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "primary_index already taken" }, { status: 409 });
   }
 
-  // Create Azure Search index lazily
+  // Create Azure Search indices lazily — chunk index + companion symbols index
+  // (symbols-<slug> is the deterministic code-symbol store used by
+  // tool-based retrieval to prevent hallucination).
   await indexManager.ensureCustomerIndex(primaryIndex);
+  await indexManager.ensureSymbolsIndex(primaryIndex);
 
   const c = await insertCustomer({
     slug, name, primary_index: primaryIndex,

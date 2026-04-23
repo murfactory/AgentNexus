@@ -8,6 +8,12 @@ import { AzureOpenAI } from "openai";
 import { v4 as uuidv4 } from "uuid";
 import AdmZip from "adm-zip";
 import { parseALFile, enrichChunk } from "@/features/knowledge/lib/ingestion/al-parser";
+import { extractSymbols } from "@/features/knowledge/lib/ingestion/al-symbols";
+import {
+  ensureSymbolsIndexExists,
+  indexSymbolsForFile,
+} from "@/shared/lib/rag/symbol-upload";
+import { symbolsIndexNameFromCustomerIndex } from "@/shared/lib/rag/symbol-index-schema";
 import { chunkCodeFile, isCodeFile } from "@/features/knowledge/lib/ingestion/code-chunker";
 import { parseAppJson } from "@/features/knowledge/lib/ingestion/app-parser";
 import { scrubPII } from "@/features/knowledge/lib/ingestion/file-processor";
@@ -33,6 +39,13 @@ const AZURE_OPENAI_KEY = process.env.AZURE_OPENAI_API_KEY!;
 const EMBEDDING_DEPLOYMENT = DEFAULT_EMBEDDING_MODEL;
 const ANALYSIS_DEPLOYMENT = DEFAULT_ANALYSIS_MODEL;
 const API_VERSION = AZURE_OPENAI_API_VERSION;
+
+/**
+ * Track which symbols-* indexes we've ensured this process already, so large
+ * multi-file ingests don't hammer the Azure Search management API with a
+ * createOrUpdateIndex call per AL file.
+ */
+const ensuredSymbolsIndexes = new Set<string>();
 
 const VALID_EXTENSIONS = [
   ".al",
@@ -587,6 +600,28 @@ export async function indexContent(
     sendLog(
       `  > [AL-Parser V3] Chunks: ${alData.chunks.length} (incl. full_file), Fields: ${alData.tableFields?.length || 0} table, ${alData.pageFields?.length || 0} page`,
     );
+
+    // 5.0 Symbol-Index (parallel to chunks). Populates `symbols-<customer>`
+    // with deterministic symbols for tool-based retrieval / verification.
+    // Failures here must not break chunk ingestion — the symbol index is an
+    // enhancement on top of the existing RAG flow.
+    try {
+      const symbols = extractSymbols(scrubbedText, file.name);
+      if (symbols.length > 0) {
+        const symbolsIndex = symbolsIndexNameFromCustomerIndex(searchClient.indexName);
+        if (!ensuredSymbolsIndexes.has(symbolsIndex)) {
+          await ensureSymbolsIndexExists(symbolsIndex);
+          ensuredSymbolsIndexes.add(symbolsIndex);
+        }
+        const result = await indexSymbolsForFile(symbolsIndex, file.name, symbols);
+        sendLog(
+          `  > [Symbol-Index] ${symbols.length} symbols → ${symbolsIndex}` +
+            (result.deleted > 0 ? ` (replaced ${result.deleted} stale)` : ""),
+        );
+      }
+    } catch (e: any) {
+      sendLog(`  > [Symbol-Index] skipped (${e.message})`, "error");
+    }
 
     if (aiMeta.summary) {
       const overviewText = `OBJECT OVERVIEW: ${file.name}\nLogic Tags: ${aiMeta.logicTags.join(", ")}\n\n${aiMeta.semanticDescription}\n\n[SEARCH METADATA]\nKeywords: ${aiMeta.searchKeywords.join(", ")}\nRelated: ${aiMeta.relatedObjects.join(", ")}\nSummary: ${aiMeta.summary}`;

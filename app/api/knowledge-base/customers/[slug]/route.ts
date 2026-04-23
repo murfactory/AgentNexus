@@ -53,14 +53,16 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ slug: s
   const customer = await getCustomerBySlug(slug);
   if (!customer) return NextResponse.json({ error: "not found" }, { status: 404 });
 
-  // Remove Azure Search index first so we never end up with a DB-less index
+  // Remove Azure Search indices first so we never end up with a DB-less index
   // lingering in Azure — the reverse order would leak orphaned vectors on
-  // partial failure. Missing indices are tolerated (deleteCustomerIndex is
-  // idempotent), so a retry after a half-done delete still succeeds.
+  // partial failure. Missing indices are tolerated (deleteCustomerIndex /
+  // deleteSymbolsIndex are idempotent), so a retry after a half-done delete
+  // still succeeds. We delete the chunk index + its companion symbols index.
   let indexDeleted = false;
   let indexError: string | null = null;
   try {
     await indexManager.deleteCustomerIndex(customer.primary_index);
+    await indexManager.deleteSymbolsIndex(customer.primary_index);
     indexDeleted = true;
   } catch (e: any) {
     indexError = e?.message ?? "index delete failed";

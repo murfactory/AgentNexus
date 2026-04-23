@@ -5,7 +5,7 @@ import { BarChart3, TrendingDown, TrendingUp, Clock, DollarSign, Users, Target, 
 import { MyUtilizationWidget } from "@/features/workspace/components/my-utilization-widget";
 
 interface ProjectSummary {
-    id: number;
+    id: string;
     name: string;
     is_internal: boolean;
     budget_hours: number;
@@ -30,7 +30,7 @@ interface TeamSplit {
 }
 
 interface ProjectDashboard {
-    project_id: number;
+    project_id: string;
     project_name: string;
     budget_hours: number;
     budget_amount: number;
@@ -52,7 +52,7 @@ const PHASE_LABELS: Record<string, { label: string; icon: string; color: string 
 
 export function DashboardPanel() {
     const [projects, setProjects] = useState<ProjectSummary[]>([]);
-    const [selectedProject, setSelectedProject] = useState<number | null>(null);
+    const [selectedProject, setSelectedProject] = useState<string | null>(null);
     const [dashboard, setDashboard] = useState<ProjectDashboard | null>(null);
     const [loading, setLoading] = useState(true);
     const [dashLoading, setDashLoading] = useState(false);
@@ -67,7 +67,7 @@ export function DashboardPanel() {
 
     useEffect(() => { fetchProjects(); }, [fetchProjects]);
 
-    const fetchDashboard = useCallback(async (projectId: number) => {
+    const fetchDashboard = useCallback(async (projectId: string) => {
         setDashLoading(true);
         try {
             const res = await fetch(`/api/workspace/dashboard?projectId=${projectId}`);

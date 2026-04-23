@@ -5,14 +5,14 @@ import { Play, Square, Plus, Download, ChevronLeft, ChevronRight, Clock, Trash2,
 import { PlannerSuggestionsChips } from "@/features/workspace/components/planner-suggestions-chips";
 
 interface Project {
-    id: number;
+    id: string;
     name: string;
     is_internal?: boolean;
 }
 
 interface WorkPackage {
     id: number;
-    project_id: number;
+    project_id: string;
     name: string;
     code?: string;
     is_billable: boolean;
@@ -41,7 +41,7 @@ interface TimeEntry {
 
 interface Feature {
     id: number;
-    project_id: number;
+    project_id: string;
     work_package_id: number;
     name: string;
     description?: string;
@@ -63,7 +63,7 @@ export function TimeTrackingPanel() {
     const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
     // Form state
-    const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
+    const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
     const [selectedWpId, setSelectedWpId] = useState<number | null>(null);
     const [selectedFeatureId, setSelectedFeatureId] = useState<number | null>(null);
     const [description, setDescription] = useState("");
@@ -482,7 +482,7 @@ export function TimeTrackingPanel() {
                 <div className="grid grid-cols-2 gap-3">
                     <select
                         value={selectedProjectId || ""}
-                        onChange={(e) => { setSelectedProjectId(Number(e.target.value) || null); setSelectedWpId(null); setSelectedFeatureId(null); }}
+                        onChange={(e) => { setSelectedProjectId(e.target.value || null); setSelectedWpId(null); setSelectedFeatureId(null); }}
                         className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500/50"
                     >
                         <option value="">Projekt wählen...</option>

@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
         const all = req.nextUrl.searchParams.get("all");
 
         if (projectId) {
-            const dashboard = await getProjectDashboard(parseInt(projectId));
+            const dashboard = await getProjectDashboard(projectId);
             if (!dashboard) return NextResponse.json({ error: "Project not found" }, { status: 404 });
             return NextResponse.json(dashboard);
         }

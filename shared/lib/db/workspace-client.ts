@@ -12,7 +12,7 @@ export interface WorkspaceTodo {
     completed: boolean;
     due_date?: string;
     visibility: 'personal' | 'shared';
-    project_id?: number;
+    project_id?: string;
     created_at: string;
 }
 
@@ -28,14 +28,14 @@ export async function getTodos(userId: string, includeShared: boolean = true): P
     return result.recordset;
 }
 
-export async function addTodo(userId: string, title: string, dueDate?: string, visibility: string = 'personal', projectId?: number) {
+export async function addTodo(userId: string, title: string, dueDate?: string, visibility: string = 'personal', projectId?: string) {
     const pool = await getPool();
     const result = await pool.request()
         .input('userId', sql.NVarChar, userId)
         .input('title', sql.NVarChar, title)
         .input('dueDate', sql.Date, dueDate || null)
         .input('visibility', sql.NVarChar, visibility)
-        .input('projectId', sql.Int, projectId || null)
+        .input('projectId', sql.UniqueIdentifier, projectId || null)
         .query(`
             INSERT INTO WorkspaceTodos (user_id, title, due_date, visibility, project_id)
             OUTPUT INSERTED.*
@@ -130,62 +130,97 @@ export async function deleteNote(id: number, userId: string) {
 }
 
 // =============================================
-// PROJECTS (shared)
+// PROJECTS (unified — UUID PK, shared with Projektplaner + Resource Planner)
 // =============================================
 
 export interface WorkspaceProject {
-    id: number;
+    id: string;
     name: string;
     description?: string;
     is_internal: boolean;
     budget_hours: number;
     budget_amount: number;
-    created_by: string;
+    created_by: string;  // Derived from manager's email for UI compat (may be empty)
     created_at: string;
+}
+
+function mapProjectRow(r: any): WorkspaceProject {
+    return {
+        id: String(r.id),
+        name: r.name,
+        description: r.description ?? undefined,
+        is_internal: !!r.is_internal,
+        budget_hours: r.budget_hours != null ? Number(r.budget_hours) : 0,
+        budget_amount: r.budget_amount != null ? Number(r.budget_amount) : 0,
+        created_by: r.manager_email ?? '',
+        created_at: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at ?? ''),
+    };
 }
 
 export async function getProjects(): Promise<WorkspaceProject[]> {
     const pool = await getPool();
-    const result = await pool.request()
-        .query('SELECT * FROM WorkspaceProjects ORDER BY name ASC');
-    return result.recordset;
+    const result = await pool.request().query(`
+        SELECT p.id, p.name, p.description, p.is_internal, p.budget_hours, p.budget_amount,
+               p.created_at, u.email AS manager_email
+        FROM Projects p
+        LEFT JOIN WorkspaceUsers u ON u.id = p.manager_id
+        ORDER BY p.name ASC
+    `);
+    return result.recordset.map(mapProjectRow);
 }
 
-export async function addProject(createdBy: string, name: string, description?: string, isInternal: boolean = false, budgetHours: number = 0, budgetAmount: number = 0) {
+export async function addProject(createdBy: string, name: string, description?: string, isInternal: boolean = false, budgetHours: number = 0, budgetAmount: number = 0): Promise<WorkspaceProject> {
     const pool = await getPool();
+    // Resolve the creator's WorkspaceUsers.id so Projects.manager_id gets set.
+    // We silently tolerate missing users (manager_id stays NULL) — the email string
+    // itself isn't stored because the unified Projects table has no created_by column.
+    const userLookup = await pool.request()
+        .input('email', sql.NVarChar, createdBy)
+        .query('SELECT TOP 1 id FROM WorkspaceUsers WHERE email = @email');
+    const managerId: number | null = userLookup.recordset[0]?.id ?? null;
+
     const result = await pool.request()
-        .input('createdBy', sql.NVarChar, createdBy)
         .input('name', sql.NVarChar, name)
         .input('description', sql.NVarChar, description || null)
-        .input('isInternal', sql.Bit, isInternal)
-        .input('budgetHours', sql.Decimal(10, 2), budgetHours)
-        .input('budgetAmount', sql.Decimal(12, 2), budgetAmount)
+        .input('isInternal', sql.Bit, isInternal ? 1 : 0)
+        .input('budgetHours', sql.Int, Math.round(budgetHours) || 0)
+        .input('budgetAmount', sql.Decimal(18, 2), budgetAmount || 0)
+        .input('managerId', sql.Int, managerId)
         .query(`
-            INSERT INTO WorkspaceProjects (name, description, is_internal, budget_hours, budget_amount, created_by)
-            OUTPUT INSERTED.*
-            VALUES (@name, @description, @isInternal, @budgetHours, @budgetAmount, @createdBy)
+            INSERT INTO Projects (name, description, is_internal, budget_hours, budget_amount, manager_id, status)
+            OUTPUT INSERTED.id, INSERTED.name, INSERTED.description, INSERTED.is_internal,
+                   INSERTED.budget_hours, INSERTED.budget_amount, INSERTED.manager_id, INSERTED.created_at
+            VALUES (@name, @description, @isInternal, @budgetHours, @budgetAmount, @managerId, 'active')
         `);
-    return result.recordset[0];
+    const row = result.recordset[0];
+    return mapProjectRow({ ...row, manager_email: createdBy });
 }
 
-export async function updateProject(id: number, name: string, description?: string, isInternal: boolean = false, budgetHours: number = 0, budgetAmount: number = 0) {
+export async function updateProject(id: string, name: string, description?: string, isInternal: boolean = false, budgetHours: number = 0, budgetAmount: number = 0) {
     const pool = await getPool();
     await pool.request()
-        .input('id', sql.Int, id)
+        .input('id', sql.UniqueIdentifier, id)
         .input('name', sql.NVarChar, name)
         .input('description', sql.NVarChar, description || null)
-        .input('isInternal', sql.Bit, isInternal)
-        .input('budgetHours', sql.Decimal(10, 2), budgetHours)
-        .input('budgetAmount', sql.Decimal(12, 2), budgetAmount)
-        .query('UPDATE WorkspaceProjects SET name = @name, description = @description, is_internal = @isInternal, budget_hours = @budgetHours, budget_amount = @budgetAmount WHERE id = @id');
+        .input('isInternal', sql.Bit, isInternal ? 1 : 0)
+        .input('budgetHours', sql.Int, Math.round(budgetHours) || 0)
+        .input('budgetAmount', sql.Decimal(18, 2), budgetAmount || 0)
+        .query(`
+            UPDATE Projects
+            SET name = @name, description = @description, is_internal = @isInternal,
+                budget_hours = @budgetHours, budget_amount = @budgetAmount,
+                updated_at = GETUTCDATE()
+            WHERE id = @id
+        `);
 }
 
-export async function deleteProject(id: number) {
+export async function deleteProject(id: string) {
     const pool = await getPool();
-    // CASCADE delete handles work packages and time entries via FK
+    // CASCADE delete handles work packages, features, capacity plans via FK.
+    // Todos and Notes get project_id = NULL (SET NULL).
     await pool.request()
-        .input('id', sql.Int, id)
-        .query('DELETE FROM WorkspaceProjects WHERE id = @id');
+        .input('id', sql.UniqueIdentifier, id)
+        .query('DELETE FROM Projects WHERE id = @id');
 }
 
 // =============================================
@@ -194,24 +229,24 @@ export async function deleteProject(id: number) {
 
 export interface WorkspaceWorkPackage {
     id: number;
-    project_id: number;
+    project_id: string;
     name: string;
     code?: string;
     is_billable: boolean;
 }
 
-export async function getWorkPackages(projectId: number): Promise<WorkspaceWorkPackage[]> {
+export async function getWorkPackages(projectId: string): Promise<WorkspaceWorkPackage[]> {
     const pool = await getPool();
     const result = await pool.request()
-        .input('projectId', sql.Int, projectId)
+        .input('projectId', sql.UniqueIdentifier, projectId)
         .query('SELECT * FROM WorkspaceWorkPackages WHERE project_id = @projectId ORDER BY name ASC');
     return result.recordset;
 }
 
-export async function addWorkPackage(projectId: number, name: string, code?: string, isBillable: boolean = true) {
+export async function addWorkPackage(projectId: string, name: string, code?: string, isBillable: boolean = true) {
     const pool = await getPool();
     const result = await pool.request()
-        .input('projectId', sql.Int, projectId)
+        .input('projectId', sql.UniqueIdentifier, projectId)
         .input('name', sql.NVarChar, name)
         .input('code', sql.NVarChar, code || null)
         .input('isBillable', sql.Bit, isBillable)
@@ -287,7 +322,7 @@ export async function getTimeEntries(userId: string): Promise<WorkspaceTimeEntry
                 ), 0) AS feature_used_hours
             FROM WorkspaceTimeEntries te
             LEFT JOIN WorkspaceWorkPackages wp ON te.work_package_id = wp.id
-            LEFT JOIN WorkspaceProjects p ON wp.project_id = p.id
+            LEFT JOIN Projects p ON wp.project_id = p.id
             LEFT JOIN WorkspaceFeatures f ON te.feature_id = f.id
             WHERE te.user_id = @userId
             ORDER BY te.start_time DESC
@@ -329,7 +364,7 @@ export async function getTimeEntriesForWeek(userId: string, weekOffset: number =
                 ), 0) AS feature_used_hours
             FROM WorkspaceTimeEntries te
             LEFT JOIN WorkspaceWorkPackages wp ON te.work_package_id = wp.id
-            LEFT JOIN WorkspaceProjects p ON wp.project_id = p.id
+            LEFT JOIN Projects p ON wp.project_id = p.id
             LEFT JOIN WorkspaceFeatures f ON te.feature_id = f.id
             WHERE te.user_id = @userId AND te.start_time >= @start AND te.start_time <= @end
             ORDER BY te.start_time DESC
@@ -363,7 +398,7 @@ export async function getTimeEntriesForMonth(userId: string, monthOffset: number
                 ), 0) AS feature_used_hours
             FROM WorkspaceTimeEntries te
             LEFT JOIN WorkspaceWorkPackages wp ON te.work_package_id = wp.id
-            LEFT JOIN WorkspaceProjects p ON wp.project_id = p.id
+            LEFT JOIN Projects p ON wp.project_id = p.id
             LEFT JOIN WorkspaceFeatures f ON te.feature_id = f.id
             WHERE te.user_id = @userId AND te.start_time >= @start AND te.start_time <= @end
             ORDER BY te.start_time DESC
@@ -475,12 +510,12 @@ export async function deleteTimeEntry(id: number, userId: string) {
 // BUDGET HELPERS
 // =============================================
 
-export async function getProjectBudgetUsage(projectId: number): Promise<{ total_hours: number; total_entries: number }> {
+export async function getProjectBudgetUsage(projectId: string): Promise<{ total_hours: number; total_entries: number }> {
     const pool = await getPool();
     const result = await pool.request()
-        .input('projectId', sql.Int, projectId)
+        .input('projectId', sql.UniqueIdentifier, projectId)
         .query(`
-            SELECT 
+            SELECT
                 COALESCE(SUM(te.duration_minutes), 0) / 60.0 AS total_hours,
                 COUNT(te.id) AS total_entries
             FROM WorkspaceTimeEntries te
@@ -496,7 +531,7 @@ export async function getProjectBudgetUsage(projectId: number): Promise<{ total_
 
 export interface WorkspaceFeature {
     id: number;
-    project_id: number;
+    project_id: string;
     work_package_id: number;
     name: string;
     description?: string;
@@ -513,12 +548,12 @@ export interface WorkspaceFeature {
     project_name?: string;
 }
 
-export async function getFeatures(projectId?: number): Promise<WorkspaceFeature[]> {
+export async function getFeatures(projectId?: string): Promise<WorkspaceFeature[]> {
     const pool = await getPool();
     const request = pool.request();
     let whereClause = '';
     if (projectId) {
-        request.input('projectId', sql.Int, projectId);
+        request.input('projectId', sql.UniqueIdentifier, projectId);
         whereClause = 'WHERE f.project_id = @projectId';
     }
     const result = await request.query(`
@@ -533,7 +568,7 @@ export async function getFeatures(projectId?: number): Promise<WorkspaceFeature[
             ), 0) AS used_hours
         FROM WorkspaceFeatures f
         LEFT JOIN WorkspaceWorkPackages wp ON f.work_package_id = wp.id
-        LEFT JOIN WorkspaceProjects p ON f.project_id = p.id
+        LEFT JOIN Projects p ON f.project_id = p.id
         ${whereClause}
         ORDER BY f.created_at DESC
     `);
@@ -556,18 +591,18 @@ export async function getFeaturesByWorkPackage(workPackageId: number): Promise<W
                 ), 0) AS used_hours
             FROM WorkspaceFeatures f
             LEFT JOIN WorkspaceWorkPackages wp ON f.work_package_id = wp.id
-            LEFT JOIN WorkspaceProjects p ON f.project_id = p.id
+            LEFT JOIN Projects p ON f.project_id = p.id
             WHERE f.work_package_id = @workPackageId
             ORDER BY f.name ASC
         `);
     return result.recordset;
 }
 
-export async function addFeature(createdBy: string, projectId: number, workPackageId: number, name: string, description?: string, budgetHours: number = 0, deadline?: string, devopsWorkItemId?: number, devopsProject?: string) {
+export async function addFeature(createdBy: string, projectId: string, workPackageId: number, name: string, description?: string, budgetHours: number = 0, deadline?: string, devopsWorkItemId?: number, devopsProject?: string) {
     const pool = await getPool();
     const result = await pool.request()
         .input('createdBy', sql.NVarChar, createdBy)
-        .input('projectId', sql.Int, projectId)
+        .input('projectId', sql.UniqueIdentifier, projectId)
         .input('workPackageId', sql.Int, workPackageId)
         .input('name', sql.NVarChar, name)
         .input('description', sql.NVarChar, description || null)
@@ -886,7 +921,7 @@ export async function deleteTeamMember(id: number): Promise<void> {
 export interface WorkspaceCapacityPlan {
     id: number;
     team_member_id: number;
-    project_id: number;
+    project_id: string;
     month: string;
     planned_hours: number;
     // Joined
@@ -904,18 +939,18 @@ export async function getCapacityPlans(fromMonth: string, toMonth: string): Prom
             SELECT cp.*, tm.display_name AS member_name, tm.user_email AS member_email, p.name AS project_name
             FROM WorkspaceCapacityPlans cp
             JOIN WorkspaceTeamMembers tm ON cp.team_member_id = tm.id
-            JOIN WorkspaceProjects p ON cp.project_id = p.id
+            JOIN Projects p ON cp.project_id = p.id
             WHERE cp.month >= @from AND cp.month <= @to
             ORDER BY cp.month, tm.display_name
         `);
     return result.recordset;
 }
 
-export async function upsertCapacityPlan(teamMemberId: number, projectId: number, month: string, plannedHours: number): Promise<void> {
+export async function upsertCapacityPlan(teamMemberId: number, projectId: string, month: string, plannedHours: number): Promise<void> {
     const pool = await getPool();
     await pool.request()
         .input('teamMemberId', sql.Int, teamMemberId)
-        .input('projectId', sql.Int, projectId)
+        .input('projectId', sql.UniqueIdentifier, projectId)
         .input('month', sql.Date, month)
         .input('hours', sql.Decimal(10, 2), plannedHours)
         .query(`
@@ -962,7 +997,7 @@ export async function getTeamWorkload(fromDate: Date, toDate: Date): Promise<Tea
                 COUNT(te.id) AS entry_count
             FROM WorkspaceTimeEntries te
             LEFT JOIN WorkspaceWorkPackages wp ON te.work_package_id = wp.id
-            LEFT JOIN WorkspaceProjects p ON wp.project_id = p.id
+            LEFT JOIN Projects p ON wp.project_id = p.id
             LEFT JOIN WorkspaceTeamMembers tm ON te.user_id = tm.user_email
             LEFT JOIN WorkspaceUsers wu ON te.user_id = wu.email
             WHERE te.start_time >= @from AND te.start_time <= @to AND te.duration_minutes IS NOT NULL
@@ -995,7 +1030,7 @@ export async function getAllTimeEntriesForPeriod(fromDate: Date, toDate: Date): 
                 COALESCE(tm.display_name, wu.display_name, te.user_id) AS user_display_name
             FROM WorkspaceTimeEntries te
             LEFT JOIN WorkspaceWorkPackages wp ON te.work_package_id = wp.id
-            LEFT JOIN WorkspaceProjects p ON wp.project_id = p.id
+            LEFT JOIN Projects p ON wp.project_id = p.id
             LEFT JOIN WorkspaceFeatures f ON te.feature_id = f.id
             LEFT JOIN WorkspaceTeamMembers tm ON te.user_id = tm.user_email
             LEFT JOIN WorkspaceUsers wu ON te.user_id = wu.email
@@ -1010,7 +1045,7 @@ export async function getAllTimeEntriesForPeriod(fromDate: Date, toDate: Date): 
 // ============================================================
 
 export interface ProjectDashboardData {
-    project_id: number;
+    project_id: string;
     project_name: string;
     budget_hours: number;
     budget_amount: number;
@@ -1031,13 +1066,13 @@ export interface ProjectDashboardData {
     }[];
 }
 
-export async function getProjectDashboard(projectId: number): Promise<ProjectDashboardData | null> {
+export async function getProjectDashboard(projectId: string): Promise<ProjectDashboardData | null> {
     const pool = await getPool();
 
     // Project info
     const projResult = await pool.request()
-        .input('projectId', sql.Int, projectId)
-        .query('SELECT * FROM WorkspaceProjects WHERE id = @projectId');
+        .input('projectId', sql.UniqueIdentifier, projectId)
+        .query('SELECT * FROM Projects WHERE id = @projectId');
     if (!projResult.recordset[0]) return null;
     const project = projResult.recordset[0];
 
@@ -1046,7 +1081,7 @@ export async function getProjectDashboard(projectId: number): Promise<ProjectDas
 
     // Billable hours
     const billableResult = await pool.request()
-        .input('projectId', sql.Int, projectId)
+        .input('projectId', sql.UniqueIdentifier, projectId)
         .query(`
             SELECT COALESCE(SUM(te.duration_minutes), 0) / 60.0 AS billable_hours
             FROM WorkspaceTimeEntries te
@@ -1056,9 +1091,9 @@ export async function getProjectDashboard(projectId: number): Promise<ProjectDas
 
     // Phase breakdown
     const phaseResult = await pool.request()
-        .input('projectId', sql.Int, projectId)
+        .input('projectId', sql.UniqueIdentifier, projectId)
         .query(`
-            SELECT 
+            SELECT
                 COALESCE(wp.phase, 'ungrouped') AS phase,
                 COALESCE(SUM(wp.budget_hours), 0) AS budget_hours,
                 COALESCE(SUM(te_sum.used_hours), 0) AS used_hours,
@@ -1077,9 +1112,9 @@ export async function getProjectDashboard(projectId: number): Promise<ProjectDas
 
     // Team split
     const teamResult = await pool.request()
-        .input('projectId', sql.Int, projectId)
+        .input('projectId', sql.UniqueIdentifier, projectId)
         .query(`
-            SELECT 
+            SELECT
                 te.user_id,
                 COALESCE(tm.display_name, wu.display_name, te.user_id) AS display_name,
                 SUM(te.duration_minutes) / 60.0 AS hours
@@ -1093,11 +1128,11 @@ export async function getProjectDashboard(projectId: number): Promise<ProjectDas
         `);
 
     return {
-        project_id: project.id,
+        project_id: String(project.id),
         project_name: project.name,
-        budget_hours: project.budget_hours,
-        budget_amount: project.budget_amount,
-        is_internal: project.is_internal,
+        budget_hours: project.budget_hours != null ? Number(project.budget_hours) : 0,
+        budget_amount: project.budget_amount != null ? Number(project.budget_amount) : 0,
+        is_internal: !!project.is_internal,
         total_used_hours: usage.total_hours,
         total_entries: usage.total_entries,
         billable_hours: billableResult.recordset[0]?.billable_hours || 0,
@@ -1155,7 +1190,7 @@ export async function createProjectFromTemplate(
         for (const wp of phase.workPackages) {
             const wpBudget = Math.round((phaseBudgetHours / phase.workPackages.length) * 100) / 100;
             const result = await pool.request()
-                .input('projectId', sql.Int, project.id)
+                .input('projectId', sql.UniqueIdentifier, project.id)
                 .input('name', sql.NVarChar, wp.name)
                 .input('code', sql.NVarChar, wp.code || null)
                 .input('isBillable', sql.Bit, wp.isBillable !== false)

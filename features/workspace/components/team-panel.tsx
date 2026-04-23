@@ -25,7 +25,7 @@ interface WorkloadEntry {
 interface CapacityPlan {
     id: number;
     team_member_id: number;
-    project_id: number;
+    project_id: string;
     month: string;
     planned_hours: number;
     member_name?: string;
@@ -34,7 +34,7 @@ interface CapacityPlan {
 }
 
 interface Project {
-    id: number;
+    id: string;
     name: string;
 }
 
@@ -57,7 +57,7 @@ export function TeamPanel() {
 
     // Capacity plan form
     const [addCapMemberId, setAddCapMemberId] = useState<number | null>(null);
-    const [addCapProjectId, setAddCapProjectId] = useState<number | null>(null);
+    const [addCapProjectId, setAddCapProjectId] = useState<string | null>(null);
     const [addCapHours, setAddCapHours] = useState(0);
 
     const getMonthRange = useCallback(() => {
@@ -359,7 +359,7 @@ export function TeamPanel() {
                             </div>
                             <div className="flex-1">
                                 <label className="text-[10px] text-slate-500 block mb-1">Projekt</label>
-                                <select value={addCapProjectId || ""} onChange={e => setAddCapProjectId(Number(e.target.value) || null)} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
+                                <select value={addCapProjectId || ""} onChange={e => setAddCapProjectId(e.target.value || null)} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
                                     <option value="">Wählen...</option>
                                     {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                                 </select>

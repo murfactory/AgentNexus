@@ -11,7 +11,7 @@ interface Todo {
     completed: boolean;
     due_date?: string;
     visibility: "personal" | "shared";
-    project_id?: number;
+    project_id?: string;
     created_at: string;
 }
 

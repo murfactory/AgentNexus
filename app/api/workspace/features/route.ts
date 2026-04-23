@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
         return NextResponse.json(features);
     }
 
-    const features = await getFeatures(projectId ? parseInt(projectId) : undefined);
+    const features = await getFeatures(projectId || undefined);
     return NextResponse.json(features);
 }
 

@@ -5,7 +5,7 @@ import { Plus, Trash2, Edit2, ChevronDown, ChevronRight, DollarSign, Clock, Pack
 import { PlannerProjectsSection } from "@/features/workspace/components/planner-projects-section";
 
 interface Project {
-    id: number;
+    id: string;
     name: string;
     description?: string;
     is_internal: boolean;
@@ -19,7 +19,7 @@ interface Project {
 
 interface WorkPackage {
     id: number;
-    project_id: number;
+    project_id: string;
     name: string;
     code?: string;
     is_billable: boolean;
@@ -27,7 +27,7 @@ interface WorkPackage {
 
 interface Feature {
     id: number;
-    project_id: number;
+    project_id: string;
     work_package_id: number;
     name: string;
     description?: string;
@@ -59,9 +59,9 @@ interface DevOpsComment {
 
 export function ProjectsPanel() {
     const [projects, setProjects] = useState<Project[]>([]);
-    const [expandedId, setExpandedId] = useState<number | null>(null);
+    const [expandedId, setExpandedId] = useState<string | null>(null);
     const [expandedWPs, setExpandedWPs] = useState<Set<number>>(new Set());
-    const [workPackages, setWorkPackages] = useState<Record<number, WorkPackage[]>>({});
+    const [workPackages, setWorkPackages] = useState<Record<string, WorkPackage[]>>({});
     const [loading, setLoading] = useState(true);
 
     // Form state
@@ -105,7 +105,7 @@ export function ProjectsPanel() {
 
     useEffect(() => { fetchProjects(); }, [fetchProjects]);
 
-    const fetchWPs = async (projectId: number) => {
+    const fetchWPs = async (projectId: string) => {
         const res = await fetch(`/api/workspace/work-packages?projectId=${projectId}`);
         if (res.ok) {
             const data = await res.json();
@@ -117,7 +117,7 @@ export function ProjectsPanel() {
         }
     };
 
-    const toggleExpand = (projectId: number) => {
+    const toggleExpand = (projectId: string) => {
         if (expandedId === projectId) {
             setExpandedId(null);
         } else {
@@ -144,7 +144,7 @@ export function ProjectsPanel() {
         }
     };
 
-    const addFeature = async (projectId: number, workPackageId: number) => {
+    const addFeature = async (projectId: string, workPackageId: number) => {
         if (!featureName.trim()) return;
         await fetch("/api/workspace/features", {
             method: "POST",
@@ -265,7 +265,7 @@ export function ProjectsPanel() {
         fetchProjects();
     };
 
-    const deleteProject = async (id: number) => {
+    const deleteProject = async (id: string) => {
         if (!confirm("Projekt und alle Arbeitspakete wirklich löschen?")) return;
         await fetch("/api/workspace/projects", {
             method: "DELETE",
@@ -275,7 +275,7 @@ export function ProjectsPanel() {
         fetchProjects();
     };
 
-    const addWP = async (projectId: number) => {
+    const addWP = async (projectId: string) => {
         if (!wpName.trim()) return;
         await fetch("/api/workspace/work-packages", {
             method: "POST",
@@ -288,7 +288,7 @@ export function ProjectsPanel() {
         fetchWPs(projectId);
     };
 
-    const deleteWP = async (id: number, projectId: number) => {
+    const deleteWP = async (id: number, projectId: string) => {
         await fetch("/api/workspace/work-packages", {
             method: "DELETE",
             headers: { "Content-Type": "application/json" },

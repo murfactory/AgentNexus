@@ -17,6 +17,8 @@ import { requireCustomerIndices, escapeOData, clampTopK } from "./_code-helpers"
 export type ReferenceKind = "eventsubscriber" | "call" | "text";
 
 export interface ReferenceHit {
+    /** "customer" = from symbols-<slug> / customer-<slug>; "bc_standard" = from bc-standard-symbols-<version>. */
+    source: "customer" | "bc_standard";
     file_path: string;
     line_start: number | null;
     line_end: number | null;
@@ -44,12 +46,23 @@ export async function findReferencesHandler(
             const topK = clampTopK(args.topK, 20, 50);
 
             // Fetch one extra from each source so we can distinguish "that's
-            // all there is" from "there's more we didn't return".
-            const [subs, calls] = await Promise.all([
-                findEventSubscribers(cctx.symbolsIndex, args.name, topK + 1),
+            // all there is" from "there's more we didn't return". EventSubscribers
+            // are queried against both customer and BC Standard symbol indices
+            // (a customer subscriber might listen to a BC Standard publisher's
+            // name). Call-site lexical search is customer-chunks only — we
+            // don't ship chunks for BC Standard.
+            const [customerSubs, bcSubs, calls] = await Promise.all([
+                findEventSubscribers(cctx.symbolsIndex, args.name, topK + 1, "customer"),
+                cctx.bcStandardIndex
+                    ? findEventSubscribers(cctx.bcStandardIndex, args.name, topK + 1, "bc_standard")
+                    : Promise.resolve([] as ReferenceHit[]),
                 findCallSites(cctx.chunkIndex, args.name, topK + 1),
             ]);
-            const sourceHasMore = subs.length > topK || calls.length > topK;
+            const subs = [...customerSubs, ...bcSubs];
+            const sourceHasMore =
+                customerSubs.length > topK ||
+                bcSubs.length > topK ||
+                calls.length > topK;
 
             // Dedupe by (file_path, line_start). Prefer the structured
             // eventsubscriber result over a lexical hit at the same location.
@@ -82,6 +95,7 @@ async function findEventSubscribers(
     symbolsIndex: string,
     name: string,
     topK: number,
+    source: "customer" | "bc_standard",
 ): Promise<ReferenceHit[]> {
     const client = indexManager.getClient(symbolsIndex);
     const escaped = escapeOData(name);
@@ -100,6 +114,7 @@ async function findEventSubscribers(
         for await (const hit of r.results) {
             const d: any = hit.document;
             out.push({
+                source,
                 file_path: d.file_path,
                 line_start: d.line_start ?? null,
                 line_end: d.line_end ?? null,
@@ -145,6 +160,7 @@ async function findCallSites(
         for await (const hit of r.results) {
             const d: any = hit.document;
             out.push({
+                source: "customer",
                 file_path: d.metadata_source ?? "",
                 line_start: d.metadata_line_start ?? null,
                 line_end: d.metadata_line_end ?? null,

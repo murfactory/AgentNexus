@@ -92,6 +92,23 @@ export function symbolsIndexNameFromCustomerIndex(customerIndex: string): string
 }
 
 /**
+ * Derive the name of the per-version BC Standard symbols index from a BC
+ * version string such as "26.0" or "26.0.30643.34048". Azure Search index
+ * names only allow lowercase letters, digits and dashes, so non-alnum chars
+ * are collapsed to dashes (matching the sanitization in the ingest script).
+ *
+ * Returns null for empty/nullish input so callers can bypass the query.
+ */
+export function bcStandardIndexNameFromVersion(
+    version: string | null | undefined,
+): string | null {
+    if (!version) return null;
+    const suffix = version.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    if (!suffix) return null;
+    return `bc-standard-symbols-${suffix}`;
+}
+
+/**
  * Hash an ALSymbol.id into an Azure-Search-safe document key.
  *
  * Azure Search allows only [A-Za-z0-9_=\-] in keys. Our raw ids contain `/`,

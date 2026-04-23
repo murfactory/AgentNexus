@@ -53,7 +53,7 @@ export const TOOL_DESCRIPTIONS = [
   },
   {
     name: "find_symbol",
-    description: "Deterministische Symbol-Suche im Kunden-Code: findet EXAKTE Procedures, Tables, Fields, Events etc. mit File:Line-Location. Gibt ein leeres Ergebnis zurück wenn das Symbol nicht existiert — NIE raten. Primäres Anti-Halluzinations-Tool.",
+    description: "Deterministische Symbol-Suche: findet EXAKTE Procedures, Tables, Fields, Events etc. mit File:Line-Location. Queryt parallel den Kunden-Index UND den BC-Standard-Index der passenden Version (sobald der Kunde eine bc_version gesetzt hat). Jedes Ergebnis trägt ein `source`-Feld ('customer' oder 'bc_standard'). Gibt ein leeres Ergebnis zurück wenn das Symbol in beiden nicht existiert — NIE raten. Primäres Anti-Halluzinations-Tool.",
     inputSchema: {
       type: "object", required: ["slug", "name"],
       properties: {
@@ -110,7 +110,7 @@ export const TOOL_DESCRIPTIONS = [
   },
   {
     name: "find_references",
-    description: "Wo wird ein Symbol benutzt? Kombiniert strukturierte EventSubscriber-Treffer (aus dem Symbol-Index) mit Keyword-Matches (aus dem Chunk-Index). Hits werden nach File:Line dedupliziert.",
+    description: "Wo wird ein Symbol benutzt? Kombiniert strukturierte EventSubscriber-Treffer (aus Kunden-Symbol-Index UND BC-Standard-Symbol-Index der Kunden-Version) mit Keyword-Matches aus dem Kunden-Chunk-Index. Jeder Hit trägt `source` ('customer' oder 'bc_standard'). Dedupliziert nach File:Line.",
     inputSchema: {
       type: "object", required: ["slug", "name"],
       properties: {

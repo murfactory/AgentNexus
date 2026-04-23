@@ -11,6 +11,10 @@ import { withAudit } from "../audit-wrapper";
 import { requireCustomerIndices, escapeOData, clampTopK, andFilter } from "./_code-helpers";
 
 export interface FindSymbolHit {
+    /** "customer" = from symbols-<slug>; "bc_standard" = from bc-standard-symbols-<version>. */
+    source: "customer" | "bc_standard";
+    /** Only set for bc_standard hits. */
+    bc_version: string | null;
     name: string;
     type: string;
     file_path: string;
@@ -75,45 +79,73 @@ export async function findSymbolHandler(
                     : `(obsolete_state eq null or obsolete_state ne 'Removed')`,
             ]);
 
-            const client = indexManager.getClient(cctx.symbolsIndex);
+            // Query customer and BC Standard indices in parallel. BC
+            // Standard is skipped when the customer has no bc_version set,
+            // or when the target index doesn't exist (404 → empty).
+            const [customerHits, bcHits] = await Promise.all([
+                queryIndex(cctx.symbolsIndex, filter, topK + 1, "customer"),
+                cctx.bcStandardIndex
+                    ? queryIndex(cctx.bcStandardIndex, filter, topK + 1, "bc_standard")
+                    : Promise.resolve([] as FindSymbolHit[]),
+            ]);
 
-            let results;
-            try {
-                results = await client.search("*", {
-                    filter,
-                    top: topK + 1, // probe for truncation
-                    select: [
-                        "symbol_name", "symbol_type", "file_path",
-                        "line_start", "line_end", "signature",
-                        "parent_type", "parent_name", "parent_id",
-                        "object_id", "extends_object",
-                        "parameters", "return_type", "access_modifier",
-                        "event_kind",
-                        "subscribes_object_type", "subscribes_object_name", "subscribes_event_name",
-                        "field_id", "data_type", "field_class", "calc_formula", "table_relation",
-                        "key_is_primary", "key_fields",
-                        "enum_value_id", "dataitem_source",
-                        "obsolete_state", "obsolete_reason", "obsolete_tag",
-                    ],
-                } as any);
-            } catch (e: any) {
-                if (e?.statusCode === 404) {
-                    return { results: [], total: 0, truncated: false };
-                }
-                throw e;
+            // Interleave customer-first (customer customizations almost
+            // always win over standard for the same name), cap to topK.
+            const merged: FindSymbolHit[] = [];
+            for (const h of customerHits) {
+                if (merged.length >= topK) break;
+                merged.push(h);
             }
-
-            const hits: FindSymbolHit[] = [];
-            for await (const r of results.results) {
-                if (hits.length >= topK) break;
-                hits.push(docToHit(r.document as any));
+            for (const h of bcHits) {
+                if (merged.length >= topK) break;
+                merged.push(h);
             }
-            const truncated = hits.length === topK;
+            const truncated =
+                customerHits.length > topK ||
+                bcHits.length > topK ||
+                customerHits.length + bcHits.length > topK;
 
-            return { results: hits, total: hits.length, truncated };
+            return { results: merged, total: merged.length, truncated };
         },
         (r) => r.results.length,
     );
+}
+
+async function queryIndex(
+    indexName: string,
+    filter: string | undefined,
+    top: number,
+    source: "customer" | "bc_standard",
+): Promise<FindSymbolHit[]> {
+    const client = indexManager.getClient(indexName);
+    try {
+        const results = await client.search("*", {
+            filter,
+            top,
+            select: [
+                "symbol_name", "symbol_type", "file_path",
+                "line_start", "line_end", "signature",
+                "parent_type", "parent_name", "parent_id",
+                "object_id", "extends_object",
+                "parameters", "return_type", "access_modifier",
+                "event_kind",
+                "subscribes_object_type", "subscribes_object_name", "subscribes_event_name",
+                "field_id", "data_type", "field_class", "calc_formula", "table_relation",
+                "key_is_primary", "key_fields",
+                "enum_value_id", "dataitem_source",
+                "obsolete_state", "obsolete_reason", "obsolete_tag",
+                "bc_version",
+            ],
+        } as any);
+        const out: FindSymbolHit[] = [];
+        for await (const r of results.results) {
+            out.push(docToHit(r.document as any, source));
+        }
+        return out;
+    } catch (e: any) {
+        if (e?.statusCode === 404) return [];
+        throw e;
+    }
 }
 
 function buildTypeFilter(type: string | string[] | undefined): string | undefined {
@@ -126,8 +158,10 @@ function buildTypeFilter(type: string | string[] | undefined): string | undefine
     return `symbol_type eq '${escapeOData(type)}'`;
 }
 
-function docToHit(d: any): FindSymbolHit {
+function docToHit(d: any, source: "customer" | "bc_standard"): FindSymbolHit {
     return {
+        source,
+        bc_version: d.bc_version ?? null,
         name: d.symbol_name,
         type: d.symbol_type,
         file_path: d.file_path,

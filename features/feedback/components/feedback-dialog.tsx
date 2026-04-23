@@ -152,9 +152,19 @@ export function FeedbackDialog({ children }: { children: ReactNode }) {
         ) : (
           <div className="space-y-4">
             <Tabs value={type} onValueChange={(v) => setType(v as FeedbackType)}>
-              <TabsList>
-                <TabsTrigger value="bug">{t("type.bug")}</TabsTrigger>
-                <TabsTrigger value="feature">{t("type.feature")}</TabsTrigger>
+              <TabsList className="h-auto bg-[#0B1120] border border-[#2d3136] p-1">
+                <TabsTrigger
+                  value="bug"
+                  className="text-neutral-400 data-[state=active]:bg-[#1e293b] data-[state=active]:text-white data-[state=active]:border-[#3a4558] data-[state=active]:shadow-md"
+                >
+                  {t("type.bug")}
+                </TabsTrigger>
+                <TabsTrigger
+                  value="feature"
+                  className="text-neutral-400 data-[state=active]:bg-[#1e293b] data-[state=active]:text-white data-[state=active]:border-[#3a4558] data-[state=active]:shadow-md"
+                >
+                  {t("type.feature")}
+                </TabsTrigger>
               </TabsList>
 
               <TabsContent value="bug" className="space-y-3">
@@ -166,6 +176,7 @@ export function FeedbackDialog({ children }: { children: ReactNode }) {
                     onChange={(e) => setTitle(e.target.value)}
                     maxLength={FEEDBACK_TITLE_MAX}
                     disabled={submitting}
+                    className="border-[#3d4453] bg-[#1a1d21] text-neutral-100 placeholder:text-neutral-500 focus-visible:border-blue-500"
                   />
                 </div>
                 <div className="space-y-1">
@@ -176,6 +187,7 @@ export function FeedbackDialog({ children }: { children: ReactNode }) {
                     onChange={(e) => setWhatBroke(e.target.value)}
                     rows={3}
                     disabled={submitting}
+                    className="border-[#3d4453] bg-[#1a1d21] text-neutral-100 placeholder:text-neutral-500 focus-visible:border-blue-500"
                   />
                 </div>
                 <div className="space-y-1">
@@ -186,6 +198,7 @@ export function FeedbackDialog({ children }: { children: ReactNode }) {
                     onChange={(e) => setExpected(e.target.value)}
                     rows={2}
                     disabled={submitting}
+                    className="border-[#3d4453] bg-[#1a1d21] text-neutral-100 placeholder:text-neutral-500 focus-visible:border-blue-500"
                   />
                 </div>
               </TabsContent>
@@ -199,6 +212,7 @@ export function FeedbackDialog({ children }: { children: ReactNode }) {
                     onChange={(e) => setTitle(e.target.value)}
                     maxLength={FEEDBACK_TITLE_MAX}
                     disabled={submitting}
+                    className="border-[#3d4453] bg-[#1a1d21] text-neutral-100 placeholder:text-neutral-500 focus-visible:border-blue-500"
                   />
                 </div>
                 <div className="space-y-1">
@@ -209,6 +223,7 @@ export function FeedbackDialog({ children }: { children: ReactNode }) {
                     onChange={(e) => setDescription(e.target.value)}
                     rows={4}
                     disabled={submitting}
+                    className="border-[#3d4453] bg-[#1a1d21] text-neutral-100 placeholder:text-neutral-500 focus-visible:border-blue-500"
                   />
                 </div>
               </TabsContent>

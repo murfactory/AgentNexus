@@ -38,7 +38,7 @@
             "description": "Manage lifecycle, clone project templates, sync iterations, and orchestrate work items.",
             "cta": "Manage Projects"
         },
-        "factory": {
+        "swarm": {
             "title": "Swarm Command Center",
             "description": "Multi-agent orchestration. Coordinated AI teams working in parallel on complex missions.",
             "cta": "Open Command Center"

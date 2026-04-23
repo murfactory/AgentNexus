@@ -38,7 +38,7 @@
             "description": "Lebenszyklus verwalten, Projektvorlagen klonen, Iterationen synchronisieren und Work Items orchestrieren.",
             "cta": "Projekte verwalten"
         },
-        "factory": {
+        "swarm": {
             "title": "Swarm Command Center",
             "description": "Multi-Agent Orchestrierung. Koordinierte KI-Teams arbeiten parallel an komplexen Missionen.",
             "cta": "Command Center öffnen"

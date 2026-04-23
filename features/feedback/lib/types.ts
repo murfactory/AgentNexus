@@ -37,7 +37,7 @@ export interface FeedbackErrorResponse {
 
 export const FEEDBACK_MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
 export const FEEDBACK_ACCEPTED_MIME = ["image/png", "image/jpeg", "image/webp"] as const;
-export const FEEDBACK_TITLE_MIN = 5;
+export const FEEDBACK_TITLE_MIN = 3;
 export const FEEDBACK_TITLE_MAX = 120;
-export const FEEDBACK_DESC_MIN = 10;
+export const FEEDBACK_DESC_MIN = 5;
 export const FEEDBACK_CONSOLE_BUFFER_SIZE = 50;

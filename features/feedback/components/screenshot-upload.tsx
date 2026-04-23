@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { XIcon, UploadIcon } from "lucide-react";
+import { XIcon, UploadIcon, ClipboardPasteIcon, ScissorsIcon } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import {
   FEEDBACK_ACCEPTED_MIME,
@@ -19,7 +19,18 @@ interface Props {
     remove: string;
     tooLarge: string;
     wrongType: string;
+    capture: string;
+    paste: string;
+    captureHint: string;
+    pasteFailed: string;
+    pasteEmpty: string;
   };
+}
+
+function isWindows(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  return /Windows/i.test(ua);
 }
 
 export function ScreenshotUpload({ value, onChange, onError, labels }: Props) {
@@ -50,6 +61,40 @@ export function ScreenshotUpload({ value, onChange, onError, labels }: Props) {
     setDragActive(false);
     const file = e.dataTransfer.files?.[0];
     if (file) accept(file);
+  }
+
+  async function pasteFromClipboard() {
+    try {
+      if (!navigator.clipboard || typeof navigator.clipboard.read !== "function") {
+        onError(labels.pasteFailed);
+        return;
+      }
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const imageType = item.types.find((t) => t.startsWith("image/"));
+        if (imageType) {
+          const blob = await item.getType(imageType);
+          const ext = imageType.split("/")[1] || "png";
+          const file = new File([blob], `clipboard-${Date.now()}.${ext}`, { type: imageType });
+          accept(file);
+          return;
+        }
+      }
+      onError(labels.pasteEmpty);
+    } catch {
+      onError(labels.pasteFailed);
+    }
+  }
+
+  function openSnippingTool() {
+    try {
+      // Windows 11 URI scheme — opens Snipping Tool in capture mode.
+      // Screenshot auto-copies to clipboard (default Windows setting).
+      // On non-Windows or older Windows this may do nothing; paste button is fallback.
+      window.location.href = "ms-screenclip:";
+    } catch {
+      // ignore
+    }
   }
 
   return (
@@ -97,6 +142,29 @@ export function ScreenshotUpload({ value, onChange, onError, labels }: Props) {
         >
           <UploadIcon className="h-5 w-5" />
           <span>{labels.dropHint}</span>
+        </div>
+      )}
+      {!preview && (
+        <div className="flex flex-wrap gap-2">
+          {isWindows() && (
+            <button
+              type="button"
+              onClick={openSnippingTool}
+              title={labels.captureHint}
+              className="inline-flex items-center gap-1.5 rounded border border-[#3d4453] bg-[#1a1d21] px-2.5 py-1.5 text-xs text-neutral-200 transition-colors hover:border-blue-500 hover:bg-blue-500/10"
+            >
+              <ScissorsIcon className="h-3.5 w-3.5" />
+              {labels.capture}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={pasteFromClipboard}
+            className="inline-flex items-center gap-1.5 rounded border border-[#3d4453] bg-[#1a1d21] px-2.5 py-1.5 text-xs text-neutral-200 transition-colors hover:border-blue-500 hover:bg-blue-500/10"
+          >
+            <ClipboardPasteIcon className="h-3.5 w-3.5" />
+            {labels.paste}
+          </button>
         </div>
       )}
       <input

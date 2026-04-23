@@ -249,17 +249,24 @@
         },
         "screenshot": {
             "label": "Screenshot (optional)",
-            "dropHint": "Bild hier ablegen oder klicken",
+            "dropHint": "Bild hier ablegen, Strg+V einfügen oder klicken zum Auswählen",
             "remove": "Entfernen",
             "tooLarge": "Datei zu groß (max. 5 MB).",
-            "wrongType": "Nur PNG, JPG oder WebP erlaubt."
+            "wrongType": "Nur PNG, JPG oder WebP erlaubt.",
+            "capture": "Screenshot aufnehmen",
+            "paste": "Aus Zwischenablage einfügen",
+            "captureHint": "Öffnet das Windows-Snipping-Tool. Nach Auswahl wird das Bild in die Zwischenablage kopiert — dann auf 'Aus Zwischenablage einfügen' klicken oder Strg+V.",
+            "pasteFailed": "Konnte Zwischenablage nicht lesen. Browser-Berechtigung prüfen oder Strg+V im Dialog nutzen.",
+            "pasteEmpty": "Kein Bild in der Zwischenablage gefunden."
         },
         "context": {
             "label": "Automatisch mitgesendet",
             "privacy": "Keine sensiblen Daten in die Konsole schreiben."
         },
         "validation": {
-            "incomplete": "Bitte alle Pflichtfelder ausfüllen."
+            "incomplete": "Bitte alle Pflichtfelder ausfüllen.",
+            "tooShort": "{field} ist zu kurz (mind. {min} Zeichen).",
+            "tooLong": "{field} ist zu lang (max. {max} Zeichen)."
         },
         "submit": "Absenden",
         "submitting": "Wird gesendet...",

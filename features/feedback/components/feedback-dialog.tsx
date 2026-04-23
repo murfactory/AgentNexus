@@ -33,20 +33,28 @@ type State =
   | { phase: "success"; issueUrl: string; issueNumber: number }
   | { phase: "error"; message: string };
 
-function isValid(params: {
+type ValidationError =
+  | { field: "title"; kind: "tooShort" | "tooLong" }
+  | { field: "whatBroke" | "expected" | "description"; kind: "tooShort" };
+
+function validate(params: {
   type: FeedbackType;
   title: string;
   whatBroke: string;
   expected: string;
   description: string;
-}): boolean {
+}): ValidationError | null {
   const { type, title, whatBroke, expected, description } = params;
   const trimmedTitle = title.trim().length;
-  if (trimmedTitle < FEEDBACK_TITLE_MIN || trimmedTitle > FEEDBACK_TITLE_MAX) return false;
+  if (trimmedTitle < FEEDBACK_TITLE_MIN) return { field: "title", kind: "tooShort" };
+  if (trimmedTitle > FEEDBACK_TITLE_MAX) return { field: "title", kind: "tooLong" };
   if (type === "bug") {
-    return whatBroke.trim().length >= FEEDBACK_DESC_MIN && expected.trim().length >= FEEDBACK_DESC_MIN;
+    if (whatBroke.trim().length < FEEDBACK_DESC_MIN) return { field: "whatBroke", kind: "tooShort" };
+    if (expected.trim().length < FEEDBACK_DESC_MIN) return { field: "expected", kind: "tooShort" };
+    return null;
   }
-  return description.trim().length >= FEEDBACK_DESC_MIN;
+  if (description.trim().length < FEEDBACK_DESC_MIN) return { field: "description", kind: "tooShort" };
+  return null;
 }
 
 export function FeedbackDialog({ children }: { children: ReactNode }) {
@@ -84,8 +92,21 @@ export function FeedbackDialog({ children }: { children: ReactNode }) {
 
   async function handleSubmit() {
     setClientError(null);
-    if (!isValid({ type, title, whatBroke, expected, description })) {
-      setClientError(t("validation.incomplete"));
+    const invalid = validate({ type, title, whatBroke, expected, description });
+    if (invalid) {
+      const fieldLabel =
+        invalid.field === "title" ? t("field.title")
+        : invalid.field === "whatBroke" ? t("field.whatBroke")
+        : invalid.field === "expected" ? t("field.expected")
+        : t("field.description");
+      const kindKey =
+        invalid.kind === "tooLong" ? "validation.tooLong" : "validation.tooShort";
+      const minChars =
+        invalid.field === "title" ? FEEDBACK_TITLE_MIN : FEEDBACK_DESC_MIN;
+      const maxChars = FEEDBACK_TITLE_MAX;
+      setClientError(
+        t(kindKey, { field: fieldLabel, min: minChars, max: maxChars })
+      );
       return;
     }
     setState({ phase: "submitting" });
@@ -125,7 +146,27 @@ export function FeedbackDialog({ children }: { children: ReactNode }) {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-w-xl bg-[#0B1120] text-neutral-100 sm:max-w-2xl">
+      <DialogContent
+        className="max-w-xl bg-[#0B1120] text-neutral-100 sm:max-w-2xl"
+        onPaste={(e) => {
+          if (submitting || state.phase === "success") return;
+          const items = e.clipboardData?.items;
+          if (!items) return;
+          for (const item of Array.from(items)) {
+            if (item.type.startsWith("image/")) {
+              const blob = item.getAsFile();
+              if (blob) {
+                e.preventDefault();
+                setClientError(null);
+                const ext = item.type.split("/")[1] || "png";
+                const file = new File([blob], `pasted-${Date.now()}.${ext}`, { type: item.type });
+                setScreenshot(file);
+                return;
+              }
+            }
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t("dialog.title")}</DialogTitle>
         </DialogHeader>
@@ -239,6 +280,11 @@ export function FeedbackDialog({ children }: { children: ReactNode }) {
                 remove: t("screenshot.remove"),
                 tooLarge: t("screenshot.tooLarge"),
                 wrongType: t("screenshot.wrongType"),
+                capture: t("screenshot.capture"),
+                paste: t("screenshot.paste"),
+                captureHint: t("screenshot.captureHint"),
+                pasteFailed: t("screenshot.pasteFailed"),
+                pasteEmpty: t("screenshot.pasteEmpty"),
               }}
             />
 

@@ -249,17 +249,24 @@
         },
         "screenshot": {
             "label": "Screenshot (optional)",
-            "dropHint": "Drop image or click",
+            "dropHint": "Drop image, press Ctrl+V to paste, or click to select",
             "remove": "Remove",
             "tooLarge": "File too large (max 5 MB).",
-            "wrongType": "Only PNG, JPG or WebP allowed."
+            "wrongType": "Only PNG, JPG or WebP allowed.",
+            "capture": "Take screenshot",
+            "paste": "Paste from clipboard",
+            "captureHint": "Opens the Windows Snipping Tool. After capture the image is copied to the clipboard — then click 'Paste from clipboard' or press Ctrl+V.",
+            "pasteFailed": "Could not read clipboard. Check browser permission or use Ctrl+V in the dialog.",
+            "pasteEmpty": "No image found in the clipboard."
         },
         "context": {
             "label": "Sent automatically",
             "privacy": "Don't log sensitive data to the console."
         },
         "validation": {
-            "incomplete": "Please fill in all required fields."
+            "incomplete": "Please fill in all required fields.",
+            "tooShort": "{field} is too short (min {min} characters).",
+            "tooLong": "{field} is too long (max {max} characters)."
         },
         "submit": "Submit",
         "submitting": "Submitting...",

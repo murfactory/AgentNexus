@@ -3,8 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import type { SwarmWorkspace } from '@/features/swarm/lib/types';
 import { SWARM_ROLES } from '@/features/swarm/lib/types';
-import { Loader2, Plus, Trash2, Clock, Users, Zap, Rocket } from 'lucide-react';
+import { Loader2, Plus, Trash2, Clock, Users, Zap } from 'lucide-react';
 import type { SwarmAgentRole } from '@/features/swarm/lib/types';
+import { TemplatePickerModal } from './template-picker-modal';
+import type { FlowPresetId } from '@/features/swarm/lib/flow-presets';
 
 const ROLE_PILL_STYLES: Record<SwarmAgentRole, string> = {
     coordinator: 'bg-purple-500/5 text-purple-400 border-purple-500/20',
@@ -16,7 +18,7 @@ const ROLE_PILL_STYLES: Record<SwarmAgentRole, string> = {
 interface WorkspaceListProps {
     onSelect: (swarmId: string) => void;
     onNew: () => void;
-    onQuickStart?: () => void;
+    onPickPreset?: (preset: FlowPresetId) => void;
     onManageRoles?: () => void;
     onManageSkills?: () => void;
 }
@@ -29,9 +31,23 @@ const STATUS_STYLES: Record<string, { bg: string; text: string; dot: string }> =
     failed: { bg: 'bg-red-500/10', text: 'text-red-400', dot: 'bg-red-400' },
 };
 
-export function WorkspaceList({ onSelect, onNew, onQuickStart, onManageRoles, onManageSkills }: WorkspaceListProps) {
+export function WorkspaceList({ onSelect, onNew, onPickPreset, onManageRoles, onManageSkills }: WorkspaceListProps) {
     const [workspaces, setWorkspaces] = useState<(SwarmWorkspace & { agent_count?: number; task_count?: number })[]>([]);
     const [loading, setLoading] = useState(true);
+    const [pickerOpen, setPickerOpen] = useState(false);
+
+    const openPicker = () => setPickerOpen(true);
+    const closePicker = () => setPickerOpen(false);
+
+    const handlePickPreset = (preset: FlowPresetId) => {
+        setPickerOpen(false);
+        onPickPreset?.(preset);
+    };
+
+    const handleStartBlank = () => {
+        setPickerOpen(false);
+        onNew();
+    };
 
     useEffect(() => {
         fetchWorkspaces();
@@ -75,6 +91,12 @@ export function WorkspaceList({ onSelect, onNew, onQuickStart, onManageRoles, on
 
     return (
         <div className="min-h-screen w-full bg-[#0B1120]">
+            <TemplatePickerModal
+                open={pickerOpen}
+                onClose={closePicker}
+                onPickPreset={handlePickPreset}
+                onStartBlank={handleStartBlank}
+            />
             {/* Background glow */}
             <div className="fixed inset-0 pointer-events-none">
                 <div className="absolute top-0 left-1/4 w-96 h-96 bg-purple-600/5 rounded-full blur-3xl" />
@@ -119,22 +141,8 @@ export function WorkspaceList({ onSelect, onNew, onQuickStart, onManageRoles, on
                                 Skills
                             </button>
                         )}
-                        {onQuickStart && (
-                            <button
-                                onClick={onQuickStart}
-                                title="Vorkonfigurierter Flow: Scout → Builder → Reviewer mit Review-Loop. Einfach Mission eingeben und starten."
-                                className="flex items-center gap-2 px-4 py-2.5 rounded-xl
-                                    bg-emerald-500/10 hover:bg-emerald-500/20
-                                    text-emerald-300 hover:text-emerald-200 font-medium text-sm
-                                    border border-emerald-500/30 hover:border-emerald-500/50
-                                    transition-all duration-200"
-                            >
-                                <Rocket className="w-4 h-4" />
-                                Standard-Workflow
-                            </button>
-                        )}
                         <button
-                            onClick={onNew}
+                            onClick={openPicker}
                             className="flex items-center gap-2 px-5 py-2.5 rounded-xl
                                 bg-gradient-to-r from-purple-600 to-cyan-600
                                 hover:from-purple-500 hover:to-cyan-500
@@ -167,32 +175,17 @@ export function WorkspaceList({ onSelect, onNew, onQuickStart, onManageRoles, on
                             Starte deinen ersten Agent Swarm – definiere eine Mission, stelle dein Team zusammen
                             und lass koordinierte KI-Agenten parallel arbeiten.
                         </p>
-                        <div className="flex flex-col sm:flex-row gap-3">
-                            {onQuickStart && (
-                                <button
-                                    onClick={onQuickStart}
-                                    className="flex items-center gap-2 px-6 py-3 rounded-xl
-                                        bg-emerald-500/10 hover:bg-emerald-500/20
-                                        text-emerald-300 font-medium
-                                        border border-emerald-500/30 hover:border-emerald-500/50
-                                        transition-all"
-                                >
-                                    <Rocket className="w-5 h-5" />
-                                    Standard-Workflow starten
-                                </button>
-                            )}
-                            <button
-                                onClick={onNew}
-                                className="flex items-center gap-2 px-6 py-3 rounded-xl
-                                    bg-gradient-to-r from-purple-600 to-cyan-600
-                                    text-white font-medium
-                                    shadow-lg shadow-purple-900/20
-                                    hover:scale-[1.02] transition-all"
-                            >
-                                <Plus className="w-5 h-5" />
-                                Eigener Swarm
-                            </button>
-                        </div>
+                        <button
+                            onClick={openPicker}
+                            className="flex items-center gap-2 px-6 py-3 rounded-xl
+                                bg-gradient-to-r from-purple-600 to-cyan-600
+                                text-white font-medium
+                                shadow-lg shadow-purple-900/20
+                                hover:scale-[1.02] transition-all"
+                        >
+                            <Plus className="w-5 h-5" />
+                            Ersten Swarm erstellen
+                        </button>
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

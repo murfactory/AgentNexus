@@ -22,7 +22,7 @@ const ALL_TILES: TileConfig[] = [
     { key: "workspace", href: "/workspace", icon: "\ud83d\udccb", tileKey: "workspace", color: "amber" },
     { key: "al-app-factory", href: "/al-app-factory", icon: "\ud83c\udfed", tileKey: "al-app-factory", color: "cyan" },
     { key: "devops", href: "/devops", icon: "\ud83d\ude80", tileKey: "devops", color: "blue" },
-    { key: "factory", href: "/factory", icon: "\u26a1", tileKey: "factory", color: "emerald" },
+    { key: "swarm", href: "/swarm", icon: "\u26a1", tileKey: "swarm", color: "emerald" },
     { key: "knowledge", href: "/knowledge", icon: "\ud83d\udcda", tileKey: "knowledge", color: "orange" },
     { key: "agents", href: "/agents", icon: "\ud83e\udde0", tileKey: "agents", color: "purple" },
     { key: "dev-board", href: "/dev-board", icon: "\ud83c\udfaf", tileKey: "devBoard", color: "cyan" },

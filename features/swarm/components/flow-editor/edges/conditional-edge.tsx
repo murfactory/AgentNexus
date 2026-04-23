@@ -77,15 +77,30 @@ function ConditionalEdgeComponent({
 
     return (
         <>
+            {/* Static base stroke */}
             <BaseEdge
                 id={id}
                 path={edgePath}
                 markerEnd={markerEnd}
                 style={{
                     stroke: color,
-                    strokeWidth: 1.5,
-                    strokeDasharray: '6 4',
+                    strokeOpacity: 0.3,
+                    strokeWidth: 2,
                     ...style,
+                }}
+            />
+            {/* Flowing light overlay */}
+            <path
+                d={edgePath}
+                fill="none"
+                stroke={color}
+                strokeWidth={2.5}
+                strokeDasharray="8 12"
+                strokeLinecap="round"
+                style={{
+                    filter: `drop-shadow(0 0 4px ${color})`,
+                    animation: 'edge-snake 2s linear infinite',
+                    opacity: 0.85,
                 }}
             />
 

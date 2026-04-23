@@ -14,7 +14,7 @@ import { runSwarm } from "@/features/swarm/lib/swarm-engine";
 export const runtime = "nodejs";
 
 export async function GET() {
-    const denied = await requireTileAccess("factory");
+    const denied = await requireTileAccess("swarm");
     if (denied) return denied;
 
     const session = await auth();
@@ -32,7 +32,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-    const denied = await requireTileAccess("factory");
+    const denied = await requireTileAccess("swarm");
     if (denied) return denied;
 
     const session = await auth();
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-    const denied = await requireTileAccess("factory");
+    const denied = await requireTileAccess("swarm");
     if (denied) return denied;
 
     const session = await auth();

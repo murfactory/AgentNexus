@@ -16,7 +16,7 @@ export const TILES: readonly TileDefinition[] = [
     { key: "workspace", label: "Workspace", description: "Aufgaben, Notizen, Zeiterfassung, Projekte, Dashboard, Team & Kapazität" },
     { key: "al-app-factory", label: "AL-App Factory", description: "BC AL-App Generator" },
     { key: "devops", label: "DevOps", description: "Azure DevOps Integration" },
-    { key: "factory", label: "Swarm Command Center", description: "Multi-Agent Orchestrierung" },
+    { key: "swarm", label: "Swarm Command Center", description: "Multi-Agent Orchestrierung" },
     { key: "knowledge", label: "Knowledge Base", description: "RAG-basierte Wissensdatenbank" },
     { key: "kunden-hub", label: "Kunden-Hub", description: "Kundenprofile mit Prozess-Diagramm und Chat" },
     { key: "agents", label: "Agent Squad", description: "LangGraph Agent Sessions" },

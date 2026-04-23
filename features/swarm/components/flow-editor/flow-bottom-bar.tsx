@@ -139,24 +139,35 @@ export function FlowBottomBar({
                 {/* ========================= */}
                 {/* Left group: Name + Mission */}
                 {/* ========================= */}
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
                     <input
                         type="text"
                         value={name}
                         onChange={(e) => onUpdate('name', e.target.value)}
                         placeholder="Swarm name"
-                        className="w-36 bg-[#1a1d21] border border-[#2d3136] rounded-md px-2 py-1
+                        className="w-36 shrink-0 bg-[#1a1d21] border border-[#2d3136] rounded-md px-2 py-1
                             text-xs text-slate-200 placeholder:text-slate-600
                             focus:outline-none focus:border-cyan-500/50 transition-colors"
                     />
                     <button
                         onClick={() => setMissionModalOpen(true)}
-                        className="max-w-[200px] bg-[#1a1d21] border border-[#2d3136] rounded-md px-2 py-1
-                            text-xs text-slate-400 text-left truncate
-                            hover:border-white/20 transition-colors"
+                        className={`flex-1 min-w-0 rounded-md px-3 py-1.5
+                            text-xs text-left truncate
+                            transition-all
+                            ${mission
+                                ? 'bg-[#1a1d21] border border-[#2d3136] text-slate-200 hover:border-white/20'
+                                : 'bg-amber-500/5 border border-amber-500/40 text-amber-300 hover:bg-amber-500/10 hover:border-amber-400/60 shadow-[0_0_12px_rgba(251,191,36,0.15)]'
+                            }`}
                         title={mission || 'Click to set mission'}
                     >
-                        {mission ? mission : <span className="text-slate-600">Set mission...</span>}
+                        {mission ? (
+                            <>
+                                <span className="text-slate-500 text-[10px] uppercase tracking-wider mr-2">Mission:</span>
+                                {mission}
+                            </>
+                        ) : (
+                            <span className="font-medium">→ Mission eingeben (Pflichtfeld)</span>
+                        )}
                     </button>
                 </div>
 

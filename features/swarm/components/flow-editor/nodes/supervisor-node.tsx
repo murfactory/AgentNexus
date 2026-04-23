@@ -2,7 +2,7 @@
 
 import React, { memo } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { RefreshCcw, Shield, Zap, Settings } from 'lucide-react';
+import { RefreshCcw, Shield, Zap, Settings, Crown } from 'lucide-react';
 
 // ---------------------
 // Node Data Type
@@ -70,10 +70,21 @@ function SupervisorNodeComponent({ data, selected }: NodeProps) {
         <div
             className={`
                 w-[240px] rounded-xl overflow-hidden relative
-                bg-[#151921] border transition-all duration-200
-                ${selected ? 'border-white/30 shadow-lg' : 'border-[#2d3136] hover:border-white/10'}
+                bg-[#151921] border-2 transition-all duration-200
+                ${selected ? 'border-amber-300/70 shadow-[0_0_24px_rgba(251,191,36,0.35)]'
+                           : 'border-amber-400/40 shadow-[0_0_16px_rgba(251,191,36,0.2)] hover:border-amber-300/60'}
             `}
         >
+            {/* Supervisor crown ribbon */}
+            <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10
+                flex items-center gap-1 px-2 py-0.5 rounded-full
+                bg-gradient-to-r from-amber-500 to-orange-500
+                text-[9px] font-bold text-slate-900 uppercase tracking-widest
+                shadow-[0_0_12px_rgba(251,191,36,0.5)]"
+            >
+                <Crown className="w-3 h-3" />
+                Supervisor
+            </div>
             {/* Target handle (input) */}
             <Handle
                 type="target"

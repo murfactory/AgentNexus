@@ -51,20 +51,30 @@ function StandardEdgeComponent({
 
     return (
         <>
+            {/* Static base stroke */}
             <BaseEdge
                 id={id}
                 path={edgePath}
                 markerEnd={markerEnd}
                 style={{
                     stroke: color,
+                    strokeOpacity: 0.3,
                     strokeWidth: 2,
-                    ...(animated
-                        ? {
-                              strokeDasharray: '8 4',
-                              animation: 'edge-dash-flow 0.6s linear infinite',
-                          }
-                        : {}),
                     ...style,
+                }}
+            />
+            {/* Flowing light overlay — always on, gives the "snake" effect */}
+            <path
+                d={edgePath}
+                fill="none"
+                stroke={color}
+                strokeWidth={animated ? 3 : 2}
+                strokeDasharray="10 14"
+                strokeLinecap="round"
+                style={{
+                    filter: `drop-shadow(0 0 4px ${color})`,
+                    animation: `edge-snake ${animated ? '1.2s' : '2.4s'} linear infinite`,
+                    opacity: animated ? 1 : 0.75,
                 }}
             />
 

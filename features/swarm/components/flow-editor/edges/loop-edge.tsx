@@ -105,15 +105,30 @@ function LoopEdgeComponent({
 
     return (
         <>
+            {/* Static base stroke */}
             <BaseEdge
                 id={id}
                 path={edgePath}
                 markerEnd={markerEnd}
                 style={{
                     stroke: color,
+                    strokeOpacity: 0.3,
                     strokeWidth: 2,
-                    strokeDasharray: '8 4',
                     ...style,
+                }}
+            />
+            {/* Flowing light overlay */}
+            <path
+                d={edgePath}
+                fill="none"
+                stroke={color}
+                strokeWidth={2.5}
+                strokeDasharray="10 14"
+                strokeLinecap="round"
+                style={{
+                    filter: `drop-shadow(0 0 4px ${color})`,
+                    animation: 'edge-snake 2s linear infinite',
+                    opacity: 0.85,
                 }}
             />
 

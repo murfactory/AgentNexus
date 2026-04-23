@@ -169,6 +169,11 @@
   }
 
   /* Animations */
+  @keyframes edge-snake {
+    0%   { stroke-dashoffset: 0; }
+    100% { stroke-dashoffset: -24; }
+  }
+
   @keyframes fade-in-up {
     from {
       opacity: 0;

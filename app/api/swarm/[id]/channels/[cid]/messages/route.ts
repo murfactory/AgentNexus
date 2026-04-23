@@ -14,7 +14,7 @@ async function authorize(
     | { ok: true; email: string; channelName: string }
     | { ok: false; res: NextResponse }
 > {
-    const denied = await requireTileAccess('factory');
+    const denied = await requireTileAccess('swarm');
     if (denied) return { ok: false, res: denied };
 
     const session = await auth();

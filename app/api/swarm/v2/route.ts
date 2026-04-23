@@ -17,7 +17,7 @@ import type {
 export const runtime = 'nodejs';
 
 export async function POST(req: NextRequest) {
-    const denied = await requireTileAccess('factory');
+    const denied = await requireTileAccess('swarm');
     if (denied) return denied;
 
     const session = await auth();

@@ -36,7 +36,7 @@ Gilt auch für kleine Fixes — prod bleibt sonst zurück. Vor dem Prod-Deploy g
 
 | Feature | Pfad | Route | Beschreibung |
 |---|---|---|---|
-| Swarm Command Center | `features/swarm/` | `/factory` | Multi-Agent Orchestrierung (V1 + V2) |
+| Swarm Command Center | `features/swarm/` | `/swarm` | Multi-Agent Orchestrierung (V1 + V2) |
 | AL-App Factory | `features/al-app-factory/` | `/al-app-factory` | BC AL-App Generator |
 | DevOps | `features/devops/` | `/devops` | Azure DevOps Integration |
 | Dev Board | `features/dev-board/` | `/dev-board` | Kanban Board |

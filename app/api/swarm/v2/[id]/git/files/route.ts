@@ -12,7 +12,7 @@ export async function GET(
     _req: NextRequest,
     { params }: { params: Promise<{ id: string }> }
 ) {
-    const denied = await requireTileAccess('factory');
+    const denied = await requireTileAccess('swarm');
     if (denied) return denied;
 
     const session = await auth();

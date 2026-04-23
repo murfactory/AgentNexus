@@ -10,7 +10,7 @@ import {
 async function authorize(
     swarmId: string,
 ): Promise<{ ok: true; email: string } | { ok: false; res: NextResponse }> {
-    const denied = await requireTileAccess('factory');
+    const denied = await requireTileAccess('swarm');
     if (denied) return { ok: false, res: denied };
 
     const session = await auth();

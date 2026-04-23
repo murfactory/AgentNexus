@@ -1,14 +1,46 @@
 import type { Node, Edge } from '@xyflow/react';
-import type { AgentRole } from './types-v2';
+import type { AgentRole, EffortLevel } from './types-v2';
 
 /**
- * Pre-built flow-editor presets. Each preset returns a ready-to-run
- * {nodes, edges} structure for the React Flow canvas. Nodes reference
- * system roles by name and are only produced when all required roles
- * exist in the user's role list.
+ * Pre-built flow presets shown in the template picker. Each preset
+ * returns a ready-to-run {nodes, edges} structure for the React Flow
+ * canvas. Nodes reference system roles by name and are only produced
+ * when the required roles exist in the user's role list.
  */
 
-export type FlowPresetId = 'standard';
+export type FlowPresetId =
+    | 'standard'
+    | 'full-team'
+    | 'research'
+    | 'doc-writing'
+    | 'code-review';
+
+export interface FlowPresetDefaults {
+    name: string;
+    effortLevel: EffortLevel;
+    maxIterations: number;
+}
+
+export interface FlowPreset {
+    id: FlowPresetId;
+    title: string;
+    tagline: string;
+    description: string;
+    useCase: string;
+    icon: string;
+    accentHex: string;
+    agentEmojis: string[];
+    build: (roles: AgentRole[]) => { nodes: Node[]; edges: Edge[] } | null;
+    defaults: FlowPresetDefaults;
+}
+
+// ---------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------
+
+function findRole(roles: AgentRole[], name: string): AgentRole | undefined {
+    return roles.find((r) => r.is_system && r.name === name);
+}
 
 function buildNodeData(role: AgentRole, extraConfig: Record<string, unknown> = {}) {
     return {
@@ -25,98 +57,247 @@ function buildNodeData(role: AgentRole, extraConfig: Record<string, unknown> = {
     };
 }
 
+// ---------------------------------------------------------------
+// Preset builders
+// ---------------------------------------------------------------
+
+/** Scout → Builder → Reviewer (Supervisor) with review loop back to Builder. */
+function buildStandard(roles: AgentRole[]): { nodes: Node[]; edges: Edge[] } | null {
+    const scout = findRole(roles, 'Scout');
+    const builder = findRole(roles, 'Builder');
+    const reviewer = findRole(roles, 'Reviewer');
+    if (!scout || !builder || !reviewer) return null;
+
+    return {
+        nodes: [
+            { id: 'scout-1', type: 'agent', position: { x: 80, y: 180 }, data: buildNodeData(scout) },
+            { id: 'builder-1', type: 'agent', position: { x: 420, y: 180 }, data: buildNodeData(builder) },
+            {
+                id: 'reviewer-1',
+                type: 'supervisor',
+                position: { x: 760, y: 180 },
+                data: buildNodeData(reviewer, { is_supervisor: true, max_iterations: 3 }),
+            },
+        ],
+        edges: [
+            { id: 'e-s-b', source: 'scout-1', target: 'builder-1', type: 'standard' },
+            { id: 'e-b-r', source: 'builder-1', target: 'reviewer-1', type: 'standard' },
+            {
+                id: 'e-r-b-loop',
+                source: 'reviewer-1',
+                target: 'builder-1',
+                type: 'loop',
+                label: 'reject → retry',
+                data: { condition: { type: 'equals', field: 'approved', value: false } },
+            },
+        ],
+    };
+}
+
 /**
- * Standard Research → Build → Review workflow.
- *
- * Scout gathers context, Builder implements, Reviewer acts as a supervisor
- * that either approves (terminal) or loops back to Builder for another
- * iteration. Drops in without further user configuration — just needs a
- * mission and Launch.
- *
- * Returns null if any required system role is missing so the caller can
- * fall back to an empty canvas.
+ * Coordinator orchestrates → parallel Scout + Builder → Reviewer (Supervisor).
+ * Classic "full dev team" pattern for larger missions.
+ */
+function buildFullTeam(roles: AgentRole[]): { nodes: Node[]; edges: Edge[] } | null {
+    const coordinator = findRole(roles, 'Coordinator');
+    const scout = findRole(roles, 'Scout');
+    const builder = findRole(roles, 'Builder');
+    const reviewer = findRole(roles, 'Reviewer');
+    if (!coordinator || !scout || !builder || !reviewer) return null;
+
+    return {
+        nodes: [
+            {
+                id: 'coord-1',
+                type: 'supervisor',
+                position: { x: 80, y: 220 },
+                data: buildNodeData(coordinator, { can_spawn_agents: true, max_spawn: 4 }),
+            },
+            { id: 'scout-1', type: 'agent', position: { x: 420, y: 80 }, data: buildNodeData(scout) },
+            { id: 'builder-1', type: 'agent', position: { x: 420, y: 360 }, data: buildNodeData(builder) },
+            {
+                id: 'reviewer-1',
+                type: 'supervisor',
+                position: { x: 780, y: 220 },
+                data: buildNodeData(reviewer, { is_supervisor: true, max_iterations: 3 }),
+            },
+        ],
+        edges: [
+            { id: 'e-c-s', source: 'coord-1', target: 'scout-1', type: 'standard' },
+            { id: 'e-c-b', source: 'coord-1', target: 'builder-1', type: 'standard' },
+            { id: 'e-s-r', source: 'scout-1', target: 'reviewer-1', type: 'standard' },
+            { id: 'e-b-r', source: 'builder-1', target: 'reviewer-1', type: 'standard' },
+            {
+                id: 'e-r-b-loop',
+                source: 'reviewer-1',
+                target: 'builder-1',
+                type: 'loop',
+                label: 'reject → retry',
+                data: { condition: { type: 'equals', field: 'approved', value: false } },
+            },
+        ],
+    };
+}
+
+/**
+ * Two Scouts in parallel → Coordinator synthesizes. For deep-dive
+ * research without any code writing.
+ */
+function buildResearch(roles: AgentRole[]): { nodes: Node[]; edges: Edge[] } | null {
+    const scout = findRole(roles, 'Scout');
+    const coordinator = findRole(roles, 'Coordinator');
+    if (!scout || !coordinator) return null;
+
+    return {
+        nodes: [
+            { id: 'scout-a', type: 'agent', position: { x: 80, y: 80 }, data: buildNodeData(scout, {}) },
+            { id: 'scout-b', type: 'agent', position: { x: 80, y: 320 }, data: buildNodeData(scout, {}) },
+            {
+                id: 'coord-1',
+                type: 'agent',
+                position: { x: 480, y: 200 },
+                data: buildNodeData(coordinator),
+            },
+        ],
+        edges: [
+            { id: 'e-sa-c', source: 'scout-a', target: 'coord-1', type: 'standard' },
+            { id: 'e-sb-c', source: 'scout-b', target: 'coord-1', type: 'standard' },
+        ],
+    };
+}
+
+/**
+ * Scout (research) → Coordinator (writes the markdown doc).
+ * Pure writing workflow, no code.
+ */
+function buildDocWriting(roles: AgentRole[]): { nodes: Node[]; edges: Edge[] } | null {
+    const scout = findRole(roles, 'Scout');
+    const coordinator = findRole(roles, 'Coordinator');
+    if (!scout || !coordinator) return null;
+
+    return {
+        nodes: [
+            { id: 'scout-1', type: 'agent', position: { x: 80, y: 180 }, data: buildNodeData(scout) },
+            { id: 'coord-1', type: 'agent', position: { x: 460, y: 180 }, data: buildNodeData(coordinator) },
+        ],
+        edges: [
+            { id: 'e-s-c', source: 'scout-1', target: 'coord-1', type: 'standard' },
+        ],
+    };
+}
+
+/**
+ * Reviewer alone on an existing git branch. No Builder, no Scout —
+ * just pulls the diff and generates a review markdown.
+ */
+function buildCodeReview(roles: AgentRole[]): { nodes: Node[]; edges: Edge[] } | null {
+    const reviewer = findRole(roles, 'Reviewer');
+    if (!reviewer) return null;
+
+    return {
+        nodes: [
+            { id: 'reviewer-1', type: 'agent', position: { x: 200, y: 180 }, data: buildNodeData(reviewer) },
+        ],
+        edges: [],
+    };
+}
+
+// ---------------------------------------------------------------
+// Registry
+// ---------------------------------------------------------------
+
+export const FLOW_PRESETS: FlowPreset[] = [
+    {
+        id: 'standard',
+        title: 'Standard-Workflow',
+        tagline: 'Scout → Builder → Reviewer',
+        description: 'Der klassische Entwicklungs-Flow: Recherche, Implementierung, Qualitätsprüfung mit Review-Loop.',
+        useCase: 'Feature bauen, Bugfix, kleine bis mittlere Code-Änderungen',
+        icon: '🚀',
+        accentHex: '#10B981',
+        agentEmojis: ['🔍', '⚡', '🛡️'],
+        build: buildStandard,
+        defaults: { name: 'Standard-Workflow', effortLevel: 'standard', maxIterations: 3 },
+    },
+    {
+        id: 'full-team',
+        title: 'Full Dev Team',
+        tagline: 'Coordinator + Scout + Builder + Reviewer',
+        description: 'Koordinator delegiert parallel an Scout und Builder, Reviewer entscheidet am Ende über Approval.',
+        useCase: 'Größere Features, mehrere Arbeitsstränge parallel, komplexe Missionen',
+        icon: '👥',
+        accentHex: '#6366F1',
+        agentEmojis: ['🎯', '🔍', '⚡', '🛡️'],
+        build: buildFullTeam,
+        defaults: { name: 'Full Dev Team', effortLevel: 'thorough', maxIterations: 4 },
+    },
+    {
+        id: 'research',
+        title: 'Deep Research',
+        tagline: '2× Scout parallel → Coordinator',
+        description: 'Zwei Scouts recherchieren parallel, Koordinator fasst zusammen. Kein Code.',
+        useCase: 'Marktrecherche, Technologievergleich, Competitive Analysis',
+        icon: '🔬',
+        accentHex: '#F59E0B',
+        agentEmojis: ['🔍', '🔍', '🎯'],
+        build: buildResearch,
+        defaults: { name: 'Deep Research', effortLevel: 'thorough', maxIterations: 2 },
+    },
+    {
+        id: 'doc-writing',
+        title: 'Doc-Writer',
+        tagline: 'Scout → Coordinator',
+        description: 'Scout recherchiert, Coordinator schreibt den finalen Markdown-Report. Pure Schreibarbeit.',
+        useCase: 'Konzept-Dokument, Blog-Post, One-Pager, BRD-Entwurf',
+        icon: '📝',
+        accentHex: '#06B6D4',
+        agentEmojis: ['🔍', '🎯'],
+        build: buildDocWriting,
+        defaults: { name: 'Doc-Writer', effortLevel: 'standard', maxIterations: 2 },
+    },
+    {
+        id: 'code-review',
+        title: 'Code Review',
+        tagline: 'Nur Reviewer',
+        description: 'Ein Reviewer-Agent liest den konfigurierten Git-Branch und erstellt ein Review als Markdown.',
+        useCase: 'PR-Review auf existierendem Branch, Audit, Second-Pair-of-Eyes',
+        icon: '👀',
+        accentHex: '#EC4899',
+        agentEmojis: ['🛡️'],
+        build: buildCodeReview,
+        defaults: { name: 'Code Review', effortLevel: 'thorough', maxIterations: 1 },
+    },
+];
+
+/**
+ * Look up a preset by ID. Returns the first match or undefined.
+ */
+export function getPreset(id: FlowPresetId): FlowPreset | undefined {
+    return FLOW_PRESETS.find((p) => p.id === id);
+}
+
+/**
+ * Convenience: builds the flow for a preset ID in one call.
+ * Returns null if the preset doesn't exist or required roles are missing.
+ */
+export function buildPresetFlow(
+    id: FlowPresetId,
+    roles: AgentRole[],
+): { nodes: Node[]; edges: Edge[] } | null {
+    const preset = getPreset(id);
+    return preset ? preset.build(roles) : null;
+}
+
+/**
+ * Legacy named export kept for backwards compat with earlier imports.
  */
 export function buildStandardWorkflow(
     roles: AgentRole[],
 ): { nodes: Node[]; edges: Edge[] } | null {
-    const scout = roles.find((r) => r.is_system && r.name === 'Scout');
-    const builder = roles.find((r) => r.is_system && r.name === 'Builder');
-    const reviewer = roles.find((r) => r.is_system && r.name === 'Reviewer');
-
-    if (!scout || !builder || !reviewer) return null;
-
-    const nodes: Node[] = [
-        {
-            id: 'scout-1',
-            type: 'agent',
-            position: { x: 80, y: 160 },
-            data: buildNodeData(scout),
-        },
-        {
-            id: 'builder-1',
-            type: 'agent',
-            position: { x: 420, y: 160 },
-            data: buildNodeData(builder),
-        },
-        {
-            id: 'reviewer-1',
-            type: 'supervisor',
-            position: { x: 760, y: 160 },
-            data: buildNodeData(reviewer, {
-                is_supervisor: true,
-                max_iterations: 3,
-            }),
-        },
-    ];
-
-    const edges: Edge[] = [
-        {
-            id: 'e-scout-builder',
-            source: 'scout-1',
-            target: 'builder-1',
-            type: 'standard',
-        },
-        {
-            id: 'e-builder-reviewer',
-            source: 'builder-1',
-            target: 'reviewer-1',
-            type: 'standard',
-        },
-        {
-            id: 'e-reviewer-builder-loop',
-            source: 'reviewer-1',
-            target: 'builder-1',
-            type: 'loop',
-            label: 'reject → retry',
-            data: {
-                condition: {
-                    type: 'equals',
-                    field: 'approved',
-                    value: false,
-                },
-            },
-        },
-    ];
-
-    return { nodes, edges };
+    return buildStandard(roles);
 }
 
-/**
- * Returns default settings for a preset — used by the flow editor to
- * prefill mission placeholders, effort level, etc. Mission stays empty
- * (that's what the user supplies), but the name gets a sensible default.
- */
-export function getPresetDefaults(preset: FlowPresetId): {
-    name: string;
-    effortLevel: 'quick' | 'standard' | 'thorough' | 'max';
-    maxIterations: number;
-} {
-    if (preset === 'standard') {
-        return {
-            name: 'Standard-Workflow',
-            effortLevel: 'standard',
-            maxIterations: 3,
-        };
-    }
-    return { name: '', effortLevel: 'standard', maxIterations: 5 };
+export function getPresetDefaults(id: FlowPresetId): FlowPresetDefaults {
+    const preset = getPreset(id);
+    return preset?.defaults ?? { name: '', effortLevel: 'standard', maxIterations: 5 };
 }

@@ -33,7 +33,7 @@ import type {
     FlowEdge,
 } from '@/features/swarm/lib/types-v2';
 import {
-    buildStandardWorkflow,
+    buildPresetFlow,
     getPresetDefaults,
     type FlowPresetId,
 } from '@/features/swarm/lib/flow-presets';
@@ -146,17 +146,15 @@ function FlowEditorInner({ onLaunch, onBack, initialPreset }: FlowEditorProps) {
         if (!initialPreset || presetAppliedRef.current) return;
         if (loading || roles.length === 0) return;
 
-        if (initialPreset === 'standard') {
-            const flow = buildStandardWorkflow(roles);
-            if (flow) {
-                setNodes(flow.nodes);
-                setEdges(flow.edges);
-                const defaults = getPresetDefaults('standard');
-                setName(defaults.name);
-                setEffortLevel(defaults.effortLevel);
-                setMaxIterations(defaults.maxIterations);
-                presetAppliedRef.current = true;
-            }
+        const flow = buildPresetFlow(initialPreset, roles);
+        if (flow) {
+            setNodes(flow.nodes);
+            setEdges(flow.edges);
+            const defaults = getPresetDefaults(initialPreset);
+            setName(defaults.name);
+            setEffortLevel(defaults.effortLevel);
+            setMaxIterations(defaults.maxIterations);
+            presetAppliedRef.current = true;
         }
     }, [initialPreset, loading, roles, setNodes, setEdges]);
 

@@ -88,7 +88,19 @@ export async function readFileHandler(
 
             const sliced = allLines.slice(start - 1, end).join("\n");
             const truncated = sliced.length > MAX_BYTES;
-            const content = truncated ? sliced.slice(0, MAX_BYTES) : sliced;
+            // When truncating, back off to the last newline before MAX_BYTES so
+            // the LLM doesn't see a half-line at the tail. Fall back to a hard
+            // byte cut if no newline fits (pathologically long single line).
+            let content = sliced;
+            let reportedEnd = end;
+            if (truncated) {
+                const hardCut = sliced.slice(0, MAX_BYTES);
+                const lastNl = hardCut.lastIndexOf("\n");
+                content = lastNl > 0 ? hardCut.slice(0, lastNl) : hardCut;
+                // Adjust reported line_end to match what was actually returned.
+                const returnedLines = content.split("\n").length;
+                reportedEnd = start + returnedLines - 1;
+            }
 
             return {
                 file_path: args.path,
@@ -96,7 +108,7 @@ export async function readFileHandler(
                 content,
                 line_count: totalLines,
                 line_start: start,
-                line_end: end,
+                line_end: reportedEnd,
                 truncated,
             };
         },

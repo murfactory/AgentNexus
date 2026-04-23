@@ -58,13 +58,11 @@ export const TOOL_DESCRIPTIONS = [
       type: "object", required: ["slug", "name"],
       properties: {
         slug: { type: "string" },
-        name: { type: "string", description: "Exakter Symbol-Name (case-sensitive), z.B. 'PostSalesLine' oder 'Sales Header'" },
+        name: { type: "string", description: "Exakter Symbol-Name (case-sensitive), z.B. 'PostSalesLine' oder 'Sales Header'. Der Extractor behält die kanonische Schreibweise; falsche Groß-/Kleinschreibung gibt ein leeres Ergebnis." },
         type: {
-          description: "Optional: Symbol-Typ filtern. Einzel-String oder Array (z.B. ['procedure', 'event']).",
-          oneOf: [
-            { type: "string" },
-            { type: "array", items: { type: "string" } },
-          ],
+          type: "array",
+          items: { type: "string" },
+          description: "Optional: Symbol-Typ(en) filtern, z.B. ['procedure', 'event']. Einzel-Typ als ein-Element-Array: ['table']."
         },
         parent: { type: "string", description: "Optional: nur Symbole innerhalb dieses Objekts (z.B. 'Sales Header')." },
         includeObsolete: { type: "boolean", default: false, description: "Wenn true, auch obsoleted (ObsoleteState='Removed') Symbole einschließen." },

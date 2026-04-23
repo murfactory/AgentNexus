@@ -43,24 +43,35 @@ export async function findReferencesHandler(
             const cctx = await requireCustomerIndices(ctx, args.slug);
             const topK = clampTopK(args.topK, 20, 50);
 
+            // Fetch one extra from each source so we can distinguish "that's
+            // all there is" from "there's more we didn't return".
             const [subs, calls] = await Promise.all([
-                findEventSubscribers(cctx.symbolsIndex, args.name, topK),
-                findCallSites(cctx.chunkIndex, args.name, topK),
+                findEventSubscribers(cctx.symbolsIndex, args.name, topK + 1),
+                findCallSites(cctx.chunkIndex, args.name, topK + 1),
             ]);
+            const sourceHasMore = subs.length > topK || calls.length > topK;
 
             // Dedupe by (file_path, line_start). Prefer the structured
             // eventsubscriber result over a lexical hit at the same location.
             const seen = new Set<string>();
             const merged: ReferenceHit[] = [];
+            let mergedCappedAtTopK = false;
             for (const h of [...subs, ...calls]) {
                 const key = `${h.file_path}#${h.line_start ?? 0}`;
                 if (seen.has(key)) continue;
                 seen.add(key);
+                if (merged.length >= topK) {
+                    mergedCappedAtTopK = true;
+                    break;
+                }
                 merged.push(h);
-                if (merged.length >= topK) break;
             }
 
-            const truncated = subs.length + calls.length > merged.length;
+            // Truncated only if we actually hit the result cap (cap at merge
+            // OR the underlying source had an additional page). Dedup alone
+            // is not truncation — the LLM wasn't going to learn anything new
+            // from the duplicate.
+            const truncated = mergedCappedAtTopK || sourceHasMore;
             return { hits: merged, total: merged.length, truncated };
         },
         (r) => r.hits.length,

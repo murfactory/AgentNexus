@@ -123,7 +123,8 @@
             "renameAction": "Umbenennen",
             "shareAction": "Für Team freigeben",
             "unshareAction": "Freigabe aufheben",
-            "archiveAction": "Archivieren",
+            "deleteAction": "Löschen",
+            "deleteConfirm": "Diese Session wirklich löschen? Kann nicht rückgängig gemacht werden.",
             "newSession": "Neue Session",
             "sharedBadge": "Geteilt"
         },

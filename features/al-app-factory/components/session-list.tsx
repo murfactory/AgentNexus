@@ -7,7 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
 import { formatDistanceToNow } from "date-fns";
 import { de, enUS } from "date-fns/locale";
-import { MessageSquare, MoreVertical, Share2, Archive, Pencil, Users, User as UserIcon } from "lucide-react";
+import { MessageSquare, MoreVertical, Share2, Trash2, Pencil, Users, User as UserIcon } from "lucide-react";
 
 interface SessionSummary {
     id: string;
@@ -67,8 +67,8 @@ export function SessionList() {
         await load();
     }
 
-    async function onArchive(id: string) {
-        if (!confirm(t("archiveAction") + "?")) return;
+    async function onDelete(id: string) {
+        if (!confirm(t("deleteConfirm"))) return;
         await fetch(`/api/al-app-factory/sessions/${id}`, { method: "DELETE" });
         setMenuOpenId(null);
         if (activeId === id) startTransition(() => router.push("/al-app-factory"));
@@ -140,8 +140,8 @@ export function SessionList() {
                                                 <button onClick={() => onToggleShare(row.id, row.is_shared)} className="flex items-center gap-2 w-full px-3 py-2 text-xs text-white hover:bg-white/5">
                                                     <Share2 className="w-3.5 h-3.5" /> {row.is_shared ? t("unshareAction") : t("shareAction")}
                                                 </button>
-                                                <button onClick={() => onArchive(row.id)} className="flex items-center gap-2 w-full px-3 py-2 text-xs text-red-300 hover:bg-red-500/10">
-                                                    <Archive className="w-3.5 h-3.5" /> {t("archiveAction")}
+                                                <button onClick={() => onDelete(row.id)} className="flex items-center gap-2 w-full px-3 py-2 text-xs text-red-300 hover:bg-red-500/10">
+                                                    <Trash2 className="w-3.5 h-3.5" /> {t("deleteAction")}
                                                 </button>
                                             </div>
                                         </>

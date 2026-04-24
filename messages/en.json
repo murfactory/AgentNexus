@@ -123,7 +123,8 @@
             "renameAction": "Rename",
             "shareAction": "Share with team",
             "unshareAction": "Unshare",
-            "archiveAction": "Archive",
+            "deleteAction": "Delete",
+            "deleteConfirm": "Really delete this session? Cannot be undone.",
             "newSession": "New Session",
             "sharedBadge": "Shared"
         },

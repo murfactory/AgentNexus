@@ -45,6 +45,7 @@ interface CliArgs {
     version: string;
     baseApp?: string;
     bcApps?: string;
+    appsRoot?: string;
     rebuild: boolean;
 }
 
@@ -66,11 +67,11 @@ function parseArgs(): CliArgs {
 
     if (!a.version || typeof a.version !== "string") {
         console.error("ERROR: --version is required (e.g. --version 26.0)\n");
-        console.error("Usage: tsx scripts/ingest-bc-standard.ts --version <v> [--base-app <path>] [--bc-apps <path>] [--rebuild]");
+        console.error("Usage: tsx scripts/ingest-bc-standard.ts --version <v> [--base-app <path>] [--bc-apps <path>] [--apps-root <path>] [--rebuild]");
         process.exit(1);
     }
-    if (!a["base-app"] && !a["bc-apps"]) {
-        console.error("ERROR: at least one of --base-app or --bc-apps must be provided.");
+    if (!a["base-app"] && !a["bc-apps"] && !a["apps-root"]) {
+        console.error("ERROR: at least one of --base-app, --bc-apps, or --apps-root must be provided.");
         process.exit(1);
     }
 
@@ -78,6 +79,7 @@ function parseArgs(): CliArgs {
         version: a.version as string,
         baseApp: typeof a["base-app"] === "string" ? (a["base-app"] as string) : undefined,
         bcApps: typeof a["bc-apps"] === "string" ? (a["bc-apps"] as string) : undefined,
+        appsRoot: typeof a["apps-root"] === "string" ? (a["apps-root"] as string) : undefined,
         rebuild: a.rebuild === true,
     };
 }
@@ -164,6 +166,14 @@ async function main() {
     const roots: Root[] = [];
     if (args.baseApp) roots.push({ label: "BaseApp", path: args.baseApp });
     if (args.bcApps) roots.push({ label: "BCApps", path: args.bcApps });
+    if (args.appsRoot) {
+        const subdirs = readdirSync(args.appsRoot).filter((n) => {
+            try { return statSync(join(args.appsRoot!, n)).isDirectory(); } catch { return false; }
+        });
+        for (const sub of subdirs) {
+            roots.push({ label: sub, path: join(args.appsRoot, sub) });
+        }
+    }
 
     const t0 = Date.now();
     let totalFiles = 0;

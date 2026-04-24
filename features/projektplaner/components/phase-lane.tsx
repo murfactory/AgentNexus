@@ -23,6 +23,9 @@ export function PhaseLane({
   onUpdate: (p: { phase_key: PhaseKey; start_week: string; end_week: string }) => void;
 }) {
   const [dragSide, setDragSide] = useState<"left" | "right" | null>(null);
+  // Live drag preview — updated on every mousemove WITHOUT a network call.
+  // Only committed (PUT) on mouseup if it differs from the original phase.
+  const [dragPreview, setDragPreview] = useState<{ start_week: string; end_week: string } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   // Timestamp of the last drag-end, used to suppress the synthetic click that
   // follows a drag on the parent bar.
@@ -41,34 +44,53 @@ export function PhaseLane({
     e.stopPropagation();
     e.preventDefault();
     setDragSide(side);
-    // Snapshot current phase bounds so the move handler uses a stable baseline
-    // (avoids React stale-closure issues when phase updates mid-drag).
-    const snapshot = { start: phase.start_week, end: phase.end_week };
+    // Snapshot current phase bounds so the move handler uses a stable baseline.
+    const snapshot = { start_week: phase.start_week, end_week: phase.end_week };
+    setDragPreview(snapshot);
+    // Accumulate the latest preview locally; rAF coalesces rapid mouse events
+    // so we re-render at screen refresh rate max, regardless of pointer speed.
+    let pending: { start_week: string; end_week: string } | null = null;
+    let rafId: number | null = null;
+    function flush() {
+      rafId = null;
+      if (pending) setDragPreview(pending);
+    }
     function move(ev: MouseEvent) {
       const w = weekFromClientX(ev.clientX);
       if (!w) return;
       if (side === "left") {
-        if (w <= snapshot.end) {
-          onUpdate({ phase_key: phaseKey, start_week: w, end_week: snapshot.end });
-        }
+        if (w > snapshot.end_week) return;
+        pending = { start_week: w, end_week: snapshot.end_week };
       } else {
-        if (w >= snapshot.start) {
-          onUpdate({ phase_key: phaseKey, start_week: snapshot.start, end_week: w });
-        }
+        if (w < snapshot.start_week) return;
+        pending = { start_week: snapshot.start_week, end_week: w };
       }
+      if (rafId === null) rafId = requestAnimationFrame(flush);
     }
     function up() {
       lastDragEndRef.current = Date.now();
-      setDragSide(null);
+      if (rafId !== null) cancelAnimationFrame(rafId);
       window.removeEventListener("mousemove", move);
       window.removeEventListener("mouseup", up);
+      // Commit: one network call IF the final value differs from the snapshot.
+      const final = pending ?? snapshot;
+      setDragPreview(null);
+      setDragSide(null);
+      if (final.start_week !== snapshot.start_week || final.end_week !== snapshot.end_week) {
+        onUpdate({ phase_key: phaseKey, start_week: final.start_week, end_week: final.end_week });
+      }
     }
     window.addEventListener("mousemove", move);
     window.addEventListener("mouseup", up);
   }
 
-  const start = phase ? weekDiff(rangeStart, phase.start_week) : 0;
-  const end = phase ? weekDiff(rangeStart, phase.end_week) : 0;
+  // During an active drag, render from the local preview; otherwise from the
+  // authoritative phase prop. This keeps the bar responsive at 60 fps without
+  // any network roundtrip until the user releases the mouse.
+  const shownStart = dragPreview?.start_week ?? phase?.start_week ?? null;
+  const shownEnd = dragPreview?.end_week ?? phase?.end_week ?? null;
+  const start = shownStart ? weekDiff(rangeStart, shownStart) : 0;
+  const end = shownEnd ? weekDiff(rangeStart, shownEnd) : 0;
   const clampedStart = Math.max(0, start);
   const clampedEnd = Math.min(zoomWeeks - 1, end);
   const leftPct = (clampedStart / zoomWeeks) * 100;
@@ -101,7 +123,7 @@ export function PhaseLane({
             e.stopPropagation();
             onEditRequest();
           }}
-          title={`${PHASE_LABELS[phaseKey]} (${phase.start_week} → ${phase.end_week})`}
+          title={`${PHASE_LABELS[phaseKey]} (${shownStart} → ${shownEnd})`}
         >
           <span className="select-none truncate font-medium">{PHASE_LABELS[phaseKey]}</span>
           {editable && (

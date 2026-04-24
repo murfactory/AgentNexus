@@ -155,7 +155,7 @@ export function ProjektSettingsDrawer({
         return;
       }
       onSaved();
-      router.push("/projektplaner");
+      router.push("/projektplaner/projekte");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Löschen fehlgeschlagen");
       setDeleting(false);

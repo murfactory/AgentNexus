@@ -81,6 +81,7 @@ export function StatusTab({ project, onChange }: { project: Project; onChange: (
   function handleDateInput(raw: string) {
     if (!raw) return;
     const snapped = mondayOf(raw);
+    if (!snapped) return; // ignore invalid / partial input
     setReportDate(snapped);
   }
 
@@ -162,7 +163,9 @@ export function StatusTab({ project, onChange }: { project: Project; onChange: (
     }
   }
 
-  const kwLabel = `KW ${String(isoWeek(reportDate)).padStart(2, "0")} (${reportDate.slice(0, 4)})`;
+  const kwLabel = reportDate
+    ? `KW ${String(isoWeek(reportDate)).padStart(2, "0")} (${reportDate.slice(0, 4)})`
+    : "";
 
   return (
     <div className="p-6 text-white max-w-4xl space-y-6">

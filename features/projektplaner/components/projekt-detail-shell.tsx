@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Settings } from "lucide-react";
 import { usePageTitle } from "@/shared/components/page-title";
@@ -11,6 +11,8 @@ import type {
   ProjectTeamMember,
   ProjectWeeklyStatus,
 } from "../types";
+import { PHASE_LABELS } from "../types";
+import { currentMonday, isoWeek } from "../lib/weeks";
 import { TimelineTab } from "./timeline-tab";
 import { StatusTab } from "./status-tab";
 import { LogsTab } from "./logs-tab";
@@ -29,7 +31,7 @@ export function ProjektDetailShell({ projectId }: { projectId: string }) {
   const [phases, setPhases] = useState<ProjectPhase[]>([]);
   const [milestones, setMilestones] = useState<ProjectMilestone[]>([]);
   const [team, setTeam] = useState<ProjectTeamMember[]>([]);
-  const [, setLatestStatus] = useState<ProjectWeeklyStatus | null>(null);
+  const [latestStatus, setLatestStatus] = useState<ProjectWeeklyStatus | null>(null);
   const [showSettings, setShowSettings] = useState(false);
 
   async function reload() {
@@ -48,10 +50,66 @@ export function ProjektDetailShell({ projectId }: { projectId: string }) {
 
   usePageTitle(project?.name ?? "Projekt");
 
+  // Current-week phase (if any) — find the phase whose [start_week, end_week]
+  // contains the current Monday.
+  const currentPhaseKey = useMemo(() => {
+    const today = currentMonday();
+    if (!today) return null;
+    const match = phases.find(
+      (p) => p.start_week <= today && today <= p.end_week,
+    );
+    return match?.phase_key ?? null;
+  }, [phases]);
+
   if (!project) return <div className="p-6 text-white/60">Lade…</div>;
+
+  const ampelColor =
+    latestStatus?.overall_status === "green"
+      ? "bg-emerald-500"
+      : latestStatus?.overall_status === "yellow"
+      ? "bg-yellow-500"
+      : latestStatus?.overall_status === "red"
+      ? "bg-red-500"
+      : "bg-white/20";
+  const ampelKw = latestStatus?.report_date
+    ? `KW ${String(isoWeek(latestStatus.report_date)).padStart(2, "0")}`
+    : null;
 
   return (
     <>
+      {/* Project-context header — always shows which project you're in */}
+      <div className="px-4 py-3 border-b border-[#2d3136] bg-[#0b1120] flex items-center gap-4 flex-wrap">
+        <div className="flex items-center gap-3 min-w-0">
+          {project.color ? (
+            <span
+              className="w-3 h-3 rounded-full shrink-0"
+              style={{ backgroundColor: project.color }}
+            />
+          ) : (
+            <span className="w-3 h-3 rounded-full shrink-0 bg-white/20" />
+          )}
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold text-white truncate">{project.name}</h1>
+            {project.customer_name && (
+              <div className="text-xs text-white/50 truncate">{project.customer_name}</div>
+            )}
+          </div>
+        </div>
+        {latestStatus && (
+          <div className="flex items-center gap-2 text-sm">
+            <span className={`w-2 h-2 rounded-full ${ampelColor}`} />
+            <span className="text-white/60">
+              Letzte Ampel{ampelKw ? ` (${ampelKw})` : ""}
+            </span>
+          </div>
+        )}
+        {currentPhaseKey && (
+          <div className="text-sm text-white/60">
+            Phase: <span className="text-white/80">{PHASE_LABELS[currentPhaseKey]}</span>
+          </div>
+        )}
+      </div>
+
       <div className="flex items-center border-b border-[#2d3136] px-4">
         {(["timeline", "status", "logs"] as TabKey[]).map((k) => (
           <button

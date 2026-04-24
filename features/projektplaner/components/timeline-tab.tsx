@@ -184,7 +184,9 @@ export function TimelineTab({
     setDragOverWeek(null);
     if (!w) return;
     // Use Monday of dropped week as prefilled due_date.
-    setDraftMilestone({ type: type as MilestoneType, date: mondayOf(w) });
+    const snapped = mondayOf(w);
+    if (!snapped) return;
+    setDraftMilestone({ type: type as MilestoneType, date: snapped });
   }
 
   const currentPhase = editablePhase

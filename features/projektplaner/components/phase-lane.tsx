@@ -24,6 +24,9 @@ export function PhaseLane({
 }) {
   const [dragSide, setDragSide] = useState<"left" | "right" | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  // Timestamp of the last drag-end, used to suppress the synthetic click that
+  // follows a drag on the parent bar.
+  const lastDragEndRef = useRef<number>(0);
 
   function weekFromClientX(clientX: number): string {
     if (!ref.current) return rangeStart;
@@ -38,20 +41,24 @@ export function PhaseLane({
     e.stopPropagation();
     e.preventDefault();
     setDragSide(side);
+    // Snapshot current phase bounds so the move handler uses a stable baseline
+    // (avoids React stale-closure issues when phase updates mid-drag).
+    const snapshot = { start: phase.start_week, end: phase.end_week };
     function move(ev: MouseEvent) {
-      if (!phase) return;
       const w = weekFromClientX(ev.clientX);
+      if (!w) return;
       if (side === "left") {
-        if (w <= phase.end_week) {
-          onUpdate({ phase_key: phaseKey, start_week: w, end_week: phase.end_week });
+        if (w <= snapshot.end) {
+          onUpdate({ phase_key: phaseKey, start_week: w, end_week: snapshot.end });
         }
       } else {
-        if (w >= phase.start_week) {
-          onUpdate({ phase_key: phaseKey, start_week: phase.start_week, end_week: w });
+        if (w >= snapshot.start) {
+          onUpdate({ phase_key: phaseKey, start_week: snapshot.start, end_week: w });
         }
       }
     }
     function up() {
+      lastDragEndRef.current = Date.now();
       setDragSide(null);
       window.removeEventListener("mousemove", move);
       window.removeEventListener("mouseup", up);
@@ -88,7 +95,9 @@ export function PhaseLane({
             opacity: dragSide ? 0.85 : 1,
           }}
           onClick={(e) => {
-            if (dragSide) return;
+            // Suppress synthetic click that fires after a drag-resize ends on
+            // a child handle (click bubbles up from the bar after mouseup).
+            if (dragSide || Date.now() - lastDragEndRef.current < 250) return;
             e.stopPropagation();
             onEditRequest();
           }}
@@ -97,14 +106,28 @@ export function PhaseLane({
           <span className="select-none truncate font-medium">{PHASE_LABELS[phaseKey]}</span>
           {editable && (
             <>
+              {/* Left resize handle — wider hit-area (w-3 = 12px) with thin
+                  visual indicator inside, so clicks don't bubble to the bar. */}
               <div
                 onMouseDown={(e) => onMouseDown("left", e)}
-                className="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-white/30 rounded-l"
-              />
+                onClick={(e) => {
+                  e.stopPropagation();
+                }}
+                className="absolute left-0 top-0 bottom-0 w-3 cursor-ew-resize z-10 group/handle"
+                aria-label="Phase am linken Rand verkleinern/vergrößern"
+              >
+                <div className="absolute left-0 top-0 bottom-0 w-1.5 rounded-l bg-white/0 group-hover/handle:bg-white/40" />
+              </div>
               <div
                 onMouseDown={(e) => onMouseDown("right", e)}
-                className="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-white/30 rounded-r"
-              />
+                onClick={(e) => {
+                  e.stopPropagation();
+                }}
+                className="absolute right-0 top-0 bottom-0 w-3 cursor-ew-resize z-10 group/handle"
+                aria-label="Phase am rechten Rand verkleinern/vergrößern"
+              >
+                <div className="absolute right-0 top-0 bottom-0 w-1.5 rounded-r bg-white/0 group-hover/handle:bg-white/40" />
+              </div>
             </>
           )}
         </div>

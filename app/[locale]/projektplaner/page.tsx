@@ -1,14 +1,10 @@
-import { ProjektListShell } from "@/features/projektplaner/components/projekt-list-shell";
-import { PageTitle } from "@/shared/components/page-title";
-import { TileGuard } from "@/shared/components/tile-guard";
+import { redirect } from "next/navigation";
 
-export default function ProjektplanerPage() {
-  return (
-    <TileGuard tileKey="projektplaner">
-      <div className="h-[calc(100vh-3.5rem-2.5rem)] flex flex-col bg-[#0B1120] text-white">
-        <PageTitle title="Projektplaner" />
-        <ProjektListShell />
-      </div>
-    </TileGuard>
-  );
+export default async function ProjektplanerRootPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  redirect(`/${locale}/projektplaner/projekte`);
 }

@@ -70,12 +70,12 @@ function buildStandard(roles: AgentRole[]): { nodes: Node[]; edges: Edge[] } | n
 
     return {
         nodes: [
-            { id: 'scout-1', type: 'agent', position: { x: 80, y: 180 }, data: buildNodeData(scout) },
-            { id: 'builder-1', type: 'agent', position: { x: 420, y: 180 }, data: buildNodeData(builder) },
+            { id: 'scout-1', type: 'agent', position: { x: 400, y: 60 }, data: buildNodeData(scout) },
+            { id: 'builder-1', type: 'agent', position: { x: 400, y: 300 }, data: buildNodeData(builder) },
             {
                 id: 'reviewer-1',
                 type: 'supervisor',
-                position: { x: 760, y: 180 },
+                position: { x: 400, y: 560 },
                 data: buildNodeData(reviewer, { is_supervisor: true, max_iterations: 3 }),
             },
         ],
@@ -110,15 +110,15 @@ function buildFullTeam(roles: AgentRole[]): { nodes: Node[]; edges: Edge[] } | n
             {
                 id: 'coord-1',
                 type: 'supervisor',
-                position: { x: 80, y: 220 },
+                position: { x: 400, y: 60 },
                 data: buildNodeData(coordinator, { can_spawn_agents: true, max_spawn: 4 }),
             },
-            { id: 'scout-1', type: 'agent', position: { x: 420, y: 80 }, data: buildNodeData(scout) },
-            { id: 'builder-1', type: 'agent', position: { x: 420, y: 360 }, data: buildNodeData(builder) },
+            { id: 'scout-1', type: 'agent', position: { x: 220, y: 300 }, data: buildNodeData(scout) },
+            { id: 'builder-1', type: 'agent', position: { x: 580, y: 300 }, data: buildNodeData(builder) },
             {
                 id: 'reviewer-1',
                 type: 'supervisor',
-                position: { x: 780, y: 220 },
+                position: { x: 400, y: 560 },
                 data: buildNodeData(reviewer, { is_supervisor: true, max_iterations: 3 }),
             },
         ],
@@ -150,12 +150,12 @@ function buildResearch(roles: AgentRole[]): { nodes: Node[]; edges: Edge[] } | n
 
     return {
         nodes: [
-            { id: 'scout-a', type: 'agent', position: { x: 80, y: 80 }, data: buildNodeData(scout, {}) },
-            { id: 'scout-b', type: 'agent', position: { x: 80, y: 320 }, data: buildNodeData(scout, {}) },
+            { id: 'scout-a', type: 'agent', position: { x: 220, y: 60 }, data: buildNodeData(scout, {}) },
+            { id: 'scout-b', type: 'agent', position: { x: 580, y: 60 }, data: buildNodeData(scout, {}) },
             {
                 id: 'coord-1',
                 type: 'agent',
-                position: { x: 480, y: 200 },
+                position: { x: 400, y: 300 },
                 data: buildNodeData(coordinator),
             },
         ],
@@ -177,8 +177,8 @@ function buildDocWriting(roles: AgentRole[]): { nodes: Node[]; edges: Edge[] } |
 
     return {
         nodes: [
-            { id: 'scout-1', type: 'agent', position: { x: 80, y: 180 }, data: buildNodeData(scout) },
-            { id: 'coord-1', type: 'agent', position: { x: 460, y: 180 }, data: buildNodeData(coordinator) },
+            { id: 'scout-1', type: 'agent', position: { x: 400, y: 60 }, data: buildNodeData(scout) },
+            { id: 'coord-1', type: 'agent', position: { x: 400, y: 300 }, data: buildNodeData(coordinator) },
         ],
         edges: [
             { id: 'e-s-c', source: 'scout-1', target: 'coord-1', type: 'standard' },
@@ -196,7 +196,7 @@ function buildCodeReview(roles: AgentRole[]): { nodes: Node[]; edges: Edge[] } |
 
     return {
         nodes: [
-            { id: 'reviewer-1', type: 'agent', position: { x: 200, y: 180 }, data: buildNodeData(reviewer) },
+            { id: 'reviewer-1', type: 'agent', position: { x: 400, y: 60 }, data: buildNodeData(reviewer) },
         ],
         edges: [],
     };

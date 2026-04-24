@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, X } from "lucide-react";
+import { AlertTriangle, Info, X } from "lucide-react";
 import type {
   AllocationType,
   ProjectPickerEntry,
@@ -8,7 +8,12 @@ import type {
 } from "../types";
 import { ABSENCE_ALLOCATION_TYPES } from "../types";
 import { ABSENCE_LABELS } from "../lib/colors";
-import { mondayIsoFromString, toMondayIso } from "../lib/weeks";
+import {
+  isoWeekOf,
+  mondayIsoFromString,
+  splitDateRangeByWeek,
+  toMondayIso,
+} from "../lib/weeks";
 
 interface Props {
   initialUserId?: number;
@@ -17,6 +22,8 @@ interface Props {
   onClose: () => void;
   onSaved: () => void;
 }
+
+const TODAY_ISO = () => new Date().toISOString().slice(0, 10);
 
 export function AssignmentDialog({
   initialUserId,
@@ -36,12 +43,21 @@ export function AssignmentDialog({
   );
   const [projectId, setProjectId] = useState<string | null>(null);
   const [absenceType, setAbsenceType] = useState<AllocationType>("vacation");
-  const initialIso = initialWeek ? toMondayIso(new Date(initialWeek)) : toMondayIso(new Date());
-  const [fromWeek, setFromWeek] = useState<string>(initialIso);
-  const [toWeek, setToWeek] = useState<string>(initialIso);
-  const [days, setDays] = useState<number>(3);
-  const [note, setNote] = useState<string>("");
 
+  // Project mode — week-based planning ("X Tage pro Woche für N Wochen")
+  const initialMonday = initialWeek
+    ? toMondayIso(new Date(initialWeek))
+    : toMondayIso(new Date());
+  const [fromWeek, setFromWeek] = useState<string>(initialMonday);
+  const [toWeek, setToWeek] = useState<string>(initialMonday);
+  const [daysPerWeek, setDaysPerWeek] = useState<number>(3);
+
+  // Absence mode — day-level range, automatic per-week workday aggregation
+  const [fromDate, setFromDate] = useState<string>(() => initialWeek ?? TODAY_ISO());
+  const [toDate, setToDate] = useState<string>(() => initialWeek ?? TODAY_ISO());
+  const [halfDay, setHalfDay] = useState<boolean>(false);
+
+  const [note, setNote] = useState<string>("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,45 +78,109 @@ export function AssignmentDialog({
     () => (projectId ? projects.find((p) => p.id === projectId) : undefined),
     [projects, projectId],
   );
-  const notTeamMember = mode === "project" && !!selectedProject && !selectedProject.is_team_member;
+  const notTeamMember =
+    mode === "project" && !!selectedProject && !selectedProject.is_team_member;
+
+  // Absence preview — shows the user exactly which weekly rows will be written
+  const absencePreview = useMemo(() => {
+    if (mode !== "absence" || fromDate > toDate) return [];
+    const buckets = splitDateRangeByWeek(fromDate, toDate);
+    return buckets.map((b) => ({
+      ...b,
+      days: halfDay ? b.workdays * 0.5 : b.workdays,
+      iso_week: isoWeekOf(b.week_start).week,
+    }));
+  }, [mode, fromDate, toDate, halfDay]);
+  const absenceTotalDays = absencePreview.reduce((s, r) => s + r.days, 0);
+
+  // Project preview — compute normalized week count + total days
+  const projectPreview = useMemo(() => {
+    if (mode !== "project") return null;
+    const fromMon = mondayIsoFromString(fromWeek);
+    const toMon = mondayIsoFromString(toWeek);
+    if (fromMon > toMon) return null;
+    const msWeek = 7 * 86_400_000;
+    const count =
+      Math.round(
+        (new Date(`${toMon}T00:00:00Z`).getTime() -
+          new Date(`${fromMon}T00:00:00Z`).getTime()) /
+          msWeek,
+      ) + 1;
+    return { fromMon, toMon, count, totalDays: count * daysPerWeek };
+  }, [mode, fromWeek, toWeek, daysPerWeek]);
 
   const submit = async (alsoAddAsTeamMember = false) => {
     setError(null);
     if (!userId) return setError("Mitarbeiter wählen");
-    if (mode === "project" && !projectId) return setError("Projekt wählen");
-    if (fromWeek > toWeek) return setError("Von-Woche muss ≤ Bis-Woche sein");
-    if (days < 0.5 || days > 5.0 || days * 2 !== Math.floor(days * 2)) {
-      return setError("Tage zwischen 0.5 und 5.0 in 0.5er-Schritten");
+
+    if (mode === "project") {
+      if (!projectId) return setError("Projekt wählen");
+      if (fromWeek > toWeek) return setError("Von-Woche muss ≤ Bis-Woche sein");
+      if (
+        daysPerWeek < 0.5 ||
+        daysPerWeek > 5.0 ||
+        daysPerWeek * 2 !== Math.floor(daysPerWeek * 2)
+      ) {
+        return setError("Tage pro Woche zwischen 0.5 und 5.0 in 0.5er-Schritten");
+      }
+    } else {
+      if (fromDate > toDate) return setError("Von-Datum muss ≤ Bis-Datum sein");
+      if (absencePreview.length === 0)
+        return setError("Zeitraum enthält keine Werktage (Mo–Fr)");
     }
+
     setSaving(true);
     try {
-      if (alsoAddAsTeamMember && projectId && userId) {
-        await fetch("/api/resource-planner/team-members", {
+      if (mode === "project") {
+        if (alsoAddAsTeamMember && projectId && userId) {
+          await fetch("/api/resource-planner/team-members", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              project_id: projectId,
+              user_id: userId,
+              project_role: "consultant",
+            }),
+          });
+        }
+        const res = await fetch("/api/resource-planner/assignments", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            project_id: projectId,
             user_id: userId,
-            project_role: "consultant",
+            project_id: projectId,
+            allocation_type: "project",
+            from_week: fromWeek,
+            to_week: toWeek,
+            days_per_week: daysPerWeek,
+            note: note || undefined,
           }),
         });
-      }
-      const res = await fetch("/api/resource-planner/assignments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          user_id: userId,
-          project_id: mode === "project" ? projectId : null,
-          allocation_type: mode === "project" ? "project" : absenceType,
-          from_week: fromWeek,
-          to_week: toWeek,
-          days_per_week: days,
-          note: note || undefined,
-        }),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({ error: "Speichern fehlgeschlagen" }));
-        throw new Error(body.error || "Speichern fehlgeschlagen");
+        if (!res.ok) {
+          const body = await res
+            .json()
+            .catch(() => ({ error: "Speichern fehlgeschlagen" }));
+          throw new Error(body.error || "Speichern fehlgeschlagen");
+        }
+      } else {
+        const res = await fetch("/api/resource-planner/assignments/day-range", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user_id: userId,
+            allocation_type: absenceType,
+            from_date: fromDate,
+            to_date: toDate,
+            half_day: halfDay,
+            note: note || undefined,
+          }),
+        });
+        if (!res.ok) {
+          const body = await res
+            .json()
+            .catch(() => ({ error: "Speichern fehlgeschlagen" }));
+          throw new Error(body.error || "Speichern fehlgeschlagen");
+        }
       }
       onSaved();
     } catch (e) {
@@ -116,7 +196,7 @@ export function AssignmentDialog({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg space-y-4 rounded-xl border border-white/10 bg-[#1a1d21] p-6"
+        className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-xl border border-white/10 bg-[#1a1d21] p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
@@ -134,18 +214,22 @@ export function AssignmentDialog({
               <button
                 onClick={() => setMode("project")}
                 className={`flex-1 rounded px-3 py-2 text-xs ${
-                  mode === "project" ? "bg-amber-500 font-bold text-black" : "bg-white/5 text-slate-300"
+                  mode === "project"
+                    ? "bg-amber-500 font-bold text-black"
+                    : "bg-white/5 text-slate-300"
                 }`}
               >
-                Projekt
+                Projekt (Wochen-Planung)
               </button>
               <button
                 onClick={() => setMode("absence")}
                 className={`flex-1 rounded px-3 py-2 text-xs ${
-                  mode === "absence" ? "bg-amber-500 font-bold text-black" : "bg-white/5 text-slate-300"
+                  mode === "absence"
+                    ? "bg-amber-500 font-bold text-black"
+                    : "bg-white/5 text-slate-300"
                 }`}
               >
-                Abwesenheit
+                Abwesenheit (Tag-genau)
               </button>
             </div>
 
@@ -190,8 +274,8 @@ export function AssignmentDialog({
               <div className="flex items-start gap-2 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <div className="flex-1">
-                  {users.find((u) => u.id === userId)?.display_name || "Mitarbeiter"} ist kein Team-Mitglied
-                  dieses Projekts.{" "}
+                  {users.find((u) => u.id === userId)?.display_name || "Mitarbeiter"} ist kein
+                  Team-Mitglied dieses Projekts.{" "}
                   <button
                     onClick={() => void submit(true)}
                     disabled={saving}
@@ -202,60 +286,133 @@ export function AssignmentDialog({
                 </div>
               </div>
             )}
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block text-xs text-slate-400">
+                Von (Woche)
+                <input
+                  type="date"
+                  value={fromWeek}
+                  onChange={(e) => setFromWeek(mondayIsoFromString(e.target.value))}
+                  className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
+                />
+              </label>
+              <label className="block text-xs text-slate-400">
+                Bis (Woche)
+                <input
+                  type="date"
+                  value={toWeek}
+                  onChange={(e) => setToWeek(mondayIsoFromString(e.target.value))}
+                  className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
+                />
+              </label>
+            </div>
+            <label className="block text-xs text-slate-400">
+              Tage pro Woche
+              <input
+                type="number"
+                min={0.5}
+                max={5}
+                step={0.5}
+                value={daysPerWeek}
+                onChange={(e) => setDaysPerWeek(Number(e.target.value))}
+                className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
+              />
+            </label>
+            <div className="flex items-start gap-2 rounded border border-slate-700/50 bg-slate-900/40 px-3 py-2 text-[11px] text-slate-400">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+              <span>
+                Projekte werden auf ganze Wochen geplant — jeder ausgewählte Tag wird auf den
+                Montag seiner KW normalisiert.
+                {projectPreview
+                  ? ` Anlegung: ${projectPreview.count} Woche${
+                      projectPreview.count === 1 ? "" : "n"
+                    } à ${daysPerWeek}d = ${projectPreview.totalDays}d gesamt.`
+                  : ""}
+              </span>
+            </div>
           </>
         ) : (
-          <label className="block text-xs text-slate-400">
-            Typ
-            <select
-              value={absenceType}
-              onChange={(e) => setAbsenceType(e.target.value as AllocationType)}
-              className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
-            >
-              {ABSENCE_ALLOCATION_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {ABSENCE_LABELS[t]}
-                </option>
-              ))}
-            </select>
-          </label>
+          <>
+            <label className="block text-xs text-slate-400">
+              Typ
+              <select
+                value={absenceType}
+                onChange={(e) => setAbsenceType(e.target.value as AllocationType)}
+                className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
+              >
+                {ABSENCE_ALLOCATION_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {ABSENCE_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block text-xs text-slate-400">
+                Von (Tag)
+                <input
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setFromDate(v);
+                    if (v > toDate) setToDate(v);
+                  }}
+                  className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
+                />
+              </label>
+              <label className="block text-xs text-slate-400">
+                Bis (Tag)
+                <input
+                  type="date"
+                  value={toDate}
+                  min={fromDate}
+                  onChange={(e) => setToDate(e.target.value)}
+                  className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
+                />
+              </label>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-slate-300">
+              <input
+                type="checkbox"
+                checked={halfDay}
+                onChange={(e) => setHalfDay(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-white/10 bg-slate-900"
+              />
+              Halbtags (0.5d pro Werktag)
+            </label>
+            {absencePreview.length > 0 ? (
+              <div className="rounded border border-slate-700/50 bg-slate-900/40 px-3 py-2 text-[11px] text-slate-300">
+                <div className="mb-1 flex items-center gap-1.5 font-bold text-slate-200">
+                  <Info className="h-3.5 w-3.5 text-slate-500" />
+                  Vorschau — wird so angelegt:
+                </div>
+                <ul className="space-y-0.5 text-[11px] text-slate-400">
+                  {absencePreview.map((r) => (
+                    <li key={r.week_start} className="flex justify-between">
+                      <span>
+                        KW {r.iso_week} (ab {r.week_start})
+                      </span>
+                      <span className="tabular-nums text-slate-200">{r.days}d</span>
+                    </li>
+                  ))}
+                  <li className="mt-1 flex justify-between border-t border-slate-700/50 pt-1 font-bold text-slate-200">
+                    <span>Gesamt</span>
+                    <span className="tabular-nums">{absenceTotalDays}d</span>
+                  </li>
+                </ul>
+                <div className="mt-1 text-[10px] text-slate-500">
+                  Wochenendtage (Sa/So) werden automatisch übersprungen.
+                </div>
+              </div>
+            ) : (
+              <div className="rounded border border-amber-700/40 bg-amber-900/20 px-3 py-2 text-[11px] text-amber-300">
+                Zeitraum enthält keine Werktage (nur Wochenende ausgewählt?).
+              </div>
+            )}
+          </>
         )}
-
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block text-xs text-slate-400">
-            Von (Woche)
-            <input
-              type="date"
-              value={fromWeek}
-              onChange={(e) => setFromWeek(mondayIsoFromString(e.target.value))}
-              className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
-            />
-          </label>
-          <label className="block text-xs text-slate-400">
-            Bis (Woche)
-            <input
-              type="date"
-              value={toWeek}
-              onChange={(e) => setToWeek(mondayIsoFromString(e.target.value))}
-              className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
-            />
-          </label>
-        </div>
-        <p className="text-[10px] text-slate-500">
-          Beliebiger Wochentag wird auf den Montag der jeweiligen KW normalisiert.
-        </p>
-
-        <label className="block text-xs text-slate-400">
-          Tage pro Woche
-          <input
-            type="number"
-            min={0.5}
-            max={5}
-            step={0.5}
-            value={days}
-            onChange={(e) => setDays(Number(e.target.value))}
-            className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
-          />
-        </label>
 
         <label className="block text-xs text-slate-400">
           Notiz (optional)
@@ -279,7 +436,7 @@ export function AssignmentDialog({
           </button>
           <button
             onClick={() => void submit(false)}
-            disabled={saving}
+            disabled={saving || (mode === "absence" && absencePreview.length === 0)}
             className="rounded bg-amber-500 px-4 py-1.5 text-xs font-bold text-black hover:bg-amber-400 disabled:opacity-50"
           >
             {saving ? "Speichere…" : "Speichern"}

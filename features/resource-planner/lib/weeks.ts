@@ -53,3 +53,34 @@ export function isoWeekOf(mondayIso: string): { year: number; week: number } {
   const diffDays = (target.getTime() - firstThursday.getTime()) / DAY_MS;
   return { year: target.getUTCFullYear(), week: 1 + Math.round(diffDays / 7) };
 }
+
+/**
+ * Splits an inclusive date range (YYYY-MM-DD strings) into per-week buckets
+ * containing the count of weekdays (Mon–Fri) intersecting the range.
+ * Used for day-granular absence entries that span week boundaries.
+ *
+ * Example: from=2026-04-23 (Thu) to=2026-04-28 (Tue)
+ * → [
+ *     { week_start: "2026-04-20", workdays: 2 },  // Thu + Fri
+ *     { week_start: "2026-04-27", workdays: 2 },  // Mon + Tue
+ *   ]
+ */
+export function splitDateRangeByWeek(
+  fromIso: string,
+  toIso: string,
+): { week_start: string; workdays: number }[] {
+  const from = new Date(`${fromIso}T00:00:00Z`);
+  const to = new Date(`${toIso}T00:00:00Z`);
+  if (to < from) return [];
+  const buckets = new Map<string, number>();
+  for (let t = from.getTime(); t <= to.getTime(); t += DAY_MS) {
+    const d = new Date(t);
+    const dow = d.getUTCDay(); // 0=Sun..6=Sat
+    if (dow === 0 || dow === 6) continue; // skip weekends
+    const monday = toMondayIso(d);
+    buckets.set(monday, (buckets.get(monday) ?? 0) + 1);
+  }
+  return Array.from(buckets.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([week_start, workdays]) => ({ week_start, workdays }));
+}

@@ -68,7 +68,7 @@ export function GanttGrid({ state, onMutate }: Props) {
                 return (
                   <th
                     key={w}
-                    className="min-w-[104px] border-b border-white/5 px-2 py-2 text-center font-bold text-slate-500"
+                    className="min-w-[128px] border-b border-white/5 px-2 py-2 text-center font-bold text-slate-500"
                   >
                     <div>KW {iw.week}</div>
                     <div className="text-[9px] font-normal text-slate-600">{w.slice(5)}</div>

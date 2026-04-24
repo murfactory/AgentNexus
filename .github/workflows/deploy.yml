@@ -48,7 +48,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.node-modules-cache.outputs.cache-hit != 'true'
-        run: npm ci --prefer-offline --no-audit --no-fund --ignore-scripts
+        run: npm install --prefer-offline --no-audit --no-fund --ignore-scripts
 
       # Cache Next.js build artifacts. Restore always, save only on main so
       # feature-branch builds skip the ~28s post-cache write. Key falls back

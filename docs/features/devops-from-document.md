@@ -68,12 +68,15 @@ Legt den bestätigten Vorschlag in Azure DevOps an.
 
 | Variable | Zweck |
 |---|---|
-| `AZURE_FOUNDRY_CLAUDE_ENDPOINT` | Foundry-Endpoint für Claude-Sonnet-4-6. |
-| `AZURE_FOUNDRY_CLAUDE_DEPLOYMENT` | Deployment-Name des Claude-Modells. |
-| `AZURE_FOUNDRY_CLAUDE_API_KEY` | API-Key für Foundry-Claude. |
-| `DEVOPS_PROPOSAL_MODEL` | `claude-sonnet-4-6` (Default) oder `gpt-4o`. |
+| `AZURE_FOUNDRY_GPT54_ENDPOINT` | Foundry-Endpoint der Datenzonen-compliant Ressource (GPT-5.4). |
+| `AZURE_FOUNDRY_GPT54_DEPLOYMENT` | Deployment-Name von GPT-5.4 in dieser Ressource. |
+| `AZURE_FOUNDRY_GPT54_API_KEY` | API-Key für die GPT-5.4-Foundry-Ressource. |
+| `AZURE_FOUNDRY_CLAUDE_ENDPOINT` | (Optional) Foundry-Endpoint für Claude-Sonnet-4-6 — momentan kein Kontingent, daher inaktiv. |
+| `AZURE_FOUNDRY_CLAUDE_DEPLOYMENT` | (Optional) Deployment-Name des Claude-Modells. |
+| `AZURE_FOUNDRY_CLAUDE_API_KEY` | (Optional) API-Key für Foundry-Claude. |
+| `DEVOPS_PROPOSAL_MODEL` | `gpt-5.4` (Default, Datenzonen-compliant) oder `gpt-4o`. |
 
-Wenn die `AZURE_FOUNDRY_CLAUDE_*`-Variablen nicht gesetzt sind, fällt `streamProposal` automatisch auf `gpt-4o` zurück (Log-Warning `[devops-from-document] Falling back to gpt-4o: ...`). Für den User passiert dabei nichts Sichtbares, die Analyse läuft durch.
+Wenn die `AZURE_FOUNDRY_GPT54_*`-Variablen nicht gesetzt sind, fällt `streamProposal` automatisch auf `gpt-4o` zurück (Log-Warning `[devops-from-document] Falling back to gpt-4o: ...`). Für den User passiert dabei nichts Sichtbares, die Analyse läuft durch. Sobald Claude-Kontingent verfügbar ist, kann `DEVOPS_PROPOSAL_MODEL=claude-sonnet-4-6` gesetzt werden, um das Modell umzuschalten — der Code-Branch dafür ist erhalten.
 
 ## Code-Struktur
 
@@ -120,7 +123,8 @@ Wenn die `AZURE_FOUNDRY_CLAUDE_*`-Variablen nicht gesetzt sind, fällt `streamPr
 | Symptom | Ursache / Lösung |
 |---|---|
 | `No readable content in uploads` | PDF ohne Text-Layer oder Bild ohne erkennbaren Inhalt. PDF mit OCR vorverarbeiten oder Text-Export verwenden. |
-| Log-Warning `AZURE_FOUNDRY_CLAUDE_* env vars are missing` | Erwartet — Fallback auf `gpt-4o` ist aktiv, kein User-Error. Wenn Claude gewünscht: Env-Vars in Azure App Service nachziehen. |
+| Log-Warning `AZURE_FOUNDRY_GPT54_* env vars are missing` | Fallback auf `gpt-4o` ist aktiv — kein User-Error, aber GPT-5.4-Datenzonen-Resource nicht erreichbar. Env-Vars in Azure App Service nachziehen. |
+| Log-Warning `AZURE_FOUNDRY_CLAUDE_* env vars are missing` | Nur relevant wenn `DEVOPS_PROPOSAL_MODEL=claude-sonnet-4-6` gesetzt ist und Kontingent vorhanden ist. |
 | Create-Fehler `Invalid field value` / `TF401320` | Process-Template des Projekts kennt den State `Proposed` nicht oder Work-Item-Type-Name weicht ab (Scrum nutzt `Product Backlog Item` statt `Requirement`). Aktuell ist das Mapping auf Agile-Process ausgelegt. |
 | Stream bricht mitten im Generieren ab | Netzwerk-Timeout oder Foundry-Throttle. Seite neu laden und kleineren Upload versuchen. |
 | Test Cases erscheinen nicht unter Task | Link-Typ `TestedBy-Forward` ist projektweit deaktiviert — im DevOps-Prozess aktivieren. |

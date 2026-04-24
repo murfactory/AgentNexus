@@ -3,8 +3,8 @@ import { getVercelAIModel } from "@/shared/lib/ai/ai-service";
 import { ProposalSchema } from "./proposal-schema";
 import { ExtractedDocument } from "./document-extractor";
 
-const DEFAULT_MODEL = (process.env.DEVOPS_PROPOSAL_MODEL ?? "claude-sonnet-4-6") as
-  | "claude-sonnet-4-6"
+const DEFAULT_MODEL = (process.env.DEVOPS_PROPOSAL_MODEL ?? "gpt-5.4") as
+  | "gpt-5.4"
   | "gpt-4o";
 
 function buildSystemPrompt(titleOnlyTestCases: boolean): string {

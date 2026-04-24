@@ -46,6 +46,9 @@ export function getAIModel(modelId: string) {
   if (modelId === 'claude-sonnet-4-6') {
     return getFoundryClaudeModel();
   }
+  if (modelId === 'gpt-5.4') {
+    return getFoundryGpt54Model();
+  }
 
   const isAzure = modelId.includes('azure');
 
@@ -140,6 +143,34 @@ function getFoundryClaudeModel() {
 }
 
 /**
+ * Build the Azure Foundry-hosted GPT-5.4 model binding (data-zone-compliant resource).
+ * Validates required env vars and returns the deployment-bound azure model.
+ */
+function getFoundryGpt54Model() {
+  const endpoint = process.env.AZURE_FOUNDRY_GPT54_ENDPOINT;
+  const apiKey = process.env.AZURE_FOUNDRY_GPT54_API_KEY;
+  const deployment = process.env.AZURE_FOUNDRY_GPT54_DEPLOYMENT;
+  const missing = [
+    !endpoint && 'AZURE_FOUNDRY_GPT54_ENDPOINT',
+    !apiKey && 'AZURE_FOUNDRY_GPT54_API_KEY',
+    !deployment && 'AZURE_FOUNDRY_GPT54_DEPLOYMENT',
+  ].filter(Boolean);
+  if (missing.length > 0) {
+    throw new Error(`Foundry GPT-5.4 env missing: ${missing.join(', ')}`);
+  }
+  const resourceName = extractResourceName(endpoint!);
+  if (!resourceName) {
+    throw new Error(`Foundry GPT-5.4 endpoint invalid URL: ${endpoint}`);
+  }
+  const azure = createAzure({
+    resourceName,
+    apiKey: apiKey!,
+    apiVersion: '2024-12-01-preview',
+  });
+  return azure(deployment!);
+}
+
+/**
  * Generate a completion using the specified AI model
  *
  * @param modelId - The model identifier
@@ -174,8 +205,8 @@ export async function generateCompletion(
       activeModel = 'glm-5';
   }
 
-  // Check if it's Azure model (includes Foundry-hosted Claude)
-  if (modelId.includes('azure') || modelId === 'claude-sonnet-4-6') {
+  // Check if it's Azure model (includes Foundry-hosted Claude / GPT-5.4)
+  if (modelId.includes('azure') || modelId === 'claude-sonnet-4-6' || modelId === 'gpt-5.4') {
     // Import generateText dynamically for Azure
     const { generateText } = await import('ai');
 
@@ -262,6 +293,9 @@ export async function generateCompletion(
 export function getVercelAIModel(modelId: string) {
   if (modelId === 'claude-sonnet-4-6') {
     return getFoundryClaudeModel();
+  }
+  if (modelId === 'gpt-5.4') {
+    return getFoundryGpt54Model();
   }
 
   if (modelId.includes('azure')) {

@@ -17,6 +17,7 @@ export const AVAILABLE_MODELS: ModelOption[] = [
   { value: 'glm-4.5-air', label: 'GLM-4.5-air (Z.ai - Fast)' },
   { value: 'gpt-4o', label: 'GPT-4o (Azure/Z.ai)' },
   { value: 'gpt-5.2-preview', label: 'GPT-5.2 Preview (Azure)' },
+  { value: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6 (Azure Foundry)' },
   { value: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Z.ai)' },
   { value: 'claude-sonnet-4.5', label: 'Claude Sonnet 4.5 (Z.ai)' },
   { value: 'claude-opus-4.5', label: 'Claude Opus 4.5 (Z.ai)' },

@@ -654,4 +654,68 @@ export class AzureDevOpsService {
             }
         );
     }
+
+    // ===== Area / Iteration Listing + Work Item Linking (Document -> Work Items feature) =====
+
+    /**
+     * Returns all area paths of a project as flattened backslash-separated strings,
+     * e.g. ["MyProject", "MyProject\\Team A", "MyProject\\Team A\\Sub"].
+     */
+    async listAreas(projectId: string): Promise<string[]> {
+        const res = await this.fetch(
+            `${encodeURIComponent(projectId)}/_apis/wit/classificationnodes/areas?$depth=5&api-version=${ADO_API_VERSION}`
+        );
+        const out: string[] = [];
+        const walk = (node: any, prefix: string) => {
+            if (!node) return;
+            const path = prefix ? `${prefix}\\${node.name}` : node.name;
+            out.push(path);
+            (node.children ?? []).forEach((c: any) => walk(c, path));
+        };
+        walk(res, "");
+        return out;
+    }
+
+    /**
+     * Returns all iteration paths of a project as flattened backslash-separated strings.
+     */
+    async listIterations(projectId: string): Promise<string[]> {
+        const res = await this.fetch(
+            `${encodeURIComponent(projectId)}/_apis/wit/classificationnodes/iterations?$depth=5&api-version=${ADO_API_VERSION}`
+        );
+        const out: string[] = [];
+        const walk = (node: any, prefix: string) => {
+            if (!node) return;
+            const path = prefix ? `${prefix}\\${node.name}` : node.name;
+            out.push(path);
+            (node.children ?? []).forEach((c: any) => walk(c, path));
+        };
+        walk(res, "");
+        return out;
+    }
+
+    /**
+     * Adds a relation (link) from sourceId to targetId using the given ADO relation type
+     * (e.g. "System.LinkTypes.Hierarchy-Forward", "System.LinkTypes.Related").
+     */
+    async linkWorkItems(sourceId: number, targetId: number, relation: string, projectId?: string): Promise<any> {
+        const patchDocument = [{
+            op: "add",
+            path: "/relations/-",
+            value: {
+                rel: relation,
+                url: `${this.baseUrl}/_apis/wit/workItems/${targetId}`
+            }
+        }];
+
+        const prefix = projectId ? `${encodeURIComponent(projectId)}/` : "";
+        return this.fetch(
+            `${prefix}_apis/wit/workitems/${sourceId}?api-version=${ADO_API_VERSION}`,
+            {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json-patch+json" },
+                body: JSON.stringify(patchDocument)
+            }
+        );
+    }
 }

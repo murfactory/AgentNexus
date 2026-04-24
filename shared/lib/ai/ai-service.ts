@@ -43,6 +43,10 @@ export interface AIMessage {
  * @returns An AI model instance configured for the specified provider
  */
 export function getAIModel(modelId: string) {
+  if (modelId === 'claude-sonnet-4-6') {
+    return getFoundryClaudeModel();
+  }
+
   const isAzure = modelId.includes('azure');
 
   if (isAzure) {
@@ -107,6 +111,35 @@ function extractResourceName(endpoint: string): string {
 }
 
 /**
+ * Build the Azure Foundry-hosted Claude model binding.
+ * Validates required env vars and returns the deployment-bound azure model.
+ * Shared by getAIModel and getVercelAIModel to avoid drift.
+ */
+function getFoundryClaudeModel() {
+  const endpoint = process.env.AZURE_FOUNDRY_CLAUDE_ENDPOINT;
+  const apiKey = process.env.AZURE_FOUNDRY_CLAUDE_API_KEY;
+  const deployment = process.env.AZURE_FOUNDRY_CLAUDE_DEPLOYMENT;
+  const missing = [
+    !endpoint && 'AZURE_FOUNDRY_CLAUDE_ENDPOINT',
+    !apiKey && 'AZURE_FOUNDRY_CLAUDE_API_KEY',
+    !deployment && 'AZURE_FOUNDRY_CLAUDE_DEPLOYMENT',
+  ].filter(Boolean);
+  if (missing.length > 0) {
+    throw new Error(`Foundry Claude env missing: ${missing.join(', ')}`);
+  }
+  const resourceName = extractResourceName(endpoint!);
+  if (!resourceName) {
+    throw new Error(`Foundry Claude endpoint invalid URL: ${endpoint}`);
+  }
+  const azure = createAzure({
+    resourceName,
+    apiKey: apiKey!,
+    apiVersion: '2024-12-01-preview',
+  });
+  return azure(deployment!);
+}
+
+/**
  * Generate a completion using the specified AI model
  *
  * @param modelId - The model identifier
@@ -141,8 +174,8 @@ export async function generateCompletion(
       activeModel = 'glm-5';
   }
 
-  // Check if it's Azure model
-  if (modelId.includes('azure')) {
+  // Check if it's Azure model (includes Foundry-hosted Claude)
+  if (modelId.includes('azure') || modelId === 'claude-sonnet-4-6') {
     // Import generateText dynamically for Azure
     const { generateText } = await import('ai');
 
@@ -227,6 +260,10 @@ export async function generateCompletion(
  * Works for both Azure and OpenAI-compatible providers (Z.ai, GLM, etc.)
  */
 export function getVercelAIModel(modelId: string) {
+  if (modelId === 'claude-sonnet-4-6') {
+    return getFoundryClaudeModel();
+  }
+
   if (modelId.includes('azure')) {
     const azure = createAzure({
       apiKey: process.env.AZURE_OPENAI_API_KEY || '',

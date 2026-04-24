@@ -56,7 +56,7 @@ export function GanttGrid({ state, onMutate }: Props) {
 
   return (
     <>
-      <div className="overflow-auto rounded-xl border border-white/5 bg-slate-950/40">
+      <div className="scrollbar-thin overflow-auto rounded-xl border border-white/5 bg-slate-950/40">
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="bg-slate-950/80">

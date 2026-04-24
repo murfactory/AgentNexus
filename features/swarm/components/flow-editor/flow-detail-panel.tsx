@@ -28,6 +28,36 @@ const EFFORT_LEVELS: { value: EffortLevel; label: string }[] = [
     { value: 'max', label: 'Max' },
 ];
 
+/**
+ * Human-friendly labels + short descriptions for every known tool ID.
+ * Shown in the detail panel so users understand what each checkbox toggles
+ * without having to dig into the role editor.
+ */
+const TOOL_INFO: Record<string, { label: string; icon: string; description: string }> = {
+    web_search: { label: 'Web-Suche', icon: '🔎', description: 'Sucht im Internet über die Brave Search API' },
+    web_read: { label: 'Webseite lesen', icon: '📰', description: 'Lädt den Text einer URL und extrahiert den Inhalt' },
+    read_file: { label: 'Datei lesen', icon: '📄', description: 'Liest Dateien vom Server-Filesystem' },
+    write_file: { label: 'Datei schreiben', icon: '✍️', description: 'Erstellt oder überschreibt Dateien auf dem Server' },
+    list_files: { label: 'Dateien auflisten', icon: '📁', description: 'Zeigt alle Dateien in einem Verzeichnis' },
+    search_files: { label: 'Dateien durchsuchen', icon: '🔍', description: 'Volltext-Suche in Projektdateien' },
+    generate_markdown: { label: 'Markdown erzeugen', icon: '📝', description: 'Rendert Text als strukturiertes Markdown-Dokument' },
+    generate_pdf: { label: 'PDF erzeugen', icon: '📑', description: 'Konvertiert Inhalt in ein PDF-Dokument' },
+    execute_code: { label: 'Code ausführen', icon: '⚙️', description: 'Führt Python/JS/Shell in einer sandboxed Azure Container Instance aus' },
+    git_commit: { label: 'Git commit', icon: '💾', description: 'Committet Änderungen in den Swarm-Branch' },
+    git_read_file: { label: 'Git-Datei lesen', icon: '📚', description: 'Liest eine Datei aus dem Git-Branch' },
+    git_log: { label: 'Git-Historie', icon: '🕘', description: 'Holt Commit-Log des aktuellen Branches' },
+    git_diff: { label: 'Git-Diff', icon: '🧬', description: 'Vergleicht zwei Git-Refs' },
+    channel_list: { label: 'Channels auflisten', icon: '#️⃣', description: 'Zeigt alle Chat-Channels im Swarm' },
+    channel_create: { label: 'Channel anlegen', icon: '➕', description: 'Erstellt einen neuen Chat-Channel' },
+    channel_post: { label: 'In Channel posten', icon: '💬', description: 'Sendet Nachricht in einen Channel' },
+    channel_read: { label: 'Channel lesen', icon: '👁️', description: 'Liest Nachrichten aus einem Channel' },
+    channel_subscribe: { label: 'Channel abonnieren', icon: '🔔', description: 'Abonniert einen Channel — Nachrichten fließen automatisch in den Kontext' },
+};
+
+function toolInfo(id: string) {
+    return TOOL_INFO[id] ?? { label: id, icon: '🧰', description: 'Custom-Tool' };
+}
+
 // ---------------------
 // Section Header
 // ---------------------
@@ -259,31 +289,55 @@ export function FlowDetailPanel({
                         </div>
                     )}
 
-                    {/* Tool toggles */}
-                    {roleToolIds.length > 0 && (
-                        <div className="py-1.5">
-                            <label className="block text-[10px] text-slate-600 mb-2">Tool Overrides</label>
-                            <div className="space-y-0.5">
-                                {roleToolIds.map((toolId) => (
-                                    <label
-                                        key={toolId}
-                                        className="flex items-center gap-2 py-1 cursor-pointer group"
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            checked={!disabledToolIds.includes(toolId)}
-                                            onChange={() => handleToggleTool(toolId)}
-                                            className="w-3.5 h-3.5 rounded border-slate-600 bg-[#1a1d21]
-                                                text-cyan-500 focus:ring-0 focus:ring-offset-0 cursor-pointer"
-                                        />
-                                        <span className="text-[11px] text-slate-400 group-hover:text-slate-300 transition-colors truncate">
-                                            {toolId}
-                                        </span>
-                                    </label>
-                                ))}
+                    {/* Verfügbare Werkzeuge */}
+                    <div className="py-1.5">
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                            Werkzeuge dieser Rolle
+                        </label>
+                        <p className="text-[11px] text-slate-500 mb-2 leading-relaxed">
+                            Diese Werkzeuge kann der Agent benutzen. Haken weg = für diesen Node deaktivieren.
+                            Rolle selbst bearbeiten: „Rollen" im Hauptmenü.
+                        </p>
+                        {roleToolIds.length === 0 ? (
+                            <div className="text-[11px] text-amber-400/80 bg-amber-500/5 border border-amber-500/20 rounded px-2 py-1.5">
+                                ⚠️ Diese Rolle hat keine Werkzeuge. Agent kann nur swarm-interne Aktionen (Chat/Task-Status) — keine Web-Suche, kein Code, keine Files.
                             </div>
-                        </div>
-                    )}
+                        ) : (
+                            <div className="space-y-1">
+                                {roleToolIds.map((toolId) => {
+                                    const info = toolInfo(toolId);
+                                    const enabled = !disabledToolIds.includes(toolId);
+                                    return (
+                                        <label
+                                            key={toolId}
+                                            title={info.description}
+                                            className={`flex items-start gap-2 py-1.5 px-2 rounded cursor-pointer transition-colors
+                                                ${enabled ? 'bg-slate-800/30 hover:bg-slate-800/50' : 'bg-slate-800/10 hover:bg-slate-800/20'}`}
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={enabled}
+                                                onChange={() => handleToggleTool(toolId)}
+                                                className="mt-0.5 w-4 h-4 rounded border-slate-600 bg-[#1a1d21]
+                                                    text-cyan-500 focus:ring-0 focus:ring-offset-0 cursor-pointer"
+                                            />
+                                            <div className="flex-1 min-w-0">
+                                                <div className="flex items-center gap-1.5">
+                                                    <span>{info.icon}</span>
+                                                    <span className={`text-xs font-medium ${enabled ? 'text-slate-200' : 'text-slate-500'}`}>
+                                                        {info.label}
+                                                    </span>
+                                                </div>
+                                                <p className={`text-[10px] mt-0.5 leading-snug ${enabled ? 'text-slate-500' : 'text-slate-600'}`}>
+                                                    {info.description}
+                                                </p>
+                                            </div>
+                                        </label>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
 
                     {/* ========================= */}
                     {/* 3. Skills */}

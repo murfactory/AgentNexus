@@ -125,18 +125,21 @@ export function OperatorConsole({ messages, agents, onSendMessage, focusedAgentI
                     <span className="text-[10px] text-slate-600">{messages.length} msgs</span>
                 </div>
 
-                {/* Agent quick-select chips */}
-                <div className="flex items-center gap-1.5 flex-wrap mb-2">
+                {/* Gesprächspartner wählen */}
+                <label className="block text-[10px] uppercase tracking-wider font-medium text-slate-500 mb-1.5">
+                    Gesprächspartner
+                </label>
+                <div className="flex items-center gap-1.5 flex-wrap mb-3">
                     <button
                         onClick={() => { setTargetAgent(''); onFocusAgent?.(null); }}
-                        className={`flex items-center gap-1 text-[10px] px-2 py-1 rounded-full font-medium transition-all border
+                        className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-full font-medium transition-all border
                             ${!targetAgent
-                                ? 'bg-slate-600/30 text-white border-slate-500/50'
-                                : 'bg-slate-800/30 text-slate-500 border-transparent hover:text-slate-300 hover:border-slate-700'
+                                ? 'bg-slate-600/40 text-white border-slate-500/60'
+                                : 'bg-slate-800/30 text-slate-400 border-transparent hover:text-slate-200 hover:border-slate-700'
                             }`}
                     >
-                        <Users className="w-3 h-3" />
-                        Alle
+                        <Users className="w-3.5 h-3.5" />
+                        Alle (Broadcast)
                     </button>
                     {agents.map(a => {
                         const rc = ROLE_COLORS[a.role];
@@ -146,13 +149,14 @@ export function OperatorConsole({ messages, agents, onSendMessage, focusedAgentI
                             <button
                                 key={a.id}
                                 onClick={() => selectTarget(a.id)}
-                                className={`flex items-center gap-1.5 text-[10px] px-2 py-1 rounded-full font-medium transition-all border
+                                title={`Direkt an ${a.agent_name} (${a.role}) senden`}
+                                className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-full font-medium transition-all border
                                     ${isSelected
                                         ? `${rc.activeBg} ${rc.text} ${rc.activeBorder}`
-                                        : `bg-slate-800/30 text-slate-500 border-transparent hover:${rc.text} hover:border-slate-700`
+                                        : `bg-slate-800/30 text-slate-400 border-transparent hover:text-slate-200 hover:border-slate-700`
                                     }`}
                             >
-                                <span className={`w-1.5 h-1.5 rounded-full ${statusDot}`} />
+                                <span className={`w-2 h-2 rounded-full ${statusDot}`} />
                                 {a.agent_name}
                             </button>
                         );
@@ -243,49 +247,52 @@ export function OperatorConsole({ messages, agents, onSendMessage, focusedAgentI
             <div className="px-3 py-3 border-t border-white/5 bg-slate-950/50">
                 {/* Active target indicator */}
                 {targetAgent && targetAgentObj && (
-                    <div className={`flex items-center gap-2 mb-2 px-2 py-1.5 rounded-lg border
+                    <div className={`flex items-center gap-2 mb-2 px-3 py-2 rounded-lg border
                         ${ROLE_COLORS[targetAgentObj.role].activeBg} ${ROLE_COLORS[targetAgentObj.role].activeBorder}`}>
                         <span className={`w-2 h-2 rounded-full ${ROLE_COLORS[targetAgentObj.role].dot}`} />
-                        <span className={`text-[10px] font-semibold ${ROLE_COLORS[targetAgentObj.role].text}`}>
-                            Nachricht an {targetAgentObj.agent_name}
+                        <span className={`text-xs font-semibold ${ROLE_COLORS[targetAgentObj.role].text}`}>
+                            Direktnachricht an {targetAgentObj.agent_name}
                         </span>
                         <button
                             onClick={() => { setTargetAgent(''); onFocusAgent?.(null); }}
-                            className="ml-auto p-0.5 rounded hover:bg-white/10 text-slate-500 hover:text-white transition-colors"
+                            title="Zurück zu Broadcast"
+                            className="ml-auto p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white transition-colors"
                         >
-                            <X className="w-3 h-3" />
+                            <X className="w-3.5 h-3.5" />
                         </button>
                     </div>
                 )}
                 {!targetAgent && (
-                    <div className="flex items-center gap-2 mb-2 px-2 py-1.5 rounded-lg bg-slate-800/20 border border-slate-700/30">
-                        <Users className="w-3 h-3 text-slate-600" />
-                        <span className="text-[10px] text-slate-600">Broadcast an alle Agents</span>
+                    <div className="flex items-center gap-2 mb-2 px-3 py-2 rounded-lg bg-slate-800/30 border border-slate-700/40">
+                        <Users className="w-3.5 h-3.5 text-slate-400" />
+                        <span className="text-xs text-slate-400">Broadcast an alle Agents (alle sehen die Nachricht)</span>
                     </div>
                 )}
 
-                <div className="flex gap-2">
+                <div className="flex gap-2 items-stretch">
                     <textarea
                         value={input}
                         onChange={e => setInput(e.target.value)}
                         onKeyDown={handleKeyDown}
                         placeholder={targetAgentObj
-                            ? `Nachricht an ${targetAgentObj.agent_name}...`
-                            : 'Nachricht an alle Agents...'}
-                        rows={1}
-                        className="flex-1 bg-[#1a1d21] border border-[#2d3136] rounded-lg px-3 py-2 text-xs text-slate-200
-                            placeholder:text-slate-600 focus:outline-none focus:border-cyan-500/30 transition-colors
-                            resize-none min-h-[36px] max-h-[80px]"
-                        style={{ fieldSizing: 'content' } as any}
+                            ? `Nachricht an ${targetAgentObj.agent_name}…  (Enter = senden, Shift+Enter = neue Zeile)`
+                            : 'Nachricht an alle Agents…  (Enter = senden, Shift+Enter = neue Zeile)'}
+                        rows={2}
+                        className="flex-1 bg-[#151921] border border-[#2d3136] rounded-lg px-3 py-2.5 text-sm text-slate-100
+                            placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/50 transition-colors
+                            resize-none min-h-[60px] max-h-[140px] leading-relaxed"
                     />
                     <button
                         onClick={handleSend}
                         disabled={!input.trim()}
-                        className="p-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white self-end
+                        title="Senden (Enter)"
+                        className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-medium text-sm
+                            flex items-center gap-2
                             disabled:opacity-30 disabled:cursor-not-allowed transition-colors
-                            shadow-lg shadow-cyan-900/20"
+                            shadow-lg shadow-cyan-900/30"
                     >
                         <Send className="w-4 h-4" />
+                        Senden
                     </button>
                 </div>
             </div>

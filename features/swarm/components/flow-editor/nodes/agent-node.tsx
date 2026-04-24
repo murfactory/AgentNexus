@@ -70,11 +70,11 @@ function AgentNodeComponent({ data, selected }: NodeProps) {
                 ${selected ? 'border-white/30 shadow-lg' : 'border-[#2d3136] hover:border-white/10'}
             `}
         >
-            {/* Target handle (input) */}
+            {/* Target handle (input — comes from below) */}
             <Handle
                 type="target"
-                position={Position.Top}
-                className="!w-3 !h-3 !bg-slate-500 !border-2 !border-[#151921] !-top-1.5"
+                position={Position.Bottom}
+                className="!w-3 !h-3 !bg-slate-500 !border-2 !border-[#151921] !-bottom-1.5"
             />
 
             {/* Gradient top stripe */}
@@ -151,11 +151,11 @@ function AgentNodeComponent({ data, selected }: NodeProps) {
                 </div>
             </div>
 
-            {/* Source handle (output) */}
+            {/* Source handle (output — goes up to parent) */}
             <Handle
                 type="source"
-                position={Position.Bottom}
-                className="!w-3 !h-3 !bg-slate-500 !border-2 !border-[#151921] !-bottom-1.5"
+                position={Position.Top}
+                className="!w-3 !h-3 !bg-slate-500 !border-2 !border-[#151921] !-top-1.5"
             />
         </div>
     );

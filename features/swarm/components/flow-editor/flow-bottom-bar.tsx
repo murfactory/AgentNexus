@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import type { EffortLevel } from '@/features/swarm/lib/types-v2';
-import { Rocket, Loader2, Save } from 'lucide-react';
+import { Rocket, Loader2, Save, Target, Users, RefreshCcw, Cpu, GitBranch, Gauge } from 'lucide-react';
 
 // ---------------------
 // Props
@@ -28,11 +28,11 @@ interface FlowBottomBarProps {
 // Constants
 // ---------------------
 
-const EFFORT_LEVELS: { value: EffortLevel; label: string }[] = [
-    { value: 'quick', label: 'Quick' },
-    { value: 'standard', label: 'Standard' },
-    { value: 'thorough', label: 'Thorough' },
-    { value: 'max', label: 'Max' },
+const EFFORT_LEVELS: { value: EffortLevel; label: string; tooltip: string }[] = [
+    { value: 'quick', label: 'Quick', tooltip: 'Schnell und oberflächlich — 5 LLM-Schritte pro Agent' },
+    { value: 'standard', label: 'Standard', tooltip: 'Ausgewogen — 15 LLM-Schritte pro Agent' },
+    { value: 'thorough', label: 'Thorough', tooltip: 'Gründlich — 25 LLM-Schritte pro Agent' },
+    { value: 'max', label: 'Max', tooltip: 'Maximale Tiefe — 50 LLM-Schritte pro Agent, teuer!' },
 ];
 
 const MODEL_OPTIONS = [
@@ -46,6 +46,18 @@ const MODEL_OPTIONS = [
     { value: 'glm-4.7', label: 'GLM-4.7' },
     { value: 'glm-4.5-air', label: 'GLM-4.5-air' },
 ];
+
+const TOOLTIPS = {
+    name: 'Kurzer Name, erscheint in der Workspace-Liste',
+    mission: 'Die konkrete Aufgabe — was soll der Swarm erreichen? Je präziser, desto besser das Ergebnis.',
+    effort: 'Wieviele LLM-Schritte jeder Agent machen darf. Höher = gründlicher, aber auch teurer und langsamer.',
+    maxSpawns: 'Max. Anzahl zusätzlicher Agents, die der Supervisor dynamisch spawnen darf (über die initialen Nodes hinaus). Typischer Wert: 5-10.',
+    iterations: 'Max. Durchläufe der Review-Schleife. Wenn nach N Runden der Supervisor noch „reject" sagt, bricht der Swarm ab.',
+    model: 'LLM-Provider für alle Agents. Azure Foundry = EU-Residency, empfohlen für produktive Nutzung.',
+    gitRepo: 'Optional: Absoluter Server-Pfad zu einem Git-Repo. Wenn gesetzt, committen Agents ihre Änderungen und du bekommst sie per Export als ZIP.',
+    saveTemplate: 'Aktuellen Flow inklusive Einstellungen als Template speichern — taucht dann im „Neuer Swarm"-Dialog auf.',
+    launch: 'Swarm starten: Agents werden erstellt, Graph-Engine läuft, Dashboard zeigt Live-Status.',
+};
 
 // ---------------------
 // Mission Expand Modal
@@ -63,36 +75,72 @@ function MissionModal({
     const [value, setValue] = useState(mission);
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-            <div className="w-full max-w-lg bg-[#0D1526] border border-white/10 rounded-xl shadow-2xl p-5">
-                <h3 className="text-sm font-semibold text-slate-200 mb-3">Edit Mission</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-6">
+            <div className="w-full max-w-2xl bg-[#0D1526] border border-white/10 rounded-2xl shadow-2xl p-6">
+                <h3 className="text-base font-semibold text-slate-100 mb-1">Mission beschreiben</h3>
+                <p className="text-xs text-slate-400 mb-4">
+                    Was soll der Swarm konkret erreichen? Je präziser die Beschreibung, desto besser das Ergebnis.
+                </p>
                 <textarea
                     value={value}
                     onChange={(e) => setValue(e.target.value)}
-                    rows={8}
+                    rows={10}
                     maxLength={10000}
-                    className="w-full bg-[#1a1d21] border border-[#2d3136] rounded-lg px-3 py-2.5 text-sm text-slate-200
-                        placeholder:text-slate-600 focus:outline-none focus:border-cyan-500/50 transition-colors resize-none"
-                    placeholder="Describe what the swarm should achieve..."
+                    autoFocus
+                    className="w-full bg-[#151921] border border-[#2d3136] rounded-lg px-4 py-3 text-sm text-slate-100
+                        placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60 transition-colors resize-none
+                        leading-relaxed"
+                    placeholder="Beispiel: Recherchiere die Top-3 Open-Source Monitoring-Tools für Next.js Apps, vergleiche sie nach Preis, Features und Community-Größe, und erstelle einen Kurzbericht als Markdown mit einer Empfehlung."
                 />
-                <div className="flex justify-end gap-2 mt-3">
-                    <button
-                        onClick={onClose}
-                        className="px-3 py-1.5 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-white/5 transition-colors"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        onClick={() => {
-                            onUpdate(value);
-                            onClose();
-                        }}
-                        className="px-3 py-1.5 rounded-lg text-xs font-medium bg-cyan-600 hover:bg-cyan-500 text-white transition-colors"
-                    >
-                        Save
-                    </button>
+                <div className="flex items-center justify-between mt-4">
+                    <span className="text-[11px] text-slate-500">
+                        {value.length} / 10.000 Zeichen
+                    </span>
+                    <div className="flex gap-2">
+                        <button
+                            onClick={onClose}
+                            className="px-4 py-2 rounded-lg text-sm text-slate-300 hover:text-white hover:bg-white/5 transition-colors"
+                        >
+                            Abbrechen
+                        </button>
+                        <button
+                            onClick={() => {
+                                onUpdate(value);
+                                onClose();
+                            }}
+                            className="px-5 py-2 rounded-lg text-sm font-semibold bg-cyan-600 hover:bg-cyan-500 text-white transition-colors"
+                        >
+                            Speichern
+                        </button>
+                    </div>
                 </div>
             </div>
+        </div>
+    );
+}
+
+// ---------------------
+// Reusable field wrappers
+// ---------------------
+
+function FieldGroup({
+    icon: Icon,
+    label,
+    tooltip,
+    children,
+}: {
+    icon: React.ComponentType<{ className?: string }>;
+    label: string;
+    tooltip: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <div className="flex flex-col gap-1" title={tooltip}>
+            <label className="flex items-center gap-1 text-[10px] text-slate-500 uppercase tracking-wider font-medium">
+                <Icon className="w-3 h-3" />
+                {label}
+            </label>
+            {children}
         </div>
     );
 }
@@ -121,9 +169,11 @@ export function FlowBottomBar({
     const canLaunch = name.trim().length > 0 && mission.trim().length > 0 && nodeCount > 0;
     const canSaveTemplate = name.trim().length > 0 && nodeCount > 0;
 
+    // Shared input style — visibly larger than before
+    const inputBase = "bg-[#151921] border border-[#2d3136] rounded-lg text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60 transition-colors";
+
     return (
         <>
-            {/* Mission expand modal */}
             {missionModalOpen && (
                 <MissionModal
                     mission={mission}
@@ -132,107 +182,100 @@ export function FlowBottomBar({
                 />
             )}
 
-            {/* Bottom bar */}
-            <div className="h-14 flex-shrink-0 bg-slate-950/50 backdrop-blur-xl border-t border-white/5
-                flex items-center gap-3 px-4">
+            {/* Bottom bar — generous height, everything larger */}
+            <div className="flex-shrink-0 bg-slate-950/60 backdrop-blur-xl border-t border-white/10
+                px-6 py-3 flex items-end gap-5 overflow-x-auto">
 
                 {/* ========================= */}
-                {/* Left group: Name + Mission */}
+                {/* Left: Name + Mission (mission is the star) */}
                 {/* ========================= */}
-                <div className="flex items-center gap-2 min-w-0 flex-1">
+                <FieldGroup icon={Target} label="Name" tooltip={TOOLTIPS.name}>
                     <input
                         type="text"
                         value={name}
                         onChange={(e) => onUpdate('name', e.target.value)}
-                        placeholder="Swarm name"
-                        className="w-36 shrink-0 bg-[#1a1d21] border border-[#2d3136] rounded-md px-2 py-1
-                            text-xs text-slate-200 placeholder:text-slate-600
-                            focus:outline-none focus:border-cyan-500/50 transition-colors"
+                        placeholder="Swarm-Name"
+                        title={TOOLTIPS.name}
+                        className={`${inputBase} w-44 px-3 py-2`}
                     />
+                </FieldGroup>
+
+                <div className="flex flex-col gap-1 flex-1 min-w-[300px]" title={TOOLTIPS.mission}>
+                    <label className="flex items-center gap-1 text-[10px] uppercase tracking-wider font-medium text-slate-500">
+                        <Target className="w-3 h-3" />
+                        Mission (Pflichtfeld)
+                    </label>
                     <button
                         onClick={() => setMissionModalOpen(true)}
-                        className={`flex-1 min-w-0 rounded-md px-3 py-1.5
-                            text-xs text-left truncate
-                            transition-all
+                        className={`w-full text-left rounded-lg px-3 py-2 text-sm transition-all
                             ${mission
-                                ? 'bg-[#1a1d21] border border-[#2d3136] text-slate-200 hover:border-white/20'
-                                : 'bg-amber-500/5 border border-amber-500/40 text-amber-300 hover:bg-amber-500/10 hover:border-amber-400/60 shadow-[0_0_12px_rgba(251,191,36,0.15)]'
+                                ? 'bg-[#151921] border border-[#2d3136] text-slate-100 hover:border-cyan-500/40'
+                                : 'bg-cyan-500/5 border-2 border-dashed border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10 hover:border-cyan-400/70'
                             }`}
-                        title={mission || 'Click to set mission'}
                     >
                         {mission ? (
-                            <>
-                                <span className="text-slate-500 text-[10px] uppercase tracking-wider mr-2">Mission:</span>
-                                {mission}
-                            </>
+                            <span className="block truncate">{mission}</span>
                         ) : (
-                            <span className="font-medium">→ Mission eingeben (Pflichtfeld)</span>
+                            <span className="font-medium">Klick, um die Mission zu beschreiben …</span>
                         )}
                     </button>
                 </div>
 
-                {/* Separator */}
-                <div className="w-px h-6 bg-white/5 flex-shrink-0" />
+                <div className="w-px h-12 bg-white/5 flex-shrink-0 self-center" />
 
                 {/* ========================= */}
-                {/* Center group: Effort + Agents + Iterations */}
+                {/* Center: Effort + Spawns + Iterations */}
                 {/* ========================= */}
-                <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-1">
-                        <label className="text-[10px] text-slate-600 whitespace-nowrap">Effort</label>
-                        <select
-                            value={effortLevel}
-                            onChange={(e) => onUpdate('effortLevel', e.target.value)}
-                            className="bg-[#1a1d21] border border-[#2d3136] rounded-md px-1.5 py-1
-                                text-xs text-slate-200 focus:outline-none focus:border-cyan-500/50 transition-colors"
-                        >
-                            {EFFORT_LEVELS.map((lvl) => (
-                                <option key={lvl.value} value={lvl.value}>
-                                    {lvl.label}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
+                <FieldGroup icon={Gauge} label="Effort" tooltip={TOOLTIPS.effort}>
+                    <select
+                        value={effortLevel}
+                        onChange={(e) => onUpdate('effortLevel', e.target.value)}
+                        title={EFFORT_LEVELS.find(l => l.value === effortLevel)?.tooltip ?? TOOLTIPS.effort}
+                        className={`${inputBase} px-3 py-2`}
+                    >
+                        {EFFORT_LEVELS.map((lvl) => (
+                            <option key={lvl.value} value={lvl.value} title={lvl.tooltip}>
+                                {lvl.label}
+                            </option>
+                        ))}
+                    </select>
+                </FieldGroup>
 
-                    <div className="flex items-center gap-1">
-                        <label className="text-[10px] text-slate-600 whitespace-nowrap">Agents</label>
-                        <input
-                            type="number"
-                            value={maxSpawnableAgents}
-                            min={1}
-                            max={50}
-                            onChange={(e) => onUpdate('maxSpawnableAgents', parseInt(e.target.value) || 1)}
-                            className="w-[60px] bg-[#1a1d21] border border-[#2d3136] rounded-md px-1.5 py-1
-                                text-xs text-slate-200 focus:outline-none focus:border-cyan-500/50 transition-colors"
-                        />
-                    </div>
+                <FieldGroup icon={Users} label="Max. dyn. Spawns" tooltip={TOOLTIPS.maxSpawns}>
+                    <input
+                        type="number"
+                        value={maxSpawnableAgents}
+                        min={0}
+                        max={50}
+                        onChange={(e) => onUpdate('maxSpawnableAgents', parseInt(e.target.value) || 0)}
+                        title={TOOLTIPS.maxSpawns}
+                        className={`${inputBase} w-20 px-3 py-2`}
+                    />
+                </FieldGroup>
 
-                    <div className="flex items-center gap-1">
-                        <label className="text-[10px] text-slate-600 whitespace-nowrap">Iterations</label>
-                        <input
-                            type="number"
-                            value={maxIterations}
-                            min={1}
-                            max={100}
-                            onChange={(e) => onUpdate('maxIterations', parseInt(e.target.value) || 1)}
-                            className="w-[60px] bg-[#1a1d21] border border-[#2d3136] rounded-md px-1.5 py-1
-                                text-xs text-slate-200 focus:outline-none focus:border-cyan-500/50 transition-colors"
-                        />
-                    </div>
-                </div>
+                <FieldGroup icon={RefreshCcw} label="Iterationen" tooltip={TOOLTIPS.iterations}>
+                    <input
+                        type="number"
+                        value={maxIterations}
+                        min={1}
+                        max={100}
+                        onChange={(e) => onUpdate('maxIterations', parseInt(e.target.value) || 1)}
+                        title={TOOLTIPS.iterations}
+                        className={`${inputBase} w-20 px-3 py-2`}
+                    />
+                </FieldGroup>
 
-                {/* Separator */}
-                <div className="w-px h-6 bg-white/5 flex-shrink-0" />
+                <div className="w-px h-12 bg-white/5 flex-shrink-0 self-center" />
 
                 {/* ========================= */}
-                {/* Right group: Model + Git + Launch */}
+                {/* Right: Model + Git + Save + Launch */}
                 {/* ========================= */}
-                <div className="flex items-center gap-2 ml-auto">
+                <FieldGroup icon={Cpu} label="LLM" tooltip={TOOLTIPS.model}>
                     <select
                         value={modelId}
                         onChange={(e) => onUpdate('modelId', e.target.value)}
-                        className="bg-[#1a1d21] border border-[#2d3136] rounded-md px-1.5 py-1
-                            text-xs text-slate-200 focus:outline-none focus:border-cyan-500/50 transition-colors"
+                        title={TOOLTIPS.model}
+                        className={`${inputBase} px-3 py-2`}
                     >
                         {MODEL_OPTIONS.map((m) => (
                             <option key={m.value} value={m.value}>
@@ -240,56 +283,61 @@ export function FlowBottomBar({
                             </option>
                         ))}
                     </select>
+                </FieldGroup>
 
+                <FieldGroup icon={GitBranch} label="Git-Repo" tooltip={TOOLTIPS.gitRepo}>
                     <input
                         type="text"
                         value={gitRepoPath}
                         onChange={(e) => onUpdate('gitRepoPath', e.target.value)}
-                        placeholder="Git repo path"
-                        className="w-32 bg-[#1a1d21] border border-[#2d3136] rounded-md px-2 py-1
-                            text-xs text-slate-200 placeholder:text-slate-600
-                            focus:outline-none focus:border-cyan-500/50 transition-colors"
+                        placeholder="optional"
+                        title={TOOLTIPS.gitRepo}
+                        className={`${inputBase} w-40 px-3 py-2`}
                     />
+                </FieldGroup>
 
+                {/* Actions (no labels above, align to bottom of other fields) */}
+                <div className="flex items-end gap-2">
                     {onSaveTemplate && (
                         <button
                             onClick={onSaveTemplate}
                             disabled={!canSaveTemplate || isSavingTemplate}
-                            title="Save current flow as reusable template"
-                            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium
-                                text-slate-300 hover:text-white
-                                bg-[#1a1d21] border border-[#2d3136] hover:border-cyan-500/40
+                            title={TOOLTIPS.saveTemplate}
+                            className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium
+                                text-slate-200 hover:text-white
+                                bg-[#151921] border border-[#2d3136] hover:border-cyan-500/50
                                 disabled:opacity-40 disabled:cursor-not-allowed
                                 transition-all duration-200"
                         >
                             {isSavingTemplate ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                <Loader2 className="w-4 h-4 animate-spin" />
                             ) : (
-                                <Save className="w-3.5 h-3.5" />
+                                <Save className="w-4 h-4" />
                             )}
-                            Save as template
+                            Als Template
                         </button>
                     )}
 
                     <button
                         onClick={onLaunch}
                         disabled={!canLaunch || isLaunching}
-                        className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold text-white
+                        title={canLaunch ? TOOLTIPS.launch : 'Name + Mission + mindestens 1 Node nötig'}
+                        className="flex items-center gap-2 px-6 py-2.5 rounded-lg text-sm font-semibold text-white
                             bg-gradient-to-r from-purple-600 via-cyan-600 to-emerald-600
                             hover:from-purple-500 hover:via-cyan-500 hover:to-emerald-500
-                            shadow-lg shadow-cyan-900/20
-                            disabled:opacity-40 disabled:cursor-not-allowed
+                            shadow-lg shadow-cyan-900/30
+                            disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:from-purple-600
                             transition-all duration-200"
                     >
                         {isLaunching ? (
                             <>
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                Launching...
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                                Startet…
                             </>
                         ) : (
                             <>
-                                <Rocket className="w-3.5 h-3.5" />
-                                Launch
+                                <Rocket className="w-4 h-4" />
+                                Starten
                             </>
                         )}
                     </button>

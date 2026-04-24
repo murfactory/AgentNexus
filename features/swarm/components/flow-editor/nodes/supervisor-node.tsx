@@ -75,37 +75,38 @@ function SupervisorNodeComponent({ data, selected }: NodeProps) {
                            : 'border-amber-400/40 shadow-[0_0_16px_rgba(251,191,36,0.2)] hover:border-amber-300/60'}
             `}
         >
-            {/* Supervisor crown ribbon */}
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10
+            {/* Supervisor crown ribbon (inside, top-right) */}
+            <div className="absolute top-2 right-2 z-10
                 flex items-center gap-1 px-2 py-0.5 rounded-full
                 bg-gradient-to-r from-amber-500 to-orange-500
                 text-[9px] font-bold text-slate-900 uppercase tracking-widest
                 shadow-[0_0_12px_rgba(251,191,36,0.5)]"
             >
                 <Crown className="w-3 h-3" />
-                Supervisor
+                Chef
             </div>
-            {/* Target handle (input) */}
+            {/* Target handle (input — forward flow comes from below) */}
             <Handle
                 type="target"
-                position={Position.Top}
-                className="!w-3 !h-3 !bg-slate-500 !border-2 !border-[#151921] !-top-1.5"
+                position={Position.Bottom}
+                className="!w-3 !h-3 !bg-slate-500 !border-2 !border-[#151921] !-bottom-1.5"
+                style={{ left: '30%' }}
             />
 
             {/* Gradient top stripe */}
             <div className={`h-1 w-full bg-gradient-to-r ${d.role_gradient}`} />
 
-            {/* Loop icon (top-right) */}
-            <div className="absolute top-3 right-3">
+            {/* Loop icon (top-left, to leave room for Chef ribbon at top-right) */}
+            <div className="absolute top-3 left-3">
                 <RefreshCcw
                     className="w-4 h-4 text-slate-500"
                     style={{ color: d.role_color }}
                 />
             </div>
 
-            <div className="p-3 space-y-2.5">
+            <div className="p-3 pt-7 space-y-2.5">
                 {/* Header: Role badge + Status */}
-                <div className="flex items-center justify-between pr-6">
+                <div className="flex items-center justify-between">
                     <span
                         className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded"
                         style={{
@@ -181,21 +182,20 @@ function SupervisorNodeComponent({ data, selected }: NodeProps) {
 
                 {/* Output handle labels */}
                 <div className="flex justify-between text-[9px] pt-1">
-                    <span className="text-emerald-400/70">Approved</span>
-                    <span className="text-red-400/70">Rejected</span>
+                    <span className="text-emerald-400/70">↑ Approved</span>
+                    <span className="text-red-400/70">↓ Rejected</span>
                 </div>
             </div>
 
-            {/* Source handle: Approved (bottom-left) */}
+            {/* Source handle: Approved (top, terminal — flows upward out) */}
             <Handle
                 type="source"
-                position={Position.Bottom}
+                position={Position.Top}
                 id="approved"
-                className="!w-3 !h-3 !bg-emerald-500 !border-2 !border-[#151921] !-bottom-1.5"
-                style={{ left: '30%' }}
+                className="!w-3 !h-3 !bg-emerald-500 !border-2 !border-[#151921] !-top-1.5"
             />
 
-            {/* Source handle: Rejected (bottom-right) */}
+            {/* Source handle: Rejected (bottom, loops back down to worker) */}
             <Handle
                 type="source"
                 position={Position.Bottom}

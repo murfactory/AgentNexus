@@ -68,16 +68,17 @@ function buildStandard(roles: AgentRole[]): { nodes: Node[]; edges: Edge[] } | n
     const reviewer = findRole(roles, 'Reviewer');
     if (!scout || !builder || !reviewer) return null;
 
+    // Bottom-up: Scout at bottom starts, flows up to Builder, up to Reviewer (Chef at top)
     return {
         nodes: [
-            { id: 'scout-1', type: 'agent', position: { x: 400, y: 60 }, data: buildNodeData(scout) },
-            { id: 'builder-1', type: 'agent', position: { x: 400, y: 300 }, data: buildNodeData(builder) },
             {
                 id: 'reviewer-1',
                 type: 'supervisor',
-                position: { x: 400, y: 560 },
+                position: { x: 400, y: 60 },
                 data: buildNodeData(reviewer, { is_supervisor: true, max_iterations: 3 }),
             },
+            { id: 'builder-1', type: 'agent', position: { x: 400, y: 320 }, data: buildNodeData(builder) },
+            { id: 'scout-1', type: 'agent', position: { x: 400, y: 580 }, data: buildNodeData(scout) },
         ],
         edges: [
             { id: 'e-s-b', source: 'scout-1', target: 'builder-1', type: 'standard' },
@@ -85,6 +86,7 @@ function buildStandard(roles: AgentRole[]): { nodes: Node[]; edges: Edge[] } | n
             {
                 id: 'e-r-b-loop',
                 source: 'reviewer-1',
+                sourceHandle: 'rejected',
                 target: 'builder-1',
                 type: 'loop',
                 label: 'reject → retry',
@@ -105,34 +107,37 @@ function buildFullTeam(roles: AgentRole[]): { nodes: Node[]; edges: Edge[] } | n
     const reviewer = findRole(roles, 'Reviewer');
     if (!coordinator || !scout || !builder || !reviewer) return null;
 
+    // Bottom-up: Coordinator = Chef (top), directs Scout + Builder in the middle,
+    // Reviewer quality-gates from below — feeding back up to Coordinator.
     return {
         nodes: [
             {
                 id: 'coord-1',
                 type: 'supervisor',
                 position: { x: 400, y: 60 },
-                data: buildNodeData(coordinator, { can_spawn_agents: true, max_spawn: 4 }),
+                data: buildNodeData(coordinator, { can_spawn_agents: true, max_spawn: 4, is_supervisor: true, max_iterations: 3 }),
             },
-            { id: 'scout-1', type: 'agent', position: { x: 220, y: 300 }, data: buildNodeData(scout) },
-            { id: 'builder-1', type: 'agent', position: { x: 580, y: 300 }, data: buildNodeData(builder) },
+            { id: 'scout-1', type: 'agent', position: { x: 220, y: 340 }, data: buildNodeData(scout) },
+            { id: 'builder-1', type: 'agent', position: { x: 580, y: 340 }, data: buildNodeData(builder) },
             {
                 id: 'reviewer-1',
                 type: 'supervisor',
-                position: { x: 400, y: 560 },
+                position: { x: 400, y: 620 },
                 data: buildNodeData(reviewer, { is_supervisor: true, max_iterations: 3 }),
             },
         ],
         edges: [
-            { id: 'e-c-s', source: 'coord-1', target: 'scout-1', type: 'standard' },
-            { id: 'e-c-b', source: 'coord-1', target: 'builder-1', type: 'standard' },
-            { id: 'e-s-r', source: 'scout-1', target: 'reviewer-1', type: 'standard' },
-            { id: 'e-b-r', source: 'builder-1', target: 'reviewer-1', type: 'standard' },
+            { id: 'e-r-s', source: 'reviewer-1', target: 'scout-1', type: 'standard' },
+            { id: 'e-r-b', source: 'reviewer-1', target: 'builder-1', type: 'standard' },
+            { id: 'e-s-c', source: 'scout-1', target: 'coord-1', type: 'standard' },
+            { id: 'e-b-c', source: 'builder-1', target: 'coord-1', type: 'standard' },
             {
-                id: 'e-r-b-loop',
-                source: 'reviewer-1',
+                id: 'e-c-b-loop',
+                source: 'coord-1',
+                sourceHandle: 'rejected',
                 target: 'builder-1',
                 type: 'loop',
-                label: 'reject → retry',
+                label: 'not yet → retry',
                 data: { condition: { type: 'equals', field: 'approved', value: false } },
             },
         ],
@@ -148,16 +153,17 @@ function buildResearch(roles: AgentRole[]): { nodes: Node[]; edges: Edge[] } | n
     const coordinator = findRole(roles, 'Coordinator');
     if (!scout || !coordinator) return null;
 
+    // Bottom-up: Coordinator on top synthesizes; two Scouts below research in parallel
     return {
         nodes: [
-            { id: 'scout-a', type: 'agent', position: { x: 220, y: 60 }, data: buildNodeData(scout, {}) },
-            { id: 'scout-b', type: 'agent', position: { x: 580, y: 60 }, data: buildNodeData(scout, {}) },
             {
                 id: 'coord-1',
                 type: 'agent',
-                position: { x: 400, y: 300 },
+                position: { x: 400, y: 60 },
                 data: buildNodeData(coordinator),
             },
+            { id: 'scout-a', type: 'agent', position: { x: 220, y: 340 }, data: buildNodeData(scout, {}) },
+            { id: 'scout-b', type: 'agent', position: { x: 580, y: 340 }, data: buildNodeData(scout, {}) },
         ],
         edges: [
             { id: 'e-sa-c', source: 'scout-a', target: 'coord-1', type: 'standard' },
@@ -175,10 +181,11 @@ function buildDocWriting(roles: AgentRole[]): { nodes: Node[]; edges: Edge[] } |
     const coordinator = findRole(roles, 'Coordinator');
     if (!scout || !coordinator) return null;
 
+    // Bottom-up: Coordinator writes the final doc on top, Scout researches below
     return {
         nodes: [
-            { id: 'scout-1', type: 'agent', position: { x: 400, y: 60 }, data: buildNodeData(scout) },
-            { id: 'coord-1', type: 'agent', position: { x: 400, y: 300 }, data: buildNodeData(coordinator) },
+            { id: 'coord-1', type: 'agent', position: { x: 400, y: 60 }, data: buildNodeData(coordinator) },
+            { id: 'scout-1', type: 'agent', position: { x: 400, y: 340 }, data: buildNodeData(scout) },
         ],
         edges: [
             { id: 'e-s-c', source: 'scout-1', target: 'coord-1', type: 'standard' },

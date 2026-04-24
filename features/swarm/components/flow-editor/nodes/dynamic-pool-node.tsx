@@ -62,11 +62,11 @@ function DynamicPoolNodeComponent({ data, selected }: NodeProps) {
                     : `color-mix(in srgb, ${d.role_color} 40%, transparent)`,
             }}
         >
-            {/* Target handle (input) */}
+            {/* Target handle (input — forward flow from below) */}
             <Handle
                 type="target"
-                position={Position.Top}
-                className="!w-3 !h-3 !bg-slate-500 !border-2 !border-[#0B1120] !-top-1.5"
+                position={Position.Bottom}
+                className="!w-3 !h-3 !bg-slate-500 !border-2 !border-[#0B1120] !-bottom-1.5"
             />
 
             {/* Header */}
@@ -139,11 +139,11 @@ function DynamicPoolNodeComponent({ data, selected }: NodeProps) {
                 </div>
             )}
 
-            {/* Source handle (output) */}
+            {/* Source handle (output — goes up to parent) */}
             <Handle
                 type="source"
-                position={Position.Bottom}
-                className="!w-3 !h-3 !bg-slate-500 !border-2 !border-[#0B1120] !-bottom-1.5"
+                position={Position.Top}
+                className="!w-3 !h-3 !bg-slate-500 !border-2 !border-[#0B1120] !-top-1.5"
             />
         </div>
     );

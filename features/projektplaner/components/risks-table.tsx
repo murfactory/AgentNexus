@@ -228,7 +228,7 @@ export function RisksTable({ projectId }: { projectId: string }) {
             key={f}
             type="button"
             onClick={() => setFilter(f)}
-            className={`px-3 py-1 text-xs rounded border ${
+            className={`px-3 py-1 text-sm rounded border ${
               filter === f
                 ? "bg-blue-600 border-blue-600 text-white"
                 : "border-[#2d3136] text-white/70 hover:bg-white/5"
@@ -248,7 +248,7 @@ export function RisksTable({ projectId }: { projectId: string }) {
             <button
               type="button"
               onClick={() => setNewDraft({ ...EMPTY_DRAFT })}
-              className="px-3 py-1 text-xs bg-blue-600 hover:bg-blue-500 text-white rounded flex items-center gap-1"
+              className="px-3 py-1 text-sm bg-blue-600 hover:bg-blue-500 text-white rounded flex items-center gap-1"
             >
               <Plus size={14} />
               Neues Risiko
@@ -264,16 +264,16 @@ export function RisksTable({ projectId }: { projectId: string }) {
       )}
 
       <div className="rounded border border-[#2d3136] overflow-hidden">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm table-fixed">
           <thead className="bg-[#15181c] text-white/60 text-xs uppercase tracking-wide">
             <tr>
-              <th className="text-left px-3 py-2 w-[24%]">Risiko</th>
+              <th className="text-left px-3 py-2 w-[22%]">Risiko</th>
               <th className="text-left px-3 py-2">Details</th>
-              <th className="text-left px-3 py-2 w-[90px]">Impact</th>
+              <th className="text-left px-3 py-2 w-[104px]">Impact</th>
               <th className="text-left px-3 py-2 w-[20%]">Mitigation</th>
-              <th className="text-left px-3 py-2 w-[140px]">Assignee</th>
-              <th className="text-left px-3 py-2 w-[80px]">ADO-ID</th>
-              <th className="text-left px-3 py-2 w-[110px]">Status</th>
+              <th className="text-left px-3 py-2 w-[150px]">Assignee</th>
+              <th className="text-left px-3 py-2 w-[96px]">ADO-ID</th>
+              <th className="text-left px-3 py-2 w-[120px]">Status</th>
               <th className="text-right px-3 py-2 w-[90px]">Aktionen</th>
             </tr>
           </thead>
@@ -310,26 +310,34 @@ export function RisksTable({ projectId }: { projectId: string }) {
                   className="border-t border-[#2d3136] hover:bg-white/[0.02] cursor-pointer"
                   onClick={() => startEdit(r)}
                 >
-                  <td className="px-3 py-2 text-white">{r.risk_text}</td>
-                  <td className="px-3 py-2 text-white/70">{truncate(r.details, 60)}</td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 text-white align-top">{r.risk_text}</td>
+                  <td className="px-3 py-2 text-white/70 align-top">
+                    {truncate(r.details, 60)}
+                  </td>
+                  <td className="px-3 py-2 align-top">
                     <span
-                      className={`inline-block px-2 py-0.5 rounded text-xs border ${IMPACT_COLORS[r.impact]}`}
+                      className={`inline-block min-w-[72px] text-center px-2 py-0.5 rounded text-xs border ${IMPACT_COLORS[r.impact]}`}
                     >
                       {r.impact}
                     </span>
                   </td>
-                  <td className="px-3 py-2 text-white/70">{truncate(r.mitigation, 60)}</td>
-                  <td className="px-3 py-2 text-white/70">{r.assignee_name ?? "—"}</td>
-                  <td className="px-3 py-2 text-white/70">{r.ado_id ?? "—"}</td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 text-white/70 align-top">
+                    {truncate(r.mitigation, 60)}
+                  </td>
+                  <td className="px-3 py-2 text-white/70 align-top truncate">
+                    {r.assignee_name ?? "—"}
+                  </td>
+                  <td className="px-3 py-2 text-white/70 align-top whitespace-nowrap">
+                    {r.ado_id ?? "—"}
+                  </td>
+                  <td className="px-3 py-2 align-top">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         toggleStatus(r);
                       }}
-                      className={`px-2 py-0.5 text-xs rounded border ${STATUS_COLORS[r.status]}`}
+                      className={`inline-block min-w-[88px] text-center px-2 py-0.5 text-xs rounded border ${STATUS_COLORS[r.status]}`}
                       title="Klick: nächster Status"
                     >
                       {r.status}
@@ -392,16 +400,16 @@ function RowInputs({
           autoFocus
         />
       </td>
-      <td className="px-3 py-2">
-        <input
-          type="text"
+      <td className="px-3 py-2 align-top">
+        <textarea
           value={draft.details}
           onChange={(e) => onChange({ ...draft, details: e.target.value })}
           placeholder="Details…"
-          className="w-full px-2 py-1 text-sm bg-[#0B1120] border border-[#2d3136] rounded text-white focus:outline-none focus:border-blue-500"
+          rows={3}
+          className="w-full px-2 py-1 text-sm bg-[#0B1120] border border-[#2d3136] rounded text-white focus:outline-none focus:border-blue-500 resize-y min-h-[60px]"
         />
       </td>
-      <td className="px-3 py-2">
+      <td className="px-3 py-2 align-top">
         <select
           value={draft.impact}
           onChange={(e) => onChange({ ...draft, impact: e.target.value as RiskImpact })}
@@ -412,13 +420,13 @@ function RowInputs({
           <option value="high">high</option>
         </select>
       </td>
-      <td className="px-3 py-2">
-        <input
-          type="text"
+      <td className="px-3 py-2 align-top">
+        <textarea
           value={draft.mitigation}
           onChange={(e) => onChange({ ...draft, mitigation: e.target.value })}
           placeholder="Mitigation…"
-          className="w-full px-2 py-1 text-sm bg-[#0B1120] border border-[#2d3136] rounded text-white focus:outline-none focus:border-blue-500"
+          rows={3}
+          className="w-full px-2 py-1 text-sm bg-[#0B1120] border border-[#2d3136] rounded text-white focus:outline-none focus:border-blue-500 resize-y min-h-[60px]"
         />
       </td>
       <td className="px-3 py-2">

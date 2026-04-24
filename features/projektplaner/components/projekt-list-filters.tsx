@@ -64,7 +64,7 @@ export function ProjektListFilters(props: Props) {
               key={s}
               type="button"
               onClick={() => toggleStatus(s)}
-              className={`px-2.5 py-1 text-xs rounded-full border transition-colors ${active
+              className={`px-2.5 py-1 text-sm rounded-full border transition-colors ${active
                 ? "bg-blue-600 border-blue-600 text-white"
                 : "bg-transparent border-[#2d3136] text-white/60 hover:text-white hover:border-white/30"
               }`}
@@ -82,7 +82,7 @@ export function ProjektListFilters(props: Props) {
             key={z}
             type="button"
             onClick={() => props.onZoom(z)}
-            className={`px-2 py-1 text-xs ${props.zoomWeeks === z ? "bg-blue-600 text-white" : "bg-transparent text-white/60 hover:text-white"}`}
+            className={`px-2 py-1 text-sm ${props.zoomWeeks === z ? "bg-blue-600 text-white" : "bg-transparent text-white/60 hover:text-white"}`}
           >
             {z} KW
           </button>
@@ -99,7 +99,7 @@ export function ProjektListFilters(props: Props) {
           onBlur={() => props.onQ(qLocal)}
           onKeyDown={e => { if (e.key === "Enter") props.onQ(qLocal); }}
           placeholder="Projekt oder Kunde…"
-          className="pl-7 pr-2 py-1 text-xs bg-[#0B1120] border border-[#2d3136] rounded text-white placeholder:text-white/40 focus:outline-none focus:border-blue-500 w-48"
+          className="pl-7 pr-2 py-1 text-sm bg-[#0B1120] border border-[#2d3136] rounded text-white placeholder:text-white/40 focus:outline-none focus:border-blue-500 w-48"
         />
       </div>
 
@@ -107,7 +107,7 @@ export function ProjektListFilters(props: Props) {
       <select
         value={props.customerId ?? ""}
         onChange={e => props.onCustomer(e.target.value || null)}
-        className="px-2 py-1 text-xs bg-[#0B1120] border border-[#2d3136] rounded text-white focus:outline-none focus:border-blue-500"
+        className="px-2 py-1 text-sm bg-[#0B1120] border border-[#2d3136] rounded text-white focus:outline-none focus:border-blue-500"
       >
         <option value="">Alle Kunden</option>
         {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -117,7 +117,7 @@ export function ProjektListFilters(props: Props) {
       <select
         value={props.managerId ?? ""}
         onChange={e => props.onManager(e.target.value ? Number(e.target.value) : null)}
-        className="px-2 py-1 text-xs bg-[#0B1120] border border-[#2d3136] rounded text-white focus:outline-none focus:border-blue-500"
+        className="px-2 py-1 text-sm bg-[#0B1120] border border-[#2d3136] rounded text-white focus:outline-none focus:border-blue-500"
       >
         <option value="">Alle Manager</option>
         {users.map(u => <option key={u.id} value={u.id}>{u.display_name || u.email}</option>)}
@@ -128,7 +128,7 @@ export function ProjektListFilters(props: Props) {
         <button
           type="button"
           onClick={props.onNew}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white rounded font-medium"
+          className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-blue-600 hover:bg-blue-500 text-white rounded font-medium"
         >
           <Plus size={14} /> Neues Projekt
         </button>

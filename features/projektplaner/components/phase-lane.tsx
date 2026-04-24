@@ -87,7 +87,7 @@ export function PhaseLane({
       </span>
       {phase ? (
         <div
-          className={`absolute top-1.5 h-8 rounded flex items-center px-2 text-xs text-white shadow ${dragSide ? "cursor-ew-resize" : "cursor-pointer"}`}
+          className={`absolute top-1.5 h-8 rounded flex items-center px-2 text-sm text-white shadow ${dragSide ? "cursor-ew-resize" : "cursor-pointer"}`}
           style={{
             left: `${leftPct}%`,
             width: `${widthPct}%`,
@@ -133,7 +133,7 @@ export function PhaseLane({
         </div>
       ) : editable ? (
         <button
-          className="ml-auto mr-4 text-xs text-white/40 hover:text-white z-10"
+          className="ml-auto mr-4 text-sm text-white/40 hover:text-white z-10"
           onClick={onEditRequest}
         >
           + Phase planen

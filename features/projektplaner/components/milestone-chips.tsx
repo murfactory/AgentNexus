@@ -33,7 +33,7 @@ export function MilestoneChips({
   onQuickAdd: (type: MilestoneType, date: string) => void;
 }) {
   return (
-    <div className="flex flex-col gap-2 p-2 border-r border-[#2d3136] bg-[#15181c]">
+    <div className="flex flex-col gap-1.5 p-2 border-r border-[#2d3136] bg-[#15181c]">
       <div className="text-[10px] uppercase tracking-wide text-white/40 pb-1 px-1">
         Meilensteine
       </div>
@@ -47,16 +47,18 @@ export function MilestoneChips({
             e.dataTransfer.setData("text/plain", t);
             e.dataTransfer.effectAllowed = "copy";
           }}
-          className={`group flex items-center gap-1.5 rounded border border-[#2d3136] bg-[#1a1d21] px-2 py-1.5 text-[11px] text-white/80 ${editable ? "cursor-grab active:cursor-grabbing hover:border-white/30" : "opacity-60"}`}
+          className={`group flex items-center gap-2 rounded border border-[#2d3136] bg-[#1a1d21] px-2 py-1.5 text-sm text-white/80 ${editable ? "cursor-grab active:cursor-grabbing hover:border-white/30" : "opacity-60"}`}
           title={editable ? `${MILESTONE_TYPE_LABELS[t]} — ziehen oder klicken` : MILESTONE_TYPE_LABELS[t]}
         >
           <Diamond
-            size={10}
+            size={12}
             fill={MILESTONE_TYPE_COLORS[t]}
             color={MILESTONE_TYPE_COLORS[t]}
             className="shrink-0"
           />
-          <span className="truncate">{MILESTONE_TYPE_LABELS[t]}</span>
+          <span className="flex-1 truncate whitespace-nowrap">
+            {MILESTONE_TYPE_LABELS[t]}
+          </span>
           {editable && (
             <button
               type="button"

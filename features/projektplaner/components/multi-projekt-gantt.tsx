@@ -33,8 +33,8 @@ export function MultiProjektGantt({ projects, zoomWeeks, loading }: { projects: 
           {projects.map(p => (
             <Link key={p.id} href={`/projektplaner/projekte/${p.id}`} className="h-14 flex items-center px-3 border-b border-[#2d3136] hover:bg-[#1a1d21]">
               <div className="flex-1 min-w-0">
-                <div className="font-medium text-sm truncate">{p.name}</div>
-                <div className="text-xs text-white/50 truncate">{p.customer_name ?? "—"}{p.manager_name ? ` · ${p.manager_name}` : ""}</div>
+                <div className="font-medium text-base truncate">{p.name}</div>
+                <div className="text-sm text-white/50 truncate">{p.customer_name ?? "—"}{p.manager_name ? ` · ${p.manager_name}` : ""}</div>
               </div>
               {extras[p.id]?.overall && <StatusDot status={extras[p.id]!.overall!} />}
             </Link>
@@ -43,7 +43,19 @@ export function MultiProjektGantt({ projects, zoomWeeks, loading }: { projects: 
         <div className="flex-1 relative min-w-0">
           {/* Week header */}
           <div className="h-10 border-b border-[#2d3136] flex">
-            {weekStarts.map(w => <div key={w} className="flex-1 text-center text-xs text-white/50 border-r border-[#2d3136] flex items-center justify-center">KW {isoWeek(w)}</div>)}
+            {weekStarts.map(w => {
+              const label = zoomWeeks >= 52 ? `${isoWeek(w)}` : `KW ${isoWeek(w)}`;
+              const size = zoomWeeks >= 52 ? "text-[10px]" : "text-xs";
+              return (
+                <div
+                  key={w}
+                  className={`flex-1 min-w-0 text-center ${size} text-white/50 border-r border-[#2d3136] flex items-center justify-center whitespace-nowrap overflow-hidden`}
+                  title={`KW ${isoWeek(w)}`}
+                >
+                  {label}
+                </div>
+              );
+            })}
           </div>
           {/* Rows */}
           {projects.map(p => (

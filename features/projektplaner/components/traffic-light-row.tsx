@@ -23,7 +23,7 @@ export function TrafficLightRow({
 }) {
   return (
     <div className="flex items-start gap-3 py-2">
-      <div className="w-[120px] shrink-0 pt-2 text-sm font-semibold text-white">
+      <div className="w-[120px] shrink-0 pt-2 text-base font-semibold text-white">
         {label}
       </div>
       <div className="flex items-center gap-2 shrink-0 pt-1.5">
@@ -49,7 +49,7 @@ export function TrafficLightRow({
         onChange={(e) => onChange(status, e.target.value === "" ? null : e.target.value)}
         rows={2}
         placeholder="Kommentar…"
-        className="flex-1 min-w-0 px-3 py-1.5 text-sm bg-[#0B1120] border border-[#2d3136] rounded text-white placeholder:text-white/40 focus:outline-none focus:border-blue-500 resize-none"
+        className="flex-1 min-w-0 px-3 py-1.5 text-base bg-[#0B1120] border border-[#2d3136] rounded text-white placeholder:text-white/40 focus:outline-none focus:border-blue-500 resize-none"
       />
     </div>
   );

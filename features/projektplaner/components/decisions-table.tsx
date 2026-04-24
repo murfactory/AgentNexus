@@ -205,7 +205,7 @@ export function DecisionsTable({ projectId }: { projectId: string }) {
             key={f}
             type="button"
             onClick={() => setFilter(f)}
-            className={`px-3 py-1 text-xs rounded border ${
+            className={`px-3 py-1 text-sm rounded border ${
               filter === f
                 ? "bg-blue-600 border-blue-600 text-white"
                 : "border-[#2d3136] text-white/70 hover:bg-white/5"
@@ -219,7 +219,7 @@ export function DecisionsTable({ projectId }: { projectId: string }) {
             <button
               type="button"
               onClick={() => setNewDraft({ ...EMPTY_DRAFT })}
-              className="px-3 py-1 text-xs bg-blue-600 hover:bg-blue-500 text-white rounded flex items-center gap-1"
+              className="px-3 py-1 text-sm bg-blue-600 hover:bg-blue-500 text-white rounded flex items-center gap-1"
             >
               <Plus size={14} />
               Neue Entscheidung
@@ -235,15 +235,15 @@ export function DecisionsTable({ projectId }: { projectId: string }) {
       )}
 
       <div className="rounded border border-[#2d3136] overflow-hidden">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm table-fixed">
           <thead className="bg-[#15181c] text-white/60 text-xs uppercase tracking-wide">
             <tr>
-              <th className="text-left px-3 py-2 w-[30%]">Decision</th>
+              <th className="text-left px-3 py-2 w-[28%]">Decision</th>
               <th className="text-left px-3 py-2">Details</th>
-              <th className="text-left px-3 py-2 w-[140px]">Assignee</th>
-              <th className="text-left px-3 py-2 w-[110px]">Due</th>
-              <th className="text-left px-3 py-2 w-[80px]">ADO-ID</th>
-              <th className="text-left px-3 py-2 w-[90px]">Status</th>
+              <th className="text-left px-3 py-2 w-[150px]">Assignee</th>
+              <th className="text-left px-3 py-2 w-[120px]">Due</th>
+              <th className="text-left px-3 py-2 w-[96px]">ADO-ID</th>
+              <th className="text-left px-3 py-2 w-[104px]">Status</th>
               <th className="text-right px-3 py-2 w-[90px]">Aktionen</th>
             </tr>
           </thead>
@@ -280,19 +280,27 @@ export function DecisionsTable({ projectId }: { projectId: string }) {
                   className="border-t border-[#2d3136] hover:bg-white/[0.02] cursor-pointer"
                   onClick={() => startEdit(d)}
                 >
-                  <td className="px-3 py-2 text-white">{d.decision_text}</td>
-                  <td className="px-3 py-2 text-white/70">{truncate(d.details, 60)}</td>
-                  <td className="px-3 py-2 text-white/70">{d.assignee_name ?? "—"}</td>
-                  <td className="px-3 py-2 text-white/70">{d.due_date ?? "—"}</td>
-                  <td className="px-3 py-2 text-white/70">{d.ado_id ?? "—"}</td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 text-white align-top">{d.decision_text}</td>
+                  <td className="px-3 py-2 text-white/70 align-top">
+                    {truncate(d.details, 60)}
+                  </td>
+                  <td className="px-3 py-2 text-white/70 align-top truncate">
+                    {d.assignee_name ?? "—"}
+                  </td>
+                  <td className="px-3 py-2 text-white/70 align-top whitespace-nowrap">
+                    {d.due_date ?? "—"}
+                  </td>
+                  <td className="px-3 py-2 text-white/70 align-top whitespace-nowrap">
+                    {d.ado_id ?? "—"}
+                  </td>
+                  <td className="px-3 py-2 align-top">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         toggleStatus(d);
                       }}
-                      className={`px-2 py-0.5 text-xs rounded border ${
+                      className={`inline-block min-w-[72px] text-center px-2 py-0.5 text-xs rounded border ${
                         d.status === "open"
                           ? "border-blue-500 text-blue-300 bg-blue-500/10"
                           : "border-white/20 text-white/50 bg-white/5"
@@ -301,7 +309,7 @@ export function DecisionsTable({ projectId }: { projectId: string }) {
                       {d.status}
                     </button>
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <td className="px-3 py-2 text-right align-top">
                     <div className="flex items-center justify-end gap-1">
                       <button
                         type="button"
@@ -362,13 +370,13 @@ function NewRow({
           autoFocus
         />
       </td>
-      <td className="px-3 py-2">
-        <input
-          type="text"
+      <td className="px-3 py-2 align-top">
+        <textarea
           value={draft.details}
           onChange={(e) => onChange({ ...draft, details: e.target.value })}
           placeholder="Details…"
-          className="w-full px-2 py-1 text-sm bg-[#0B1120] border border-[#2d3136] rounded text-white focus:outline-none focus:border-blue-500"
+          rows={3}
+          className="w-full px-2 py-1 text-sm bg-[#0B1120] border border-[#2d3136] rounded text-white focus:outline-none focus:border-blue-500 resize-y min-h-[60px]"
         />
       </td>
       <td className="px-3 py-2">

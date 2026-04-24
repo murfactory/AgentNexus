@@ -171,14 +171,14 @@ export function StatusTab({ project, onChange }: { project: Project; onChange: (
     <div className="p-6 text-white max-w-4xl space-y-6">
       {/* Header: report date */}
       <div className="flex items-center gap-3">
-        <label className="text-sm font-medium text-white/80">Report-KW</label>
+        <label className="text-base font-medium text-white/80">Report-KW</label>
         <input
           type="date"
           value={reportDate}
           onChange={(e) => handleDateInput(e.target.value)}
-          className="px-3 py-1.5 text-sm bg-[#0B1120] border border-[#2d3136] rounded text-white focus:outline-none focus:border-blue-500"
+          className="px-3 py-1.5 text-base bg-[#0B1120] border border-[#2d3136] rounded text-white focus:outline-none focus:border-blue-500"
         />
-        <span className="text-sm text-white/50">{kwLabel}</span>
+        <span className="text-base text-white/50">{kwLabel}</span>
       </div>
 
       {error && (
@@ -250,7 +250,7 @@ export function StatusTab({ project, onChange }: { project: Project; onChange: (
           type="button"
           onClick={save}
           disabled={saving}
-          className="px-4 py-1.5 text-sm bg-blue-600 hover:bg-blue-500 disabled:bg-blue-900 disabled:text-white/50 text-white rounded font-medium"
+          className="px-4 py-1.5 text-base bg-blue-600 hover:bg-blue-500 disabled:bg-blue-900 disabled:text-white/50 text-white rounded font-medium"
         >
           {saving ? "Speichert…" : "Speichern"}
         </button>
@@ -258,7 +258,7 @@ export function StatusTab({ project, onChange }: { project: Project; onChange: (
           type="button"
           onClick={exportPpt}
           disabled={exporting}
-          className="px-4 py-1.5 text-sm border border-[#2d3136] text-white/80 hover:bg-white/5 rounded"
+          className="px-4 py-1.5 text-base border border-[#2d3136] text-white/80 hover:bg-white/5 rounded"
         >
           {exporting ? "Exportiert…" : "Export Weekly Status Report (PPT)"}
         </button>
@@ -282,19 +282,19 @@ function BulletEditor({
 }) {
   return (
     <div className="rounded border border-[#2d3136] bg-[#1a1d21] p-4">
-      <div className="text-sm font-semibold text-white mb-2">{title}</div>
+      <div className="text-base font-semibold text-white mb-2">{title}</div>
       <div className="space-y-2">
         {bullets.length === 0 && (
-          <div className="text-xs text-white/40">Keine Einträge</div>
+          <div className="text-sm text-white/40">Keine Einträge</div>
         )}
         {bullets.map((b, i) => (
           <div key={i} className="flex items-center gap-2">
-            <span className="text-white/40 text-sm">•</span>
+            <span className="text-white/40 text-base">•</span>
             <input
               type="text"
               value={b}
               onChange={(e) => onChange(i, e.target.value)}
-              className="flex-1 min-w-0 px-2 py-1 text-sm bg-[#0B1120] border border-[#2d3136] rounded text-white placeholder:text-white/40 focus:outline-none focus:border-blue-500"
+              className="flex-1 min-w-0 px-2 py-1 text-base bg-[#0B1120] border border-[#2d3136] rounded text-white placeholder:text-white/40 focus:outline-none focus:border-blue-500"
               placeholder="Bullet text…"
             />
             <button
@@ -312,7 +312,7 @@ function BulletEditor({
       <button
         type="button"
         onClick={onAdd}
-        className="mt-3 px-2 py-1 text-xs text-white/70 hover:text-white border border-[#2d3136] rounded hover:bg-white/5"
+        className="mt-3 px-2 py-1 text-sm text-white/70 hover:text-white border border-[#2d3136] rounded hover:bg-white/5"
       >
         + Bullet
       </button>

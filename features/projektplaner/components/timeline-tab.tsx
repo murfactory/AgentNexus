@@ -196,7 +196,7 @@ export function TimelineTab({
   return (
     <div className="flex h-full min-h-0">
       {/* Left: milestone chip sidebar */}
-      <div className="w-[80px] shrink-0">
+      <div className="w-[160px] shrink-0">
         <MilestoneChips
           editable={editable}
           onQuickAdd={(type, date) => setDraftMilestone({ type, date })}
@@ -220,15 +220,17 @@ export function TimelineTab({
               return (
                 <div
                   key={w}
-                  className={`flex-1 flex flex-col items-center justify-center border-r border-[#2d3136] text-[10px] ${
+                  className={`flex-1 min-w-0 flex flex-col items-center justify-center border-r border-[#2d3136] text-[10px] whitespace-nowrap overflow-hidden ${
                     isToday ? "bg-blue-500/10" : ""
                   } ${isHover ? "bg-emerald-500/20" : ""}`}
                   title={w}
                 >
-                  <span className="text-white/60 font-medium">
+                  <span className="text-white/60 font-medium whitespace-nowrap">
                     KW {String(isoWeek(w)).padStart(2, "0")}
                   </span>
-                  <span className="text-white/30 text-[9px]">{w.slice(5)}</span>
+                  <span className="text-white/30 text-[9px] whitespace-nowrap">
+                    {w.slice(5)}
+                  </span>
                 </div>
               );
             })}

@@ -104,7 +104,7 @@ export function TeamPanel({
   return (
     <div className="flex flex-col h-full border-l border-[#2d3136] bg-[#15181c]">
       <div className="flex items-center justify-between px-4 py-3 border-b border-[#2d3136]">
-        <h3 className="text-sm font-semibold text-white">Team</h3>
+        <h3 className="text-base font-semibold text-white">Team</h3>
         {editable && (
           <button
             type="button"
@@ -131,10 +131,10 @@ export function TeamPanel({
                 <li key={m.user_id} className="px-4 py-3 space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <div className="text-sm text-white truncate">
+                      <div className="text-base text-white truncate">
                         {m.user_display_name || m.user_email}
                       </div>
-                      <div className="text-[11px] text-white/40 truncate">{m.user_email}</div>
+                      <div className="text-xs text-white/40 truncate">{m.user_email}</div>
                     </div>
                     {editable && (
                       <button

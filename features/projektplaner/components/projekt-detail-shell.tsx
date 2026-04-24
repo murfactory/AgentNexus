@@ -96,7 +96,7 @@ export function ProjektDetailShell({ projectId }: { projectId: string }) {
           </div>
         </div>
         {latestStatus && (
-          <div className="flex items-center gap-2 text-sm">
+          <div className="flex items-center gap-2 text-base">
             <span className={`w-2 h-2 rounded-full ${ampelColor}`} />
             <span className="text-white/60">
               Letzte Ampel{ampelKw ? ` (${ampelKw})` : ""}
@@ -104,7 +104,7 @@ export function ProjektDetailShell({ projectId }: { projectId: string }) {
           </div>
         )}
         {currentPhaseKey && (
-          <div className="text-sm text-white/60">
+          <div className="text-base text-white/60">
             Phase: <span className="text-white/80">{PHASE_LABELS[currentPhaseKey]}</span>
           </div>
         )}
@@ -115,7 +115,7 @@ export function ProjektDetailShell({ projectId }: { projectId: string }) {
           <button
             key={k}
             onClick={() => setTab(k)}
-            className={`px-4 py-3 text-sm ${
+            className={`px-4 py-3 text-base ${
               tab === k
                 ? "border-b-2 border-blue-500 text-white"
                 : "text-white/60 hover:text-white"

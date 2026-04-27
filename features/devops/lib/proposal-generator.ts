@@ -1,11 +1,10 @@
 import { streamObject } from "ai";
 import { getVercelAIModel } from "@/shared/lib/ai/ai-service";
+import { DEFAULT_CHAT_MODEL } from "@/shared/config/defaults";
 import { ProposalSchema } from "./proposal-schema";
 import { ExtractedDocument } from "./document-extractor";
 
-const DEFAULT_MODEL = (process.env.DEVOPS_PROPOSAL_MODEL ?? "gpt-5.4") as
-  | "gpt-5.4"
-  | "gpt-4o";
+const DEFAULT_MODEL = process.env.DEVOPS_PROPOSAL_MODEL ?? DEFAULT_CHAT_MODEL;
 
 function buildSystemPrompt(titleOnlyTestCases: boolean): string {
   return [
@@ -57,15 +56,7 @@ export function streamProposal(args: {
   titleOnlyTestCases: boolean;
   signal?: AbortSignal;
 }) {
-  let model;
-  try {
-    model = getVercelAIModel(DEFAULT_MODEL);
-  } catch (e) {
-    console.warn(
-      `[devops-from-document] Falling back to gpt-4o: ${(e as Error).message}`
-    );
-    model = getVercelAIModel("gpt-4o");
-  }
+  const model = getVercelAIModel(DEFAULT_MODEL);
 
   return streamObject({
     model,

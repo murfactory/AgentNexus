@@ -1,38 +1,43 @@
+# ───────────────────────────────────────────────────────────────────
 # Azure AI Search
+# ───────────────────────────────────────────────────────────────────
 AZURE_SEARCH_ENDPOINT=https://[YOUR-SERVICE].search.windows.net
 AZURE_SEARCH_KEY=[YOUR-KEY]
 AZURE_SEARCH_INDEX=bc-expert-index
 
-# Azure OpenAI
-AZURE_OPENAI_ENDPOINT=https://[YOUR-RESOURCE].openai.azure.com/
-AZURE_OPENAI_KEY=[YOUR-KEY]
+# ───────────────────────────────────────────────────────────────────
+# Azure AI Foundry — alle KI-Modelle laufen über diese eine Resource
+# (solution-nexus-foundry-resource, West Europe, Data Zone Standard EUR).
+# ───────────────────────────────────────────────────────────────────
+AZURE_OPENAI_ENDPOINT=https://solution-nexus-foundry-resource.cognitiveservices.azure.com/
+AZURE_OPENAI_API_KEY=[YOUR-KEY]
+AZURE_OPENAI_CHAT_DEPLOYMENT=gpt-5.4-1
 AZURE_OPENAI_EMBEDDING_DEPLOYMENT=text-embedding-3-large
-AZURE_OPENAI_CHAT_DEPLOYMENT=gpt-4o
-AZURE_OPENAI_API_VERSION=2024-02-15-preview
+AZURE_OPENAI_API_VERSION=2024-12-01-preview
 
+# ───────────────────────────────────────────────────────────────────
+# Optional: Modell-Overrides pro Schnittstelle.
+# Wenn nicht gesetzt, fällt jede Schnittstelle auf AZURE_OPENAI_CHAT_DEPLOYMENT
+# zurück. Setze einen MODEL_*-Wert nur, wenn die Schnittstelle ein anderes
+# in AVAILABLE_MODELS (shared/config/models.ts) gelistetes Modell nutzen soll
+# (z.B. gpt-5.4-mini für Intent-Classification).
+# ───────────────────────────────────────────────────────────────────
+# MODEL_CHAT=
+# MODEL_INTENT=gpt-5.4-mini
+# MODEL_AGENT=
+# MODEL_ANALYSIS=
+# MODEL_BC_ANALYZER=
+# MODEL_CODE=
+# DEVOPS_PROPOSAL_MODEL=
+
+# ───────────────────────────────────────────────────────────────────
 # Microsoft Entra ID (optional: override the default scopes)
-# Default already includes the Azure DevOps scope so SSO works out-of-the-box.
-# Only set this to override (e.g., drop DevOps scope for non-DevOps tenants):
+# ───────────────────────────────────────────────────────────────────
 # AUTH_ENTRA_SCOPES=openid profile email offline_access 499b84ac-1321-427f-aa17-267ca6975798/user_impersonation
 
+# ───────────────────────────────────────────────────────────────────
 # SharePoint connector (app-only Graph access, Sites.Selected)
-# Separate from the sign-in app so the consultant-facing SSO permissions
-# stay narrow. Create a dedicated Azure AD app, grant Sites.Selected on
-# Microsoft Graph, consent, then grant it access to individual SharePoint
-# sites via the Graph /sites/{id}/permissions endpoint.
+# ───────────────────────────────────────────────────────────────────
 # SHAREPOINT_TENANT_ID=[fallback to AUTH_MICROSOFT_ENTRA_ID_TENANT_ID if unset]
 # SHAREPOINT_CLIENT_ID=[app registration id]
 # SHAREPOINT_CLIENT_SECRET=[client secret]
-
-# Azure AI Foundry — Claude Sonnet 4.6 (optional, Fallback auf gpt-4o)
-AZURE_FOUNDRY_CLAUDE_ENDPOINT=
-AZURE_FOUNDRY_CLAUDE_DEPLOYMENT=
-AZURE_FOUNDRY_CLAUDE_API_KEY=
-
-# Azure AI Foundry — GPT-5.4 (Datenzonen-compliant resource, Default für DevOps From Document)
-AZURE_FOUNDRY_GPT54_ENDPOINT=
-AZURE_FOUNDRY_GPT54_DEPLOYMENT=
-AZURE_FOUNDRY_GPT54_API_KEY=
-
-# DevOps "Aus Dokument"-Feature Modell-Override (Default: gpt-5.4, Fallback: gpt-4o)
-# DEVOPS_PROPOSAL_MODEL=gpt-5.4

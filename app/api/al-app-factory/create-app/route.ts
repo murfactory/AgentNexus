@@ -5,66 +5,8 @@ import { ProposalBlueprint } from '@/features/al-app-factory/types/blueprint';
 import { ALGenerator } from '@/features/al-app-factory/lib/al-generator';
 import { githubService } from '@/shared/lib/services/github-service';
 import { resolveFactoryOrg } from '@/features/al-app-factory/lib/repo-source';
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 
 export const runtime = 'nodejs';
-
-/**
- * Build a comprehensive prompt for Claude Code generation
- */
-function buildClaudePrompt(blueprint: ProposalBlueprint, context: string[], skills: string[]): string {
-    let prompt = `You are an expert Business Central AL developer. Generate a complete AL extension based on the following specification:\n\n`;
-    
-    prompt += `# Project: ${blueprint.title}\n\n`;
-    prompt += `## Description\n${blueprint.description}\n\n`;
-    
-    // Tables
-    if (blueprint.tables && blueprint.tables.length > 0) {
-        prompt += `## Tables\n`;
-        blueprint.tables.forEach(table => {
-            prompt += `- Table ${table.id} "${table.name}"\n`;
-        });
-        prompt += `\n`;
-    }
-    
-    // Pages
-    if (blueprint.pages && blueprint.pages.length > 0) {
-        prompt += `## Pages\n`;
-        blueprint.pages.forEach(page => {
-            prompt += `- Page "${page.name}" (${page.type})\n`;
-        });
-        prompt += `\n`;
-    }
-    
-    // Enums
-    if (blueprint.enums && blueprint.enums.length > 0) {
-        prompt += `## Enums\n`;
-        blueprint.enums.forEach(enumObj => {
-            prompt += `- Enum "${enumObj.name}"\n`;
-        });
-        prompt += `\n`;
-    }
-    
-    if (context && context.length > 0) {
-        prompt += `## Development Guidelines\n`;
-        context.forEach(rule => {
-            prompt += `- ${rule}\n`;
-        });
-        prompt += `\n`;
-    }
-    
-    prompt += `## Output Requirements\n`;
-    prompt += `- Generate complete, production-ready AL code\n`;
-    prompt += `- Follow Microsoft AL coding standards\n`;
-    prompt += `- Include proper error handling\n`;
-    prompt += `- Add XML documentation comments\n`;
-    prompt += `- Use meaningful variable names with proper prefixes\n`;
-    prompt += `- Format each file as: \`\`\`al:path/to/file.al\n[code]\n\`\`\`\n`;
-    
-    return prompt;
-}
 
 
 export async function POST(req: Request) {
@@ -110,49 +52,10 @@ export async function POST(req: Request) {
                     sendLog('info', `Applying contextual rules: ${context.length} items...`);
                 }
                 sendLog('info', "Analyzing Architecture & Generating AL Objects...");
-
-                // Use Claude Code for AI-powered generation
-                const useClaudeCode = modelId?.includes('claude') || process.env.USE_CLAUDE_CODE === 'true';
-                let files: Array<{ path: string; content: string }> = [];
-
-                if (useClaudeCode) {
-                    sendLog('info', 'Using Claude Code AI for intelligent code generation...');
-
-                    const { executeClaudeCode } = await import('@/shared/lib/services/claude-code-service');
-                    const prompt = buildClaudePrompt(blueprint, context, skills);
-
-                    const workDir = await mkdtemp(path.join(tmpdir(), "al-gen-"));
-                    try {
-                        const result = await executeClaudeCode({
-                            prompt,
-                            outputDir: workDir,
-                            model: modelId,
-                            apiKey: process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_API_KEY
-                        });
-
-                        if (result.success && result.files) {
-                            files = result.files;
-                            sendLog('success', `Claude generated ${files.length} AL files`);
-
-                            if (result.logs) {
-                                result.logs.forEach(msg => sendLog('info', `[Claude] ${msg}`));
-                            }
-                        } else {
-                            sendLog('warning', `Claude Code failed: ${result.error}. Falling back to template generator.`);
-                            const genResult = ALGenerator.generate(blueprint);
-                            files = genResult.files;
-                            blueprint.idRegistry = genResult.registry;
-                        }
-                    } finally {
-                        await rm(workDir, { recursive: true, force: true }).catch(() => {});
-                    }
-                } else {
-                    sendLog('info', 'Using template-based code generation...');
-                    const genResult = ALGenerator.generate(blueprint);
-                    files = genResult.files;
-                    // Persist updated registry back into the blueprint for the upcoming blueprint.json commit (Task 9)
-                    blueprint.idRegistry = genResult.registry;
-                }
+                sendLog('info', 'Using template-based code generation...');
+                const genResult = ALGenerator.generate(blueprint);
+                let files: Array<{ path: string; content: string }> = genResult.files;
+                blueprint.idRegistry = genResult.registry;
 
                 // Commit blueprint JSON + README into .al-app-factory/ so the app can be regenerated later.
                 files.push({

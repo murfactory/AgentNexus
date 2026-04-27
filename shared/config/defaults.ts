@@ -9,27 +9,41 @@
  */
 
 // ── Default Models ────────────────────────────────────────────────
+// Modell-Strategie: pro "Schnittstelle" (Feature/Use-Case) gibt es eine
+// eigene Override-Env-Var. Wenn nicht gesetzt, fällt es auf den globalen
+// Chat-Default zurück — und der wiederum auf die im Foundry deployte
+// `gpt-5.4-1`-Deployment in `solution-nexus-foundry-resource`.
+//
+// So kann ein Admin im App Service entweder *alles* zentral umstellen
+// (AZURE_OPENAI_CHAT_DEPLOYMENT) oder *eine* Schnittstelle gezielt auf
+// ein anderes Modell legen (z.B. MODEL_BC_ANALYZER=claude-sonnet-4-7),
+// sobald das in der `AVAILABLE_MODELS`-Registry verfügbar ist.
+
+/** Globaler Default — landet auf gpt-5.4-1 in Foundry, sofern kein Override gesetzt. */
+const BASE_CHAT_MODEL = process.env.AZURE_OPENAI_CHAT_DEPLOYMENT || 'gpt-5.4-1';
 
 /** Default model for general chat / RAG responses */
-export const DEFAULT_CHAT_MODEL = process.env.AZURE_OPENAI_CHAT_DEPLOYMENT || 'gpt-4o';
+export const DEFAULT_CHAT_MODEL = process.env.MODEL_CHAT || BASE_CHAT_MODEL;
 
-/** Default model for embeddings */
+/** Default model for embeddings (eigene Variable, da Embedding-Modelle separat sind) */
 export const DEFAULT_EMBEDDING_MODEL = process.env.AZURE_OPENAI_EMBEDDING_DEPLOYMENT || 'text-embedding-3-large';
 
-/** Default model for deep analysis (knowledge base) */
-export const DEFAULT_ANALYSIS_MODEL = process.env.AZURE_LLM_ANALYSIS_DEPLOYMENT || 'gpt-5.2-chat';
+/** Default model for deep analysis (knowledge base, customer profiles) */
+export const DEFAULT_ANALYSIS_MODEL = process.env.MODEL_ANALYSIS || BASE_CHAT_MODEL;
 
-/** Default model for agents (LangGraph, Swarm, Debug, etc.) */
-export const DEFAULT_AGENT_MODEL = process.env.AGENT_DEFAULT_MODEL || 'gpt-4o';
+/** Default model for agents (LangGraph, Swarm, Debug, etc.).
+ *  Backward-compat: AGENT_DEFAULT_MODEL bleibt als Override lesbar, weil
+ *  Settings-UI und agent-config-context.tsx weiterhin auf diesen Key schreiben. */
+export const DEFAULT_AGENT_MODEL = process.env.MODEL_AGENT || process.env.AGENT_DEFAULT_MODEL || BASE_CHAT_MODEL;
 
-/** Default model for intent classification (fast, deterministic) */
-export const DEFAULT_INTENT_MODEL = process.env.AZURE_OPENAI_CHAT_DEPLOYMENT || 'gpt-4o';
+/** Default model for intent classification (fast, deterministic — perfect für gpt-5.4-mini) */
+export const DEFAULT_INTENT_MODEL = process.env.MODEL_INTENT || BASE_CHAT_MODEL;
 
-/** Default model for Claude Code service */
-export const DEFAULT_CLAUDE_MODEL = 'claude-3-5-sonnet-20241022';
+/** Default model for BC task analysis (Dev Board) — Vision-fähig nötig */
+export const DEFAULT_BC_ANALYZER_MODEL = process.env.MODEL_BC_ANALYZER || BASE_CHAT_MODEL;
 
-/** Default model for BC task analysis */
-export const DEFAULT_BC_ANALYZER_MODEL = process.env.AGENT_DEFAULT_MODEL || 'claude-sonnet-4.5';
+/** Default model for AL App Factory (Code-Generation) */
+export const DEFAULT_CODE_MODEL = process.env.MODEL_CODE || BASE_CHAT_MODEL;
 
 // ── Default Temperatures ──────────────────────────────────────────
 
@@ -47,19 +61,13 @@ export const TEMPERATURE_AGENT = 0.7;
 
 // ── Default Token Limits ──────────────────────────────────────────
 
-/** Max tokens for Claude Code generation */
-export const MAX_TOKENS_CLAUDE_CODE = 8000;
-
-/** Max tokens for fallback chat responses */
-export const MAX_TOKENS_CHAT_FALLBACK = 4000;
-
 /** Daily token quota */
 export const MAX_DAILY_TOKENS = parseInt(process.env.MAX_DAILY_TOKENS || '100000');
 
 // ── API Versions ──────────────────────────────────────────────────
 
-/** Azure OpenAI API version for chat */
-export const AZURE_OPENAI_API_VERSION = process.env.AZURE_OPENAI_API_VERSION || '2024-02-15-preview';
+/** Azure OpenAI API version for chat (gpt-5.4 needs 2024-12-01 or newer) */
+export const AZURE_OPENAI_API_VERSION = process.env.AZURE_OPENAI_API_VERSION || '2024-12-01-preview';
 
 /** Azure OpenAI API version for embeddings */
 export const AZURE_OPENAI_EMBEDDING_API_VERSION = '2023-05-15';

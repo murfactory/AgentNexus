@@ -12,7 +12,7 @@ import { getCustomerBySlug } from "@/shared/lib/db/customers-client";
 import { logRagInteraction } from "@/features/knowledge/lib/ragas/evaluation";
 import { v4 as uuidv4 } from "uuid";
 import { checkQuota, trackUsage } from "@/shared/lib/cost/quota-manager";
-import { DEFAULT_EMBEDDING_MODEL, DEFAULT_CHAT_MODEL, DEFAULT_CLAUDE_MODEL, MAX_TOKENS_CHAT_FALLBACK, AZURE_OPENAI_API_VERSION, AZURE_OPENAI_EMBEDDING_API_VERSION, TEMPERATURE_SEARCH } from '@/shared/config/defaults';
+import { DEFAULT_EMBEDDING_MODEL, DEFAULT_CHAT_MODEL, AZURE_OPENAI_API_VERSION, AZURE_OPENAI_EMBEDDING_API_VERSION, TEMPERATURE_SEARCH } from '@/shared/config/defaults';
 
 // --- CONFIGURATION ---
 const AZURE_SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT;
@@ -94,9 +94,6 @@ export async function executeChat(params: ExecuteChatParams): Promise<ExecuteCha
     await checkQuota();
 
     // Initialize Azure OpenAI / Search clients (same pattern as POST).
-    const tempBaseUrl = process.env.OPENAI_BASE_URL;
-    delete process.env.OPENAI_BASE_URL;
-
     const openai = new AzureOpenAI({
         apiKey: AZURE_OPENAI_KEY!,
         endpoint: AZURE_OPENAI_ENDPOINT!,
@@ -108,8 +105,6 @@ export async function executeChat(params: ExecuteChatParams): Promise<ExecuteCha
         endpoint: AZURE_OPENAI_ENDPOINT!,
         apiVersion: API_VERSION
     });
-
-    if (tempBaseUrl) process.env.OPENAI_BASE_URL = tempBaseUrl;
 
     const searchClient = new SearchClient(
         AZURE_SEARCH_ENDPOINT!,
@@ -172,93 +167,14 @@ export async function POST(req: NextRequest) {
             }
         }
 
-        // ---------------------------------------------------------
-        // FALLBACK: If Azure RAG is missing, use Z.ai (Anthropic)
-        // ---------------------------------------------------------
         if (!isRagConfigured) {
-             const apiKey = process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_API_KEY;
-             const baseUrl = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com';
-
-             if (!apiKey) {
-                 return NextResponse.json({
-                     role: 'assistant',
-                     content: "⚠️ **System Info:** Neither Azure (Knowledge Base) nor Z.ai (App Factory) is configured. Please check your `.env.local`."
-                 });
-             }
-
-             // Stream response from Z.ai / Claude
-             const encoder = new TextEncoder();
-             const stream = new ReadableStream({
-                 async start(controller) {
-                     try {
-                        // Inform user about fallback
-                        const intro = "_Note: Knowledge Base not configured. Answering with general AI (Z.ai/Claude)._\n\n";
-                        controller.enqueue(encoder.encode(intro));
-
-                        const response = await fetch(`${baseUrl.replace(/\/$/, '')}/v1/messages`, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'x-api-key': apiKey,
-                                'anthropic-version': '2023-06-01'
-                            },
-                            body: JSON.stringify({
-                                model: DEFAULT_CLAUDE_MODEL,
-                                max_tokens: MAX_TOKENS_CHAT_FALLBACK,
-                                stream: true,
-                                messages: messages.map((m: any) => ({
-                                    role: m.role === 'system' ? 'user' : m.role, // Claude doesn't like system in messages usually
-                                    content: m.content
-                                })).filter((m: any) => m.role !== 'system'), // Basic filter
-                                system: "You are an expert Business Central Architect. You do not have access to the RAG knowledge base right now, so answer based on your general training."
-                            })
-                        });
-
-                        if (!response.ok || !response.body) {
-                             controller.enqueue(encoder.encode(`Error calling AI provider: ${response.status}`));
-                             controller.close();
-                             return;
-                        }
-
-                        // Handle SSE Stream
-                        const reader = response.body.getReader();
-                        const decoder = new TextDecoder();
-                        let buffer = "";
-
-                        while (true) {
-                            const { done, value } = await reader.read();
-                            if (done) break;
-
-                            buffer += decoder.decode(value, { stream: true });
-                            const lines = buffer.split('\n');
-                            buffer = lines.pop() || "";
-
-                            for (const line of lines) {
-                                if (line.startsWith('data: ')) {
-                                    const dataStr = line.slice(6).trim();
-                                    if (dataStr === '[DONE]') continue;
-                                    try {
-                                        const event = JSON.parse(dataStr);
-                                        if (event.type === 'content_block_delta' && event.delta?.text) {
-                                            controller.enqueue(encoder.encode(event.delta.text));
-                                        }
-                                    } catch (e) { /* ignore parse errors */ }
-                                }
-                            }
-                        }
-                     } catch (e: any) {
-                         controller.enqueue(encoder.encode(`\n\nError: ${e.message}`));
-                     } finally {
-                         controller.close();
-                     }
-                 }
-             });
-
-             return new NextResponse(stream);
+            return NextResponse.json({
+                error: "Azure RAG configuration missing — set AZURE_SEARCH_* and AZURE_OPENAI_* env vars."
+            }, { status: 503 });
         }
 
         // ---------------------------------------------------------
-        // REGULAR RAG FLOW (Azure Configured)
+        // RAG FLOW (Azure Foundry)
         // ---------------------------------------------------------
         const lastUserMessage = messages[messages.length - 1].content;
         const interactionId = uuidv4();
@@ -267,9 +183,6 @@ export async function POST(req: NextRequest) {
         await checkQuota(); // Throws if over limit
 
         // 1. Initialize Clients
-        const tempBaseUrl = process.env.OPENAI_BASE_URL;
-        delete process.env.OPENAI_BASE_URL;
-
         const openai = new AzureOpenAI({
             apiKey: AZURE_OPENAI_KEY!,
             endpoint: AZURE_OPENAI_ENDPOINT!,
@@ -281,8 +194,6 @@ export async function POST(req: NextRequest) {
             endpoint: AZURE_OPENAI_ENDPOINT!,
             apiVersion: API_VERSION
         });
-
-        if (tempBaseUrl) process.env.OPENAI_BASE_URL = tempBaseUrl;
 
         const searchClient = new SearchClient(
             AZURE_SEARCH_ENDPOINT!,

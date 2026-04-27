@@ -7,8 +7,9 @@ import type { TicketAttachment } from '@/features/dev-board/lib/ticket-attachmen
 /**
  * BC Development Task Analyzer
  *
- * Uses Claude to analyze Azure DevOps work items for completeness
- * and generate structured implementation briefs for Claude Code.
+ * Uses the Foundry-hosted analyzer model (default: gpt-5.4-1, override via
+ * MODEL_BC_ANALYZER) to analyze Azure DevOps work items for completeness
+ * and generate structured implementation briefs.
  */
 
 // Sections describe what a *good functional brief from a consultant* contains.
@@ -116,7 +117,7 @@ export interface BCTaskAnalysis {
     devopsComment: string;              // Kommentar der in DevOps gepostet wird
 }
 
-const CLAUDE_MODEL = DEFAULT_BC_ANALYZER_MODEL;
+const ANALYZER_MODEL = DEFAULT_BC_ANALYZER_MODEL;
 
 const SYSTEM_PROMPT = `Du bist ein Senior Microsoft Business Central Entwickler und Analyst bei einem BC-Beratungshaus.
 
@@ -324,9 +325,9 @@ export async function analyzeWorkItemWithClaude(
         ? [{ type: 'text', text: prompt }, ...imageBlocks]
         : prompt;
 
-    const runClaude = async (content: string | AIContentBlock[]) => {
+    const runAnalyzer = async (content: string | AIContentBlock[]) => {
         const response = await generateCompletion(
-            CLAUDE_MODEL,
+            ANALYZER_MODEL,
             [{ role: 'user', content }],
             SYSTEM_PROMPT,
             'json_object'
@@ -341,13 +342,12 @@ export async function analyzeWorkItemWithClaude(
     let analysis: BCTaskAnalysis | null = null;
     let firstError: any = null;
     try {
-        analysis = await runClaude(userContent);
+        analysis = await runAnalyzer(userContent);
     } catch (error: any) {
         firstError = error;
-        // If we had images in the payload, it's very likely the provider rejected
-        // the multimodal format. Retry text-only so the user still gets a real
-        // Claude analysis — the image filenames stay mentioned in the prompt so
-        // Claude at least knows screenshots existed.
+        // If we had images in the payload and the provider rejected the multimodal
+        // format, retry text-only — the image filenames stay mentioned in the prompt
+        // so the model at least knows screenshots existed.
         if (hasImages) {
             const imageNames = imageBlocks
                 .filter(b => b.type === 'text')
@@ -357,7 +357,7 @@ export async function analyzeWorkItemWithClaude(
                 : '';
             console.warn('[BC Task Analyzer] Multimodal call failed, retrying text-only:', (error as Error).message);
             try {
-                analysis = await runClaude(prompt + noteLines);
+                analysis = await runAnalyzer(prompt + noteLines);
             } catch (retryErr: any) {
                 console.error('[BC Task Analyzer] Text-only retry also failed:', retryErr);
                 firstError = retryErr;
@@ -366,14 +366,11 @@ export async function analyzeWorkItemWithClaude(
     }
 
     if (!analysis) {
-        console.error('[BC Task Analyzer] Claude analysis failed, falling back to rule-based:', firstError);
+        console.error('[BC Task Analyzer] AI analysis failed, falling back to rule-based:', firstError);
         const fallback = fallbackAnalysis(workItem, comments);
-        // Surface why Claude did not run so the operator can diagnose instead of
-        // chasing a "why is the score so low" ghost. Truncate to avoid leaking
-        // huge tokens/stacktraces into the DevOps comment.
         const reason = (firstError?.message || String(firstError || 'unknown')).slice(0, 300);
-        fallback.summary = `Fallback-Analyse (Claude-Call fehlgeschlagen: ${reason})`;
-        fallback.riskAreas = [`Claude-Call fehlgeschlagen: ${reason}`];
+        fallback.summary = `Fallback-Analyse (AI-Call fehlgeschlagen: ${reason})`;
+        fallback.riskAreas = [`AI-Call fehlgeschlagen: ${reason}`];
         return fallback;
     }
 
@@ -386,7 +383,7 @@ export async function analyzeWorkItemWithClaude(
 }
 
 /**
- * Fallback rule-based analysis when Claude is unavailable
+ * Fallback rule-based analysis when the analyzer model is unavailable.
  */
 function fallbackAnalysis(workItem: any, comments: any[]): BCTaskAnalysis {
     const description = workItem.fields?.["System.Description"] || "";
@@ -464,9 +461,9 @@ function fallbackAnalysis(workItem: any, comments: any[]): BCTaskAnalysis {
     return {
         score: finalScore,
         status: finalScore >= 80 ? 'ready' : finalScore >= 50 ? 'needs_clarification' : 'incomplete',
-        summary: `Fallback-Analyse (Claude nicht verfügbar): Score ${finalScore}/100. Bitte prüfe die fehlenden Sektionen manuell.`,
+        summary: `Fallback-Analyse (AI-Modell nicht verfügbar): Score ${finalScore}/100. Bitte prüfe die fehlenden Sektionen manuell.`,
         sections,
-        implementationBrief: `# Implementation Brief (Fallback)\n\n**Titel:** ${title}\n**Typ:** ${wiType}\n\n## Beschreibung\n${description}\n\n## Acceptance Criteria\n${acceptanceCriteria}\n\n_Hinweis: Dies ist eine Fallback-Analyse. Eine vollständige Claude-Analyse liefert detailliertere Ergebnisse._`,
+        implementationBrief: `# Implementation Brief (Fallback)\n\n**Titel:** ${title}\n**Typ:** ${wiType}\n\n## Beschreibung\n${description}\n\n## Acceptance Criteria\n${acceptanceCriteria}\n\n_Hinweis: Dies ist eine Fallback-Analyse. Eine vollständige AI-Analyse liefert detailliertere Ergebnisse._`,
         estimatedComplexity: 'medium',
         estimatedObjects: [],
         riskAreas: ['Fallback-Analyse — keine AI-gestützte Risikoeinschätzung verfügbar'],

@@ -299,15 +299,12 @@ export async function indexTextContent(opts: {
   // 1) Ensure index exists (idempotent, uses shared schema).
   await ensureIndexExists(() => {}, indexName);
 
-  // 2) Initialize Azure OpenAI (same pattern as indexContent to avoid OPENAI_BASE_URL leakage)
-  const tempBaseUrl = process.env.OPENAI_BASE_URL;
-  delete process.env.OPENAI_BASE_URL;
+  // 2) Initialize Azure OpenAI client (Foundry-hosted)
   const openai = new AzureOpenAI({
     apiKey: AZURE_OPENAI_KEY,
     endpoint: AZURE_OPENAI_ENDPOINT,
     apiVersion: API_VERSION,
   });
-  if (tempBaseUrl) process.env.OPENAI_BASE_URL = tempBaseUrl;
 
   // 3) Embed (limit input size like other callers).
   const embInput = content.slice(0, 8000);
@@ -361,17 +358,11 @@ export async function indexContent(
   sendLog: (msg: string, status?: "processing" | "success" | "error") => void,
   searchClient: SearchClient<any>,
 ) {
-  // Temp unset base URL
-  const tempBaseUrl = process.env.OPENAI_BASE_URL;
-  delete process.env.OPENAI_BASE_URL;
-
   const openai = new AzureOpenAI({
     apiKey: AZURE_OPENAI_KEY,
     endpoint: AZURE_OPENAI_ENDPOINT,
     apiVersion: API_VERSION,
   });
-
-  if (tempBaseUrl) process.env.OPENAI_BASE_URL = tempBaseUrl;
 
   const chunksToUpload: any[] = [];
 
@@ -952,15 +943,12 @@ async function indexZipFromDisk(
   sendLog: (msg: string) => void,
   searchClient: SearchClient<any>,
 ) {
-  // Initialize OpenAI client for embeddings
-  const tempBaseUrl = process.env.OPENAI_BASE_URL;
-  delete process.env.OPENAI_BASE_URL;
+  // Initialize Azure OpenAI client (Foundry-hosted) for embeddings
   const openai = new AzureOpenAI({
     apiKey: AZURE_OPENAI_KEY,
     endpoint: AZURE_OPENAI_ENDPOINT,
     apiVersion: API_VERSION,
   });
-  if (tempBaseUrl) process.env.OPENAI_BASE_URL = tempBaseUrl;
 
   return new Promise<void>((resolve, reject) => {
     const fileList: string[] = [];

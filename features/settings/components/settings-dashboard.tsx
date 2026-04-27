@@ -111,7 +111,7 @@ export function SettingsDashboard() {
                                 confKey="AGENT_DEFAULT_MODEL"
                                 options={AVAILABLE_MODELS}
                                 description="The default intelligence engine used for coding."
-                                tooltip="Some models like GPT-5.2 or Opus 4.5 require specific Azure deployments."
+                                tooltip="Alle Modelle in dieser Liste sind Deployments in solution-nexus-foundry-resource (West Europe, Data Zone EUR)."
                                 settings={settings} handleChange={handleChange}
                             />
                             <SettingInput
@@ -170,9 +170,9 @@ export function SettingsDashboard() {
                              <SettingInput
                                 label="Standard Chat Model (Deployment Name)"
                                 confKey="AZURE_OPENAI_CHAT_DEPLOYMENT"
-                                placeholder="gpt-4o"
-                                description="Name of the deployment used for Chat."
-                                tooltip="Found in Azure AI Studio > Deployments. Example: 'gpt-4o' or 'gpt-35-turbo'"
+                                placeholder="gpt-5.4-1"
+                                description="Name of the Foundry deployment used for chat."
+                                tooltip="Foundry Studio → Deployments. Bei uns: 'gpt-5.4-1' in solution-nexus-foundry-resource."
                                 link="https://oai.azure.com/portal/deployments"
                                 settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
                             />

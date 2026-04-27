@@ -1,10 +1,10 @@
 import { StateGraph, END, START } from "@langchain/langgraph";
 import { BaseMessage, SystemMessage, AIMessage, ToolMessage } from "@langchain/core/messages";
-import { ChatOpenAI } from "@langchain/openai";
+import { AzureChatOpenAI } from "@langchain/openai";
 import { AGENTS, AgentDefinition } from "./agent-definitions";
 import { getToolsForAgent, TOOL_REGISTRY } from "@/shared/lib/tools/registry";
 import { getCustomAgent } from "@/shared/lib/db/sql-client";
-import { DEFAULT_AGENT_MODEL, TEMPERATURE_AGENT, MAX_AGENT_ITERATIONS } from '@/shared/config/defaults';
+import { DEFAULT_AGENT_MODEL, TEMPERATURE_AGENT, MAX_AGENT_ITERATIONS, AZURE_OPENAI_API_VERSION } from '@/shared/config/defaults';
 
 // --- State Definition ---
 export interface AgentState {
@@ -103,7 +103,13 @@ async function dynamicAgentNode(state: AgentState): Promise<Partial<AgentState>>
     }
 
     const tools = getToolsForAgent(agentDef.tools);
-    let model = new ChatOpenAI({ model: MODEL_NAME, temperature: TEMPERATURE_AGENT });
+    let model = new AzureChatOpenAI({
+        azureOpenAIEndpoint: process.env.AZURE_OPENAI_ENDPOINT,
+        azureOpenAIApiKey: process.env.AZURE_OPENAI_API_KEY,
+        azureOpenAIApiDeploymentName: MODEL_NAME,
+        azureOpenAIApiVersion: AZURE_OPENAI_API_VERSION,
+        temperature: TEMPERATURE_AGENT,
+    });
     if (tools.length > 0) {
         model = model.bindTools(tools) as any;
     }

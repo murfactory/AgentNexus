@@ -3,16 +3,13 @@
 // Generates a compact, factual customer profile (incl. Mermaid diagram)
 // from the knowledge chunks stored in the customer's primary index.
 //
-// Uses the Anthropic-compatible Messages API via raw fetch — same pattern
-// as `shared/lib/services/claude-code-service.ts`. Supports both Anthropic
-// directly and Z.ai-style proxies via `ANTHROPIC_BASE_URL`.
+// Uses the central Foundry-hosted GPT-5.4 deployment via ai-service.
 import { indexManager } from "@/shared/lib/azure/index-manager";
-import { DEFAULT_CLAUDE_MODEL } from "@/shared/config/defaults";
+import { generateCompletion } from "@/shared/lib/ai/ai-service";
+import { DEFAULT_ANALYSIS_MODEL } from "@/shared/config/defaults";
 
-const MODEL = process.env.ANTHROPIC_MODEL || DEFAULT_CLAUDE_MODEL;
 const MIN_CHUNKS_FOR_PROFILE = 5;
 const SAMPLE_SIZE = 15;
-const MAX_TOKENS = 2500;
 
 export interface CustomerProfile {
   overview: string;
@@ -86,21 +83,6 @@ export async function generateCustomerProfile(params: {
 
   const joined = samples.slice(0, 20).join("\n\n---\n\n");
 
-  // ── Call Anthropic-compatible Messages API via raw fetch ────────
-  const apiKey =
-    process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    console.warn(
-      "[profile-generator] No ANTHROPIC_AUTH_TOKEN or ANTHROPIC_API_KEY set.",
-    );
-    return { profile: null, chunkCount, reason: "api_error" };
-  }
-
-  const baseUrl = process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com";
-  const endpoint = baseUrl.endsWith("/v1/messages")
-    ? baseUrl
-    : `${baseUrl.replace(/\/$/, "")}/v1/messages`;
-
   const systemPrompt = `Du bist ein Business-Central-Berater-Assistent. Aus den gegebenen Knowledge-Chunks eines Kunden erstellst du ein knappes, faktentreues Kunden-Profil. Erfinde nichts was nicht in den Chunks steht. Wenn etwas nicht ableitbar ist, lass das Feld leer oder schreib "unbekannt". Antworte AUSSCHLIESSLICH als JSON, kein Markdown, kein Prosa-Prefix.`;
 
   const userPrompt = `Kundenname: ${customerName}
@@ -118,56 +100,21 @@ Generiere das Profil als JSON mit exakt diesen Feldern:
   "mermaid": "Ein gültiges Mermaid-Flowchart (flowchart TD ...) der Hauptprozesse. Wenn nicht ableitbar: null."
 }`;
 
-  let response: Response;
+  let rawText: string;
   try {
-    response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        max_tokens: MAX_TOKENS,
-        system: systemPrompt,
-        messages: [
-          {
-            role: "user",
-            content: userPrompt,
-          },
-        ],
-      }),
-    });
-  } catch (e: any) {
-    console.error("[profile-generator] fetch failed:", e?.message ?? e);
-    return { profile: null, chunkCount, reason: "api_error" };
-  }
-
-  if (!response.ok) {
-    const errText = await response.text().catch(() => "");
-    console.error(
-      `[profile-generator] API error ${response.status}:`,
-      errText.substring(0, 500),
+    rawText = await generateCompletion(
+      DEFAULT_ANALYSIS_MODEL,
+      [{ role: "user", content: userPrompt }],
+      systemPrompt,
+      "json_object"
     );
-    return { profile: null, chunkCount, reason: "api_error" };
-  }
-
-  let data: any;
-  try {
-    data = await response.json();
   } catch (e: any) {
-    console.error("[profile-generator] response JSON parse failed:", e?.message ?? e);
+    console.error("[profile-generator] generateCompletion failed:", e?.message ?? e);
     return { profile: null, chunkCount, reason: "api_error" };
   }
-
-  // Response-Shape: { content: [{ type: "text", text: "..." }, ...] }
-  const contentArr = Array.isArray(data?.content) ? data.content : [];
-  const textBlock = contentArr.find((b: any) => b?.type === "text");
-  const rawText = typeof textBlock?.text === "string" ? textBlock.text : "";
 
   if (!rawText) {
-    console.warn("[profile-generator] empty text block in response");
+    console.warn("[profile-generator] empty response");
     return { profile: null, chunkCount, reason: "parse_error" };
   }
 
@@ -179,7 +126,6 @@ Generiere das Profil als JSON mit exakt diesen Feldern:
 
   try {
     const parsed = JSON.parse(cleaned) as Partial<CustomerProfile>;
-    // Soft-validate fields
     const profile: CustomerProfile = {
       overview: typeof parsed.overview === "string" ? parsed.overview : "",
       bc_setup: typeof parsed.bc_setup === "string" ? parsed.bc_setup : "",

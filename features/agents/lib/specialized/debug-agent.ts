@@ -1,7 +1,7 @@
-import { ChatOpenAI } from "@langchain/openai";
+import { AzureChatOpenAI } from "@langchain/openai";
 import { SystemMessage, HumanMessage } from "@langchain/core/messages";
 import { buildMonitor } from "@/shared/lib/github/build-monitor";
-import { DEFAULT_AGENT_MODEL, TEMPERATURE_DEBUG } from '@/shared/config/defaults';
+import { DEFAULT_AGENT_MODEL, TEMPERATURE_DEBUG, AZURE_OPENAI_API_VERSION } from '@/shared/config/defaults';
 
 interface CompilerError {
     code: string;
@@ -11,11 +11,14 @@ interface CompilerError {
 }
 
 export class DebugAgent {
-    private llm: ChatOpenAI;
+    private llm: AzureChatOpenAI;
 
     constructor() {
-        this.llm = new ChatOpenAI({
-            model: DEFAULT_AGENT_MODEL,
+        this.llm = new AzureChatOpenAI({
+            azureOpenAIEndpoint: process.env.AZURE_OPENAI_ENDPOINT,
+            azureOpenAIApiKey: process.env.AZURE_OPENAI_API_KEY,
+            azureOpenAIApiDeploymentName: DEFAULT_AGENT_MODEL,
+            azureOpenAIApiVersion: AZURE_OPENAI_API_VERSION,
             temperature: TEMPERATURE_DEBUG,
         });
     }

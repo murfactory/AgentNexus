@@ -34,16 +34,11 @@ const EMBEDDING_DEPLOYMENT = process.env.AZURE_OPENAI_EMBEDDING_DEPLOYMENT || "t
 const EMBEDDING_API_VERSION = process.env.AZURE_OPENAI_EMBEDDING_API_VERSION || "2024-02-15-preview";
 
 function getOpenAIClient(): AzureOpenAI {
-    // Temp-unset OPENAI_BASE_URL so Azure client uses endpoint
-    const tempBaseUrl = process.env.OPENAI_BASE_URL;
-    delete process.env.OPENAI_BASE_URL;
-    const client = new AzureOpenAI({
+    return new AzureOpenAI({
         apiKey: process.env.AZURE_OPENAI_API_KEY!,
         endpoint: process.env.AZURE_OPENAI_ENDPOINT!,
         apiVersion: EMBEDDING_API_VERSION,
     });
-    if (tempBaseUrl) process.env.OPENAI_BASE_URL = tempBaseUrl;
-    return client;
 }
 
 /**

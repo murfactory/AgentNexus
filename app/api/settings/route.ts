@@ -9,7 +9,6 @@ export const runtime = "nodejs";
 
 // Keys that can be saved from the UI
 const SAVEABLE_KEYS = [
-    'AGENT_DEFAULT_MODEL',
     'AGENT_DEFAULT_TEMPLATE',
     'AGENT_DEFAULT_CONTEXT',
     'AGENT_DEFAULT_SKILLS',
@@ -18,12 +17,16 @@ const SAVEABLE_KEYS = [
     'AZURE_OPENAI_CHAT_DEPLOYMENT',
     'AZURE_OPENAI_EMBEDDING_DEPLOYMENT',
     'AZURE_OPENAI_REASONING_EFFORT',
-    'AZURE_LLM_ANALYSIS_DEPLOYMENT',
     'AZURE_SEARCH_ENDPOINT',
     'AZURE_SEARCH_KEY',
     'AZURE_SEARCH_INDEX',
-    'OPENAI_BASE_URL',
-    'OPENAI_API_KEY',
+    // Per-Schnittstelle Modell-Overrides (siehe shared/config/defaults.ts)
+    'MODEL_CHAT',
+    'MODEL_INTENT',
+    'MODEL_AGENT',
+    'MODEL_ANALYSIS',
+    'MODEL_BC_ANALYZER',
+    'MODEL_CODE',
     'GITHUB_TOKEN',
     'AUTH_GITHUB_ENTERPRISE_URL',
     'N8N_WEBHOOK_URL',
@@ -74,8 +77,6 @@ export async function GET() {
 
     // Status checks
     result.IS_AZURE_CONFIGURED = !!(process.env.AZURE_OPENAI_ENDPOINT && process.env.AZURE_OPENAI_API_KEY);
-    result.IS_ANTHROPIC_CONFIGURED = !!(process.env.ANTHROPIC_AUTH_TOKEN || process.env.OPENAI_API_KEY);
-    result.IS_OPENAI_CONFIGURED = !!(process.env.OPENAI_API_KEY);
 
     return NextResponse.json(result);
 }

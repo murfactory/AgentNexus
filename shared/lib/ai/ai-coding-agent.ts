@@ -1,14 +1,16 @@
-import { OpenAI } from "openai";
+import { generateCompletion } from "@/shared/lib/ai/ai-service";
+import { DEFAULT_CHAT_MODEL } from "@/shared/config/defaults";
 
 /**
  * AI Coding Agent Service
- * Simulates a "Claude Code" agent that plans and executes AL development.
+ * Generates a complete AL extension from a Solution Blueprint via the
+ * Foundry-hosted GPT-5.4 deployment (resolved through ai-service).
  */
 
 export interface CodingAgentOptions {
-    modelId: string; // e.g., 'gpt-4o', 'claude-3-5-sonnet', 'glm-4'
-    skills: string[]; // List of skills/rules e.g., "Always add CreatedBy"
-    context: string[]; // List of context info e.g., "Project is for a retail client"
+    modelId: string;
+    skills: string[];
+    context: string[];
 }
 
 export interface AgentLog {
@@ -25,49 +27,16 @@ export interface GeneratedFile {
 export type LogCallback = (log: AgentLog) => void;
 
 export class AICodingAgent {
-    private client: OpenAI;
     private model: string;
-    
+
     constructor(options: CodingAgentOptions) {
-        this.model = options.modelId || 'gpt-4o'; // Default if missing
-        
-        // Determine Provider based on Model ID or Env
-        // For MVP, we check if it's GLM (Z.ai) or Azure/OpenAI based on Env Settings
-        
-        const openAiBase = process.env.OPENAI_BASE_URL;
-        const openAiKey = process.env.OPENAI_API_KEY;
-        
-        // Simple Logic: If Z.ai/GLM config is present and model is glm-4, use it.
-        // Otherwise use Azure OpenAI if configured.
-        
-        if (openAiBase && openAiKey) {
-            // Generic OpenAI Compatible (Z.ai)
-            this.client = new OpenAI({
-                baseURL: openAiBase,
-                apiKey: openAiKey,
-            });
-        } else {
-             // Fallback to Azure OpenAI (Standard in this project?)
-             // Note: Azure OpenAI requires specific client config.
-             // For strict compatibility with the user's "we have models somewhere",
-             // let's assume standard OpenAI SDK works with the configured endpoint
-             // OR we might need AzureOpenAI from 'openai'.
-             
-             // Use Azure OpenAI as fallback with consistent env var naming
-             this.client = new OpenAI({
-                 apiKey: process.env.AZURE_OPENAI_API_KEY || "dummy",
-                 baseURL: `${process.env.AZURE_OPENAI_ENDPOINT}/openai/deployments/${this.model}`,
-                 defaultQuery: { 'api-version': '2023-05-15' },
-                 defaultHeaders: { 'api-key': process.env.AZURE_OPENAI_API_KEY }
-             });
-        }
+        this.model = options.modelId || DEFAULT_CHAT_MODEL;
     }
 
     /**
      * Main Entry Point: Generate App from Blueprint
      */
     async generateApp(blueprint: any, options: CodingAgentOptions, onLog: LogCallback): Promise<GeneratedFile[]> {
-        
         onLog({ type: 'info', message: `Initializing AI Agent with model: ${this.model}` });
         onLog({ type: 'info', message: "reading blueprint and context..." });
 
@@ -82,7 +51,7 @@ ${options.skills.map(s => `- ${s}`).join('\n')}
 ${options.context.map(c => `- ${c}`).join('\n')}
 
 **Output Format:**
-You must output a JSON object containing a list of files. 
+You must output a JSON object containing a list of files.
 Example:
 {
   "files": [
@@ -106,29 +75,27 @@ Ensure you include:
         onLog({ type: 'info', message: "Thinking..." });
 
         try {
-            const completion = await this.client.chat.completions.create({
-                model: this.model, // Azure ignores this if in URL, Z.ai needs it
-                messages: [
-                    { role: 'system', content: systemPrompt },
-                    { role: 'user', content: userPrompt }
-                ],
-                response_format: { type: "json_object" } // key for most modern models
-            });
+            const content = await generateCompletion(
+                this.model,
+                [{ role: 'user', content: userPrompt }],
+                systemPrompt,
+                'json_object'
+            );
 
-            const content = completion.choices[0].message.content;
             if (!content) throw new Error("No content received from AI");
 
-            const result = JSON.parse(content);
+            // Strip code-fence wrappers if the model produced any despite the instruction.
+            const cleaned = content.trim().replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '');
+            const result = JSON.parse(cleaned);
             const files: GeneratedFile[] = result.files;
 
             onLog({ type: 'success', message: `Plan generated: ${files.length} files.` });
-            
+
             for (const file of files) {
                 onLog({ type: 'file', message: `Generated ${file.path}` });
             }
 
             return files;
-
         } catch (error: any) {
             onLog({ type: 'error', message: "AI Generation Failed", details: error.message });
             throw error;

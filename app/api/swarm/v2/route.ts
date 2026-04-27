@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
         const {
             name,
             mission,
-            flow_graph,
+            flow_graph: flow_graph_in,
             effort_level,
             max_spawnable_agents,
             max_iterations,
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
         } = await req.json() as {
             name: string;
             mission: string;
-            flow_graph: FlowGraph;
+            flow_graph?: FlowGraph;
             effort_level?: EffortLevel;
             max_spawnable_agents?: number;
             max_iterations?: number;
@@ -51,6 +51,7 @@ export async function POST(req: NextRequest) {
             template_id?: string;
             flow_template_id?: string;
         };
+        let flow_graph: FlowGraph | undefined = flow_graph_in;
 
         // ── Validation ────────────────────────────────
         if (!name || typeof name !== 'string') {
@@ -64,6 +65,19 @@ export async function POST(req: NextRequest) {
         }
         if (mission.length > 10000) {
             return NextResponse.json({ error: 'Mission darf maximal 10.000 Zeichen lang sein.' }, { status: 400 });
+        }
+        // V3: wenn kein flow_graph mitgeschickt wird, lade Free-Form-Template aus DB
+        if (!flow_graph?.nodes || flow_graph.nodes.length < 1) {
+            const { getPool: getPoolForGraph } = await import('@/shared/lib/db/sql-client');
+            const pool = await getPoolForGraph();
+            const r = await pool.request().query(
+                `SELECT TOP 1 flow_graph FROM SwarmTeamTemplates
+                  WHERE name = 'Free-Form' AND created_by = 'system'`
+            );
+            const raw = r.recordset[0]?.flow_graph;
+            if (raw) {
+                try { flow_graph = JSON.parse(raw); } catch { /* fallthrough */ }
+            }
         }
         if (!flow_graph?.nodes || flow_graph.nodes.length < 1) {
             return NextResponse.json({ error: 'flow_graph must contain at least 1 node.' }, { status: 400 });

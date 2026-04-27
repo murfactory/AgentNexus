@@ -460,7 +460,7 @@ export async function getFlowTemplates(userId?: string): Promise<FlowTemplate[]>
         where += ' OR user_id = @userId';
     }
     const result = await request.query(
-        `SELECT * FROM SwarmFlowTemplates WHERE ${where} ORDER BY name ASC`
+        `SELECT * FROM SwarmTeamTemplates WHERE ${where} ORDER BY name ASC`
     );
     return result.recordset.map(mapFlowTemplate);
 }
@@ -478,7 +478,7 @@ export async function createFlowTemplate(
         .input('isPublished', sql.Bit, tpl.is_published ? 1 : 0)
         .input('createdBy', sql.NVarChar, tpl.created_by)
         .query(`
-            INSERT INTO SwarmFlowTemplates
+            INSERT INTO SwarmTeamTemplates
                 (user_id, name, description, flow_graph, default_settings, is_published, created_by)
             OUTPUT INSERTED.*
             VALUES
@@ -491,7 +491,7 @@ export async function getFlowTemplate(id: string): Promise<FlowTemplate | null> 
     const pool = await getPool();
     const result = await pool.request()
         .input('id', sql.UniqueIdentifier, id)
-        .query('SELECT * FROM SwarmFlowTemplates WHERE id = @id');
+        .query('SELECT * FROM SwarmTeamTemplates WHERE id = @id');
     return result.recordset[0] ? mapFlowTemplate(result.recordset[0]) : null;
 }
 
@@ -525,7 +525,7 @@ export async function updateFlowTemplate(
     }
 
     await request.query(
-        `UPDATE SwarmFlowTemplates SET ${setClauses.join(', ')} WHERE id = @id`,
+        `UPDATE SwarmTeamTemplates SET ${setClauses.join(', ')} WHERE id = @id`,
     );
 }
 
@@ -533,7 +533,7 @@ export async function deleteFlowTemplate(id: string): Promise<void> {
     const pool = await getPool();
     await pool.request()
         .input('id', sql.UniqueIdentifier, id)
-        .query('DELETE FROM SwarmFlowTemplates WHERE id = @id');
+        .query('DELETE FROM SwarmTeamTemplates WHERE id = @id');
 }
 
 // =============================================

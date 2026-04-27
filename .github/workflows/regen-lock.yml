@@ -51,4 +51,15 @@ jobs:
           a Windows install cannot lock.
 
           Co-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>"
-          git push
+
+          # Push with retry: another PR may merge during npm install (~5 min).
+          for attempt in 1 2 3; do
+            if git push; then
+              echo "✔ pushed on attempt $attempt"
+              exit 0
+            fi
+            echo "push rejected on attempt $attempt — pulling and retrying"
+            git pull --rebase origin "${{ github.event.inputs.branch }}"
+          done
+          echo "✗ push failed after 3 attempts"
+          exit 1

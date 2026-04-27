@@ -12,6 +12,11 @@ import {
     deleteSymbolsIndex,
 } from "../rag/symbol-upload";
 import { symbolsIndexNameFromCustomerIndex } from "../rag/symbol-index-schema";
+import {
+    buildTranscriptSharedIndex,
+    MEETING_TRANSCRIPTS_SHARED_INDEX,
+    TRANSCRIPT_EXTRA_FIELDS,
+} from "./transcript-index-schema";
 
 // Configuration
 const SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT!;
@@ -265,7 +270,7 @@ export class IndexManager {
      */
     public async ensureIndicesExist(schema: SearchIndex) {
         const requiredIndices = Object.values(KNOWN_INDICES);
-        
+
         for (const indexName of requiredIndices) {
             try {
                 // Check if exists
@@ -278,6 +283,48 @@ export class IndexManager {
                     await this.indexClient.createIndex(newSchema);
                 }
             }
+        }
+    }
+
+    /**
+     * Ensures the global shared meeting-transcripts index exists.
+     * Creates it with the full transcript schema if missing. Idempotent.
+     */
+    public async ensureMeetingTranscriptsSharedIndex(): Promise<void> {
+        try {
+            await this.indexClient.getIndex(MEETING_TRANSCRIPTS_SHARED_INDEX);
+            return; // exists
+        } catch (e: any) {
+            if (e?.statusCode !== 404) throw e;
+        }
+        const def = buildTranscriptSharedIndex();
+        await this.indexClient.createIndex(def as any);
+        console.log(`[index-manager] Created index ${MEETING_TRANSCRIPTS_SHARED_INDEX}`);
+    }
+
+    /**
+     * Stellt sicher dass ein Customer-Index die zusätzlichen Transcript-Felder
+     * (transcript_id, customer_slug, occurred_at, uploaded_by) als optionale
+     * Felder hat. Idempotent — wenn alle vorhanden, no-op.
+     */
+    public async ensureTranscriptFieldsOnCustomerIndex(indexName: string): Promise<void> {
+        try {
+            const existing = await this.indexClient.getIndex(indexName);
+            const fieldNames = new Set((existing.fields as any[]).map((f) => f.name));
+            const missing = TRANSCRIPT_EXTRA_FIELDS.filter((f) => !fieldNames.has(f.name));
+            if (missing.length === 0) return;
+            const updated = {
+                ...existing,
+                fields: [...(existing.fields as any[]), ...missing.map((f) => ({ ...f }))],
+            };
+            await this.indexClient.createOrUpdateIndex(updated);
+            console.log(`[index-manager] Augmented ${indexName} with ${missing.length} transcript fields`);
+        } catch (e: any) {
+            if (e?.statusCode === 404) {
+                console.warn(`[index-manager] Cannot augment missing index ${indexName}`);
+                return;
+            }
+            throw e;
         }
     }
 }

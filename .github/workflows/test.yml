@@ -15,5 +15,7 @@ jobs:
               with:
                   node-version: "20"
                   cache: "npm"
-            - run: npm ci
+            # npm install (not npm ci) to tolerate cross-platform optional-deps
+            # drift in package-lock.json. Same fix #129 applied to deploy.yml.
+            - run: npm install
             - run: npm test

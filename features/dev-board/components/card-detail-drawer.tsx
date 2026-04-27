@@ -191,8 +191,18 @@ export function CardDetailDrawer({ card, config, onClose, onAnalyze, onAutomate,
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                             <span className="text-xs font-mono text-slate-500">#{card.work_item_id}</span>
-                            <Badge variant="outline" className="text-[10px]">{card.work_item_type}</Badge>
+                            <Badge variant="outline" className="text-[10px] text-white">{card.work_item_type}</Badge>
                             <Badge variant="secondary" className="text-[10px]">{LANE_LABELS[card.lane]}</Badge>
+                            <a
+                                href={`https://dev.azure.com/${process.env.NEXT_PUBLIC_AZURE_DEVOPS_ORG || 'rsmesmicrosoft'}/${encodeURIComponent(card.devops_project)}/_workitems/edit/${card.work_item_id}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] text-white bg-blue-600/20 border border-blue-500/30 hover:bg-blue-600/30 transition-colors"
+                                title="Work Item in Azure DevOps öffnen"
+                            >
+                                <ExternalLink className="h-3 w-3" />
+                                DevOps
+                            </a>
                         </div>
                         <button onClick={onClose} className="text-slate-500 hover:text-white transition-colors">
                             <X className="h-5 w-5" />
@@ -319,7 +329,7 @@ export function CardDetailDrawer({ card, config, onClose, onAnalyze, onAutomate,
                                     <div className="p-4 rounded-lg bg-slate-800/30 border border-white/5">
                                         <div className="flex items-center justify-between mb-3">
                                             <div>
-                                                <span className="text-sm font-medium text-slate-300">Claude BC-Analyse</span>
+                                                <span className="text-sm font-medium text-slate-300">BC-Analyse</span>
                                                 {analysis.summary && (
                                                     <p className="text-xs text-slate-400 mt-1">{analysis.summary}</p>
                                                 )}
@@ -341,14 +351,14 @@ export function CardDetailDrawer({ card, config, onClose, onAnalyze, onAutomate,
                                             />
                                         </div>
                                         <div className="mt-2 flex items-center gap-2 flex-wrap">
-                                            <Badge variant={analysis.status === 'ready' ? 'default' : 'outline'} className="text-[10px]">
+                                            <Badge variant={analysis.status === 'ready' ? 'default' : 'outline'} className="text-[10px] text-white">
                                                 {analysis.status === 'ready' ? 'Bereit' : analysis.status === 'needs_clarification' ? 'Klärungsbedarf' : 'Unvollständig'}
                                             </Badge>
-                                            <Badge variant="outline" className="text-[10px]">
+                                            <Badge variant="outline" className="text-[10px] text-white">
                                                 Komplexität: {analysis.estimatedComplexity}
                                             </Badge>
                                             {analysis.estimatedObjects?.length > 0 && (
-                                                <Badge variant="outline" className="text-[10px]">
+                                                <Badge variant="outline" className="text-[10px] text-white">
                                                     ~{analysis.estimatedObjects.length} AL-Objekte
                                                 </Badge>
                                             )}

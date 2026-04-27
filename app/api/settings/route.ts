@@ -86,18 +86,14 @@ export async function POST(req: Request) {
     if (denied) return denied;
 
     try {
-        const incoming = await req.json() as Record<string, string>;
+        const rawIncoming = await req.json() as Record<string, unknown>;
 
-        // Validate: only accept known keys, reject oversized values
-        const incomingKeys = Object.keys(incoming);
-        const unknownKeys = incomingKeys.filter(k => !SAVEABLE_KEYS_SET.has(k));
-        if (unknownKeys.length > 0) {
-            return NextResponse.json(
-                { error: `Unknown settings keys: ${unknownKeys.join(", ")}` },
-                { status: 400 }
-            );
-        }
-        for (const [key, val] of Object.entries(incoming)) {
+        // The settings UI hands the entire GET payload back on save, including
+        // read-only status flags like IS_AZURE_CONFIGURED. Drop those silently
+        // (and any other non-saveable key) instead of rejecting the whole call.
+        const incoming: Record<string, string> = {};
+        for (const [key, val] of Object.entries(rawIncoming)) {
+            if (!SAVEABLE_KEYS_SET.has(key)) continue;
             if (typeof val !== "string") {
                 return NextResponse.json(
                     { error: `Value for '${key}' must be a string` },
@@ -110,6 +106,7 @@ export async function POST(req: Request) {
                     { status: 400 }
                 );
             }
+            incoming[key] = val;
         }
 
         // Read existing .env.local if it exists

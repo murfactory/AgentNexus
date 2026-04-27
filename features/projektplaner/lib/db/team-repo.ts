@@ -82,3 +82,14 @@ export async function isProjectManager(projectId: string, userId: number): Promi
             SELECT 1 FROM Projects WHERE id = @pid AND manager_id = @uid`);
   return res.recordset.length > 0;
 }
+
+export async function isProjectTeamMember(projectId: string, userId: number): Promise<boolean> {
+  const pool = await getPool();
+  const res = await pool
+    .request()
+    .input("pid", sql.UniqueIdentifier, projectId)
+    .input("uid", sql.Int, userId)
+    .query(`SELECT 1 FROM ProjectTeamMembers
+            WHERE project_id = @pid AND user_id = @uid`);
+  return res.recordset.length > 0;
+}

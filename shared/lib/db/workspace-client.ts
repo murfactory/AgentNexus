@@ -685,6 +685,7 @@ export interface WorkspaceUser {
 const DEFAULT_ADMIN_EMAILS = [
     'thosemann@rsmmicrosoft.com',
     'jmerfeld@rsmmicrosoft.com',
+    'admin@rsmmicrosoft.com',
 ];
 
 export async function upsertUser(email: string, displayName: string): Promise<WorkspaceUser> {

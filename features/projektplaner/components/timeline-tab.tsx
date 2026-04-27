@@ -206,61 +206,68 @@ export function TimelineTab({
       {/* Center: week header + lanes */}
       <div className="flex-1 min-w-0 overflow-x-auto">
         <div className="min-w-[960px]">
-          {/* Week header with drop zone */}
+          {/* Week header with drop zone — split into two rows so milestones
+              don't overlap the KW labels (issue #137). Top row reserved for
+              milestone diamonds + names, bottom row shows week numbers. */}
           <div
             ref={headerRef}
             onDragOver={onDragOverHeader}
             onDragLeave={onDragLeaveHeader}
             onDrop={onDropHeader}
-            className="relative h-12 border-b border-[#2d3136] bg-[#15181c] flex"
+            className="relative h-[68px] border-b border-[#2d3136] bg-[#15181c]"
           >
-            {weekList.map((w, i) => {
-              const isToday = i === todayIdx;
-              const isHover = dragOverWeek === w;
-              return (
-                <div
-                  key={w}
-                  className={`flex-1 min-w-0 flex flex-col items-center justify-center border-r border-[#2d3136] text-[10px] whitespace-nowrap overflow-hidden ${
-                    isToday ? "bg-blue-500/10" : ""
-                  } ${isHover ? "bg-emerald-500/20" : ""}`}
-                  title={w}
-                >
-                  <span className="text-white/60 font-medium whitespace-nowrap">
-                    KW {String(isoWeek(w)).padStart(2, "0")}
-                  </span>
-                  <span className="text-white/30 text-[9px] whitespace-nowrap">
-                    {w.slice(5)}
-                  </span>
-                </div>
-              );
-            })}
+            {/* Milestone row (top, 32px) */}
+            <div className="relative h-8">
+              {milestones.map((m) => {
+                const idx = weekDiff(rangeStart, m.due_date);
+                if (idx < 0 || idx >= rangeWeeks) return null;
+                const leftPct = ((idx + 0.5) / rangeWeeks) * 100;
+                return (
+                  <button
+                    type="button"
+                    key={m.id}
+                    onClick={() => setEditableMilestone(m)}
+                    className="absolute top-0.5 -translate-x-1/2 flex flex-col items-center group z-10"
+                    style={{ left: `${leftPct}%` }}
+                    title={`${m.name} — ${m.due_date}`}
+                  >
+                    <Diamond
+                      size={14}
+                      fill={MILESTONE_TYPE_COLORS[m.type]}
+                      color={MILESTONE_TYPE_COLORS[m.type]}
+                      className="drop-shadow"
+                    />
+                    <span className="text-[9px] text-white/70 max-w-[80px] truncate group-hover:text-white whitespace-nowrap">
+                      {m.name}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-            {/* Milestone rauten over the header */}
-            {milestones.map((m) => {
-              const idx = weekDiff(rangeStart, m.due_date);
-              if (idx < 0 || idx >= rangeWeeks) return null;
-              const leftPct = ((idx + 0.5) / rangeWeeks) * 100;
-              return (
-                <button
-                  type="button"
-                  key={m.id}
-                  onClick={() => setEditableMilestone(m)}
-                  className="absolute top-1 -translate-x-1/2 flex flex-col items-center group"
-                  style={{ left: `${leftPct}%` }}
-                  title={`${m.name} — ${m.due_date}`}
-                >
-                  <Diamond
-                    size={14}
-                    fill={MILESTONE_TYPE_COLORS[m.type]}
-                    color={MILESTONE_TYPE_COLORS[m.type]}
-                    className="drop-shadow"
-                  />
-                  <span className="text-[9px] text-white/70 max-w-[80px] truncate group-hover:text-white">
-                    {m.name}
-                  </span>
-                </button>
-              );
-            })}
+            {/* Week-number row (bottom) */}
+            <div className="flex h-9 border-t border-[#2d3136]/40">
+              {weekList.map((w, i) => {
+                const isToday = i === todayIdx;
+                const isHover = dragOverWeek === w;
+                return (
+                  <div
+                    key={w}
+                    className={`flex-1 min-w-0 flex flex-col items-center justify-center border-r border-[#2d3136] text-[10px] whitespace-nowrap overflow-hidden ${
+                      isToday ? "bg-blue-500/10" : ""
+                    } ${isHover ? "bg-emerald-500/20" : ""}`}
+                    title={w}
+                  >
+                    <span className="text-white/60 font-medium whitespace-nowrap">
+                      KW {String(isoWeek(w)).padStart(2, "0")}
+                    </span>
+                    <span className="text-white/30 text-[9px] whitespace-nowrap">
+                      {w.slice(5)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           {/* Lanes */}

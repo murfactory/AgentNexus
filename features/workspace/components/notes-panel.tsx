@@ -37,9 +37,11 @@ export function NotesPanel() {
   const [filter, setFilter] = useState<"all" | "personal" | "shared">("all");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [isPreview, setIsPreview] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingCreate = useRef(false);
 
   const fetchNotes = useCallback(async () => {
     try {
@@ -67,19 +69,36 @@ export function NotesPanel() {
       visibility: string;
     }) => {
       setSaving(true);
+      setSaveError(null);
       try {
         const res = await fetch("/api/workspace/notes", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(note),
         });
-        if (res.ok) {
-          const saved = await res.json();
-          if (!note.id && saved.id) {
-            setSelectedNote(saved);
-          }
-          fetchNotes();
+        if (!res.ok) {
+          const detail = await res
+            .json()
+            .then((j) => j?.detail || j?.error)
+            .catch(() => null);
+          setSaveError(
+            detail
+              ? `Speichern fehlgeschlagen: ${detail}`
+              : `Speichern fehlgeschlagen (HTTP ${res.status})`,
+          );
+          return null;
         }
+        const saved = await res.json();
+        if (!note.id && saved.id) {
+          setSelectedNote(saved);
+        }
+        fetchNotes();
+        return saved;
+      } catch (e) {
+        setSaveError(
+          e instanceof Error ? e.message : "Speichern fehlgeschlagen",
+        );
+        return null;
       } finally {
         setSaving(false);
       }
@@ -87,9 +106,20 @@ export function NotesPanel() {
     [fetchNotes],
   );
 
-  // Auto-save with debounce
+  // Auto-save with debounce. Skips temp notes (id<=0) — those are saved once
+  // by createNote() and only enter auto-save loop after the server returns the
+  // real id (otherwise each keystroke before the first save returns would
+  // trigger a duplicate insert).
   useEffect(() => {
     if (!selectedNote) return;
+    if (selectedNote.id <= 0) return;
+    if (
+      editTitle === selectedNote.title &&
+      editContent === selectedNote.content &&
+      editVisibility === selectedNote.visibility
+    ) {
+      return;
+    }
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
       saveNote({
@@ -123,7 +153,9 @@ export function NotesPanel() {
     setEditVisibility(note.visibility);
   };
 
-  const createNote = () => {
+  const createNote = async () => {
+    if (pendingCreate.current) return;
+    pendingCreate.current = true;
     const tempNote: Note = {
       id: 0,
       user_id: "",
@@ -137,8 +169,15 @@ export function NotesPanel() {
     setEditTitle(tempNote.title);
     setEditContent(tempNote.content);
     setEditVisibility("personal");
-    // Save immediately so we get an ID back
-    saveNote({ title: "Neue Notiz", content: "", visibility: "personal" });
+    try {
+      await saveNote({
+        title: "Neue Notiz",
+        content: "",
+        visibility: "personal",
+      });
+    } finally {
+      pendingCreate.current = false;
+    }
   };
 
   const deleteNote = async (id: number) => {
@@ -311,6 +350,14 @@ export function NotesPanel() {
                   <span className="flex items-center gap-2 text-[10px] text-amber-400 font-bold uppercase tracking-widest animate-pulse">
                     <div className="h-1.5 w-1.5 bg-amber-400 rounded-full" />
                     Speichern
+                  </span>
+                ) : saveError ? (
+                  <span
+                    className="flex items-center gap-2 text-[10px] text-red-400 font-bold uppercase tracking-widest"
+                    title={saveError}
+                  >
+                    <div className="h-1.5 w-1.5 bg-red-400 rounded-full" />
+                    Fehler
                   </span>
                 ) : (
                   <span className="flex items-center gap-2 text-[10px] text-green-500/60 font-bold uppercase tracking-widest">

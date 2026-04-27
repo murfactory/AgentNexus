@@ -45,7 +45,8 @@ export interface AgentRole {
     description: string | null;
     system_prompt: string;
     tool_ids: string[];
-    mcp_connection_ids: string[];
+    /** Optional during M1→M2 transition (V2-mapped roles don't include this). */
+    mcp_connection_ids?: string[];
     icon_url: string | null;
     icon_emoji: string | null;
     color: string;
@@ -74,12 +75,14 @@ export interface AgentSkill {
     /** Resolved active version snippet (joined at read time). */
     prompt_snippet: string;
     additional_tool_ids: string[];
-    additional_mcp_ids: string[];
+    /** Optional during M1→M2 transition (V2-mapped skills don't include this). */
+    additional_mcp_ids?: string[];
     default_attachments: Attachment[];
     compatible_role_ids: string[] | null;
-    active_version_id: string | null;
-    total_versions: number;
-    last_learned_at: string | null;
+    /** Optional during M1→M2 transition (V2-mapped skills don't expose version pointer). */
+    active_version_id?: string | null;
+    total_versions?: number;
+    last_learned_at?: string | null;
     is_published: boolean;
     created_by: string | null;
     created_at: string;
@@ -272,10 +275,11 @@ export interface SwarmAgent {
     context_summary: string | null;
     effort_level: EffortLevel;
     flow_node_id: string | null;
-    spawn_reason: string | null;
-    allowed_spawn_role_ids: string[] | null;
-    scope_label: string | null;
-    scope_paths: string[] | null;
+    /** V3 spawn-tracking columns; optional during M1→M2 transition. */
+    spawn_reason?: string | null;
+    allowed_spawn_role_ids?: string[] | null;
+    scope_label?: string | null;
+    scope_paths?: string[] | null;
     message_count: number;
     runtime_seconds: number;
     last_output: string | null;
@@ -292,11 +296,13 @@ export interface SwarmMessage {
     id: string;
     swarm_id: string;
     from_agent_id: string | null;
-    from_user_id: string | null;
+    /** V3 user-as-sender column; optional during M1→M2 transition. */
+    from_user_id?: string | null;
     to_agent_id: string | null;
     channel_id: string | null;
     message_type: SwarmMessageType;
-    target_type: SwarmMessageTargetType;
+    /** V3 targeting column; optional during M1→M2 transition. */
+    target_type?: SwarmMessageTargetType;
     severity: SwarmMessageSeverity;
     content: string;
     attachments: Attachment[] | null;

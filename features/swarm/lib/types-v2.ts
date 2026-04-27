@@ -15,7 +15,9 @@ export type SwarmTaskStatus = 'todo' | 'in_progress' | 'in_review' | 'complete' 
 export type SwarmMessageSeverity = 'info' | 'warn' | 'err' | 'done';
 export type SwarmMessageType = 'direct' | 'broadcast' | 'channel';
 export type EffortLevel = 'quick' | 'standard' | 'thorough' | 'max';
-export type FlowNodeType = 'agent' | 'dynamic_pool';
+// Bridge during M1→M2 transition: include V3 values so V3 graphs are assignable
+// to V2-typed parameters in shared/lib/db/swarm-v2-client. M2 deletes this file.
+export type FlowNodeType = 'agent' | 'dynamic_pool' | 'spawn_pool' | 'lead_coordinator';
 export type FlowEdgeType = 'standard' | 'conditional' | 'loop' | 'terminal';
 export type FlowNodeStatus = 'pending' | 'ready' | 'running' | 'completed' | 'failed' | 'blocked';
 export type CodeLanguage = 'python' | 'javascript' | 'shell';

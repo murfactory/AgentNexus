@@ -45,6 +45,37 @@ export const DEFAULT_BC_ANALYZER_MODEL = process.env.MODEL_BC_ANALYZER || BASE_C
 /** Default model for AL App Factory (Code-Generation) */
 export const DEFAULT_CODE_MODEL = process.env.MODEL_CODE || BASE_CHAT_MODEL;
 
+/** Default model for Leads / Sales CRM (enrichment + deep research) */
+export const DEFAULT_LEADS_MODEL = process.env.MODEL_LEADS || BASE_CHAT_MODEL;
+
+// ── Feature-Routed Model Resolver ─────────────────────────────────
+// One entry point for every server-side caller: pick a feature bucket,
+// get back the model deployment that an admin can re-route via env var
+// without touching code. Keeps consumers from hardcoding deployment names
+// and means switching a workload to a different Foundry deployment
+// (e.g. a future claude-sonnet-4-7 on Foundry) is a single env-var change.
+
+export type ModelFeature =
+    | 'chat'         // RAG/chat, diagram-generator, doc-generator, AL-app-factory chat
+    | 'agent'        // LangGraph agents, Swarm coordinator/worker, debug-agent
+    | 'intent'       // fast classification, deterministic decisions
+    | 'analysis'     // knowledge base, customer profile, deep insights
+    | 'code'         // code generation (AL App Factory)
+    | 'bcAnalyzer'   // BC task analysis (Dev Board) — vision-fähig
+    | 'leads';       // sales-CRM enrichment + deep research
+
+export function getModelFor(feature: ModelFeature): string {
+    switch (feature) {
+        case 'chat':       return DEFAULT_CHAT_MODEL;
+        case 'agent':      return DEFAULT_AGENT_MODEL;
+        case 'intent':     return DEFAULT_INTENT_MODEL;
+        case 'analysis':   return DEFAULT_ANALYSIS_MODEL;
+        case 'code':       return DEFAULT_CODE_MODEL;
+        case 'bcAnalyzer': return DEFAULT_BC_ANALYZER_MODEL;
+        case 'leads':      return DEFAULT_LEADS_MODEL;
+    }
+}
+
 // ── Default Temperatures ──────────────────────────────────────────
 
 /** Temperature for intent classification (deterministic) */

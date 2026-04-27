@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/shared/components/ui/textarea";
 import { Settings, Upload, HelpCircle } from "lucide-react";
 import { useAgentConfig } from "@/shared/lib/context/agent-config-context";
+import { AVAILABLE_MODELS } from "@/shared/config/models";
 import { useState } from "react";
 
 export function AgentConfigDialog({ trigger }: { trigger?: React.ReactNode }) {
@@ -59,11 +60,9 @@ export function AgentConfigDialog({ trigger }: { trigger?: React.ReactNode }) {
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent className="bg-slate-900 border-white/10 text-white">
-                                    <SelectItem value="glm-4.7">GLM-4.7 (Z.ai - Standard)</SelectItem>
-                                    <SelectItem value="gpt-4o">GPT-4o (Azure/Z.ai)</SelectItem>
-                                    <SelectItem value="claude-3-5-sonnet">Claude 3.5 Sonnet (Z.ai)</SelectItem>
-                                    <SelectItem value="claude-sonnet-4.5">Claude Sonnet 4.5 (Z.ai)</SelectItem>
-                                    <SelectItem value="azure-openai">Azure OpenAI (Enterprise)</SelectItem>
+                                    {AVAILABLE_MODELS.map((m) => (
+                                        <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
+                                    ))}
                                 </SelectContent>
                             </Select>
                         </div>

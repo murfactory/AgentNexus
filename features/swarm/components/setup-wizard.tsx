@@ -5,6 +5,7 @@ import type { TeamConfig, SwarmSettings, SwarmAgentRole, SwarmMissionType } from
 import { SWARM_ROLES } from '@/features/swarm/lib/types';
 import { ArrowLeft, ArrowRight, Rocket, Minus, Plus, Loader2, Home, Code, Search, Sparkles } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
+import { AVAILABLE_MODELS, CLIENT_DEFAULT_MODEL } from '@/shared/config/models';
 
 const ROLE_CARD_STYLES: Record<SwarmAgentRole, { activeBorder: string; activeColor: string }> = {
     coordinator: { activeBorder: 'border-purple-500/30 shadow-lg shadow-purple-900/10', activeColor: 'text-purple-400' },
@@ -61,7 +62,7 @@ export function SetupWizard({ onLaunch, onBack }: SetupWizardProps) {
     });
     const [settings, setSettings] = useState<SwarmSettings>({
         missionType: 'research',
-        modelId: 'azure-openai',
+        modelId: CLIENT_DEFAULT_MODEL,
         maxRuntimeMinutes: 30,
         repoUrl: '',
         localRepoPath: '',
@@ -325,15 +326,9 @@ export function SetupWizard({ onLaunch, onBack }: SetupWizardProps) {
                                 className="w-full bg-[#1a1d21] border border-[#2d3136] rounded-lg px-3 py-2.5 text-sm text-slate-200
                                     focus:outline-none focus:border-cyan-500/50"
                             >
-                                <option value="azure-openai">Azure OpenAI (Foundry)</option>
-                                <option value="gpt-4o">GPT-4o</option>
-                                <option value="gpt-5.2-preview">GPT-5.2 Preview</option>
-                                <option value="claude-sonnet-4.5">Claude Sonnet 4.5</option>
-                                <option value="claude-opus-4.5">Claude Opus 4.5</option>
-                                <option value="glm-5">GLM-5 (Z.ai - Flagship, 200K)</option>
-                                <option value="glm-5-turbo">GLM-5-Turbo (Z.ai - Agent-optimiert, 200K)</option>
-                                <option value="glm-4.7">GLM-4.7 (Z.ai - Standard)</option>
-                                <option value="glm-4.5-air">GLM-4.5-air (Z.ai - Fast)</option>
+                                {AVAILABLE_MODELS.map((m) => (
+                                    <option key={m.value} value={m.value}>{m.label}</option>
+                                ))}
                             </select>
                         </div>
                         <div>

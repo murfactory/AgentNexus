@@ -1,4 +1,5 @@
 import { generateCompletion } from "@/shared/lib/ai/ai-service";
+import { getModelFor } from "@/shared/config/defaults";
 import type { LeadDetail } from "./types";
 
 const SYSTEM_PROMPT_EXTRACT = `You are a B2B sales researcher for RSM Ebner Stolz, a German audit/consulting firm focused on Microsoft Dynamics 365 Business Central (ERP) projects for German mid-market companies.
@@ -120,7 +121,7 @@ async function webSearchRaw(query: string, count: number = 6): Promise<string> {
 
 export async function deepResearchLead(
     lead: Pick<LeadDetail, "company_name" | "website" | "industry" | "notes_md" | "contacts">,
-    modelId: string = "azure-openai"
+    modelId: string = getModelFor('leads')
 ): Promise<DeepResearchResult> {
     const { company_name, website, industry, notes_md, contacts } = lead;
     const host = website ? new URL(website).hostname : null;

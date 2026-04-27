@@ -37,6 +37,7 @@ import {
     getPresetDefaults,
     type FlowPresetId,
 } from '@/features/swarm/lib/flow-presets';
+import { CLIENT_DEFAULT_MODEL } from '@/shared/config/models';
 
 // ---------------------
 // Props
@@ -85,7 +86,7 @@ function FlowEditorInner({ onLaunch, onBack, initialPreset }: FlowEditorProps) {
     const [effortLevel, setEffortLevel] = useState<EffortLevel>('standard');
     const [maxSpawnableAgents, setMaxSpawnableAgents] = useState(10);
     const [maxIterations, setMaxIterations] = useState(5);
-    const [modelId, setModelId] = useState('azure-openai');
+    const [modelId, setModelId] = useState(CLIENT_DEFAULT_MODEL);
     const [gitRepoPath, setGitRepoPath] = useState('');
     const [isLaunching, setIsLaunching] = useState(false);
     const [isSavingTemplate, setIsSavingTemplate] = useState(false);

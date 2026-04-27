@@ -228,14 +228,13 @@ Kanban-Board mit DevOps-Integration und KI-Automatisierung:
 - **API:** `/api/dev-board/cards`, `/cards/[id]/analyze`, `/cards/[id]/automate`, `/cards/[id]/move`, `/cards/[id]/status`, `/config`, `/sync`, `/cron/tick`
 
 ### 2.9 Settings (`/settings`)
-6 Konfigurationsbereiche:
+5 Konfigurationsbereiche:
 
 1. **Agent Behavior** – Default-Modell, Template-Repo, Context-Rules, Skills
-2. **Azure OpenAI** – Endpoint, API Key, Deployment, Reasoning Effort, Deep Analysis Model
+2. **Azure AI Foundry** – Endpoint, API Key, Chat-Deployment, Embedding-Deployment, Reasoning Effort, Deep Analysis Model (alle LLM-Calls laufen ausschließlich über die im `solution-nexus-foundry-resource` deployten Modelle)
 3. **Azure AI Search** – Endpoint, Admin Key, Index Name
-4. **External Models (Z.ai/GLM)** – API Base URL, API Key
-5. **GitHub/DevOps Integration** – PAT, Enterprise URL
-6. **Automation (n8n)** – Webhook URL, Auth Token
+4. **GitHub/DevOps Integration** – PAT, Enterprise URL
+5. **Automation (n8n)** – Webhook URL, Auth Token
 
 - Tooltips mit Hilfe-Links
 - Show/Hide für Passwortfelder

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { AVAILABLE_MODELS } from '@/shared/config/models';
+import { CLIENT_DEFAULT_MODEL } from '@/shared/config/models';
 
 export interface AgentConfig {
     model: string;
@@ -20,7 +20,7 @@ const AgentConfigContext = createContext<AgentConfigContextType | undefined>(und
 
 export function AgentConfigProvider({ children }: { children: React.ReactNode }) {
     const [config, setConfig] = useState<AgentConfig>({
-        model: "claude-3-5-sonnet",
+        model: CLIENT_DEFAULT_MODEL,
         template: "",
         context: "",
         skills: ""
@@ -35,7 +35,7 @@ export function AgentConfigProvider({ children }: { children: React.ReactNode })
                 if (res.ok) {
                     const data = await res.json();
                     setConfig({
-                        model: data.AGENT_DEFAULT_MODEL || AVAILABLE_MODELS[0].value,
+                        model: data.AGENT_DEFAULT_MODEL || CLIENT_DEFAULT_MODEL,
                         template: data.AGENT_DEFAULT_TEMPLATE || "",
                         context: data.AGENT_DEFAULT_CONTEXT || "",
                         skills: data.AGENT_DEFAULT_SKILLS || ""

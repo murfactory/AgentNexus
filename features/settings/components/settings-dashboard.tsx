@@ -200,10 +200,10 @@ export function SettingsDashboard() {
                             <SettingInput
                                 label="Deep Analysis Model (Optional)"
                                 confKey="AZURE_LLM_ANALYSIS_DEPLOYMENT"
-                                placeholder="gpt-4o"
+                                placeholder="gpt-5.4-1"
                                 description="High-intelligence model for code analysis."
-                                tooltip="Recommended: 'gpt-4o' or 'claude-3-5-sonnet' (if available via MaaS)"
-                                link="https://oai.azure.com/portal/deployments"
+                                tooltip="Foundry deployment name, e.g. 'gpt-5.4-1' or a future Sonnet-on-Foundry deployment."
+                                link="https://ai.azure.com/resource/overview"
                                 settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
                             />
                         </div>
@@ -241,35 +241,6 @@ export function SettingsDashboard() {
                                 placeholder="bc-expert-index"
                                 description="The name of the index container."
                                 tooltip="Arbitrary name, e.g. 'bc-expert-index'. Created automatically if missing."
-                                settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
-                            />
-                        </div>
-
-                         {/* 4. EXTERNAL MODELS (Z.AI) */}
-                         <div className="space-y-6">
-                            <div className="border-b border-slate-800 pb-2 mb-4">
-                                <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-                                    <span className="text-purple-500">4.</span> External Models (Z.ai / GLM)
-                                </h3>
-                                <p className="text-sm text-slate-400">Configuration for Z.ai or other OpenAI-compatible providers.</p>
-                            </div>
-
-                             <SettingInput
-                                label="API Base URL"
-                                confKey="OPENAI_BASE_URL"
-                                placeholder="https://open.bigmodel.cn/api/paas/v4/"
-                                description="The Base URL for the OpenAI-compatible provider."
-                                tooltip="For Z.ai, usually 'https://open.bigmodel.cn/api/paas/v4/'"
-                                link="https://open.bigmodel.cn/dev/api#sdk_install"
-                                settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
-                            />
-                            <SettingInput
-                                label="API Key"
-                                confKey="OPENAI_API_KEY"
-                                type="password"
-                                description="The API Key for the external provider."
-                                tooltip="Your Z.ai / ZhipuAI API Key."
-                                link="https://open.bigmodel.cn/usercenter/apikeys"
                                 settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
                             />
                         </div>

@@ -7,6 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/shared/components/ui/select";
+import { AVAILABLE_MODELS } from "@/shared/config/models";
 
 interface HeroSectionProps {
   selectedModel: string;
@@ -32,10 +33,15 @@ export function HeroSection({ selectedModel, setSelectedModel }: HeroSectionProp
             <SelectValue placeholder="Select AI Model" />
           </SelectTrigger>
           <SelectContent className="bg-slate-900/80 backdrop-blur-xl border border-white/10 text-white shadow-2xl">
-            <SelectItem value="glm-4.7" className="hover:bg-cyan-500/20 focus:bg-cyan-500/30">GLM-4.7 (via Z.ai)</SelectItem>
-            <SelectItem value="gpt-4o" className="hover:bg-cyan-500/20 focus:bg-cyan-500/30">GPT-4o (via Z.ai)</SelectItem>
-            <SelectItem value="claude-3-5-sonnet" className="hover:bg-cyan-500/20 focus:bg-cyan-500/30">Claude 3.5 Sonnet (via Z.ai)</SelectItem>
-            <SelectItem value="azure-openai" className="hover:bg-cyan-500/20 focus:bg-cyan-500/30">Azure OpenAI (Production)</SelectItem>
+            {AVAILABLE_MODELS.map((m) => (
+              <SelectItem
+                key={m.value}
+                value={m.value}
+                className="hover:bg-cyan-500/20 focus:bg-cyan-500/30"
+              >
+                {m.label}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>

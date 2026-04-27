@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import type { EffortLevel } from '@/features/swarm/lib/types-v2';
 import { Rocket, Loader2, Save, Target, Users, RefreshCcw, Cpu, GitBranch, Gauge } from 'lucide-react';
+import { AVAILABLE_MODELS } from '@/shared/config/models';
 
 // ---------------------
 // Props
@@ -35,17 +36,7 @@ const EFFORT_LEVELS: { value: EffortLevel; label: string; tooltip: string }[] = 
     { value: 'max', label: 'Max', tooltip: 'Maximale Tiefe — 50 LLM-Schritte pro Agent, teuer!' },
 ];
 
-const MODEL_OPTIONS = [
-    { value: 'azure-openai', label: 'Azure OpenAI (Foundry)' },
-    { value: 'gpt-4o', label: 'GPT-4o' },
-    { value: 'gpt-5.2-preview', label: 'GPT-5.2 Preview' },
-    { value: 'claude-sonnet-4.5', label: 'Claude Sonnet 4.5' },
-    { value: 'claude-opus-4.5', label: 'Claude Opus 4.5' },
-    { value: 'glm-5', label: 'GLM-5' },
-    { value: 'glm-5-turbo', label: 'GLM-5-Turbo' },
-    { value: 'glm-4.7', label: 'GLM-4.7' },
-    { value: 'glm-4.5-air', label: 'GLM-4.5-air' },
-];
+const MODEL_OPTIONS = AVAILABLE_MODELS;
 
 const TOOLTIPS = {
     name: 'Kurzer Name, erscheint in der Workspace-Liste',

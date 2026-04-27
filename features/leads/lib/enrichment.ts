@@ -1,4 +1,5 @@
 import { generateCompletion } from "@/shared/lib/ai/ai-service";
+import { getModelFor } from "@/shared/config/defaults";
 
 const SYSTEM_PROMPT = `You are a B2B sales researcher for RSM Ebner Stolz, a German audit/consulting firm.
 Your job: extract structured company facts from web search results.
@@ -63,7 +64,7 @@ async function webSearchRaw(query: string, count: number = 8): Promise<string> {
 export async function enrichCompany(
     companyName: string,
     currentWebsite: string | null = null,
-    modelId: string = "azure-openai"
+    modelId: string = getModelFor('leads')
 ): Promise<EnrichmentPayload> {
     // Step 1: Web search — keep query short and specific.
     const query = currentWebsite

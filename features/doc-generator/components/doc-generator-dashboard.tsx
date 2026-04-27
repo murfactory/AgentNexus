@@ -33,13 +33,14 @@ import { Checkbox } from "@/shared/components/ui/checkbox";
 
 import type { DevOpsProject, WorkItem, DocumentType, DocGeneratorResponse } from "../lib/types";
 import { MODELS, WI_COLORS } from "../lib/types";
+import { CLIENT_DEFAULT_MODEL } from "@/shared/config/models";
 
 // ── Main Component ────────────────────────────────────────────
 
 export function DocGeneratorDashboard() {
     // Document config
     const [docType, setDocType] = useState<DocumentType>("brd");
-    const [selectedModel, setSelectedModel] = useState("azure-openai");
+    const [selectedModel, setSelectedModel] = useState(CLIENT_DEFAULT_MODEL);
     const [additionalContext, setAdditionalContext] = useState("");
     const [customTemplate, setCustomTemplate] = useState("");
     const [showTemplateInput, setShowTemplateInput] = useState(false);

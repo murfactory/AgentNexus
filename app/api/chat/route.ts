@@ -12,7 +12,7 @@ import { getCustomerBySlug } from "@/shared/lib/db/customers-client";
 import { logRagInteraction } from "@/features/knowledge/lib/ragas/evaluation";
 import { v4 as uuidv4 } from "uuid";
 import { checkQuota, trackUsage } from "@/shared/lib/cost/quota-manager";
-import { DEFAULT_EMBEDDING_MODEL, DEFAULT_CHAT_MODEL, AZURE_OPENAI_API_VERSION, AZURE_OPENAI_EMBEDDING_API_VERSION, TEMPERATURE_SEARCH } from '@/shared/config/defaults';
+import { DEFAULT_EMBEDDING_MODEL, DEFAULT_CHAT_MODEL, DEFAULT_INTENT_MODEL, AZURE_OPENAI_API_VERSION, AZURE_OPENAI_EMBEDDING_API_VERSION, TEMPERATURE_SEARCH } from '@/shared/config/defaults';
 
 // --- CONFIGURATION ---
 const AZURE_SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT;
@@ -295,7 +295,7 @@ async function handleRagFlow(
         const classification = await classifyIntent(lastUserMessage, chatClient);
         // Estimate tokens for classification (Input + Output)
         const classificationTokens = Math.ceil((lastUserMessage.length + 100) / 4); // Rough estimate
-        await trackUsage("gpt-4o-intent", classificationTokens);
+        await trackUsage(`${DEFAULT_INTENT_MODEL}-intent`, classificationTokens);
 
         intent = classification.intent;
         if (classification.isDeepResearchNeeded) isDeepResearchNeeded = true;

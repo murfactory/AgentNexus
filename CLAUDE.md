@@ -52,7 +52,7 @@ Gilt auch für kleine Fixes — prod bleibt sonst zurück. Vor dem Prod-Deploy g
 - **Framework**: Next.js 15 (App Router, TypeScript, Tailwind CSS v4)
 - **Auth**: NextAuth v5 mit Microsoft Entra ID
 - **DB**: Azure SQL via `mssql` npm package, Singleton Pool (`shared/lib/db/sql-client.ts`)
-- **AI**: Vercel AI SDK (`ai` package), Multi-Provider (Azure OpenAI, OpenAI, Z.ai/GLM, Claude)
+- **AI**: Vercel AI SDK (`ai` package), Azure AI Foundry deployments only — Endpoint/Key resolve via `AZURE_OPENAI_ENDPOINT` / `AZURE_OPENAI_API_KEY`. Modelle pro Feature über `MODEL_*` Env-Vars steuerbar; im Code immer `getModelFor(feature)` aus [shared/config/defaults.ts](shared/config/defaults.ts) statt hartcodierter Deployment-Namen. Direct OpenAI/Anthropic/Z.ai sind verboten (DSGVO/Datenresidency).
 - **UI**: Tailwind CSS, Radix UI Primitives (`shared/components/ui/`), Lucide Icons
 - **Hosting**: Azure App Service
 - **i18n**: next-intl (de/en)

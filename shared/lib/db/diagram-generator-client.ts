@@ -32,7 +32,11 @@ function mapSession(row: Record<string, unknown>): DiagramSession {
         title: String(row.title),
         diagram_type: normalizeType(row.diagram_type),
         current_code: String(row.current_code ?? ""),
-        model: String(row.model ?? "azure-openai"),
+        // Don't substitute a default here — the messages route + dashboard
+        // both normalize legacy "azure-openai" / empty values to the current
+        // server default, so passing the raw DB value through keeps the
+        // normalization in one place.
+        model: String(row.model ?? ""),
         is_public: row.is_public === true || row.is_public === 1 || row.is_public === "1",
         folder_id: row.folder_id == null ? null : String(row.folder_id),
         created_at: new Date(row.created_at as string | Date).toISOString(),

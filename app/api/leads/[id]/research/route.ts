@@ -12,6 +12,7 @@ import {
 } from "@/features/leads/lib/research-queries";
 import { deepResearchLead } from "@/features/leads/lib/deep-research";
 import type { UserContext } from "@/features/leads/lib/types";
+import { getModelFor } from "@/shared/config/defaults";
 
 export const maxDuration = 300; // 5 minutes for the in-process async generation
 
@@ -49,7 +50,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
         const lead = await getLeadById(id, r.user);
         if (!lead) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-        const modelId = "azure-openai";
+        const modelId = getModelFor('leads');
         const reportId = await createResearchReport(id, r.user, modelId);
 
         // Fire-and-forget: run generation in-process after responding.

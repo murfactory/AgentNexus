@@ -108,12 +108,12 @@ export function MyWeekPanel() {
             {weekList.map((w) => {
               const iw = isoWeekOf(w);
               const rows = data.allocations.filter((a) => a.week_start === w);
-              const total = rows.reduce((s, r) => s + Number(r.days), 0);
+              const total = rows.reduce((s, r) => s + Number(r.hours), 0);
               return (
                 <div key={w} className="min-h-[160px] border-l border-white/5 p-3 first:border-l-0">
                   <div className="mb-2 flex items-baseline justify-between">
                     <span className="text-[10px] font-bold text-slate-500">KW {iw.week}</span>
-                    <span className="text-[10px] tabular-nums text-slate-500">{total.toFixed(1)}d</span>
+                    <span className="text-[10px] tabular-nums text-slate-500">{total.toFixed(2).replace(/\.?0+$/, "")}h</span>
                   </div>
                   <div className="space-y-1">
                     {rows.map((a) => {
@@ -134,7 +134,7 @@ export function MyWeekPanel() {
                           <span className="flex-1 truncate" title={a.note ?? undefined}>
                             {label}
                           </span>
-                          <span className="tabular-nums">{Number(a.days)}d</span>
+                          <span className="tabular-nums">{Number(a.hours)}h</span>
                           {a.allocation_type !== "project" && (
                             <button
                               onClick={() => void del(a.id)}

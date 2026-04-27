@@ -9,6 +9,7 @@ interface Props {
   week: string;
   allocations: ResourceAllocation[];
   projects: Map<string, ProjectPickerEntry>;
+  capacityHours: number;
   onClose: () => void;
   onMutate: () => void;
   canEdit: boolean;
@@ -18,6 +19,7 @@ export function AllocationDetailsPopover({
   week,
   allocations,
   projects,
+  capacityHours,
   onClose,
   onMutate,
   canEdit,
@@ -25,9 +27,9 @@ export function AllocationDetailsPopover({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const patchDays = async (id: string, days: number) => {
-    if (days < 0.5 || days > 5 || days * 2 !== Math.floor(days * 2)) {
-      setErr("Tage zwischen 0.5 und 5.0 in 0.5er-Schritten");
+  const patchHours = async (id: string, hours: number) => {
+    if (hours < 0.25 || hours > 60 || hours * 4 !== Math.floor(hours * 4)) {
+      setErr("Stunden zwischen 0.25 und 60 in 0.25er-Schritten");
       return;
     }
     setBusy(true);
@@ -35,7 +37,7 @@ export function AllocationDetailsPopover({
     const res = await fetch(`/api/resource-planner/allocations/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ days }),
+      body: JSON.stringify({ hours }),
     });
     if (!res.ok) setErr((await res.json().catch(() => ({})))?.error || "Fehler beim Speichern");
     setBusy(false);
@@ -60,6 +62,7 @@ export function AllocationDetailsPopover({
     onMutate();
   };
 
+  const total = allocations.reduce((s, a) => s + Number(a.hours), 0);
   const iw = isoWeekOf(week);
   return (
     <div
@@ -107,18 +110,18 @@ export function AllocationDetailsPopover({
                 {canEdit ? (
                   <input
                     type="number"
-                    min={0.5}
-                    max={5}
-                    step={0.5}
-                    defaultValue={Number(a.days)}
-                    onBlur={(e) => void patchDays(a.id, Number(e.target.value))}
-                    className="w-16 rounded border border-white/10 bg-slate-950 px-1 py-0.5 text-xs text-white"
+                    min={0.25}
+                    max={60}
+                    step={0.25}
+                    defaultValue={Number(a.hours)}
+                    onBlur={(e) => void patchHours(a.id, Number(e.target.value))}
+                    className="w-20 rounded border border-white/10 bg-slate-950 px-1 py-0.5 text-xs text-white"
                     disabled={busy}
                   />
                 ) : (
-                  <span className="tabular-nums text-xs text-slate-300">{Number(a.days)}</span>
+                  <span className="tabular-nums text-xs text-slate-300">{Number(a.hours)}</span>
                 )}
-                <span className="text-[10px] text-slate-500">d</span>
+                <span className="text-[10px] text-slate-500">h</span>
                 {canEdit && (
                   <>
                     <button
@@ -145,6 +148,14 @@ export function AllocationDetailsPopover({
             );
           })}
         </div>
+        {allocations.length > 0 && (
+          <div className="flex justify-between border-t border-white/5 pt-2 text-xs text-slate-300">
+            <span>Σ Woche</span>
+            <span className="tabular-nums">
+              {total.toFixed(2).replace(/\.?0+$/, "")}h / {capacityHours}h Soll
+            </span>
+          </div>
+        )}
         {err && <div className="text-xs text-red-400">{err}</div>}
       </div>
     </div>

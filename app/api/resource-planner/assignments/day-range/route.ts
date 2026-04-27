@@ -18,21 +18,8 @@ import type { AllocationType } from "@/features/resource-planner/types";
  * POST /api/resource-planner/assignments/day-range
  *
  * Day-granular entry for absences (Urlaub/Krank/Feiertag/Training/Intern).
- * User picks from-date + to-date; server counts workdays per ISO week and
- * creates one ResourceAllocations row per week with the real weekday count.
- *
- * Body:
- *   {
- *     user_id: number,
- *     allocation_type: "vacation" | "sick" | "holiday" | "training" | "internal",
- *     from_date: "YYYY-MM-DD",
- *     to_date: "YYYY-MM-DD",
- *     half_day?: boolean,      // multiplies workday count by 0.5
- *     note?: string,
- *   }
- *
- * Not for project allocations — those keep the week-based /assignments endpoint
- * because they're planned as "X days per week for N weeks" without specific dates.
+ * Server counts workdays per ISO week and creates one ResourceAllocations row
+ * per week. Hours = workdays × 8 (or × 4 when half_day = true).
  */
 
 const ABSENCE_TYPES: AllocationType[] = [
@@ -42,6 +29,8 @@ const ABSENCE_TYPES: AllocationType[] = [
   "training",
   "internal",
 ];
+
+const HOURS_PER_WORKDAY = 8;
 
 export async function POST(req: Request) {
   const session = await auth();
@@ -83,7 +72,6 @@ export async function POST(req: Request) {
   if (user_id !== me.id && !canPlanOtherUser(actor)) {
     return NextResponse.json({ error: "forbidden: cannot plan other users" }, { status: 403 });
   }
-  // Absences are planned on a user; reuse canPlanProject with project_id=null to route through the absence branch.
   if (!canPlanProject(actor, null, allocation_type, user_id)) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
@@ -102,45 +90,24 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "cut-off: past weeks are read-only" }, { status: 409 });
   }
 
-  // Write each week as its own allocation row. Share one assignment_group_id so
-  // "Gruppe löschen" in the UI wipes the whole vacation block in one click.
-  // We call createAssignment N times with a shared group id? No — createAssignment
-  // builds the group internally. Instead, we reuse it once per bucket with
-  // days_per_week = that bucket's workdays (×0.5 if halbtags), and stitch the
-  // resulting rows under a single group id manually.
-  //
-  // Simpler: inline a direct transactional insert here so all rows share one group.
-  // But that duplicates transaction logic. We'll call createAssignment once with
-  // all weeks at the SAME days_per_week — except the day counts differ per week.
-  //
-  // Cleanest: do one createAssignment call per distinct days-count, then merge
-  // group ids in the response. But we promised one group per assignment.
-  //
-  // Pragmatic: createAssignment takes `weeks: string[]` + single days_per_week.
-  // If all buckets have the same workday count (common case: 5/5/5), one call.
-  // Otherwise we fall back to multiple groups linked by a parent UUID in a
-  // client-facing wrapper response. For now we just do one call per distinct
-  // days-count and return all group ids together — the user sees them as one
-  // "Abwesenheit" semantically, but "Gruppe löschen" will only clear one group
-  // at a time if the week counts differ. Acceptable trade-off; full-week
-  // absences (the common case) stay as a single group.
-
-  const byDayCount = new Map<number, string[]>();
+  // Group buckets by hours-per-week so all weeks with the same workday count
+  // share one assignment_group_id. Common case (full weeks Mon-Fri) → single group.
+  const byHourCount = new Map<number, string[]>();
   for (const b of buckets) {
-    const days = (halfDay ? b.workdays * 0.5 : b.workdays);
-    const list = byDayCount.get(days) ?? [];
+    const hours = (halfDay ? b.workdays * 0.5 : b.workdays) * HOURS_PER_WORKDAY;
+    const list = byHourCount.get(hours) ?? [];
     list.push(b.week_start);
-    byDayCount.set(days, list);
+    byHourCount.set(hours, list);
   }
 
-  const created: { group_id: string; allocation_ids: string[]; weeks: string[]; days_per_week: number }[] = [];
-  for (const [days, weeks] of byDayCount.entries()) {
+  const created: { group_id: string; allocation_ids: string[]; weeks: string[]; hours_per_week: number }[] = [];
+  for (const [hours, weeks] of byHourCount.entries()) {
     const res = await createAssignment({
       user_id,
       project_id: null,
       allocation_type: allocation_type as AllocationType,
       weeks,
-      days_per_week: days,
+      hours_per_week: hours,
       note: typeof note === "string" ? note : undefined,
       created_by: me.id,
     });
@@ -148,7 +115,7 @@ export async function POST(req: Request) {
       group_id: res.group_id,
       allocation_ids: res.allocation_ids,
       weeks,
-      days_per_week: days,
+      hours_per_week: hours,
     });
   }
 

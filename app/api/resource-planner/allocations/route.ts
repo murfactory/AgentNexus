@@ -1,7 +1,11 @@
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
 import { getUserByEmail } from "@/shared/lib/db/workspace-client";
-import { listAllocations, computeOverbookings } from "@/features/resource-planner/lib/allocations-repo";
+import {
+  listAllocations,
+  computeOverbookings,
+  computeWeeklyUsage,
+} from "@/features/resource-planner/lib/allocations-repo";
 import { loadActor, isManagerOrAdmin } from "@/features/resource-planner/lib/rbac";
 
 export async function GET(req: Request) {
@@ -44,8 +48,16 @@ export async function GET(req: Request) {
     project_ids: projectIdsFilter,
   });
   const overbookings = await computeOverbookings(from, to);
+  const weeklyUsage = await computeWeeklyUsage(from, to);
   const scopedOverbookings = userIdsFilter
     ? overbookings.filter((o) => userIdsFilter!.includes(o.user_id))
     : overbookings;
-  return NextResponse.json({ allocations, overbookings: scopedOverbookings });
+  const scopedUsage = userIdsFilter
+    ? weeklyUsage.filter((u) => userIdsFilter!.includes(u.user_id))
+    : weeklyUsage;
+  return NextResponse.json({
+    allocations,
+    overbookings: scopedOverbookings,
+    weeklyUsage: scopedUsage,
+  });
 }

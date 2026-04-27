@@ -45,13 +45,13 @@ export async function PATCH(req: Request, ctx: ParamCtx) {
   if ("err" in a) return a.err;
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== "object") return NextResponse.json({ error: "invalid json" }, { status: 400 });
-  const patch: { days?: number; note?: string | null } = {};
-  if ("days" in body) {
-    const d = (body as { days: unknown }).days;
-    if (typeof d !== "number" || d < 0.5 || d > 5.0 || d * 2 !== Math.floor(d * 2)) {
-      return NextResponse.json({ error: "days invalid (0.5..5.0, 0.5 steps)" }, { status: 400 });
+  const patch: { hours?: number; note?: string | null } = {};
+  if ("hours" in body) {
+    const h = (body as { hours: unknown }).hours;
+    if (typeof h !== "number" || h < 0.25 || h > 60.0 || h * 4 !== Math.floor(h * 4)) {
+      return NextResponse.json({ error: "hours invalid (0.25..60.0, 0.25 steps)" }, { status: 400 });
     }
-    patch.days = d;
+    patch.hours = h;
   }
   if ("note" in body) {
     const n = (body as { note: unknown }).note;

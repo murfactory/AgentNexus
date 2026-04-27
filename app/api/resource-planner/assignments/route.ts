@@ -40,7 +40,7 @@ export async function POST(req: Request) {
     allocation_type,
     from_week,
     to_week,
-    days_per_week,
+    hours_per_week,
     note,
   } = body as Record<string, unknown>;
 
@@ -48,11 +48,11 @@ export async function POST(req: Request) {
   if (typeof allocation_type !== "string" || !ALLOC_TYPES.includes(allocation_type as AllocationType)) {
     return NextResponse.json({ error: "invalid allocation_type" }, { status: 400 });
   }
-  if (typeof days_per_week !== "number" || days_per_week < 0.5 || days_per_week > 5.0) {
-    return NextResponse.json({ error: "days_per_week out of range (0.5..5.0)" }, { status: 400 });
+  if (typeof hours_per_week !== "number" || hours_per_week < 0.25 || hours_per_week > 60.0) {
+    return NextResponse.json({ error: "hours_per_week out of range (0.25..60.0)" }, { status: 400 });
   }
-  if (days_per_week * 2 !== Math.floor(days_per_week * 2)) {
-    return NextResponse.json({ error: "days_per_week must be 0.5 steps" }, { status: 400 });
+  if (hours_per_week * 4 !== Math.floor(hours_per_week * 4)) {
+    return NextResponse.json({ error: "hours_per_week must be 0.25 steps" }, { status: 400 });
   }
   if (typeof from_week !== "string" || typeof to_week !== "string") {
     return NextResponse.json({ error: "from_week/to_week required (YYYY-MM-DD)" }, { status: 400 });
@@ -92,7 +92,7 @@ export async function POST(req: Request) {
     project_id: (project_id as string | null) ?? null,
     allocation_type: allocation_type as AllocationType,
     weeks,
-    days_per_week,
+    hours_per_week,
     note: typeof note === "string" ? note : undefined,
     created_by: me.id,
   });

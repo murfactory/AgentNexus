@@ -24,6 +24,7 @@ interface Props {
 }
 
 const TODAY_ISO = () => new Date().toISOString().slice(0, 10);
+const HOURS_PER_WORKDAY = 8;
 
 export function AssignmentDialog({
   initialUserId,
@@ -44,13 +45,13 @@ export function AssignmentDialog({
   const [projectId, setProjectId] = useState<string | null>(null);
   const [absenceType, setAbsenceType] = useState<AllocationType>("vacation");
 
-  // Project mode — week-based planning ("X Tage pro Woche für N Wochen")
+  // Project mode — week-based planning ("X Stunden pro Woche für N Wochen")
   const initialMonday = initialWeek
     ? toMondayIso(new Date(initialWeek))
     : toMondayIso(new Date());
   const [fromWeek, setFromWeek] = useState<string>(initialMonday);
   const [toWeek, setToWeek] = useState<string>(initialMonday);
-  const [daysPerWeek, setDaysPerWeek] = useState<number>(3);
+  const [hoursPerWeek, setHoursPerWeek] = useState<number>(8);
 
   // Absence mode — day-level range, automatic per-week workday aggregation
   const [fromDate, setFromDate] = useState<string>(() => initialWeek ?? TODAY_ISO());
@@ -63,7 +64,7 @@ export function AssignmentDialog({
 
   useEffect(() => {
     if (!forceSelfAbsence) {
-      fetch("/api/workspace/users-list")
+      fetch("/api/resource-planner/users")
         .then((r) => (r.ok ? r.json() : { users: [] }))
         .then((d) => setUsers(d.users || []))
         .catch(() => setUsers([]));
@@ -87,13 +88,13 @@ export function AssignmentDialog({
     const buckets = splitDateRangeByWeek(fromDate, toDate);
     return buckets.map((b) => ({
       ...b,
-      days: halfDay ? b.workdays * 0.5 : b.workdays,
+      hours: (halfDay ? b.workdays * 0.5 : b.workdays) * HOURS_PER_WORKDAY,
       iso_week: isoWeekOf(b.week_start).week,
     }));
   }, [mode, fromDate, toDate, halfDay]);
-  const absenceTotalDays = absencePreview.reduce((s, r) => s + r.days, 0);
+  const absenceTotalHours = absencePreview.reduce((s, r) => s + r.hours, 0);
 
-  // Project preview — compute normalized week count + total days
+  // Project preview — compute normalized week count + total hours
   const projectPreview = useMemo(() => {
     if (mode !== "project") return null;
     const fromMon = mondayIsoFromString(fromWeek);
@@ -106,8 +107,8 @@ export function AssignmentDialog({
           new Date(`${fromMon}T00:00:00Z`).getTime()) /
           msWeek,
       ) + 1;
-    return { fromMon, toMon, count, totalDays: count * daysPerWeek };
-  }, [mode, fromWeek, toWeek, daysPerWeek]);
+    return { fromMon, toMon, count, totalHours: count * hoursPerWeek };
+  }, [mode, fromWeek, toWeek, hoursPerWeek]);
 
   const submit = async (alsoAddAsTeamMember = false) => {
     setError(null);
@@ -117,11 +118,11 @@ export function AssignmentDialog({
       if (!projectId) return setError("Projekt wählen");
       if (fromWeek > toWeek) return setError("Von-Woche muss ≤ Bis-Woche sein");
       if (
-        daysPerWeek < 0.5 ||
-        daysPerWeek > 5.0 ||
-        daysPerWeek * 2 !== Math.floor(daysPerWeek * 2)
+        hoursPerWeek < 0.25 ||
+        hoursPerWeek > 60.0 ||
+        hoursPerWeek * 4 !== Math.floor(hoursPerWeek * 4)
       ) {
-        return setError("Tage pro Woche zwischen 0.5 und 5.0 in 0.5er-Schritten");
+        return setError("Stunden pro Woche zwischen 0.25 und 60.0 in 0.25er-Schritten");
       }
     } else {
       if (fromDate > toDate) return setError("Von-Datum muss ≤ Bis-Datum sein");
@@ -152,7 +153,7 @@ export function AssignmentDialog({
             allocation_type: "project",
             from_week: fromWeek,
             to_week: toWeek,
-            days_per_week: daysPerWeek,
+            hours_per_week: hoursPerWeek,
             note: note || undefined,
           }),
         });
@@ -308,14 +309,14 @@ export function AssignmentDialog({
               </label>
             </div>
             <label className="block text-xs text-slate-400">
-              Tage pro Woche
+              Stunden pro Woche
               <input
                 type="number"
-                min={0.5}
-                max={5}
-                step={0.5}
-                value={daysPerWeek}
-                onChange={(e) => setDaysPerWeek(Number(e.target.value))}
+                min={0.25}
+                max={60}
+                step={0.25}
+                value={hoursPerWeek}
+                onChange={(e) => setHoursPerWeek(Number(e.target.value))}
                 className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
               />
             </label>
@@ -327,7 +328,7 @@ export function AssignmentDialog({
                 {projectPreview
                   ? ` Anlegung: ${projectPreview.count} Woche${
                       projectPreview.count === 1 ? "" : "n"
-                    } à ${daysPerWeek}d = ${projectPreview.totalDays}d gesamt.`
+                    } à ${hoursPerWeek}h = ${projectPreview.totalHours}h gesamt.`
                   : ""}
               </span>
             </div>
@@ -380,7 +381,7 @@ export function AssignmentDialog({
                 onChange={(e) => setHalfDay(e.target.checked)}
                 className="h-3.5 w-3.5 rounded border-white/10 bg-slate-900"
               />
-              Halbtags (0.5d pro Werktag)
+              Halbtags (4h pro Werktag)
             </label>
             {absencePreview.length > 0 ? (
               <div className="rounded border border-slate-700/50 bg-slate-900/40 px-3 py-2 text-[11px] text-slate-300">
@@ -394,12 +395,12 @@ export function AssignmentDialog({
                       <span>
                         KW {r.iso_week} (ab {r.week_start})
                       </span>
-                      <span className="tabular-nums text-slate-200">{r.days}d</span>
+                      <span className="tabular-nums text-slate-200">{r.hours}h</span>
                     </li>
                   ))}
                   <li className="mt-1 flex justify-between border-t border-slate-700/50 pt-1 font-bold text-slate-200">
                     <span>Gesamt</span>
-                    <span className="tabular-nums">{absenceTotalDays}d</span>
+                    <span className="tabular-nums">{absenceTotalHours}h</span>
                   </li>
                 </ul>
                 <div className="mt-1 text-[10px] text-slate-500">

@@ -14,7 +14,7 @@ export async function getResourceAvailability(
   const uids = userIds.map((u, i) => { req.input(`u${i}`, sql.Int, u); return `@u${i}`; }).join(",");
   const res = await req.query(`
     SELECT ra.user_id, u.display_name, ra.week_start,
-           SUM(ra.days) AS days_allocated,
+           SUM(ra.hours) AS hours_allocated,
            MAX(CASE WHEN ra.allocation_type <> 'project' THEN 1 ELSE 0 END) AS has_absence,
            STRING_AGG(DISTINCT CONVERT(NVARCHAR(100), p.name), '|') AS other_projects
     FROM ResourceAllocations ra
@@ -28,7 +28,7 @@ export async function getResourceAvailability(
     user_id: Number(r.user_id),
     user_display_name: String(r.display_name),
     week_start: r.week_start instanceof Date ? r.week_start.toISOString().slice(0, 10) : String(r.week_start).slice(0, 10),
-    days_allocated: Number(r.days_allocated ?? 0),
+    hours_allocated: Number(r.hours_allocated ?? 0),
     has_absence: !!r.has_absence,
     other_projects: r.other_projects ? String(r.other_projects).split("|").filter(Boolean) : [],
   }));

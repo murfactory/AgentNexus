@@ -24,15 +24,15 @@ export async function GET() {
 
   const weeks = weeksList.map((wk) => {
     const rows = allocations.filter((a) => a.week_start === wk);
-    const total = rows.reduce((s, r) => s + Number(r.days), 0);
+    const total = rows.reduce((s, r) => s + Number(r.hours), 0);
     const breakdown = rows.map((r) => ({
       allocation_type: r.allocation_type,
       project_id: r.project_id,
       project_name: r.project_id ? projectMap.get(r.project_id)?.name ?? "Unbekannt" : null,
       color: r.project_id ? projectMap.get(r.project_id)?.color ?? null : null,
-      days: Number(r.days),
+      hours: Number(r.hours),
     }));
-    return { week_start: wk, total_days: total, breakdown };
+    return { week_start: wk, total_hours: total, breakdown };
   });
 
   return NextResponse.json({ from, to, weeks });

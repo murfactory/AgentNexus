@@ -1,6 +1,11 @@
 import sql from "mssql";
 import { getPool } from "@/shared/lib/db/sql-client";
-import type { ResourceAllocation, OverbookingEntry, AllocationType } from "../types";
+import type {
+  ResourceAllocation,
+  OverbookingEntry,
+  WeeklyUsageEntry,
+  AllocationType,
+} from "../types";
 
 export interface ListFilter {
   from: string;
@@ -22,7 +27,7 @@ function mapRow(r: Record<string, unknown>): ResourceAllocation {
     project_id: r.project_id ? String(r.project_id) : null,
     allocation_type: r.allocation_type as AllocationType,
     week_start: toIsoDateString(r.week_start),
-    days: Number(r.days),
+    hours: Number(r.hours),
     assignment_group_id: r.assignment_group_id ? String(r.assignment_group_id) : null,
     note: (r.note as string | null) ?? null,
     created_by: Number(r.created_by),
@@ -61,7 +66,7 @@ export async function listAllocations(filter: ListFilter): Promise<ResourceAlloc
     else if (allowsNull) clauses.push(`project_id IS NULL`);
   }
   const res = await req.query(`
-    SELECT id, user_id, project_id, allocation_type, week_start, days,
+    SELECT id, user_id, project_id, allocation_type, week_start, hours,
            assignment_group_id, note, created_by, created_at, updated_at
     FROM ResourceAllocations
     WHERE ${clauses.join(" AND ")}
@@ -70,6 +75,11 @@ export async function listAllocations(filter: ListFilter): Promise<ResourceAlloc
   return res.recordset.map(mapRow);
 }
 
+/**
+ * Compute overbookings against per-user weekly capacity. Joins through
+ * WorkspaceUsers ↔ WorkspaceTeamMembers via email; falls back to 40h when the
+ * user has no WorkspaceTeamMembers row yet.
+ */
 export async function computeOverbookings(from: string, to: string): Promise<OverbookingEntry[]> {
   const pool = await getPool();
   const res = await pool
@@ -77,16 +87,45 @@ export async function computeOverbookings(from: string, to: string): Promise<Ove
     .input("from", sql.Date, from)
     .input("to", sql.Date, to)
     .query(`
-      SELECT user_id, week_start, SUM(days) AS total_days
-      FROM ResourceAllocations
-      WHERE week_start BETWEEN @from AND @to
-      GROUP BY user_id, week_start
-      HAVING SUM(days) > 5.0
+      SELECT a.user_id, a.week_start,
+             SUM(a.hours) AS total_hours,
+             COALESCE(tm.weekly_capacity_hours, 40) AS capacity_hours
+      FROM ResourceAllocations a
+      LEFT JOIN WorkspaceUsers wu       ON wu.id = a.user_id
+      LEFT JOIN WorkspaceTeamMembers tm ON tm.user_email = wu.email
+      WHERE a.week_start BETWEEN @from AND @to
+      GROUP BY a.user_id, a.week_start, tm.weekly_capacity_hours
+      HAVING SUM(a.hours) > COALESCE(tm.weekly_capacity_hours, 40)
     `);
   return res.recordset.map((r) => ({
     user_id: Number(r.user_id),
     week_start: toIsoDateString(r.week_start),
-    total_days: Number(r.total_days),
+    total_hours: Number(r.total_hours),
+    capacity_hours: Number(r.capacity_hours),
+  }));
+}
+
+/**
+ * Per-user-and-week sum of allocated hours in the range — used by the Soll/Ist
+ * load bar. Capacity stays in the frontend (lives on users[]) so this query
+ * remains trivial.
+ */
+export async function computeWeeklyUsage(from: string, to: string): Promise<WeeklyUsageEntry[]> {
+  const pool = await getPool();
+  const res = await pool
+    .request()
+    .input("from", sql.Date, from)
+    .input("to", sql.Date, to)
+    .query(`
+      SELECT user_id, week_start, SUM(hours) AS used_hours
+      FROM ResourceAllocations
+      WHERE week_start BETWEEN @from AND @to
+      GROUP BY user_id, week_start
+    `);
+  return res.recordset.map((r) => ({
+    user_id: Number(r.user_id),
+    week_start: toIsoDateString(r.week_start),
+    used_hours: Number(r.used_hours),
   }));
 }
 
@@ -95,7 +134,7 @@ export interface AssignmentCreateInput {
   project_id: string | null;
   allocation_type: AllocationType;
   weeks: string[];
-  days_per_week: number;
+  hours_per_week: number;
   note?: string;
   created_by: number;
 }
@@ -118,15 +157,15 @@ export async function createAssignment(
         .input("pid", sql.UniqueIdentifier, input.project_id)
         .input("atype", sql.NVarChar, input.allocation_type)
         .input("wk", sql.Date, wk)
-        .input("days", sql.Decimal(3, 1), input.days_per_week)
+        .input("hours", sql.Decimal(5, 2), input.hours_per_week)
         .input("gid", sql.UniqueIdentifier, groupId)
         .input("note", sql.NVarChar, input.note ?? null)
         .input("cb", sql.Int, input.created_by)
         .query(`
           DECLARE @id UNIQUEIDENTIFIER = NEWID();
           INSERT INTO ResourceAllocations
-            (id, user_id, project_id, allocation_type, week_start, days, assignment_group_id, note, created_by)
-          VALUES (@id, @uid, @pid, @atype, @wk, @days, @gid, @note, @cb);
+            (id, user_id, project_id, allocation_type, week_start, hours, assignment_group_id, note, created_by)
+          VALUES (@id, @uid, @pid, @atype, @wk, @hours, @gid, @note, @cb);
           SELECT LOWER(CONVERT(varchar(36), @id)) AS id;
         `);
       ids.push(r.recordset[0].id);
@@ -141,14 +180,14 @@ export async function createAssignment(
 
 export async function updateAllocation(
   id: string,
-  patch: { days?: number; note?: string | null },
+  patch: { hours?: number; note?: string | null },
 ): Promise<void> {
   const pool = await getPool();
   const fields: string[] = [];
   const req = pool.request().input("id", sql.UniqueIdentifier, id);
-  if (patch.days !== undefined) {
-    fields.push("days = @days");
-    req.input("days", sql.Decimal(3, 1), patch.days);
+  if (patch.hours !== undefined) {
+    fields.push("hours = @hours");
+    req.input("hours", sql.Decimal(5, 2), patch.hours);
   }
   if (patch.note !== undefined) {
     fields.push("note = @note");
@@ -181,7 +220,7 @@ export async function getAllocation(id: string): Promise<ResourceAllocation | nu
     .request()
     .input("id", sql.UniqueIdentifier, id)
     .query(`
-      SELECT id, user_id, project_id, allocation_type, week_start, days,
+      SELECT id, user_id, project_id, allocation_type, week_start, hours,
              assignment_group_id, note, created_by, created_at, updated_at
       FROM ResourceAllocations WHERE id = @id
     `);

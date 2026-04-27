@@ -85,7 +85,7 @@ export interface ResourceAvailabilityEntry {
   user_id: number;
   user_display_name: string;
   week_start: string;
-  days_allocated: number;
+  hours_allocated: number;
   has_absence: boolean;
   other_projects: string[];
 }

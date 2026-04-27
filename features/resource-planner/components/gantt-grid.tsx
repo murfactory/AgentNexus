@@ -1,9 +1,11 @@
 "use client";
 import { useMemo, useState } from "react";
+import { Info } from "lucide-react";
 import type { PlannerView } from "../lib/use-planner-state";
 import { WeekCell } from "./week-cell";
 import { AllocationDetailsPopover } from "./allocation-details-popover";
 import { AssignmentDialog } from "./assignment-dialog";
+import { UserDetailSheet } from "./user-detail-sheet";
 import { isoWeekOf } from "../lib/weeks";
 
 interface Props {
@@ -12,13 +14,14 @@ interface Props {
 }
 
 export function GanttGrid({ state, onMutate }: Props) {
-  const { allocations, overbookings, projects, users, weeks } = state;
+  const { allocations, overbookings, projects, users, weeks, weekUsageByUser } = state;
 
   const [dialogFor, setDialogFor] = useState<
     | { userId: number | undefined; week: string | undefined }
     | null
   >(null);
   const [detailsFor, setDetailsFor] = useState<{ userId: number; week: string } | null>(null);
+  const [sheetFor, setSheetFor] = useState<number | null>(null);
 
   const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const overbookedSet = useMemo(
@@ -35,13 +38,13 @@ export function GanttGrid({ state, onMutate }: Props) {
     return m;
   }, [allocations]);
 
-  // Show all users if the team is small, otherwise only those with any allocation in range.
-  // Avoids overwhelming the grid on first load before anything is planned.
   const relevantUsers = useMemo(() => {
     const withAlloc = new Set(allocations.map((a) => a.user_id));
     if (users.length <= 25 || withAlloc.size === 0) return users;
     return users.filter((u) => withAlloc.has(u.id));
   }, [allocations, users]);
+
+  const sheetUser = sheetFor != null ? users.find((u) => u.id === sheetFor) ?? null : null;
 
   if (state.loading && !allocations.length) {
     return <div className="p-6 text-sm text-slate-500">Lade…</div>;
@@ -53,6 +56,9 @@ export function GanttGrid({ state, onMutate }: Props) {
   const detailAllocations = detailsFor
     ? userAllocMap.get(`${detailsFor.userId}|${detailsFor.week}`) ?? []
     : [];
+  const detailCapacity = detailsFor
+    ? users.find((u) => u.id === detailsFor.userId)?.weekly_capacity_hours ?? 40
+    : 40;
 
   return (
     <>
@@ -81,25 +87,40 @@ export function GanttGrid({ state, onMutate }: Props) {
             {relevantUsers.map((u) => (
               <tr key={u.id} className="border-b border-white/5">
                 <td className="sticky left-0 z-10 whitespace-nowrap bg-slate-900/90 px-4 py-1 font-medium text-white">
-                  <button
-                    onClick={() =>
-                      setDialogFor({ userId: u.id, week: state.anchorMonday })
-                    }
-                    className="w-full text-left hover:text-amber-300"
-                    title="Neue Zuweisung für diesen Mitarbeiter"
-                  >
-                    👤 {u.display_name || u.email}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() =>
+                        setDialogFor({ userId: u.id, week: state.anchorMonday })
+                      }
+                      className="flex-1 text-left hover:text-amber-300"
+                      title="Neue Zuweisung für diesen Mitarbeiter"
+                    >
+                      👤 {u.display_name || u.email}
+                    </button>
+                    <button
+                      onClick={() => setSheetFor(u.id)}
+                      className="text-slate-500 hover:text-amber-300"
+                      title="Details + Wochen-Kapazität bearbeiten"
+                      aria-label={`Details ${u.display_name || u.email}`}
+                    >
+                      <Info className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="text-[10px] text-slate-500 tabular-nums">
+                      {Number(u.weekly_capacity_hours)}h
+                    </span>
+                  </div>
                 </td>
                 {weeks.map((w) => {
                   const key = `${u.id}|${w}`;
                   const allocs = userAllocMap.get(key) || [];
+                  const usage = weekUsageByUser.get(key);
                   return (
                     <td key={w} className="border-l border-white/5 align-top">
                       <WeekCell
                         allocations={allocs}
                         projects={projectMap}
                         overbooked={overbookedSet.has(key)}
+                        capacityHours={usage?.capacity ?? Number(u.weekly_capacity_hours) ?? 40}
                         onClick={() =>
                           allocs.length > 0
                             ? setDetailsFor({ userId: u.id, week: w })
@@ -138,12 +159,24 @@ export function GanttGrid({ state, onMutate }: Props) {
           week={detailsFor.week}
           allocations={detailAllocations}
           projects={projectMap}
+          capacityHours={detailCapacity}
           onClose={() => setDetailsFor(null)}
           onMutate={() => {
             setDetailsFor(null);
             onMutate();
           }}
           canEdit
+        />
+      )}
+      {sheetUser && (
+        <UserDetailSheet
+          user={sheetUser}
+          canEdit
+          onClose={() => setSheetFor(null)}
+          onSaved={() => {
+            setSheetFor(null);
+            onMutate();
+          }}
         />
       )}
     </>

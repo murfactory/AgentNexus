@@ -91,12 +91,12 @@ export function TeamPanel({
 
   const currentMondayStr = currentMonday();
 
-  function currentWeekLoad(userId: number): { days: number; absence: boolean } {
+  function currentWeekLoad(userId: number): { hours: number; absence: boolean } {
     const entry = availability.find(
       (a) => a.user_id === userId && a.week_start === currentMondayStr,
     );
     return {
-      days: entry?.days_allocated ?? 0,
+      hours: entry?.hours_allocated ?? 0,
       absence: entry?.has_absence ?? false,
     };
   }
@@ -175,15 +175,15 @@ export function TeamPanel({
                     )}
                     <span
                       className={`px-1.5 py-0.5 text-[10px] rounded border ${
-                        load.days >= 5
+                        load.hours >= 40
                           ? "bg-red-500/15 text-red-300 border-red-500/30"
-                          : load.days >= 4
+                          : load.hours >= 32
                             ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
                             : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
                       }`}
                       title={`Allokation in KW ${isoWeek(currentMondayStr)}`}
                     >
-                      {load.days.toFixed(1)}d / 5d · KW {isoWeek(currentMondayStr)}
+                      {load.hours.toFixed(2).replace(/\.?0+$/, "")}h / 40h · KW {isoWeek(currentMondayStr)}
                     </span>
                     {load.absence && (
                       <span

@@ -20,7 +20,7 @@ export interface ResourceAllocation {
   project_id: string | null;
   allocation_type: AllocationType;
   week_start: string; // YYYY-MM-DD (Monday)
-  days: number;       // 0.5 .. 5.0
+  hours: number;       // 0.25 .. 60.0, Quarter-Hour-Raster
   assignment_group_id: string | null;
   note: string | null;
   created_by: number;
@@ -55,13 +55,24 @@ export interface ProjectMilestone {
 export interface OverbookingEntry {
   user_id: number;
   week_start: string;
-  total_days: number;
+  total_hours: number;
+  capacity_hours: number;
 }
+
+export interface WeeklyUsageEntry {
+  user_id: number;
+  week_start: string;
+  used_hours: number;
+}
+
+export type ResourcePlannerUserRole = "pm" | "po" | "consultant" | "dev" | "tester";
 
 export interface WorkspaceUserLite {
   id: number;
   email: string;
   display_name: string;
+  weekly_capacity_hours: number;
+  team_role: ResourcePlannerUserRole;
 }
 
 export interface AssignmentCreatePayload {
@@ -70,6 +81,6 @@ export interface AssignmentCreatePayload {
   allocation_type: AllocationType;
   from_week: string;
   to_week: string;
-  days_per_week: number;
+  hours_per_week: number;
   note?: string;
 }

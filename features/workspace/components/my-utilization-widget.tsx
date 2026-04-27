@@ -8,14 +8,16 @@ interface BreakdownSegment {
   project_id: string | null;
   project_name: string | null;
   color: string | null;
-  days: number;
+  hours: number;
 }
 
 interface WeekBar {
   week_start: string;
-  total_days: number;
+  total_hours: number;
   breakdown: BreakdownSegment[];
 }
+
+const FULL_WEEK_HOURS = 40;
 
 export function MyUtilizationWidget() {
   const [weeks, setWeeks] = useState<WeekBar[] | null>(null);
@@ -28,7 +30,7 @@ export function MyUtilizationWidget() {
   }, []);
 
   if (weeks === null) return null;
-  const anyData = weeks.some((w) => w.total_days > 0);
+  const anyData = weeks.some((w) => w.total_hours > 0);
   if (!anyData) return null;
 
   return (
@@ -38,8 +40,8 @@ export function MyUtilizationWidget() {
       </h3>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {weeks.map((w) => {
-          const total = Number(w.total_days);
-          const overbooked = total > 5;
+          const total = Number(w.total_hours);
+          const overbooked = total > FULL_WEEK_HOURS;
           const iw = isoWeekOf(w.week_start);
           return (
             <div
@@ -55,16 +57,16 @@ export function MyUtilizationWidget() {
                     overbooked ? "text-red-400" : total > 0 ? "text-white" : "text-slate-600"
                   }`}
                 >
-                  {total.toFixed(1)}d
+                  {total.toFixed(2).replace(/\.?0+$/, "")}h
                 </span>
               </div>
               <div className="flex h-2 overflow-hidden rounded-full bg-slate-800">
                 {w.breakdown.map((b, i) => (
                   <div
                     key={i}
-                    title={`${b.project_name || b.allocation_type}: ${b.days}d`}
+                    title={`${b.project_name || b.allocation_type}: ${b.hours}h`}
                     style={{
-                      width: `${(b.days / 5) * 100}%`,
+                      width: `${(b.hours / FULL_WEEK_HOURS) * 100}%`,
                       background: b.color || "#64748b",
                     }}
                   />

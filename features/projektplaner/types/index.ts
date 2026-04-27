@@ -1,3 +1,5 @@
+import type { RiskLevel } from "../lib/devops/wit-config";
+
 export type ProjectStatus = "planned" | "active" | "paused" | "done" | "archived";
 export type PhaseKey = "mobilization" | "design" | "implementation" | "deployment" | "go-live";
 export type MilestoneType = "code-freeze" | "mock-go-live" | "go-live" | "workshop" | "cutover" | "custom";
@@ -123,4 +125,30 @@ export interface ResourceAvailabilityEntry {
   hours_allocated: number;
   has_absence: boolean;
   other_projects: string[];
+}
+
+export interface DevOpsItemBase {
+  ado_id: number;
+  title: string;
+  state: string;
+  state_category: "Proposed" | "InProgress" | "Resolved" | "Completed" | "Removed" | "Unknown";
+  owner_display_name: string | null;
+  owner_email: string | null;
+  description_html: string | null;
+  tags: string[];
+  area_path: string;
+  iteration_path: string | null;
+  ado_url: string;
+  changed_date: string; // ISO datetime
+}
+
+export interface DevOpsDecisionItem extends DevOpsItemBase {
+  decision_date: string | null; // ISO date
+}
+
+export interface DevOpsRiskItem extends DevOpsItemBase {
+  probability: RiskLevel | null;
+  impact: RiskLevel | null;
+  identified_date: string | null; // ISO date
+  mitigation_plan_html: string | null;
 }

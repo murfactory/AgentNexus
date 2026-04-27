@@ -65,14 +65,8 @@ export function AllocationDetailsPopover({
   const total = allocations.reduce((s, a) => s + Number(a.hours), 0);
   const iw = isoWeekOf(week);
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-md space-y-3 rounded-xl border border-white/10 bg-[#1a1d21] p-5"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div className="w-full max-w-md space-y-3 rounded-xl border border-white/10 bg-[#1a1d21] p-5">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold text-white">
             KW {iw.week} · {week}

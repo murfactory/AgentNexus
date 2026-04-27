@@ -9,7 +9,7 @@ import type {
 } from "../types";
 import { addWeeksIso, toMondayIso, weekRangeIso } from "./weeks";
 
-export type Zoom = 4 | 12;
+export type Zoom = 1 | 4 | 12;
 
 export interface CellUsage {
   used: number;

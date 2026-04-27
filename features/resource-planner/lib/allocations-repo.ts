@@ -28,6 +28,8 @@ function mapRow(r: Record<string, unknown>): ResourceAllocation {
     allocation_type: r.allocation_type as AllocationType,
     week_start: toIsoDateString(r.week_start),
     hours: Number(r.hours),
+    workday_start: Number(r.workday_start ?? 1),
+    workday_end: Number(r.workday_end ?? 5),
     assignment_group_id: r.assignment_group_id ? String(r.assignment_group_id) : null,
     note: (r.note as string | null) ?? null,
     created_by: Number(r.created_by),
@@ -67,6 +69,7 @@ export async function listAllocations(filter: ListFilter): Promise<ResourceAlloc
   }
   const res = await req.query(`
     SELECT id, user_id, project_id, allocation_type, week_start, hours,
+           workday_start, workday_end,
            assignment_group_id, note, created_by, created_at, updated_at
     FROM ResourceAllocations
     WHERE ${clauses.join(" AND ")}
@@ -129,12 +132,18 @@ export async function computeWeeklyUsage(from: string, to: string): Promise<Week
   }));
 }
 
+export interface AssignmentBucket {
+  week_start: string;     // YYYY-MM-DD (Monday)
+  hours: number;          // hours for this single week (already pro-rated)
+  workday_start: number;  // 1=Mo .. 5=Fr
+  workday_end: number;    // 1=Mo .. 5=Fr
+}
+
 export interface AssignmentCreateInput {
   user_id: number;
   project_id: string | null;
   allocation_type: AllocationType;
-  weeks: string[];
-  hours_per_week: number;
+  buckets: AssignmentBucket[];
   note?: string;
   created_by: number;
 }
@@ -151,21 +160,23 @@ export async function createAssignment(
     );
     const groupId: string = groupRes.recordset[0].gid;
     const ids: string[] = [];
-    for (const wk of input.weeks) {
+    for (const b of input.buckets) {
       const r = await new sql.Request(tx)
         .input("uid", sql.Int, input.user_id)
         .input("pid", sql.UniqueIdentifier, input.project_id)
         .input("atype", sql.NVarChar, input.allocation_type)
-        .input("wk", sql.Date, wk)
-        .input("hours", sql.Decimal(5, 2), input.hours_per_week)
+        .input("wk", sql.Date, b.week_start)
+        .input("hours", sql.Decimal(5, 2), b.hours)
+        .input("wdStart", sql.TinyInt, b.workday_start)
+        .input("wdEnd", sql.TinyInt, b.workday_end)
         .input("gid", sql.UniqueIdentifier, groupId)
         .input("note", sql.NVarChar, input.note ?? null)
         .input("cb", sql.Int, input.created_by)
         .query(`
           DECLARE @id UNIQUEIDENTIFIER = NEWID();
           INSERT INTO ResourceAllocations
-            (id, user_id, project_id, allocation_type, week_start, hours, assignment_group_id, note, created_by)
-          VALUES (@id, @uid, @pid, @atype, @wk, @hours, @gid, @note, @cb);
+            (id, user_id, project_id, allocation_type, week_start, hours, workday_start, workday_end, assignment_group_id, note, created_by)
+          VALUES (@id, @uid, @pid, @atype, @wk, @hours, @wdStart, @wdEnd, @gid, @note, @cb);
           SELECT LOWER(CONVERT(varchar(36), @id)) AS id;
         `);
       ids.push(r.recordset[0].id);
@@ -221,6 +232,7 @@ export async function getAllocation(id: string): Promise<ResourceAllocation | nu
     .input("id", sql.UniqueIdentifier, id)
     .query(`
       SELECT id, user_id, project_id, allocation_type, week_start, hours,
+             workday_start, workday_end,
              assignment_group_id, note, created_by, created_at, updated_at
       FROM ResourceAllocations WHERE id = @id
     `);

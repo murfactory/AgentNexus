@@ -9,8 +9,7 @@ import {
 } from "@/features/resource-planner/lib/rbac";
 import { createAssignment } from "@/features/resource-planner/lib/allocations-repo";
 import {
-  mondayIsoFromString,
-  weekRangeIso,
+  splitDateRangeByWeekWithDays,
   currentMondayIso,
 } from "@/features/resource-planner/lib/weeks";
 import type { AllocationType } from "@/features/resource-planner/types";
@@ -23,6 +22,8 @@ const ALLOC_TYPES: AllocationType[] = [
   "training",
   "internal",
 ];
+
+const WORKDAYS_PER_WEEK = 5;
 
 export async function POST(req: Request) {
   const session = await auth();
@@ -38,8 +39,8 @@ export async function POST(req: Request) {
     user_id,
     project_id,
     allocation_type,
-    from_week,
-    to_week,
+    from_date,
+    to_date,
     hours_per_week,
     note,
   } = body as Record<string, unknown>;
@@ -54,13 +55,15 @@ export async function POST(req: Request) {
   if (hours_per_week * 4 !== Math.floor(hours_per_week * 4)) {
     return NextResponse.json({ error: "hours_per_week must be 0.25 steps" }, { status: 400 });
   }
-  if (typeof from_week !== "string" || typeof to_week !== "string") {
-    return NextResponse.json({ error: "from_week/to_week required (YYYY-MM-DD)" }, { status: 400 });
+  if (typeof from_date !== "string" || typeof to_date !== "string") {
+    return NextResponse.json({ error: "from_date/to_date required (YYYY-MM-DD)" }, { status: 400 });
   }
-
-  const fromMon = mondayIsoFromString(from_week);
-  const toMon = mondayIsoFromString(to_week);
-  if (fromMon > toMon) return NextResponse.json({ error: "from_week > to_week" }, { status: 400 });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from_date) || !/^\d{4}-\d{2}-\d{2}$/.test(to_date)) {
+    return NextResponse.json({ error: "date format must be YYYY-MM-DD" }, { status: 400 });
+  }
+  if (from_date > to_date) {
+    return NextResponse.json({ error: "from_date > to_date" }, { status: 400 });
+  }
 
   if (allocation_type === "project" && !project_id) {
     return NextResponse.json({ error: "project_id required when allocation_type = project" }, { status: 422 });
@@ -81,24 +84,45 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "forbidden: not authorized for this project/user" }, { status: 403 });
   }
 
+  // Bucket-Aufteilung mit Werktag-Range pro Woche.
+  const buckets = splitDateRangeByWeekWithDays(from_date, to_date);
+  if (buckets.length === 0) {
+    return NextResponse.json(
+      { error: "Zeitraum enthält keine Werktage (Mo–Fr)" },
+      { status: 400 },
+    );
+  }
+
   const cm = currentMondayIso();
-  if (!canEditPastWeek(actor, fromMon, cm)) {
+  if (!canEditPastWeek(actor, buckets[0].week_start, cm)) {
     return NextResponse.json({ error: "cut-off: past weeks are read-only" }, { status: 409 });
   }
 
-  const weeks = weekRangeIso(fromMon, toMon);
+  // Hours-Pro-Rate pro Bucket: hours_per_week × workdays_in_week / 5.
+  // Quarter-Hour-Raster bleibt für volle Wochen (5/5) garantiert; bei
+  // angeschnittenen Wochen wird auf 0.25h gerundet (4-tel-Stunde).
+  const allocBuckets = buckets.map((b) => {
+    const raw = hours_per_week * (b.workdays / WORKDAYS_PER_WEEK);
+    const rounded = Math.round(raw * 4) / 4;
+    return {
+      week_start: b.week_start,
+      hours: rounded < 0.25 ? 0.25 : rounded > 60 ? 60 : rounded,
+      workday_start: b.workday_start,
+      workday_end: b.workday_end,
+    };
+  });
+
   const result = await createAssignment({
     user_id,
     project_id: (project_id as string | null) ?? null,
     allocation_type: allocation_type as AllocationType,
-    weeks,
-    hours_per_week,
+    buckets: allocBuckets,
     note: typeof note === "string" ? note : undefined,
     created_by: me.id,
   });
   return NextResponse.json({
     assignment_group_id: result.group_id,
     allocation_ids: result.allocation_ids,
-    weeks_created: weeks.length,
+    weeks_created: allocBuckets.length,
   });
 }

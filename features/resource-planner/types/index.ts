@@ -21,6 +21,8 @@ export interface ResourceAllocation {
   allocation_type: AllocationType;
   week_start: string; // YYYY-MM-DD (Monday)
   hours: number;       // 0.25 .. 60.0, Quarter-Hour-Raster
+  workday_start: number; // 1=Mo .. 5=Fr, default 1
+  workday_end: number;   // 1=Mo .. 5=Fr, default 5
   assignment_group_id: string | null;
   note: string | null;
   created_by: number;
@@ -79,8 +81,8 @@ export interface AssignmentCreatePayload {
   user_id: number;
   project_id: string | null;
   allocation_type: AllocationType;
-  from_week: string;
-  to_week: string;
+  from_date: string; // YYYY-MM-DD, beliebiger Werktag
+  to_date: string;   // YYYY-MM-DD, beliebiger Werktag
   hours_per_week: number;
   note?: string;
 }

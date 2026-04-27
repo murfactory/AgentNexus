@@ -84,3 +84,40 @@ export function splitDateRangeByWeek(
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([week_start, workdays]) => ({ week_start, workdays }));
 }
+
+/**
+ * Like splitDateRangeByWeek but also returns the workday_start (1=Mo..5=Fr)
+ * and workday_end of the range within each week, so the UI can render
+ * partial weeks (e.g. Wed-Fri) precisely on day-cells.
+ */
+export function splitDateRangeByWeekWithDays(
+  fromIso: string,
+  toIso: string,
+): { week_start: string; workdays: number; workday_start: number; workday_end: number }[] {
+  const from = new Date(`${fromIso}T00:00:00Z`);
+  const to = new Date(`${toIso}T00:00:00Z`);
+  if (to < from) return [];
+  const buckets = new Map<string, { count: number; min: number; max: number }>();
+  for (let t = from.getTime(); t <= to.getTime(); t += DAY_MS) {
+    const d = new Date(t);
+    const dow = d.getUTCDay(); // 0=Sun..6=Sat
+    if (dow === 0 || dow === 6) continue; // skip weekends — Mon=1..Fri=5 only
+    const monday = toMondayIso(d);
+    const cur = buckets.get(monday);
+    if (!cur) {
+      buckets.set(monday, { count: 1, min: dow, max: dow });
+    } else {
+      cur.count += 1;
+      if (dow < cur.min) cur.min = dow;
+      if (dow > cur.max) cur.max = dow;
+    }
+  }
+  return Array.from(buckets.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([week_start, v]) => ({
+      week_start,
+      workdays: v.count,
+      workday_start: v.min,
+      workday_end: v.max,
+    }));
+}

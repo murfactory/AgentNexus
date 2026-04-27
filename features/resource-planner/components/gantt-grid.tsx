@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Info } from "lucide-react";
 import type { PlannerView } from "../lib/use-planner-state";
 import { WeekCell } from "./week-cell";
+import { DayCell } from "./day-cell";
 import { AllocationDetailsPopover } from "./allocation-details-popover";
 import { AssignmentDialog } from "./assignment-dialog";
 import { UserDetailSheet } from "./user-detail-sheet";
@@ -13,11 +14,24 @@ interface Props {
   onMutate: () => void;
 }
 
+const DAY_LABEL = ["Mo", "Di", "Mi", "Do", "Fr"];
+
+function addDaysIso(monday: string, days: number): string {
+  const d = new Date(`${monday}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function shortDate(iso: string): string {
+  // "2026-04-15" → "15.04"
+  return `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
+}
+
 export function GanttGrid({ state, onMutate }: Props) {
-  const { allocations, overbookings, projects, users, weeks, weekUsageByUser } = state;
+  const { allocations, overbookings, projects, users, weeks, weekUsageByUser, zoom } = state;
 
   const [dialogFor, setDialogFor] = useState<
-    | { userId: number | undefined; week: string | undefined }
+    | { userId: number | undefined; date: string | undefined }
     | null
   >(null);
   const [detailsFor, setDetailsFor] = useState<{ userId: number; week: string } | null>(null);
@@ -60,6 +74,17 @@ export function GanttGrid({ state, onMutate }: Props) {
     ? users.find((u) => u.id === detailsFor.userId)?.weekly_capacity_hours ?? 40
     : 40;
 
+  // 1W-Modus: exact 1 week, render 5 day columns Mo–Fr.
+  const isDayMode = zoom === 1 && weeks.length === 1;
+  const dayMonday = isDayMode ? weeks[0] : null;
+  const dayDates = dayMonday
+    ? Array.from({ length: 5 }, (_, i) => ({
+        index: i + 1,
+        iso: addDaysIso(dayMonday, i),
+        label: DAY_LABEL[i],
+      }))
+    : [];
+
   return (
     <>
       <div className="scrollbar-thin overflow-auto rounded-xl border border-white/5 bg-slate-950/40">
@@ -69,18 +94,28 @@ export function GanttGrid({ state, onMutate }: Props) {
               <th className="sticky left-0 z-10 w-56 border-b border-white/5 bg-slate-950/90 px-4 py-2 text-left font-bold text-slate-400">
                 Mitarbeiter
               </th>
-              {weeks.map((w) => {
-                const iw = isoWeekOf(w);
-                return (
-                  <th
-                    key={w}
-                    className="min-w-[128px] border-b border-white/5 px-2 py-2 text-center font-bold text-slate-500"
-                  >
-                    <div>KW {iw.week}</div>
-                    <div className="text-[9px] font-normal text-slate-600">{w.slice(5)}</div>
-                  </th>
-                );
-              })}
+              {isDayMode
+                ? dayDates.map((d) => (
+                    <th
+                      key={d.iso}
+                      className="min-w-[160px] border-b border-white/5 px-2 py-2 text-center font-bold text-slate-500"
+                    >
+                      <div>{d.label}</div>
+                      <div className="text-[9px] font-normal text-slate-600">{shortDate(d.iso)}</div>
+                    </th>
+                  ))
+                : weeks.map((w) => {
+                    const iw = isoWeekOf(w);
+                    return (
+                      <th
+                        key={w}
+                        className="min-w-[128px] border-b border-white/5 px-2 py-2 text-center font-bold text-slate-500"
+                      >
+                        <div>KW {iw.week}</div>
+                        <div className="text-[9px] font-normal text-slate-600">{w.slice(5)}</div>
+                      </th>
+                    );
+                  })}
             </tr>
           </thead>
           <tbody>
@@ -90,7 +125,7 @@ export function GanttGrid({ state, onMutate }: Props) {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() =>
-                        setDialogFor({ userId: u.id, week: state.anchorMonday })
+                        setDialogFor({ userId: u.id, date: state.anchorMonday })
                       }
                       className="flex-1 text-left hover:text-amber-300"
                       title="Neue Zuweisung für diesen Mitarbeiter"
@@ -110,31 +145,54 @@ export function GanttGrid({ state, onMutate }: Props) {
                     </span>
                   </div>
                 </td>
-                {weeks.map((w) => {
-                  const key = `${u.id}|${w}`;
-                  const allocs = userAllocMap.get(key) || [];
-                  const usage = weekUsageByUser.get(key);
-                  return (
-                    <td key={w} className="border-l border-white/5 align-top">
-                      <WeekCell
-                        allocations={allocs}
-                        projects={projectMap}
-                        overbooked={overbookedSet.has(key)}
-                        capacityHours={usage?.capacity ?? Number(u.weekly_capacity_hours) ?? 40}
-                        onClick={() =>
-                          allocs.length > 0
-                            ? setDetailsFor({ userId: u.id, week: w })
-                            : setDialogFor({ userId: u.id, week: w })
-                        }
-                      />
-                    </td>
-                  );
-                })}
+                {isDayMode
+                  ? dayDates.map((d) => {
+                      const wkKey = `${u.id}|${dayMonday}`;
+                      const weekAllocs = userAllocMap.get(wkKey) || [];
+                      return (
+                        <td key={d.iso} className="border-l border-white/5 align-top">
+                          <DayCell
+                            allocations={weekAllocs}
+                            projects={projectMap}
+                            dayIndex={d.index}
+                            capacityHours={Number(u.weekly_capacity_hours) || 40}
+                            onClick={() =>
+                              weekAllocs.length > 0
+                                ? setDetailsFor({ userId: u.id, week: dayMonday! })
+                                : setDialogFor({ userId: u.id, date: d.iso })
+                            }
+                          />
+                        </td>
+                      );
+                    })
+                  : weeks.map((w) => {
+                      const key = `${u.id}|${w}`;
+                      const allocs = userAllocMap.get(key) || [];
+                      const usage = weekUsageByUser.get(key);
+                      return (
+                        <td key={w} className="border-l border-white/5 align-top">
+                          <WeekCell
+                            allocations={allocs}
+                            projects={projectMap}
+                            overbooked={overbookedSet.has(key)}
+                            capacityHours={usage?.capacity ?? Number(u.weekly_capacity_hours) ?? 40}
+                            onClick={() =>
+                              allocs.length > 0
+                                ? setDetailsFor({ userId: u.id, week: w })
+                                : setDialogFor({ userId: u.id, date: w })
+                            }
+                          />
+                        </td>
+                      );
+                    })}
               </tr>
             ))}
             {relevantUsers.length === 0 && (
               <tr>
-                <td colSpan={weeks.length + 1} className="p-6 text-center text-sm text-slate-500">
+                <td
+                  colSpan={(isDayMode ? dayDates.length : weeks.length) + 1}
+                  className="p-6 text-center text-sm text-slate-500"
+                >
                   Keine Mitarbeiter aktiv — prüfe <code>WorkspaceUsers</code>.
                 </td>
               </tr>
@@ -146,7 +204,7 @@ export function GanttGrid({ state, onMutate }: Props) {
       {dialogFor && (
         <AssignmentDialog
           initialUserId={dialogFor.userId}
-          initialWeek={dialogFor.week}
+          initialDate={dialogFor.date}
           onClose={() => setDialogFor(null)}
           onSaved={() => {
             setDialogFor(null);

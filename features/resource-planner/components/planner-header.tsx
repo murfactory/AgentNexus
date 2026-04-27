@@ -28,6 +28,14 @@ export function PlannerHeader(props: Props) {
       <div className="flex flex-wrap items-center gap-3 border-b border-white/5 px-6 py-3">
         <div className="flex overflow-hidden rounded-lg border border-white/10">
           <button
+            onClick={() => props.setZoom(1)}
+            className={`px-3 py-1.5 text-xs ${
+              props.zoom === 1 ? "bg-amber-500/20 text-amber-300" : "text-slate-400 hover:bg-white/5"
+            }`}
+          >
+            1W
+          </button>
+          <button
             onClick={() => props.setZoom(4)}
             className={`px-3 py-1.5 text-xs ${
               props.zoom === 4 ? "bg-amber-500/20 text-amber-300" : "text-slate-400 hover:bg-white/5"

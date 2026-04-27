@@ -9,7 +9,7 @@ import {
 } from "@/features/resource-planner/lib/rbac";
 import { createAssignment } from "@/features/resource-planner/lib/allocations-repo";
 import {
-  splitDateRangeByWeek,
+  splitDateRangeByWeekWithDays,
   currentMondayIso,
 } from "@/features/resource-planner/lib/weeks";
 import type { AllocationType } from "@/features/resource-planner/types";
@@ -19,7 +19,8 @@ import type { AllocationType } from "@/features/resource-planner/types";
  *
  * Day-granular entry for absences (Urlaub/Krank/Feiertag/Training/Intern).
  * Server counts workdays per ISO week and creates one ResourceAllocations row
- * per week. Hours = workdays × 8 (or × 4 when half_day = true).
+ * per week with the matching workday_start/workday_end range.
+ * Hours = workdays × 8 (or × 4 when half_day = true).
  */
 
 const ABSENCE_TYPES: AllocationType[] = [
@@ -76,10 +77,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
-  const buckets = splitDateRangeByWeek(from_date, to_date);
+  const buckets = splitDateRangeByWeekWithDays(from_date, to_date);
   if (buckets.length === 0) {
     return NextResponse.json(
-      { error: "date range contains no workdays (Mon–Fri)" },
+      { error: "Zeitraum enthält keine Werktage (Mo–Fr)" },
       { status: 400 },
     );
   }
@@ -90,38 +91,28 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "cut-off: past weeks are read-only" }, { status: 409 });
   }
 
-  // Group buckets by hours-per-week so all weeks with the same workday count
-  // share one assignment_group_id. Common case (full weeks Mon-Fri) → single group.
-  const byHourCount = new Map<number, string[]>();
-  for (const b of buckets) {
-    const hours = (halfDay ? b.workdays * 0.5 : b.workdays) * HOURS_PER_WORKDAY;
-    const list = byHourCount.get(hours) ?? [];
-    list.push(b.week_start);
-    byHourCount.set(hours, list);
-  }
+  // Alle Buckets in einer einzigen Group, damit "Gruppe löschen" den
+  // ganzen Abwesenheits-Block (auch über uneven Wochen) wipen kann.
+  const allocBuckets = buckets.map((b) => ({
+    week_start: b.week_start,
+    hours: (halfDay ? b.workdays * 0.5 : b.workdays) * HOURS_PER_WORKDAY,
+    workday_start: b.workday_start,
+    workday_end: b.workday_end,
+  }));
 
-  const created: { group_id: string; allocation_ids: string[]; weeks: string[]; hours_per_week: number }[] = [];
-  for (const [hours, weeks] of byHourCount.entries()) {
-    const res = await createAssignment({
-      user_id,
-      project_id: null,
-      allocation_type: allocation_type as AllocationType,
-      weeks,
-      hours_per_week: hours,
-      note: typeof note === "string" ? note : undefined,
-      created_by: me.id,
-    });
-    created.push({
-      group_id: res.group_id,
-      allocation_ids: res.allocation_ids,
-      weeks,
-      hours_per_week: hours,
-    });
-  }
+  const result = await createAssignment({
+    user_id,
+    project_id: null,
+    allocation_type: allocation_type as AllocationType,
+    buckets: allocBuckets,
+    note: typeof note === "string" ? note : undefined,
+    created_by: me.id,
+  });
 
   return NextResponse.json({
-    assignment_groups: created,
-    total_rows: created.reduce((s, g) => s + g.allocation_ids.length, 0),
+    assignment_group_id: result.group_id,
+    allocation_ids: result.allocation_ids,
+    total_rows: result.allocation_ids.length,
     from_date,
     to_date,
     half_day: halfDay,

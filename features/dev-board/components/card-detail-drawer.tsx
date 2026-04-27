@@ -77,6 +77,30 @@ export function CardDetailDrawer({ card, config, onClose, onAnalyze, onAutomate,
     const analysis = card.ai_analysis ? JSON.parse(card.ai_analysis) : null;
     const automationLogs = card.automation_log ? JSON.parse(card.automation_log) : [];
 
+    // ── Analyse-Status: Zeit-Counter, sichtbar im UI während des AI-Calls ──
+    // Der gpt-5.4-Reasoning-Call dauert 30–120s; ohne Feedback wirkt das UI tot.
+    const [analyzing, setAnalyzing] = useState(false);
+    const [analyzeElapsed, setAnalyzeElapsed] = useState(0);
+    const TYPICAL_ANALYZE_SECONDS = 60;
+
+    useEffect(() => {
+        if (!analyzing) { setAnalyzeElapsed(0); return; }
+        const startedAt = Date.now();
+        const interval = setInterval(() => {
+            setAnalyzeElapsed(Math.floor((Date.now() - startedAt) / 1000));
+        }, 1000);
+        return () => clearInterval(interval);
+    }, [analyzing]);
+
+    const runAnalyze = async () => {
+        setAnalyzing(true);
+        try {
+            await onAnalyze(card.id);
+        } finally {
+            setAnalyzing(false);
+        }
+    };
+
     // Resolve knowledgeIndex from board config for this card's project
     const knowledgeIndex = config?.project_repo_map?.[card.devops_project]?.knowledgeIndex ?? null;
 
@@ -323,6 +347,25 @@ export function CardDetailDrawer({ card, config, onClose, onAnalyze, onAutomate,
 
                     {activeTab === 'analysis' && (
                         <>
+                            {analyzing && (
+                                <div className="p-4 rounded-lg bg-amber-500/10 border border-amber-500/30">
+                                    <div className="flex items-center gap-3 mb-2">
+                                        <RefreshCw className="h-5 w-5 text-amber-300 animate-spin" />
+                                        <div className="flex-1">
+                                            <p className="text-sm font-medium text-amber-200">BC-Analyse läuft</p>
+                                            <p className="text-xs text-amber-300/70">
+                                                {analyzeElapsed}s vergangen · typisch 30–120s (gpt-5.4 prüft 12 Sektionen, Anhänge & RAG-Kontext)
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="h-1.5 bg-slate-800/50 rounded-full overflow-hidden">
+                                        <div
+                                            className="h-full bg-amber-400/60 transition-all duration-1000"
+                                            style={{ width: `${Math.min(100, (analyzeElapsed / TYPICAL_ANALYZE_SECONDS) * 100)}%` }}
+                                        />
+                                    </div>
+                                </div>
+                            )}
                             {analysis ? (
                                 <>
                                     {/* Score Header */}
@@ -453,29 +496,30 @@ export function CardDetailDrawer({ card, config, onClose, onAnalyze, onAutomate,
                                             Analysiert: {card.ai_analyzed_at ? new Date(card.ai_analyzed_at).toLocaleString('de-DE') : '-'}
                                         </p>
                                         <button
-                                            onClick={() => onAnalyze(card.id)}
-                                            className="text-[10px] px-2 py-1 rounded bg-slate-800 border border-white/5 text-slate-400 hover:text-white transition-all"
+                                            onClick={runAnalyze}
+                                            disabled={analyzing}
+                                            className="text-[10px] px-2 py-1 rounded bg-slate-800 border border-white/5 text-slate-400 hover:text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                         >
-                                            Erneut analysieren
+                                            {analyzing ? 'Läuft…' : 'Erneut analysieren'}
                                         </button>
                                     </div>
                                 </>
-                            ) : (
+                            ) : !analyzing ? (
                                 <div className="text-center py-8">
                                     <Brain className="h-10 w-10 text-slate-600 mx-auto mb-3" />
                                     <p className="text-slate-400 text-sm mb-2">Noch keine BC-Analyse durchgeführt</p>
                                     <p className="text-slate-500 text-xs mb-4 max-w-xs mx-auto">
-                                        Claude prüft das Ticket auf 12 Pflicht-Sektionen für BC-Entwicklung und erstellt ein Implementation Brief.
+                                        Die KI prüft das Ticket auf 12 Pflicht-Sektionen für BC-Entwicklung und erstellt einen Implementation Brief.
                                     </p>
                                     <button
-                                        onClick={() => onAnalyze(card.id)}
+                                        onClick={runAnalyze}
                                         className="px-4 py-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-300 hover:bg-amber-500/20 transition-all text-sm"
                                     >
                                         <Brain className="h-4 w-4 inline mr-2" />
-                                        Mit Claude analysieren
+                                        BC-Analyse starten
                                     </button>
                                 </div>
-                            )}
+                            ) : null}
                         </>
                     )}
 

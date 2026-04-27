@@ -89,10 +89,24 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             }
         }
 
-        // Post comment to DevOps if analysis found issues (score < 95)
+        // Post comment to DevOps if analysis found issues (score < 95).
+        // Wrap the AI-generated text with a clear disclaimer (Header) and an
+        // explicit instruction to edit the Description, not reply here (Footer)
+        // — otherwise consultants tend to answer the open questions inline as
+        // a reply, which leaves the Description still incomplete for the next
+        // analysis run.
         if (postComment && analysis.score < 95 && analysis.devopsComment) {
+            const wrapped = [
+                '🤖 **Automatische KI-Analyse (BC-Analyzer / Solution Nexus)**',
+                '_Dieser Kommentar wurde von einer KI generiert, ausgelöst durch einen Klick auf "Analysieren" im Dev Board._',
+                '',
+                analysis.devopsComment,
+                '',
+                '---',
+                '⚠️ **Bitte ergänze die fehlenden Punkte direkt in der _Description_ des Tickets — nicht als Antwort hier in der Discussion.** Sonst sieht der nächste Analyse-Lauf die Ergänzungen nicht und das Ticket bleibt formal unvollständig.',
+            ].join('\n');
             try {
-                await service.addWorkItemComment(card.devops_project, card.work_item_id, analysis.devopsComment);
+                await service.addWorkItemComment(card.devops_project, card.work_item_id, wrapped);
             } catch (err) {
                 console.error("Failed to post AI comment to DevOps:", err);
             }

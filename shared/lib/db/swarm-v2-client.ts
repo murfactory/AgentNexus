@@ -112,7 +112,7 @@ function mapWorkspaceV2(row: any): SwarmWorkspaceV2 {
         settings: parseJson<Record<string, unknown> | undefined>(row.settings, undefined),
         flow_graph: parseJson<FlowGraph | null>(row.flow_graph, null),
         flow_state: parseJson<FlowState | null>(row.flow_state, null),
-        flow_template_id: row.flow_template_id ?? null,
+        flow_template_id: row.template_id ?? row.flow_template_id ?? null,
         effort_level: row.effort_level ?? 'standard',
         max_spawnable_agents: row.max_spawnable_agents ?? 10,
         max_iterations: row.max_iterations ?? 5,
@@ -786,12 +786,13 @@ export async function createSwarmWorkspaceV2(
         .input('executionConfig', sql.NVarChar, params.executionConfig ? JSON.stringify(params.executionConfig) : null)
         .input('gitRepoPath', sql.NVarChar, params.gitRepoPath ?? null)
         .input('settings', sql.NVarChar, settings)
+        .input('engineVersion', sql.NVarChar, 'v3')
         .query(`
             INSERT INTO SwarmWorkspaces
-                (user_id, name, mission, flow_graph, flow_template_id, effort_level, max_spawnable_agents, max_iterations, execution_config, git_repo_path, settings)
+                (user_id, name, mission, flow_graph, template_id, effort_level, max_spawnable_agents, max_iterations, execution_config, git_repo_path, settings, engine_version)
             OUTPUT INSERTED.*
             VALUES
-                (@userId, @name, @mission, @flowGraph, @flowTemplateId, @effortLevel, @maxSpawnableAgents, @maxIterations, @executionConfig, @gitRepoPath, @settings)
+                (@userId, @name, @mission, @flowGraph, @flowTemplateId, @effortLevel, @maxSpawnableAgents, @maxIterations, @executionConfig, @gitRepoPath, @settings, @engineVersion)
         `);
     return mapWorkspaceV2(result.recordset[0]);
 }

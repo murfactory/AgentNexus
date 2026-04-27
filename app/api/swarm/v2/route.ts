@@ -6,13 +6,13 @@ import {
     getAgentRoles,
     getAgentSkills,
 } from '@/shared/lib/db/swarm-v2-client';
-import { runSwarmV2, initializeFlowState } from '@/features/swarm/lib/graph-engine';
+import { runSwarmV3, initializeFlowState } from '@/features/swarm/lib/engine-v3';
 import type {
     FlowGraph,
     EffortLevel,
     ExecutionConfig,
-    SwarmExecutionContextV2,
-} from '@/features/swarm/lib/types-v2';
+    SwarmExecutionContext,
+} from '@/features/swarm/lib/types-v3';
 
 export const runtime = 'nodejs';
 
@@ -36,6 +36,7 @@ export async function POST(req: NextRequest) {
             execution_config,
             git_repo_path,
             model_id,
+            template_id,
             flow_template_id,
         } = await req.json() as {
             name: string;
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest) {
             execution_config?: ExecutionConfig;
             git_repo_path?: string;
             model_id?: string;
+            template_id?: string;
             flow_template_id?: string;
         };
 
@@ -73,13 +75,25 @@ export async function POST(req: NextRequest) {
         const maxIterations = max_iterations ?? 3;
         const modelId = model_id ?? 'default';
 
+        // ── V3: resolve template_id (accept both names; fallback to Free-Form) ──
+        let resolvedTemplateId = template_id ?? flow_template_id ?? null;
+        if (!resolvedTemplateId) {
+            const { getPool } = await import('@/shared/lib/db/sql-client');
+            const pool = await getPool();
+            const r = await pool.request()
+                .query(`SELECT TOP 1 id FROM SwarmTeamTemplates WHERE name = 'Free-Form' AND created_by = 'system'`);
+            if (r.recordset[0]?.id) {
+                resolvedTemplateId = r.recordset[0].id;
+            }
+        }
+
         // ── Create workspace ──────────────────────────
         const workspace = await createSwarmWorkspaceV2({
             userId: session.user.email,
             name,
             mission,
             flowGraph: flow_graph,
-            flowTemplateId: flow_template_id,
+            flowTemplateId: resolvedTemplateId ?? undefined,
             effortLevel,
             maxSpawnableAgents,
             maxIterations,
@@ -102,12 +116,13 @@ export async function POST(req: NextRequest) {
             timeout_seconds: 3600,
         };
 
-        const ctx: SwarmExecutionContextV2 = {
+        const ctx: SwarmExecutionContext = {
             swarmId: workspace.id,
             userId: session.user.email,
             mission,
             flowGraph: flow_graph,
             flowState,
+            inputValues: {},
             effortLevel,
             maxSpawnableAgents,
             maxIterations,
@@ -118,11 +133,12 @@ export async function POST(req: NextRequest) {
             agents: [],
             roles,
             skills,
+            leadAgentId: null,
         };
 
         // ── Fire-and-forget: launch graph engine ──────
-        runSwarmV2(ctx).catch(err => {
-            console.error(`[Swarm V2 ${workspace.id}] Background execution failed:`, err?.message);
+        runSwarmV3(ctx).catch(err => {
+            console.error(`[Swarm V3 ${workspace.id}] Background execution failed:`, err?.message);
         });
 
         return NextResponse.json({ workspace });

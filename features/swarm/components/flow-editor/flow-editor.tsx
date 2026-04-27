@@ -32,16 +32,16 @@ import type {
     FlowNode,
     FlowEdge,
 } from '@/features/swarm/lib/types-v2';
-import {
-    buildPresetFlow,
-    getPresetDefaults,
-    type FlowPresetId,
-} from '@/features/swarm/lib/flow-presets';
 import { CLIENT_DEFAULT_MODEL } from '@/shared/config/models';
-
 // ---------------------
 // Props
 // ---------------------
+
+/**
+ * M1: initialPreset is kept in the API but ignored (V2 flow-presets.ts removed).
+ * M2: Will accept a template id from /api/swarm/templates to pre-populate the canvas.
+ */
+export type FlowPresetId = string | null;
 
 interface FlowEditorProps {
     onLaunch: (swarmId: string) => void;
@@ -138,26 +138,6 @@ function FlowEditorInner({ onLaunch, onBack, initialPreset }: FlowEditorProps) {
         fetchData();
         return () => { cancelled = true; };
     }, []);
-
-    // ---------------------------
-    // Apply initialPreset once roles have loaded
-    // ---------------------------
-    const presetAppliedRef = useRef(false);
-    useEffect(() => {
-        if (!initialPreset || presetAppliedRef.current) return;
-        if (loading || roles.length === 0) return;
-
-        const flow = buildPresetFlow(initialPreset, roles);
-        if (flow) {
-            setNodes(flow.nodes);
-            setEdges(flow.edges);
-            const defaults = getPresetDefaults(initialPreset);
-            setName(defaults.name);
-            setEffortLevel(defaults.effortLevel);
-            setMaxIterations(defaults.maxIterations);
-            presetAppliedRef.current = true;
-        }
-    }, [initialPreset, loading, roles, setNodes, setEdges]);
 
     // ---------------------------
     // Keep selectedNode in sync when nodes change
@@ -725,4 +705,4 @@ export function FlowEditor(props: FlowEditorProps) {
     );
 }
 
-export type { FlowPresetId };
+// FlowPresetId is exported above (near Props section) — no re-export needed.

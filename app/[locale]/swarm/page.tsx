@@ -3,35 +3,24 @@
 import React, { useState } from 'react';
 import { WorkspaceList } from '@/features/swarm/components/workspace-list';
 import { SetupWizard } from '@/features/swarm/components/setup-wizard';
-import { SwarmDashboard } from '@/features/swarm/components/swarm-dashboard';
 import { SwarmDashboardV2 } from '@/features/swarm/components/swarm-dashboard-v2';
 import { FlowEditor, type FlowPresetId } from '@/features/swarm/components/flow-editor/flow-editor';
 import { RoleList } from '@/features/swarm/components/role-management';
 import { SkillList } from '@/features/swarm/components/skill-management';
 import { TileGuard } from '@/shared/components/tile-guard';
 
-type SwarmView = 'workspace-list' | 'setup-wizard' | 'flow-editor' | 'dashboard' | 'dashboard-v2' | 'role-management' | 'skill-management';
+type SwarmView = 'workspace-list' | 'setup-wizard' | 'flow-editor' | 'dashboard-v2' | 'role-management' | 'skill-management';
 
 export default function SwarmCommandCenter() {
     const [view, setView] = useState<SwarmView>('workspace-list');
     const [activeSwarmId, setActiveSwarmId] = useState<string | null>(null);
     const [flowPreset, setFlowPreset] = useState<FlowPresetId | null>(null);
 
-    const handleOpenSwarm = async (swarmId: string) => {
-        // Check if this is a V2 swarm (has flow_graph)
-        try {
-            const res = await fetch(`/api/swarm/v2/${swarmId}`);
-            const data = await res.json();
-            if (data?.workspace?.flow_graph) {
-                setActiveSwarmId(swarmId);
-                setView('dashboard-v2');
-                return;
-            }
-        } catch {
-            // Fallback to V1 on any error
-        }
+    const handleOpenSwarm = (swarmId: string) => {
+        // V3: alle Swarms laufen über die V2-Dashboard-UI (post-V3-Engine).
+        // V1-only-Workspaces aus History rendern read-only über dieselbe Route.
         setActiveSwarmId(swarmId);
-        setView('dashboard');
+        setView('dashboard-v2');
     };
 
     const handleNewSwarm = () => {
@@ -66,10 +55,6 @@ export default function SwarmCommandCenter() {
 
     if (view === 'dashboard-v2' && activeSwarmId) {
         return <TileGuard tileKey="swarm"><SwarmDashboardV2 swarmId={activeSwarmId} onBack={handleBack} /></TileGuard>;
-    }
-
-    if (view === 'dashboard' && activeSwarmId) {
-        return <TileGuard tileKey="swarm"><SwarmDashboard swarmId={activeSwarmId} onBack={handleBack} /></TileGuard>;
     }
 
     if (view === 'role-management') {

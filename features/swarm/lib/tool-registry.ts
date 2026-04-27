@@ -21,13 +21,15 @@ import {
 import { createSwarmTools } from '@/shared/lib/tools/swarm-tools';
 import { createSwarmV2Tools } from '@/shared/lib/tools/swarm-v2-tools';
 import { getPool } from '@/shared/lib/db/sql-client';
-import { addSwarmMessageV2, createSwarmAgentV2 } from '@/shared/lib/db/swarm-v2-client';
+import { addSwarmMessageV2 } from '@/shared/lib/db/swarm-v2-client';
 import type {
-    SwarmExecutionContextV2,
-    SwarmAgentV2,
+    SwarmExecutionContext,
+    SwarmAgent,
     AgentRole,
     FlowNode,
-} from './types-v2';
+} from './types-v3';
+import { createSpawnAgentTool } from './spawn-tool';
+import { createMessageUserTool, createMessageLeadTool } from './messaging-tools';
 
 // =============================================
 // MASTER TOOL REGISTRY
@@ -74,8 +76,8 @@ async function updateAgentField(
 // =============================================
 
 function createResetContextTool(
-    ctx: SwarmExecutionContextV2,
-    agent: SwarmAgentV2
+    ctx: SwarmExecutionContext,
+    agent: SwarmAgent
 ): ToolSet[string] {
     const schema = z.object({
         summary: z.string().describe(
@@ -108,103 +110,9 @@ function createResetContextTool(
     });
 }
 
-function createSpawnAgentsTool(
-    ctx: SwarmExecutionContextV2,
-    agent: SwarmAgentV2,
-    node: FlowNode
-): ToolSet[string] {
-    const maxSpawn = node.config.max_spawn ?? ctx.maxSpawnableAgents;
-
-    const schema = z.object({
-        agents: z.array(
-            z.object({
-                role_id: z.string().describe('The role ID for the new agent'),
-                skill_ids: z.array(z.string()).optional().describe('Optional skill IDs to assign'),
-                task_description: z.string().describe('What this agent should work on'),
-            })
-        ).describe('Array of agent specifications to spawn'),
-    });
-
-    return tool({
-        description:
-            `Spawn new sub-agents to help with your task. Max ${maxSpawn} agents.`,
-        inputSchema: zodSchema(schema),
-        execute: async ({ agents: specs }: z.infer<typeof schema>) => {
-            // Count existing dynamic agents spawned by this agent
-            const existingCount = ctx.agents.filter(
-                (a) => a.spawned_by_agent_id === agent.id && a.is_dynamic
-            ).length;
-
-            const remaining = maxSpawn - existingCount;
-            if (remaining <= 0) {
-                return JSON.stringify({
-                    success: false,
-                    error: `Spawn limit reached. You have already spawned ${existingCount}/${maxSpawn} agents.`,
-                });
-            }
-
-            const toSpawn = specs.slice(0, remaining);
-            const spawned: { id: string; name: string }[] = [];
-
-            // Determine next agent index
-            const maxIndex = ctx.agents.reduce(
-                (max, a) => Math.max(max, a.agent_index),
-                0
-            );
-
-            for (let i = 0; i < toSpawn.length; i++) {
-                const spec = toSpawn[i];
-
-                // Validate role exists
-                const role = ctx.roles.find((r) => r.id === spec.role_id);
-                if (!role) {
-                    continue; // skip unknown roles
-                }
-
-                const agentIndex = maxIndex + i + 1;
-                const agentName = `${role.name}-dyn-${agentIndex}`;
-
-                const newAgent = await createSwarmAgentV2({
-                    swarmId: ctx.swarmId,
-                    roleId: spec.role_id,
-                    agentName,
-                    agentIndex,
-                    skillIds: spec.skill_ids,
-                    effortLevel: ctx.effortLevel,
-                    flowNodeId: node.id,
-                    spawnedByAgentId: agent.id,
-                    isDynamic: true,
-                });
-
-                spawned.push({ id: newAgent.id, name: newAgent.agent_name });
-
-                // Also add to the in-memory context so subsequent spawns
-                // within the same call see the updated count
-                ctx.agents.push(newAgent);
-            }
-
-            await addSwarmMessageV2(
-                ctx.swarmId,
-                agent.id,
-                null,
-                'info',
-                `[Spawn] ${agent.agent_name} spawned ${spawned.length} sub-agent(s): ${spawned.map((s) => s.name).join(', ')}`
-            );
-
-            return JSON.stringify({
-                success: true,
-                spawned,
-                ...(specs.length > toSpawn.length
-                    ? { warning: `Only ${toSpawn.length} of ${specs.length} agents spawned due to limit.` }
-                    : {}),
-            });
-        },
-    });
-}
-
 function createSetEffortLevelTool(
-    ctx: SwarmExecutionContextV2,
-    agent: SwarmAgentV2
+    ctx: SwarmExecutionContext,
+    agent: SwarmAgent
 ): ToolSet[string] {
     const schema = z.object({
         level: z.enum(['quick', 'standard', 'thorough', 'max']).describe(
@@ -264,8 +172,8 @@ function createSetEffortLevelTool(
  * 4. Conditionally add reset_context, spawn_agents, set_effort_level
  */
 export function buildToolsForAgent(
-    ctx: SwarmExecutionContextV2,
-    agent: SwarmAgentV2,
+    ctx: SwarmExecutionContext,
+    agent: SwarmAgent,
     role: AgentRole,
     node: FlowNode
 ): ToolSet {
@@ -316,7 +224,15 @@ export function buildToolsForAgent(
     }
 
     if (role.permissions.can_spawn_agents && node.config.can_spawn_agents) {
-        tools.spawn_agents = createSpawnAgentsTool(ctx, agent, node);
+        tools.spawn_agent = createSpawnAgentTool(ctx, agent, role, node);
+    }
+
+    if (role.permissions.can_message_user || node.config.can_message_user) {
+        tools.message_user = createMessageUserTool(ctx, agent);
+    }
+
+    if (ctx.leadAgentId && agent.id !== ctx.leadAgentId) {
+        tools.message_lead = createMessageLeadTool(ctx, agent);
     }
 
     if (role.permissions.can_adjust_effort && node.config.can_adjust_effort) {

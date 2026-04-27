@@ -6,7 +6,6 @@ import { SWARM_ROLES } from '@/features/swarm/lib/types';
 import { Loader2, Plus, Trash2, Clock, Users, Zap } from 'lucide-react';
 import type { SwarmAgentRole } from '@/features/swarm/lib/types';
 import { TemplatePickerModal } from './template-picker-modal';
-import type { FlowPresetId } from '@/features/swarm/lib/flow-presets';
 
 const ROLE_PILL_STYLES: Record<SwarmAgentRole, string> = {
     coordinator: 'bg-purple-500/5 text-purple-400 border-purple-500/20',
@@ -18,7 +17,8 @@ const ROLE_PILL_STYLES: Record<SwarmAgentRole, string> = {
 interface WorkspaceListProps {
     onSelect: (swarmId: string) => void;
     onNew: () => void;
-    onPickPreset?: (preset: FlowPresetId) => void;
+    /** id is null for Free-Form; M2 will pass real template ids from /api/swarm/templates */
+    onPickPreset?: (preset: string | null) => void;
     onManageRoles?: () => void;
     onManageSkills?: () => void;
 }
@@ -39,7 +39,7 @@ export function WorkspaceList({ onSelect, onNew, onPickPreset, onManageRoles, on
     const openPicker = () => setPickerOpen(true);
     const closePicker = () => setPickerOpen(false);
 
-    const handlePickPreset = (preset: FlowPresetId) => {
+    const handlePickPreset = (preset: string | null) => {
         setPickerOpen(false);
         onPickPreset?.(preset);
     };

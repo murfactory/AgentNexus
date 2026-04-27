@@ -1,5 +1,5 @@
 // =============================================
-// Agent Swarm V2 – Agent Executor
+// Agent Swarm V3 – Agent Executor
 // =============================================
 // Handles actual execution of agent nodes in the flow graph.
 // Called by the graph engine for each node via runAgentNode().
@@ -14,15 +14,16 @@ import {
     getAgentSkill,
     getSubscribedChannelMessages,
 } from '@/shared/lib/db/swarm-v2-client';
+import { getOperatorMessagesForAgent } from '@/shared/lib/db/swarm-v3-client';
 import { buildToolsForAgent } from './tool-registry';
 import type {
-    SwarmExecutionContextV2,
+    SwarmExecutionContext,
     FlowNode,
-    SwarmAgentV2,
+    SwarmAgent,
     AgentRole,
     AgentSkill,
     EffortLevel,
-} from './types-v2';
+} from './types-v3';
 
 // =============================================
 // CONSTANTS
@@ -48,9 +49,9 @@ const EFFORT_MAX_STEPS: Record<EffortLevel, number> = {
  * and returns an aggregated result array.
  */
 export async function runAgentNode(
-    ctx: SwarmExecutionContextV2,
+    ctx: SwarmExecutionContext,
     node: FlowNode,
-    agents: SwarmAgentV2[],
+    agents: SwarmAgent[],
 ): Promise<unknown> {
     if (agents.length === 0) {
         throw new Error(`No agents assigned to node "${node.id}" (${node.label})`);
@@ -80,9 +81,9 @@ export async function runAgentNode(
  * 4. Parse supervisor result if applicable
  */
 async function runSingleAgent(
-    ctx: SwarmExecutionContextV2,
+    ctx: SwarmExecutionContext,
     node: FlowNode,
-    agent: SwarmAgentV2,
+    agent: SwarmAgent,
 ): Promise<unknown> {
     const startTime = Date.now();
 
@@ -130,13 +131,33 @@ async function runSingleAgent(
 
     messages.push({ role: 'user', content: userPrompt });
 
-    // ── 9. Call LLM ───────────────────────────────
+    // ── 9. V3: Operator-Message Buffer ───────────────
+    // Read operator messages addressed to this agent since the last activity tick
+    const v3SinceIso = agent.last_activity ?? new Date(0).toISOString();
+    const v3OpMessages = await getOperatorMessagesForAgent({
+        swarmId: ctx.swarmId,
+        agentId: agent.id,
+        isLead: ctx.leadAgentId === agent.id,
+        since: v3SinceIso,
+    });
+
+    // Inject as role:'user' messages at the end of the messages array for this tick
+    const v3OpAsAi = v3OpMessages.map((m) => ({
+        role: 'user' as const,
+        content: m.target_type === 'lead'
+            ? `[User-Direct-Message-To-Lead]: ${m.content}`
+            : m.target_type === 'direct'
+                ? `[User-Direct-Message]: ${m.content}`
+                : `[Operator]: ${m.content}`,
+    }));
+
+    // ── 10. Call LLM ─────────────────────────────────
     const modelId = ctx.modelId || DEFAULT_AGENT_MODEL;
 
     try {
         const result = await generateCompletionWithTools(
             modelId,
-            messages,
+            [...messages, ...v3OpAsAi],
             systemPrompt,
             tools,
             {
@@ -157,7 +178,7 @@ async function runSingleAgent(
             },
         );
 
-        // ── 10. On success ────────────────────────
+        // ── 11. On success ────────────────────────
         const runtimeSeconds = Math.floor((Date.now() - startTime) / 1000);
 
         await updateSwarmAgent(agent.id, {
@@ -172,7 +193,7 @@ async function runSingleAgent(
             `Agent "${agent.agent_name}" completed in ${runtimeSeconds}s (${result.steps} step(s), ${result.toolCalls.length} tool call(s)).`,
         );
 
-        // ── 11. Parse supervisor result if applicable ──
+        // ── 12. Parse supervisor result if applicable ──
         if (node.config.is_supervisor) {
             return parseSupervisorResult(result.text);
         }
@@ -180,7 +201,7 @@ async function runSingleAgent(
         return result.text;
 
     } catch (error: any) {
-        // ── 12. On error ──────────────────────────
+        // ── 13. On error ──────────────────────────
         const runtimeSeconds = Math.floor((Date.now() - startTime) / 1000);
 
         await updateSwarmAgent(agent.id, {
@@ -236,7 +257,7 @@ async function loadChannelContext(agentId: string): Promise<string> {
  * Resolve an AgentRole — first from in-memory ctx.roles, then from DB.
  */
 async function resolveRole(
-    ctx: SwarmExecutionContextV2,
+    ctx: SwarmExecutionContext,
     roleId: string,
 ): Promise<AgentRole | null> {
     // Check in-memory cache first
@@ -255,7 +276,7 @@ async function resolveRole(
  * Resolve multiple AgentSkills — first from in-memory ctx.skills, then from DB.
  */
 async function resolveSkills(
-    ctx: SwarmExecutionContextV2,
+    ctx: SwarmExecutionContext,
     skillIds: string[],
 ): Promise<AgentSkill[]> {
     if (!skillIds || skillIds.length === 0) return [];
@@ -294,10 +315,10 @@ async function resolveSkills(
  * 3. Agent-to-agent communication instructions
  */
 function buildSystemPrompt(
-    ctx: SwarmExecutionContextV2,
+    ctx: SwarmExecutionContext,
     role: AgentRole,
     skills: AgentSkill[],
-    agent: SwarmAgentV2,
+    agent: SwarmAgent,
 ): string {
     // Start with role prompt, replace placeholders
     let prompt = role.system_prompt
@@ -334,9 +355,9 @@ function buildSystemPrompt(
  * Includes mission, role, effort level, iteration info, and working directory.
  */
 function buildUserPrompt(
-    ctx: SwarmExecutionContextV2,
+    ctx: SwarmExecutionContext,
     node: FlowNode,
-    agent: SwarmAgentV2,
+    agent: SwarmAgent,
     channelContext?: string,
 ): string {
     const parts: string[] = [];

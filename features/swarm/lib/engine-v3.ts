@@ -1,5 +1,5 @@
 // =============================================
-// Agent Swarm V2 – Graph Execution Engine
+// Agent Swarm V3 – Graph Execution Engine
 // =============================================
 // Core engine that walks a FlowGraph (directed graph with loop edges),
 // replacing the hardcoded 5-phase pipeline from V1.
@@ -22,12 +22,16 @@ import {
     tagFinal,
 } from '@/shared/lib/git/swarm-git-service';
 import type {
-    SwarmExecutionContextV2,
+    SwarmExecutionContext,
     FlowGraph,
     FlowState,
     FlowNodeState,
-    SwarmAgentV2,
-} from './types-v2';
+    SwarmAgent,
+    AgentSkill,
+    AgentRole,
+    FlowNode,
+} from './types-v3';
+import { getUserSkillsWithActiveVersion } from '@/shared/lib/db/swarm-v3-client';
 import { runAgentNode } from './agent-executor';
 
 // =============================================
@@ -120,7 +124,7 @@ export function findReadyNodes(graph: FlowGraph, state: FlowState): string[] {
  * Handles standard, conditional, loop, and terminal edge types.
  */
 export async function processCompletedNode(
-    ctx: SwarmExecutionContextV2,
+    ctx: SwarmExecutionContext,
     nodeId: string,
     result: unknown,
 ): Promise<void> {
@@ -163,7 +167,7 @@ export async function processCompletedNode(
                             flowState.current_iteration,
                         );
                     } catch (err: any) {
-                        console.warn(`[GraphEngine] tagIteration failed:`, err?.message);
+                        console.warn(`[EngineV3] tagIteration failed:`, err?.message);
                     }
                 }
             } else {
@@ -262,73 +266,89 @@ export function resetNodeChain(
 }
 
 // =============================================
-// AGENT CREATION FROM FLOW
+// AGENT CREATION FROM FLOW (V3)
 // =============================================
 
 /**
- * Creates SwarmAgentV2 records in the DB for each non-dynamic-pool node.
- * Stores created agent IDs in the corresponding FlowNodeState.
+ * Creates SwarmAgent records in the DB for each non-dynamic-pool node.
+ * V3-only: sets ctx.leadAgentId for lead_coordinator nodes and persists
+ * allowed_spawn_role_ids from node config to the DB row.
  */
-export async function createAgentsFromFlow(
-    ctx: SwarmExecutionContextV2,
-): Promise<SwarmAgentV2[]> {
+export async function createAgentsFromFlowV3(
+    ctx: SwarmExecutionContext,
+): Promise<SwarmAgent[]> {
     const { flowGraph, flowState, swarmId, roles, effortLevel } = ctx;
-    const allAgents: SwarmAgentV2[] = [];
+    const agents: SwarmAgent[] = [];
 
     for (const node of flowGraph.nodes) {
-        // Dynamic pool nodes spawn agents at runtime — skip here
-        if (node.type === 'dynamic_pool') continue;
-
-        // Look up role by node.role_id
+        if (node.config?.dynamic_pool) continue;
         const role = roles.find(r => r.id === node.role_id);
         if (!role) {
-            console.warn(`[GraphEngine] Role "${node.role_id}" not found for node "${node.id}" — skipping agent creation`);
+            console.warn(`[EngineV3] Role "${node.role_id}" not found for node "${node.id}"`);
             continue;
         }
 
-        const agent = await createSwarmAgentV2({
+        // Use the existing V2 helper to create the agent row
+        const sqlMod = await import('mssql');
+        const { createSwarmAgentV2 } = await import('@/shared/lib/db/swarm-v2-client');
+        const newAgent = await createSwarmAgentV2({
             swarmId,
             roleId: node.role_id,
             agentName: node.label || role.name,
-            agentIndex: allAgents.length,
+            agentIndex: agents.length,
             skillIds: node.skill_ids ?? [],
             effortLevel: node.config?.effort_level ?? effortLevel,
             flowNodeId: node.id,
             isDynamic: false,
         });
 
-        allAgents.push(agent);
-
-        // Store agent ID in flow state
-        const nodeState = flowState.node_states[node.id];
-        if (nodeState) {
-            nodeState.agent_ids.push(agent.id);
+        // V3-only: persist allowed_spawn_role_ids if specified on the node
+        const allowedSpawn = node.config?.allowed_spawn_role_ids;
+        if (allowedSpawn?.length) {
+            const { getPool } = await import('@/shared/lib/db/sql-client');
+            const pool = await getPool();
+            await pool.request()
+                .input('id', sqlMod.default.UniqueIdentifier, newAgent.id)
+                .input('a', sqlMod.default.NVarChar, JSON.stringify(allowedSpawn))
+                .query(`UPDATE SwarmAgents SET allowed_spawn_role_ids = @a WHERE id = @id`);
         }
-    }
 
-    return allAgents;
+        agents.push(newAgent as SwarmAgent);
+        if (node.type === 'lead_coordinator') {
+            ctx.leadAgentId = newAgent.id;
+        }
+        const ns = flowState.node_states[node.id];
+        if (ns) ns.agent_ids.push(newAgent.id);
+    }
+    return agents;
 }
 
 // =============================================
-// MAIN ORCHESTRATION
+// MAIN ORCHESTRATION (V3)
 // =============================================
 
 /**
- * Main V2 swarm orchestration function.
+ * Main V3 swarm orchestration function.
  * Runs as fire-and-forget from the API route.
  *
  * Walks the FlowGraph: finds READY nodes, executes them in parallel,
  * processes outgoing edges, handles loops/deadlocks, and finalizes
  * when all nodes are done.
+ *
+ * V3 additions:
+ * - Loads skills with active-version snippet resolved via getUserSkillsWithActiveVersion
+ * - Dynamically-spawned agents (is_dynamic=1, no flow_node_id) are injected
+ *   as fake FlowNodes on each tick so the existing infrastructure handles them
+ * - Sets ctx.leadAgentId when a lead_coordinator node is created
  */
-export async function runSwarmV2(ctx: SwarmExecutionContextV2): Promise<void> {
+export async function runSwarmV3(ctx: SwarmExecutionContext): Promise<void> {
     const startTime = Date.now();
 
     try {
         // ── Mark workspace as running ──────────────────
         await updateSwarmStatus(ctx.swarmId, 'running', { started_at: new Date() });
         await addSwarmMessageV2(ctx.swarmId, null, null, 'info',
-            `Swarm V2 started. Mission: "${ctx.mission}"`
+            `Swarm V3 started. Mission: "${ctx.mission}"`
         );
 
         // ── Initialize git branch if repo path is configured ──
@@ -358,9 +378,12 @@ export async function runSwarmV2(ctx: SwarmExecutionContextV2): Promise<void> {
             ctx.flowState = initializeFlowState(ctx.flowGraph);
         }
 
+        // V3: Load skills with active-version snippet resolved
+        ctx.skills = await getUserSkillsWithActiveVersion(ctx.userId);
+
         // ── Create agents from flow nodes ──────────────
         if (ctx.agents.length === 0) {
-            const agents = await createAgentsFromFlow(ctx);
+            const agents = await createAgentsFromFlowV3(ctx);
             ctx.agents = agents;
         }
 
@@ -388,6 +411,37 @@ export async function runSwarmV2(ctx: SwarmExecutionContextV2): Promise<void> {
             const runningNodeIds = Object.values(ctx.flowState.node_states)
                 .filter(ns => ns.status === 'running')
                 .map(ns => ns.node_id);
+
+            // V3: dynamisch gespawnte Agents (is_dynamic=1) ohne flow_node_id mit-iterieren
+            const dynamicReady = ctx.agents.filter(
+                a => a.is_dynamic && a.status === 'idle' && !ctx.flowGraph.nodes.find(n => n.id === `dyn-${a.id}`),
+            );
+            for (const dynAgent of dynamicReady) {
+                const role = ctx.roles.find(r => r.id === dynAgent.role_id);
+                if (!role) continue;
+                const fakeNode: FlowNode = {
+                    id: `dyn-${dynAgent.id}`,
+                    type: 'agent',
+                    role_id: dynAgent.role_id,
+                    skill_ids: dynAgent.skill_ids,
+                    label: dynAgent.agent_name,
+                    config: {
+                        can_spawn_agents: !!role.permissions.can_spawn_agents,
+                        allowed_spawn_role_ids: dynAgent.allowed_spawn_role_ids ?? [],
+                        max_spawn_depth: 3,
+                        max_spawn_per_node: 5,
+                        scope_paths: dynAgent.scope_paths ?? undefined,
+                        scope_label: dynAgent.scope_label ?? undefined,
+                    },
+                    position: { x: 0, y: 0 },
+                };
+                ctx.flowGraph.nodes.push(fakeNode);
+                ctx.flowState.node_states[fakeNode.id] = {
+                    node_id: fakeNode.id, status: 'ready', iteration: 0,
+                    result: null, agent_ids: [dynAgent.id],
+                    started_at: null, completed_at: null,
+                };
+            }
 
             // ── Completion check ───────────────────────
             const pendingNodes = Object.values(ctx.flowState.node_states)
@@ -468,7 +522,7 @@ export async function runSwarmV2(ctx: SwarmExecutionContextV2): Promise<void> {
                     await processCompletedNode(ctx, nodeId, result);
 
                 } catch (error: any) {
-                    console.error(`[GraphEngine] Node "${nodeId}" failed:`, error);
+                    console.error(`[EngineV3] Node "${nodeId}" failed:`, error);
 
                     if (nodeState) {
                         nodeState.status = 'failed';
@@ -499,7 +553,7 @@ export async function runSwarmV2(ctx: SwarmExecutionContextV2): Promise<void> {
             try {
                 await tagFinal(ctx.gitRepoPath, ctx.gitBranch, ctx.swarmId);
             } catch (err: any) {
-                console.warn(`[GraphEngine] tagFinal failed:`, err?.message);
+                console.warn(`[EngineV3] tagFinal failed:`, err?.message);
             }
         }
 
@@ -508,18 +562,18 @@ export async function runSwarmV2(ctx: SwarmExecutionContextV2): Promise<void> {
             finished_at: new Date(),
         });
         await addSwarmMessageV2(ctx.swarmId, null, null, 'done',
-            `Swarm V2 completed in ${formatRuntime(runtimeSeconds)}. All nodes finished.`
+            `Swarm V3 completed in ${formatRuntime(runtimeSeconds)}. All nodes finished.`
         );
 
     } catch (error: any) {
-        console.error(`[GraphEngine] Swarm ${ctx.swarmId} fatal error:`, error);
+        console.error(`[EngineV3] Swarm ${ctx.swarmId} fatal error:`, error);
 
         await updateSwarmStatus(ctx.swarmId, 'failed', {
             result_summary: `Error: ${error?.message}`,
             finished_at: new Date(),
         });
         await addSwarmMessageV2(ctx.swarmId, null, null, 'err',
-            `Swarm V2 failed: ${error?.message}`
+            `Swarm V3 failed: ${error?.message}`
         );
     }
 }

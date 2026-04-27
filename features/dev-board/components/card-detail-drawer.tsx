@@ -218,7 +218,7 @@ export function CardDetailDrawer({ card, config, onClose, onAnalyze, onAutomate,
                             <Badge variant="outline" className="text-[10px] text-white">{card.work_item_type}</Badge>
                             <Badge variant="secondary" className="text-[10px]">{LANE_LABELS[card.lane]}</Badge>
                             <a
-                                href={`https://dev.azure.com/${process.env.NEXT_PUBLIC_AZURE_DEVOPS_ORG || 'rsmesmicrosoft'}/${encodeURIComponent(card.devops_project)}/_workitems/edit/${card.work_item_id}`}
+                                href={`https://${process.env.NEXT_PUBLIC_AZURE_DEVOPS_ORG || 'rsmesmicrosoft'}.visualstudio.com/${encodeURIComponent(card.devops_project)}/_workitems/edit/${card.work_item_id}/`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] text-white bg-blue-600/20 border border-blue-500/30 hover:bg-blue-600/30 transition-colors"

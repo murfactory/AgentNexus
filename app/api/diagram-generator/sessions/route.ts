@@ -7,8 +7,8 @@ import {
     createSession,
     listFoldersForUser,
 } from "@/shared/lib/db/diagram-generator-client";
-
-const DEFAULT_MODEL = "azure-openai";
+import { DEFAULT_CHAT_MODEL } from "@/shared/config/defaults";
+import { LEGACY_MODEL_ID } from "@/shared/config/models";
 
 async function resolveUserId(): Promise<{ id: number; email: string } | { error: NextResponse }> {
     const denied = await requireTileAccess("diagram-generator");
@@ -46,7 +46,8 @@ export async function POST(request: NextRequest) {
     };
 
     const title = (body.title ?? "Neues Diagramm").trim().slice(0, 500) || "Neues Diagramm";
-    const model = (body.model ?? DEFAULT_MODEL).trim() || DEFAULT_MODEL;
+    const requested = (body.model ?? "").trim();
+    const model = requested && requested !== LEGACY_MODEL_ID ? requested : DEFAULT_CHAT_MODEL;
 
     const created = await createSession(u.id, title, model);
     return NextResponse.json({ session: created }, { status: 201 });

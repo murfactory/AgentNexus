@@ -17,6 +17,8 @@ import {
     TITLE_GENERATION_PROMPT,
 } from "@/features/diagram-generator/lib/prompts";
 import { generateCompletion, getVercelAIModel } from "@/shared/lib/ai/ai-service";
+import { DEFAULT_CHAT_MODEL } from "@/shared/config/defaults";
+import { LEGACY_MODEL_ID } from "@/shared/config/models";
 import { msLearnTools } from "@/features/diagram-generator/lib/ms-learn-tool";
 import { streamText, stepCountIs } from "ai";
 
@@ -70,7 +72,14 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     if (!userContent) {
         return NextResponse.json({ error: "content is required" }, { status: 400 });
     }
-    const model = body.model?.trim() || session.model || "azure-openai";
+    // Legacy "azure-openai" values still live in old DB rows and stale Zustand
+    // snapshots from before the Foundry consolidation (PR #143). They map to
+    // a deployment that no longer exists, which makes streamText 404 silently
+    // (request returns 200 + empty stream because errors fire inside the
+    // ReadableStream). Normalize anything not explicitly chosen down to the
+    // current default deployment.
+    const requested = body.model?.trim() || session.model || "";
+    const model = requested && requested !== LEGACY_MODEL_ID ? requested : DEFAULT_CHAT_MODEL;
     const useMsLearn = body.useMsLearn === true;
 
     // 1. Save user message immediately

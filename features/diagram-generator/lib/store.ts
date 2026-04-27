@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { CLIENT_DEFAULT_MODEL } from "@/shared/config/models";
 import type { DiagramSession, DiagramMessage, DiagramType, DiagramFolder } from "./types";
 
 interface CanvasState {
@@ -67,7 +68,7 @@ export const useDiagramStore = create<DiagramStore>((set) => ({
     messages: [],
     currentCode: "",
     diagramType: "other",
-    model: "azure-openai",
+    model: CLIENT_DEFAULT_MODEL,
 
     isLoadingSessions: false,
     isStreaming: false,

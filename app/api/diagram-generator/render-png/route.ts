@@ -109,9 +109,26 @@ function wrapWithTheme(code: string, bg: Bg): string {
         .map(([k, v]) => `    ${k}: ${v}`)
         .join("\n");
 
+    // themeVariables alone don't reach every Mermaid v11 marker. The arrowhead
+    // markers in flowchart/state/class diagrams keep their default mid-grey
+    // fill, and edge strokes default to ~1.5px — both fade out at Kroki's 1×
+    // PNG output. Inject targeted CSS overrides via themeCSS so:
+    //   - all marker bodies pick up the lineColor (fill + stroke)
+    //   - edge paths render at 2.25px instead of the default thin stroke
+    //   - sequence-diagram message lines and ER relationship lines match
+    // Kroki runs Mermaid with securityLevel:'loose' so themeCSS is honored.
+    const themeCss = [
+        `.marker, .marker *, .arrowheadPath { fill: ${p.line} !important; stroke: ${p.line} !important; }`,
+        `.edgePath path, .flowchart-link, path.flowchart-link { stroke: ${p.line} !important; stroke-width: 2.25px !important; }`,
+        `.messageLine0, .messageLine1, line.messageLine0, line.messageLine1 { stroke: ${p.line} !important; stroke-width: 2.25px !important; }`,
+        `.relationshipLine, .er.relationshipLabelBox { stroke: ${p.line} !important; stroke-width: 2px !important; }`,
+        `.actor, .node rect, .node circle, .node polygon, .node ellipse { stroke-width: 1.75px !important; }`,
+    ].join(' ');
+
     return `---
 config:
   theme: base
+  themeCSS: '${themeCss.replace(/'/g, "''")}'
   themeVariables:
 ${themeVarBlock}
     fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif'

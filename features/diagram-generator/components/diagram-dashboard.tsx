@@ -6,6 +6,7 @@ import { SessionsSidebar } from "./sessions-sidebar";
 import { ChatPanel } from "./chat-panel";
 import { CanvasPanel } from "./canvas-panel";
 import { useDiagramStore } from "../lib/store";
+import { CLIENT_DEFAULT_MODEL, LEGACY_MODEL_ID } from "@/shared/config/models";
 
 export function DiagramDashboard() {
     const activeId = useDiagramStore((s) => s.activeSessionId);
@@ -52,7 +53,12 @@ export function DiagramDashboard() {
             if (sessRes.session) {
                 setCurrentCode(sessRes.session.current_code ?? "");
                 setDiagramType(sessRes.session.diagram_type ?? "other");
-                setModel(sessRes.session.model ?? "azure-openai");
+                // Old DB rows still carry the legacy "azure-openai" string,
+                // which no longer maps to a real Foundry deployment. Fall back
+                // to the current default so the chat selector reflects what
+                // the server will actually use.
+                const stored = sessRes.session.model;
+                setModel(stored && stored !== LEGACY_MODEL_ID ? stored : CLIENT_DEFAULT_MODEL);
             }
             setMessages(msgsRes.messages ?? []);
             resetCanvas();

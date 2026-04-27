@@ -10,6 +10,7 @@ import {
 } from "@/features/projektplaner/lib/db/weekly-status-repo";
 import { canEditStatus } from "@/features/projektplaner/lib/rbac";
 import { mondayOf } from "@/features/projektplaner/lib/weeks";
+import { renderAndStorePpt } from "@/features/projektplaner/lib/render-ppt-job";
 import type { TrafficLight } from "@/features/projektplaner/types";
 
 const TRAFFIC_LIGHTS: TrafficLight[] = ["green", "yellow", "red"];
@@ -114,6 +115,13 @@ export async function PUT(
     upcoming_bullets: upcoming,
   };
 
-  const result = await upsertStatus(id, reportDate, me.id, data);
-  return NextResponse.json({ status: result });
+  const { status, snapshotId } = await upsertStatus(id, reportDate, me.id, data);
+
+  // Fire-and-forget on Azure App Service: the Node process keeps running and
+  // the promise gets to complete after the response is flushed.
+  renderAndStorePpt(snapshotId).catch((err) => {
+    console.error(`background PPT render failed for snapshot ${snapshotId}:`, err);
+  });
+
+  return NextResponse.json({ status, snapshotId });
 }

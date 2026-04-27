@@ -26,6 +26,7 @@
     "@azure/arm-containerinstance": "^9.1.0",
     "@azure/identity": "^4.13.1",
     "@azure/search-documents": "^12.2.0",
+    "@azure/storage-blob": "^12.31.0",
     "@langchain/core": "^1.1.17",
     "@langchain/langgraph": "^1.1.2",
     "@langchain/openai": "^1.2.3",

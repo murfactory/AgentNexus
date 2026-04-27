@@ -4,6 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import type { Project, ProjectWeeklyStatus, TrafficLight } from "../types";
 import { currentMonday, isoWeek, mondayOf } from "../lib/weeks";
 import { TrafficLightRow } from "./traffic-light-row";
+import { StatusHistoryGrid } from "./status-history-grid";
+import { StatusSnapshotDrawer } from "./status-snapshot-drawer";
+import type { ProjectStatusSnapshot } from "../types";
 
 interface Draft {
   overall_status: TrafficLight; overall_note: string | null;
@@ -45,6 +48,10 @@ export function StatusTab({ project, onChange }: { project: Project; onChange: (
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [snapshots, setSnapshots] = useState<ProjectStatusSnapshot[]>([]);
+  const [drawerKw, setDrawerKw] = useState<string | null>(null);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const canEditCurrent = true; // server-side enforcement; UI shows Retry button defensively
 
   const loadStatus = useCallback(async () => {
     setError(null);
@@ -77,6 +84,21 @@ export function StatusTab({ project, onChange }: { project: Project; onChange: (
   useEffect(() => {
     loadStatus();
   }, [loadStatus]);
+
+  const loadSnapshots = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/projektplaner/projekte/${project.id}/snapshots`);
+      if (!res.ok) return;
+      const j = await res.json();
+      setSnapshots((j.snapshots ?? []) as ProjectStatusSnapshot[]);
+    } catch {
+      /* silently ignore — grid shows empty state if list never loads */
+    }
+  }, [project.id]);
+
+  useEffect(() => {
+    loadSnapshots();
+  }, [loadSnapshots]);
 
   function handleDateInput(raw: string) {
     if (!raw) return;
@@ -121,12 +143,42 @@ export function StatusTab({ project, onChange }: { project: Project; onChange: (
         return;
       }
       await loadStatus();
+      await loadSnapshots();
       onChange();
       setInfo("Gespeichert");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Speichern fehlgeschlagen");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function exportHistoryPdf() {
+    setExportingPdf(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const res = await fetch(
+        `/api/projektplaner/projekte/${project.id}/snapshots/export-history`,
+        { method: "POST" },
+      );
+      if (!res.ok) {
+        setError(`Historie-Export fehlgeschlagen (HTTP ${res.status})`);
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `status-history-${project.name || "projekt"}-${new Date().toISOString().slice(0, 10)}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Historie-Export fehlgeschlagen");
+    } finally {
+      setExportingPdf(false);
     }
   }
 
@@ -263,6 +315,21 @@ export function StatusTab({ project, onChange }: { project: Project; onChange: (
           {exporting ? "Exportiert…" : "Export Weekly Status Report (PPT)"}
         </button>
       </div>
+
+      <StatusHistoryGrid
+        snapshots={snapshots}
+        projectId={project.id}
+        onCellClick={(rd) => setDrawerKw(rd)}
+        onExportPdf={exportHistoryPdf}
+        exporting={exportingPdf}
+      />
+      <StatusSnapshotDrawer
+        open={drawerKw !== null}
+        onClose={() => setDrawerKw(null)}
+        projectId={project.id}
+        reportDate={drawerKw}
+        canEdit={canEditCurrent}
+      />
     </div>
   );
 }

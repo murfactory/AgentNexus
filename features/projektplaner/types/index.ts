@@ -67,6 +67,41 @@ export interface ProjectWeeklyStatus {
   updated_at: string;
 }
 
+export type PptBlobStatus = "pending" | "stored" | "failed";
+
+export interface ProjectStatusSnapshot {
+  id: number;
+  project_id: string;
+  report_date: string; // ISO date YYYY-MM-DD
+
+  overall_status: TrafficLight;
+  overall_note: string | null;
+  schedule_status: TrafficLight;
+  schedule_note: string | null;
+  budget_status: TrafficLight;
+  budget_note: string | null;
+  scope_status: TrafficLight;
+  scope_note: string | null;
+  resources_status: TrafficLight;
+  resources_note: string | null;
+
+  completed_bullets: string[];
+  upcoming_bullets: string[];
+
+  created_by: number;
+  created_at: string; // ISO datetime
+
+  ppt_blob_status: PptBlobStatus;
+  ppt_blob_path: string | null;
+  ppt_render_error: string | null;
+
+  // populated only on detail endpoints when ppt_blob_status === "stored"
+  ppt_download_url?: string;
+
+  // populated when joined with WorkspaceUsers (Display-Name for UI)
+  created_by_display_name?: string | null;
+}
+
 export interface ProjectDecision {
   id: number; project_id: string; decision_text: string; details: string | null;
   assignee_user_id: number | null; assignee_name: string | null;

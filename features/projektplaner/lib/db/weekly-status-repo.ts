@@ -1,6 +1,7 @@
 import sql from "mssql";
 import { getPool } from "@/shared/lib/db/sql-client";
 import type { ProjectWeeklyStatus, TrafficLight } from "../../types";
+import { insertSnapshot, type SnapshotInsertData } from "./snapshots-repo";
 
 function toIsoDate(v: unknown): string {
   if (v instanceof Date) return v.toISOString().slice(0, 10);
@@ -105,42 +106,75 @@ export interface WeeklyStatusData {
   upcoming_bullets: string[];
 }
 
+export interface UpsertResult {
+  status: ProjectWeeklyStatus;
+  snapshotId: number;
+}
+
 export async function upsertStatus(
   projectId: string,
   reportDate: string,
   createdBy: number,
   data: WeeklyStatusData,
-): Promise<ProjectWeeklyStatus> {
+): Promise<UpsertResult> {
   const pool = await getPool();
-  await pool
-    .request()
-    .input("pid", sql.UniqueIdentifier, projectId)
-    .input("rd", sql.Date, reportDate)
-    .input("os", sql.NVarChar, data.overall_status)
-    .input("on", sql.NVarChar, data.overall_note ?? null)
-    .input("ss", sql.NVarChar, data.schedule_status)
-    .input("sn", sql.NVarChar, data.schedule_note ?? null)
-    .input("bs", sql.NVarChar, data.budget_status)
-    .input("bn", sql.NVarChar, data.budget_note ?? null)
-    .input("scs", sql.NVarChar, data.scope_status)
-    .input("scn", sql.NVarChar, data.scope_note ?? null)
-    .input("rs", sql.NVarChar, data.resources_status)
-    .input("rn", sql.NVarChar, data.resources_note ?? null)
-    .input("cb", sql.NVarChar, JSON.stringify(data.completed_bullets ?? []))
-    .input("ub", sql.NVarChar, JSON.stringify(data.upcoming_bullets ?? []))
-    .input("creator", sql.Int, createdBy)
-    .query(`MERGE ProjectWeeklyStatus t USING (SELECT @pid pid, @rd rd) s
-            ON t.project_id = s.pid AND t.report_date = s.rd
-            WHEN MATCHED THEN UPDATE SET
-              overall_status=@os, overall_note=@on, schedule_status=@ss, schedule_note=@sn,
-              budget_status=@bs, budget_note=@bn, scope_status=@scs, scope_note=@scn,
-              resources_status=@rs, resources_note=@rn,
-              completed_bullets=@cb, upcoming_bullets=@ub, updated_at=GETUTCDATE()
-            WHEN NOT MATCHED THEN INSERT (project_id, report_date, overall_status, overall_note, schedule_status, schedule_note,
-              budget_status, budget_note, scope_status, scope_note, resources_status, resources_note,
-              completed_bullets, upcoming_bullets, created_by)
-              VALUES (@pid, @rd, @os, @on, @ss, @sn, @bs, @bn, @scs, @scn, @rs, @rn, @cb, @ub, @creator);`);
+  const tx = new sql.Transaction(pool);
+  await tx.begin();
+  let snapshotId: number;
+  try {
+    const mergeReq = new sql.Request(tx);
+    await mergeReq
+      .input("pid", sql.UniqueIdentifier, projectId)
+      .input("rd", sql.Date, reportDate)
+      .input("os", sql.NVarChar, data.overall_status)
+      .input("on", sql.NVarChar, data.overall_note ?? null)
+      .input("ss", sql.NVarChar, data.schedule_status)
+      .input("sn", sql.NVarChar, data.schedule_note ?? null)
+      .input("bs", sql.NVarChar, data.budget_status)
+      .input("bn", sql.NVarChar, data.budget_note ?? null)
+      .input("scs", sql.NVarChar, data.scope_status)
+      .input("scn", sql.NVarChar, data.scope_note ?? null)
+      .input("rs", sql.NVarChar, data.resources_status)
+      .input("rn", sql.NVarChar, data.resources_note ?? null)
+      .input("cb", sql.NVarChar, JSON.stringify(data.completed_bullets ?? []))
+      .input("ub", sql.NVarChar, JSON.stringify(data.upcoming_bullets ?? []))
+      .input("creator", sql.Int, createdBy)
+      .query(`MERGE ProjectWeeklyStatus t USING (SELECT @pid pid, @rd rd) s
+              ON t.project_id = s.pid AND t.report_date = s.rd
+              WHEN MATCHED THEN UPDATE SET
+                overall_status=@os, overall_note=@on, schedule_status=@ss, schedule_note=@sn,
+                budget_status=@bs, budget_note=@bn, scope_status=@scs, scope_note=@scn,
+                resources_status=@rs, resources_note=@rn,
+                completed_bullets=@cb, upcoming_bullets=@ub, updated_at=GETUTCDATE()
+              WHEN NOT MATCHED THEN INSERT (project_id, report_date, overall_status, overall_note, schedule_status, schedule_note,
+                budget_status, budget_note, scope_status, scope_note, resources_status, resources_note,
+                completed_bullets, upcoming_bullets, created_by)
+                VALUES (@pid, @rd, @os, @on, @ss, @sn, @bs, @bn, @scs, @scn, @rs, @rn, @cb, @ub, @creator);`);
+
+    const snapData: SnapshotInsertData = {
+      overall_status: data.overall_status,
+      overall_note: data.overall_note ?? null,
+      schedule_status: data.schedule_status,
+      schedule_note: data.schedule_note ?? null,
+      budget_status: data.budget_status,
+      budget_note: data.budget_note ?? null,
+      scope_status: data.scope_status,
+      scope_note: data.scope_note ?? null,
+      resources_status: data.resources_status,
+      resources_note: data.resources_note ?? null,
+      completed_bullets: data.completed_bullets ?? [],
+      upcoming_bullets: data.upcoming_bullets ?? [],
+    };
+    const snapReq = new sql.Request(tx);
+    snapshotId = await insertSnapshot(snapReq, projectId, reportDate, createdBy, snapData);
+
+    await tx.commit();
+  } catch (e) {
+    await tx.rollback();
+    throw e;
+  }
+
   const saved = await getStatus(projectId, reportDate);
   if (!saved) throw new Error("Failed to load saved weekly status");
-  return saved;
+  return { status: saved, snapshotId };
 }

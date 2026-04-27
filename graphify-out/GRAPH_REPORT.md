@@ -1,12 +1,12 @@
-# Graph Report - C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\graphify-refresh  (2026-04-27)
+# Graph Report - C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2  (2026-04-27)
 
 ## Corpus Check
-- 603 files · ~605,297 words
+- 609 files · ~642,784 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2101 nodes · 3541 edges · 251 communities detected
-- Extraction: 66% EXTRACTED · 34% INFERRED · 0% AMBIGUOUS · INFERRED: 1217 edges (avg confidence: 0.8)
+- 2117 nodes · 3528 edges · 251 communities detected
+- Extraction: 66% EXTRACTED · 34% INFERRED · 0% AMBIGUOUS · INFERRED: 1211 edges (avg confidence: 0.8)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
@@ -263,12 +263,12 @@
 - [[_COMMUNITY_Community 250|Community 250]]
 
 ## God Nodes (most connected - your core abstractions)
-1. `POST()` - 272 edges
-2. `getPool()` - 251 edges
-3. `GET()` - 236 edges
-4. `DELETE()` - 97 edges
+1. `POST()` - 276 edges
+2. `getPool()` - 259 edges
+3. `GET()` - 241 edges
+4. `DELETE()` - 96 edges
 5. `PATCH()` - 78 edges
-6. `PUT()` - 38 edges
+6. `PUT()` - 39 edges
 7. `AzureDevOpsService` - 34 edges
 8. `processIssue()` - 30 edges
 9. `indexContent()` - 27 edges
@@ -276,15 +276,15 @@
 
 ## Surprising Connections (you probably didn't know these)
 - `POST()` --calls--> `createAgentGraph()`  [INFERRED]
-  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\graphify-refresh\app\api\workspace\work-packages\route.ts → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\graphify-refresh\features\agents\lib\langgraph-engine.ts
+  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\app\api\workspace\work-packages\route.ts → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\features\agents\lib\langgraph-engine.ts
 - `POST()` --calls--> `safeParse()`  [INFERRED]
-  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\graphify-refresh\app\api\workspace\work-packages\route.ts → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\graphify-refresh\shared\lib\mcp\handlers\get-profile.ts
+  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\app\api\workspace\work-packages\route.ts → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\shared\lib\mcp\handlers\get-profile.ts
 - `toBuffer()` --calls--> `main()`  [INFERRED]
-  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\graphify-refresh\app\api\knowledge-base\service.ts → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\graphify-refresh\scripts\generate-starter-templates.ts
+  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\app\api\knowledge-base\service.ts → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\scripts\generate-starter-templates.ts
 - `resize()` --calls--> `renderTimelinePng()`  [INFERRED]
-  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\graphify-refresh\features\doc-generator\components\doc-generator-dashboard.tsx → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\graphify-refresh\features\projektplaner\lib\export\timeline-renderer.ts
-- `deleteProject()` --calls--> `getPool()`  [INFERRED]
-  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\graphify-refresh\features\projektplaner\lib\db\projects-repo.ts → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\graphify-refresh\shared\lib\db\sql-client.ts
+  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\features\doc-generator\components\doc-generator-dashboard.tsx → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\features\projektplaner\lib\export\timeline-renderer.ts
+- `handleDateInput()` --calls--> `mondayOf()`  [INFERRED]
+  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\features\projektplaner\components\status-tab.tsx → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\features\projektplaner\lib\weeks.ts
 
 ## Hyperedges (group relationships)
 - **AI Provider Consolidation onto Azure Foundry** — foundry_migration, foundry_gpt54, foundry_embedding, foundry_external_providers_remove, devops_from_doc [EXTRACTED 0.95]
@@ -298,75 +298,75 @@
 
 ### Community 0 - "Community 0"
 Cohesion: 0.01
-Nodes (103): requireAdmin(), fail(), ok(), canAccessCustomer(), loadCustomerAccess(), requireCustomerAccess(), getCustomerSource(), deleteCustomer() (+95 more)
+Nodes (105): requireAdmin(), fail(), ok(), authenticateAndBuildContext(), AuthError, canAccessCustomer(), loadCustomerAccess(), requireCustomerAccess() (+97 more)
 
 ### Community 1 - "Community 1"
 Cohesion: 0.01
-Nodes (137): del(), delGroup(), patchHours(), submit(), AzureDevOpsService, walk(), handleCancel(), loadEvents() (+129 more)
+Nodes (140): del(), delGroup(), patchHours(), submit(), AzureDevOpsService, walk(), handleCancel(), loadEvents() (+132 more)
 
 ### Community 2 - "Community 2"
 Cohesion: 0.02
-Nodes (192): computeOverbookings(), computeWeeklyUsage(), createAssignment(), deleteAllocation(), deleteAssignmentGroup(), getAllocation(), getAssignmentGroupHeader(), listAllocations() (+184 more)
+Nodes (185): computeOverbookings(), computeWeeklyUsage(), createAssignment(), deleteAllocation(), deleteAssignmentGroup(), getAllocation(), getAssignmentGroupHeader(), listAllocations() (+177 more)
 
 ### Community 3 - "Community 3"
 Cohesion: 0.03
-Nodes (45): askHandler(), writeAuditLog(), withAudit(), escapeOData(), requireCustomerIndices(), collectContext(), handleSubmit(), validate() (+37 more)
+Nodes (51): askHandler(), writeAuditLog(), withAudit(), CacheLayer, escapeOData(), collectContext(), decodeSourcesHeader(), send() (+43 more)
 
 ### Community 4 - "Community 4"
-Cohesion: 0.05
-Nodes (53): enrichChunk(), formatPageFieldsForIndex(), formatTableFieldsForIndex(), parseALFile(), parseAppJson(), chunkCodeFile(), extractBraceFunctions(), extractFunctions() (+45 more)
+Cohesion: 0.04
+Nodes (76): buildContainerGroupName(), buildStartupScript(), calculateCost(), checkCostLimits(), createAciClient(), executeCode(), getAzureConfig(), getContainerImage() (+68 more)
 
 ### Community 5 - "Community 5"
-Cohesion: 0.06
-Nodes (52): getToolsForRole(), AICodingAgent, buildAzureModel(), generateCompletion(), generateCompletionWithTools(), getAIModel(), getVercelAIModel(), getBuilderSystemPrompt() (+44 more)
+Cohesion: 0.04
+Nodes (59): enrichChunk(), formatPageFieldsForIndex(), formatTableFieldsForIndex(), parseALFile(), parseAppJson(), chunkCodeFile(), extractBraceFunctions(), extractFunctions() (+51 more)
 
 ### Community 6 - "Community 6"
 Cohesion: 0.06
-Nodes (53): extractDecision(), extractPlan(), runClaude(), safeJsonParse(), checkoutMainFresh(), commitAll(), configureIdentity(), createBranchFromMain() (+45 more)
+Nodes (53): extractDecision(), extractPlan(), runClaude(), safeJsonParse(), resetNodeChain(), checkoutMainFresh(), commitAll(), configureIdentity() (+45 more)
 
 ### Community 7 - "Community 7"
-Cohesion: 0.05
-Nodes (47): buildSystemPrompt(), buildUserPrompt(), loadChannelContext(), parseSupervisorResult(), resolveRole(), resolveSkills(), runAgentNode(), runSingleAgent() (+39 more)
-
-### Community 8 - "Community 8"
 Cohesion: 0.03
 Nodes (64): Agent Factory (Workflow Builder), Agent Squad (7 Agents), AL-App Factory Feature, Dev Board Kanban, DevOps & Project Module, Knowledge Base RAG, RSM Solution Nexus App Overview, Browser Test Plans for AI (+56 more)
 
+### Community 8 - "Community 8"
+Cohesion: 0.05
+Nodes (25): addContact(), removeContact(), saveContact(), remove(), toggleEnabled(), triggerSync(), load(), cancelEdit() (+17 more)
+
 ### Community 9 - "Community 9"
+Cohesion: 0.06
+Nodes (43): client(), deleteBlob(), getDownloadUrl(), uploadBuffer(), createDecision(), deleteDecision(), getDecision(), listDecisions() (+35 more)
+
+### Community 10 - "Community 10"
+Cohesion: 0.06
+Nodes (26): requireCustomerIndices(), handleAddSkill(), handleLabelChange(), handleRemoveSkill(), handleToggleTool(), update(), updateConfig(), ensureIndex() (+18 more)
+
+### Community 11 - "Community 11"
 Cohesion: 0.08
 Nodes (10): loadBlueprintFromRepo(), buildIdRegistryFromBlueprint(), migrateBlueprint(), BuildMonitor, DebugAgent, createALRepo(), GitHubService, parseALCodeToFiles() (+2 more)
 
-### Community 10 - "Community 10"
-Cohesion: 0.07
-Nodes (26): buildContainerGroupName(), buildStartupScript(), calculateCost(), checkCostLimits(), createAciClient(), executeCode(), getAzureConfig(), getContainerImage() (+18 more)
-
-### Community 11 - "Community 11"
-Cohesion: 0.07
-Nodes (20): addContact(), removeContact(), saveContact(), remove(), toggleEnabled(), triggerSync(), load(), cancelEdit() (+12 more)
-
 ### Community 12 - "Community 12"
-Cohesion: 0.08
-Nodes (26): listPhases(), mapRow(), replacePhases(), toIsoDate(), createProject(), deleteProject(), getProject(), listProjects() (+18 more)
-
-### Community 13 - "Community 13"
 Cohesion: 0.1
 Nodes (18): async(), onToggleShare(), buildAutoFixPrompt(), checkMermaidParse(), onSend(), sendMessage(), copyPngToClipboard(), downloadMmd() (+10 more)
 
-### Community 14 - "Community 14"
+### Community 13 - "Community 13"
 Cohesion: 0.13
 Nodes (23): canDeleteLead(), canEditLead(), canSeeLead(), createContact(), deleteContact(), listContacts(), requireLeadAccess(), rowToContact() (+15 more)
 
-### Community 15 - "Community 15"
+### Community 14 - "Community 14"
 Cohesion: 0.09
 Nodes (13): ALGenerator, generateCodeunitAL(), generateEnumAL(), generatePageAL(), generateTableAL(), handleAcceptProposal(), handleDevelopApp(), handleSendMessage() (+5 more)
 
-### Community 16 - "Community 16"
+### Community 15 - "Community 15"
 Cohesion: 0.12
-Nodes (16): formatWeekOption(), weekFromClientX(), generatePptx(), exportPpt(), handleDateInput(), save(), computeRange(), escapeXml() (+8 more)
+Nodes (18): addLog(), confirmDelete(), createNewChat(), createSession(), deleteSession(), fetchCost(), fetchFiles(), fetchIndices() (+10 more)
+
+### Community 16 - "Community 16"
+Cohesion: 0.14
+Nodes (18): formatWeekOption(), weekFromClientX(), generatePptx(), bullets(), dot(), escapeHtml(), renderHistoryPdf(), snapshotPage() (+10 more)
 
 ### Community 17 - "Community 17"
 Cohesion: 0.12
-Nodes (18): addLog(), confirmDelete(), createNewChat(), createSession(), deleteSession(), fetchCost(), fetchFiles(), fetchIndices() (+10 more)
+Nodes (20): buildClaudePrompt(), buildReviewPrompt(), createPullRequest(), runAutomation(), runClaudeCode(), runGit(), analyzeWorkItemWithClaude(), buildAnalysisPrompt() (+12 more)
 
 ### Community 18 - "Community 18"
 Cohesion: 0.21
@@ -374,7 +374,7 @@ Nodes (24): buildObjectSymbol(), buildSignature(), countParen(), extractEnumValu
 
 ### Community 19 - "Community 19"
 Cohesion: 0.12
-Nodes (20): buildClaudePrompt(), buildReviewPrompt(), createPullRequest(), runAutomation(), runClaudeCode(), runGit(), analyzeWorkItemWithClaude(), buildAnalysisPrompt() (+12 more)
+Nodes (15): AICodingAgent, buildAzureModel(), generateCompletion(), generateCompletionWithTools(), getAIModel(), getVercelAIModel(), deepResearchLead(), normalize() (+7 more)
 
 ### Community 20 - "Community 20"
 Cohesion: 0.1
@@ -397,164 +397,164 @@ Cohesion: 0.18
 Nodes (4): handleSend(), onUpdate(), handleAddLanguage(), handleTranslationChange()
 
 ### Community 25 - "Community 25"
-Cohesion: 0.36
-Nodes (11): buildCodeReview(), buildDocWriting(), buildFullTeam(), buildNodeData(), buildPresetFlow(), buildResearch(), buildStandard(), buildStandardWorkflow() (+3 more)
+Cohesion: 0.33
+Nodes (7): createAgentGraph(), dynamicAgentNode(), executeToolCalls(), isValidAgent(), resolveAgent(), getToolsForAgent(), getCustomAgent()
 
 ### Community 26 - "Community 26"
 Cohesion: 0.22
 Nodes (0): 
 
 ### Community 27 - "Community 27"
-Cohesion: 0.36
-Nodes (8): createDecision(), deleteDecision(), getDecision(), listDecisions(), mapRow(), toIsoDate(), toIsoDateTime(), updateDecision()
-
-### Community 28 - "Community 28"
 Cohesion: 0.22
 Nodes (1): handlePauseResume()
 
-### Community 29 - "Community 29"
+### Community 28 - "Community 28"
 Cohesion: 0.25
 Nodes (2): AgentMetrics, TelemetryService
 
-### Community 30 - "Community 30"
-Cohesion: 0.33
-Nodes (7): createAgentGraph(), dynamicAgentNode(), executeToolCalls(), isValidAgent(), resolveAgent(), getToolsForAgent(), getCustomAgent()
-
-### Community 31 - "Community 31"
+### Community 29 - "Community 29"
 Cohesion: 0.25
 Nodes (0): 
 
-### Community 32 - "Community 32"
+### Community 30 - "Community 30"
 Cohesion: 0.46
 Nodes (7): confirmTarget(), ensureTrackingTable(), getAppliedMigrations(), main(), pickDatabase(), recordApplied(), splitBatches()
 
-### Community 33 - "Community 33"
+### Community 31 - "Community 31"
 Cohesion: 0.25
 Nodes (8): BRD/SVD Prompt Migration to doc-generator, AL App Factory Polish (Rund machen), AL-App Factory Restructuring, AlFactorySessions DB Persistence (Migration 026), Target Structure: features/al-app-factory/, Diagram Generator Design, AI-Chat to Mermaid Diagram, diagram_sessions / diagram_messages Tables
 
-### Community 34 - "Community 34"
+### Community 32 - "Community 32"
 Cohesion: 0.33
 Nodes (2): emptyEpic(), ProposalTree()
 
-### Community 35 - "Community 35"
-Cohesion: 0.33
-Nodes (4): authenticateAndBuildContext(), AuthError, getAllowedCustomerSlugs(), getTileAccessMap()
-
-### Community 36 - "Community 36"
+### Community 33 - "Community 33"
 Cohesion: 0.47
 Nodes (3): accept(), handleDrop(), pasteFromClipboard()
 
-### Community 37 - "Community 37"
+### Community 34 - "Community 34"
 Cohesion: 0.4
 Nodes (2): DevOpsService, getAzDevConnection()
 
-### Community 38 - "Community 38"
+### Community 35 - "Community 35"
 Cohesion: 0.5
 Nodes (2): handleKeyDown(), handleSend()
 
-### Community 39 - "Community 39"
+### Community 36 - "Community 36"
 Cohesion: 0.7
 Nodes (4): ensureMigrationsTable(), getExecutedMigrations(), markMigrationExecuted(), runMigrations()
+
+### Community 37 - "Community 37"
+Cohesion: 0.5
+Nodes (0): 
+
+### Community 38 - "Community 38"
+Cohesion: 0.67
+Nodes (2): buildMermaid(), RelationDiagram()
+
+### Community 39 - "Community 39"
+Cohesion: 0.67
+Nodes (2): makeTable(), simpleBlueprintWith()
 
 ### Community 40 - "Community 40"
 Cohesion: 0.5
 Nodes (0): 
 
 ### Community 41 - "Community 41"
-Cohesion: 0.67
-Nodes (2): buildMermaid(), RelationDiagram()
-
-### Community 42 - "Community 42"
-Cohesion: 0.67
-Nodes (2): makeTable(), simpleBlueprintWith()
-
-### Community 43 - "Community 43"
-Cohesion: 0.5
-Nodes (0): 
-
-### Community 44 - "Community 44"
 Cohesion: 0.5
 Nodes (2): StageBadge(), stageByNum()
 
-### Community 45 - "Community 45"
-Cohesion: 0.5
-Nodes (2): ResourcePlannerShell(), usePlannerState()
-
-### Community 46 - "Community 46"
+### Community 42 - "Community 42"
 Cohesion: 0.67
 Nodes (2): allocationColor(), hashColor()
 
-### Community 47 - "Community 47"
+### Community 43 - "Community 43"
+Cohesion: 0.5
+Nodes (2): ResourcePlannerShell(), usePlannerState()
+
+### Community 44 - "Community 44"
 Cohesion: 0.67
 Nodes (2): handleKeyDown(), handleSend()
+
+### Community 45 - "Community 45"
+Cohesion: 0.5
+Nodes (0): 
+
+### Community 46 - "Community 46"
+Cohesion: 0.83
+Nodes (3): main(), pickDatabase(), splitBatches()
+
+### Community 47 - "Community 47"
+Cohesion: 0.5
+Nodes (0): 
 
 ### Community 48 - "Community 48"
 Cohesion: 0.5
 Nodes (0): 
 
 ### Community 49 - "Community 49"
-Cohesion: 0.83
-Nodes (3): main(), pickDatabase(), splitBatches()
-
-### Community 50 - "Community 50"
-Cohesion: 0.5
-Nodes (0): 
-
-### Community 51 - "Community 51"
-Cohesion: 0.5
-Nodes (0): 
-
-### Community 52 - "Community 52"
 Cohesion: 0.5
 Nodes (1): LogicAppsClient
 
-### Community 53 - "Community 53"
+### Community 50 - "Community 50"
 Cohesion: 0.67
 Nodes (1): FeedbackCollector
 
-### Community 54 - "Community 54"
+### Community 51 - "Community 51"
 Cohesion: 0.5
 Nodes (4): Feedback Widget Implementation Plan, Feedback Submit Creates GHE Issue, Feedback Auto-Fix Runner M1 Plan, Systemd Service on Azure VM
 
-### Community 55 - "Community 55"
+### Community 52 - "Community 52"
 Cohesion: 0.5
 Nodes (4): Reuse webSearchTool + generateCompletion Rationale, INT user_id (not NVARCHAR) Rationale, Leads Tile M1 Base CRM Plan, Leads Tile M2 Enrichment Plan
 
-### Community 56 - "Community 56"
+### Community 53 - "Community 53"
+Cohesion: 1.0
+Nodes (2): hasPermission(), requirePermission()
+
+### Community 54 - "Community 54"
 Cohesion: 0.67
 Nodes (1): QueryAgent
 
-### Community 57 - "Community 57"
+### Community 55 - "Community 55"
 Cohesion: 0.67
 Nodes (0): 
+
+### Community 56 - "Community 56"
+Cohesion: 0.67
+Nodes (0): 
+
+### Community 57 - "Community 57"
+Cohesion: 1.0
+Nodes (2): blueprintWithTable(), emptyBlueprint()
 
 ### Community 58 - "Community 58"
 Cohesion: 0.67
 Nodes (0): 
 
 ### Community 59 - "Community 59"
-Cohesion: 1.0
-Nodes (2): blueprintWithTable(), emptyBlueprint()
+Cohesion: 0.67
+Nodes (0): 
 
 ### Community 60 - "Community 60"
 Cohesion: 0.67
 Nodes (0): 
 
 ### Community 61 - "Community 61"
-Cohesion: 0.67
-Nodes (0): 
-
-### Community 62 - "Community 62"
-Cohesion: 0.67
-Nodes (0): 
-
-### Community 63 - "Community 63"
 Cohesion: 1.0
 Nodes (2): updateAt(), updateColumns()
 
-### Community 64 - "Community 64"
+### Community 62 - "Community 62"
 Cohesion: 0.67
 Nodes (1): RelationshipExtractor
+
+### Community 63 - "Community 63"
+Cohesion: 0.67
+Nodes (0): 
+
+### Community 64 - "Community 64"
+Cohesion: 0.67
+Nodes (0): 
 
 ### Community 65 - "Community 65"
 Cohesion: 0.67
@@ -581,16 +581,16 @@ Cohesion: 0.67
 Nodes (0): 
 
 ### Community 71 - "Community 71"
-Cohesion: 1.0
-Nodes (2): hasPermission(), requirePermission()
+Cohesion: 0.67
+Nodes (3): Consistent Top-Bar & Page-Layout Contract, URL Plural Convention (Lists + Details), usePageTitle Hook + PageTitle Provider
 
 ### Community 72 - "Community 72"
-Cohesion: 0.67
+Cohesion: 1.0
 Nodes (0): 
 
 ### Community 73 - "Community 73"
-Cohesion: 0.67
-Nodes (3): Consistent Top-Bar & Page-Layout Contract, URL Plural Convention (Lists + Details), usePageTitle Hook + PageTitle Provider
+Cohesion: 1.0
+Nodes (0): 
 
 ### Community 74 - "Community 74"
 Cohesion: 1.0
@@ -1303,145 +1303,149 @@ Nodes (1): Next.js Bootstrap README
 ## Knowledge Gaps
 - **77 isolated node(s):** `Agent Squad (7 Agents)`, `Settings Page`, `Improvement Suggestions (40 items)`, `i18n/routing.ts Configuration`, `LanguageSwitcher Component` (+72 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **Thin community `Community 74`** (2 nodes): `instrumentation.ts`, `register()`
+- **Thin community `Community 72`** (2 nodes): `instrumentation.ts`, `register()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 75`** (2 nodes): `handleSignOut()`, `actions.ts`
+- **Thin community `Community 73`** (2 nodes): `handleSignOut()`, `actions.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 76`** (2 nodes): `layout.tsx`, `RootLayout()`
+- **Thin community `Community 74`** (2 nodes): `layout.tsx`, `RootLayout()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 77`** (2 nodes): `page.tsx`, `Home()`
+- **Thin community `Community 75`** (2 nodes): `page.tsx`, `Home()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 78`** (2 nodes): `loading.tsx`, `Loading()`
+- **Thin community `Community 76`** (2 nodes): `loading.tsx`, `Loading()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 79`** (2 nodes): `page.tsx`, `DevBoardPage()`
+- **Thin community `Community 77`** (2 nodes): `page.tsx`, `DevBoardPage()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 80`** (2 nodes): `page.tsx`, `DevOpsPage()`
+- **Thin community `Community 78`** (2 nodes): `page.tsx`, `DevOpsPage()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 81`** (2 nodes): `page.tsx`, `DiagramGeneratorPage()`
+- **Thin community `Community 79`** (2 nodes): `page.tsx`, `DiagramGeneratorPage()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 82`** (2 nodes): `page.tsx`, `DocGeneratorPage()`
+- **Thin community `Community 80`** (2 nodes): `page.tsx`, `DocGeneratorPage()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 83`** (2 nodes): `page.tsx`, `FactoryRedirect()`
+- **Thin community `Community 81`** (2 nodes): `page.tsx`, `FactoryRedirect()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 84`** (2 nodes): `error.tsx`, `CustomerHubError()`
+- **Thin community `Community 82`** (2 nodes): `error.tsx`, `CustomerHubError()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 85`** (2 nodes): `page.tsx`, `CustomerHubPage()`
+- **Thin community `Community 83`** (2 nodes): `page.tsx`, `CustomerHubPage()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 86`** (2 nodes): `page.tsx`, `SharedHubPage()`
+- **Thin community `Community 84`** (2 nodes): `page.tsx`, `SharedHubPage()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 87`** (2 nodes): `page.tsx`, `LeadsPage()`
+- **Thin community `Community 85`** (2 nodes): `page.tsx`, `LeadsPage()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 88`** (2 nodes): `page.tsx`, `LeadDetailPage()`
+- **Thin community `Community 86`** (2 nodes): `page.tsx`, `LeadDetailPage()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 89`** (2 nodes): `page.tsx`, `ProjektplanerRootPage()`
+- **Thin community `Community 87`** (2 nodes): `page.tsx`, `ProjektplanerRootPage()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 90`** (2 nodes): `page.tsx`, `ProjektplanerListPage()`
+- **Thin community `Community 88`** (2 nodes): `page.tsx`, `ProjektplanerListPage()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 91`** (2 nodes): `page.tsx`, `ProjektDetailPage()`
+- **Thin community `Community 89`** (2 nodes): `page.tsx`, `ProjektDetailPage()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 92`** (2 nodes): `page.tsx`, `SettingsPage()`
+- **Thin community `Community 90`** (2 nodes): `page.tsx`, `SettingsPage()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 93`** (2 nodes): `page.tsx`, `SwarmCommandCenter()`
+- **Thin community `Community 91`** (2 nodes): `page.tsx`, `SwarmCommandCenter()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 94`** (2 nodes): `handleFileUpload()`, `agent-config-dialog.tsx`
+- **Thin community `Community 92`** (2 nodes): `handleFileUpload()`, `agent-config-dialog.tsx`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 95`** (2 nodes): `landing-screen.tsx`, `LandingScreen()`
+- **Thin community `Community 93`** (2 nodes): `landing-screen.tsx`, `LandingScreen()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 96`** (2 nodes): `repo-picker.tsx`, `formatRelativeI18n()`
+- **Thin community `Community 94`** (2 nodes): `repo-picker.tsx`, `formatRelativeI18n()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 97`** (2 nodes): `solution-blueprint.tsx`, `getObjectIcon()`
+- **Thin community `Community 95`** (2 nodes): `solution-blueprint.tsx`, `getObjectIcon()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 98`** (2 nodes): `dev-config-panel.tsx`, `DevConfigPanel()`
+- **Thin community `Community 96`** (2 nodes): `dev-config-panel.tsx`, `DevConfigPanel()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 99`** (2 nodes): `field-editor.tsx`, `buildType()`
+- **Thin community `Community 97`** (2 nodes): `field-editor.tsx`, `buildType()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 100`** (2 nodes): `validation-banner.tsx`, `applyAll()`
+- **Thin community `Community 98`** (2 nodes): `validation-banner.tsx`, `applyAll()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 101`** (2 nodes): `parseALCode()`, `al-parser.ts`
+- **Thin community `Community 99`** (2 nodes): `parseALCode()`, `al-parser.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 102`** (2 nodes): `id-registry.test.ts`, `makeBp()`
+- **Thin community `Community 100`** (2 nodes): `id-registry.test.ts`, `makeBp()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 103`** (2 nodes): `kanban-lane.tsx`, `KanbanLane()`
+- **Thin community `Community 101`** (2 nodes): `kanban-lane.tsx`, `KanbanLane()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 104`** (2 nodes): `work-item-tree.tsx`, `handleTypeToggle()`
+- **Thin community `Community 102`** (2 nodes): `work-item-tree.tsx`, `handleTypeToggle()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 105`** (2 nodes): `generator-status.tsx`, `GeneratorStatus()`
+- **Thin community `Community 103`** (2 nodes): `generator-status.tsx`, `GeneratorStatus()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 106`** (2 nodes): `CustomerCard.tsx`, `CustomerCard()`
+- **Thin community `Community 104`** (2 nodes): `CustomerCard.tsx`, `CustomerCard()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 107`** (2 nodes): `CustomerNotesEditor.tsx`, `CustomerNotesEditor()`
+- **Thin community `Community 105`** (2 nodes): `CustomerNotesEditor.tsx`, `CustomerNotesEditor()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 108`** (2 nodes): `MermaidRenderer.tsx`, `MermaidRenderer()`
+- **Thin community `Community 106`** (2 nodes): `MermaidRenderer.tsx`, `MermaidRenderer()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 109`** (2 nodes): `customer-api.ts`, `j()`
+- **Thin community `Community 107`** (2 nodes): `customer-api.ts`, `j()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 110`** (2 nodes): `community-section.tsx`, `CommunitySection()`
+- **Thin community `Community 108`** (2 nodes): `community-section.tsx`, `CommunitySection()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 111`** (2 nodes): `spotlight-effect.tsx`, `SpotlightEffect()`
+- **Thin community `Community 109`** (2 nodes): `spotlight-effect.tsx`, `SpotlightEffect()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 112`** (2 nodes): `lead-detail.tsx`, `LeadDetail()`
+- **Thin community `Community 110`** (2 nodes): `lead-detail.tsx`, `LeadDetail()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 113`** (2 nodes): `logs-tab.tsx`, `LogsTab()`
+- **Thin community `Community 111`** (2 nodes): `logs-tab.tsx`, `LogsTab()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 114`** (2 nodes): `milestone-popover.tsx`, `submit()`
+- **Thin community `Community 112`** (2 nodes): `milestone-popover.tsx`, `submit()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 115`** (2 nodes): `phase-bar.tsx`, `PhaseBar()`
+- **Thin community `Community 113`** (2 nodes): `phase-bar.tsx`, `PhaseBar()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 116`** (2 nodes): `projekt-list-filters.tsx`, `toggleStatus()`
+- **Thin community `Community 114`** (2 nodes): `projekt-list-filters.tsx`, `toggleStatus()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 117`** (2 nodes): `projekt-list-shell.tsx`, `ProjektListShell()`
+- **Thin community `Community 115`** (2 nodes): `projekt-list-shell.tsx`, `ProjektListShell()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 118`** (2 nodes): `week-cell.tsx`, `fmtHours()`
+- **Thin community `Community 116`** (2 nodes): `day-cell.tsx`, `fmtHours()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 119`** (2 nodes): `setting-textarea-with-file.tsx`, `handleFileUpload()`
+- **Thin community `Community 117`** (2 nodes): `week-cell.tsx`, `fmtHours()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 120`** (2 nodes): `control-layer.tsx`, `ControlLayer()`
+- **Thin community `Community 118`** (2 nodes): `setting-textarea-with-file.tsx`, `handleFileUpload()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 121`** (2 nodes): `live-activity-feed.tsx`, `LiveActivityFeed()`
+- **Thin community `Community 119`** (2 nodes): `control-layer.tsx`, `ControlLayer()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 122`** (2 nodes): `swarm-graph.tsx`, `animate()`
+- **Thin community `Community 120`** (2 nodes): `live-activity-feed.tsx`, `LiveActivityFeed()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 123`** (2 nodes): `template-picker-modal.tsx`, `TemplatePickerModal()`
+- **Thin community `Community 121`** (2 nodes): `swarm-graph.tsx`, `animate()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 124`** (2 nodes): `workspace-list.tsx`, `WorkspaceList()`
+- **Thin community `Community 122`** (2 nodes): `template-picker-modal.tsx`, `TemplatePickerModal()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 125`** (2 nodes): `loop-edge.tsx`, `buildLoopPath()`
+- **Thin community `Community 123`** (2 nodes): `workspace-list.tsx`, `WorkspaceList()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 126`** (2 nodes): `formatRuntime()`, `agent-node.tsx`
+- **Thin community `Community 124`** (2 nodes): `loop-edge.tsx`, `buildLoopPath()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 127`** (2 nodes): `dynamic-pool-node.tsx`, `DynamicPoolNodeComponent()`
+- **Thin community `Community 125`** (2 nodes): `formatRuntime()`, `agent-node.tsx`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 128`** (2 nodes): `supervisor-node.tsx`, `formatRuntime()`
+- **Thin community `Community 126`** (2 nodes): `dynamic-pool-node.tsx`, `DynamicPoolNodeComponent()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 129`** (2 nodes): `customer-tiles-section.tsx`, `toggle()`
+- **Thin community `Community 127`** (2 nodes): `supervisor-node.tsx`, `formatRuntime()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 130`** (2 nodes): `upcoming-milestones-section.tsx`, `UpcomingMilestonesSection()`
+- **Thin community `Community 128`** (2 nodes): `customer-tiles-section.tsx`, `toggle()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 131`** (2 nodes): `language-switcher.tsx`, `LanguageSwitcher()`
+- **Thin community `Community 129`** (2 nodes): `upcoming-milestones-section.tsx`, `UpcomingMilestonesSection()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 132`** (2 nodes): `top-bar-settings-button.tsx`, `TopBarSettingsButton()`
+- **Thin community `Community 130`** (2 nodes): `language-switcher.tsx`, `LanguageSwitcher()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 133`** (2 nodes): `top-bar.tsx`, `TopBar()`
+- **Thin community `Community 131`** (2 nodes): `top-bar-settings-button.tsx`, `TopBarSettingsButton()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 134`** (2 nodes): `user-menu.tsx`, `handleClickOutside()`
+- **Thin community `Community 132`** (2 nodes): `top-bar.tsx`, `TopBar()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 135`** (2 nodes): `Badge()`, `badge.tsx`
+- **Thin community `Community 133`** (2 nodes): `user-menu.tsx`, `handleClickOutside()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 136`** (2 nodes): `cn()`, `button.tsx`
+- **Thin community `Community 134`** (2 nodes): `Badge()`, `badge.tsx`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 137`** (2 nodes): `dialog.tsx`, `cn()`
+- **Thin community `Community 135`** (2 nodes): `cn()`, `button.tsx`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 138`** (2 nodes): `textarea.tsx`, `cn()`
+- **Thin community `Community 136`** (2 nodes): `dialog.tsx`, `cn()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 139`** (2 nodes): `utils.ts`, `cn()`
+- **Thin community `Community 137`** (2 nodes): `textarea.tsx`, `cn()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 140`** (2 nodes): `quality-score.ts`, `computeQualityScore()`
+- **Thin community `Community 138`** (2 nodes): `utils.ts`, `cn()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 141`** (2 nodes): `use-swarm-stream-v2.ts`, `useSwarmStreamV2()`
+- **Thin community `Community 139`** (2 nodes): `quality-score.ts`, `computeQualityScore()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 142`** (2 nodes): `use-swarm-stream.ts`, `useSwarmStream()`
+- **Thin community `Community 140`** (2 nodes): `use-swarm-stream-v2.ts`, `useSwarmStreamV2()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 143`** (2 nodes): `__smoke_code_tools.ts`, `section()`
+- **Thin community `Community 141`** (2 nodes): `use-swarm-stream.ts`, `useSwarmStream()`
+  Too small to be a meaningful cluster - may be noise or needs more connections extracted.
+- **Thin community `Community 142`** (2 nodes): `__smoke_code_tools.ts`, `section()`
+  Too small to be a meaningful cluster - may be noise or needs more connections extracted.
+- **Thin community `Community 143`** (2 nodes): `getToolsForRole()`, `agent-tools.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
 - **Thin community `Community 144`** (2 nodes): `Doc Generator M1 Foundation Plan`, `VARBINARY(MAX) vs Blob Storage MVP Rationale`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
@@ -1551,37 +1555,37 @@ Nodes (1): Next.js Bootstrap README
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
 - **Thin community `Community 197`** (1 nodes): `index.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 198`** (1 nodes): `gantt-grid.tsx`
+- **Thin community `Community 198`** (1 nodes): `projects-stub.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 199`** (1 nodes): `projects-stub.ts`
+- **Thin community `Community 199`** (1 nodes): `index.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 200`** (1 nodes): `index.ts`
+- **Thin community `Community 200`** (1 nodes): `setting-input.tsx`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 201`** (1 nodes): `setting-input.tsx`
+- **Thin community `Community 201`** (1 nodes): `setting-select.tsx`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 202`** (1 nodes): `setting-select.tsx`
+- **Thin community `Community 202`** (1 nodes): `dashboard-right-panel.tsx`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 203`** (1 nodes): `dashboard-right-panel.tsx`
+- **Thin community `Community 203`** (1 nodes): `execution-layer.tsx`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 204`** (1 nodes): `execution-layer.tsx`
+- **Thin community `Community 204`** (1 nodes): `handoff-visualization.tsx`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 205`** (1 nodes): `handoff-visualization.tsx`
+- **Thin community `Community 205`** (1 nodes): `task-board.tsx`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 206`** (1 nodes): `task-board.tsx`
+- **Thin community `Community 206`** (1 nodes): `flow-bottom-bar.tsx`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 207`** (1 nodes): `flow-bottom-bar.tsx`
+- **Thin community `Community 207`** (1 nodes): `index.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 208`** (1 nodes): `index.ts`
+- **Thin community `Community 208`** (1 nodes): `standard-edge.tsx`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 209`** (1 nodes): `standard-edge.tsx`
+- **Thin community `Community 209`** (1 nodes): `index.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
 - **Thin community `Community 210`** (1 nodes): `index.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
 - **Thin community `Community 211`** (1 nodes): `index.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 212`** (1 nodes): `index.ts`
+- **Thin community `Community 212`** (1 nodes): `types-v2.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 213`** (1 nodes): `types-v2.ts`
+- **Thin community `Community 213`** (1 nodes): `types-v3.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
 - **Thin community `Community 214`** (1 nodes): `types.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
@@ -1661,17 +1665,17 @@ Nodes (1): Next.js Bootstrap README
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `POST()` connect `Community 0` to `Community 1`, `Community 2`, `Community 3`, `Community 4`, `Community 5`, `Community 37`, `Community 7`, `Community 9`, `Community 10`, `Community 12`, `Community 13`, `Community 14`, `Community 16`, `Community 19`, `Community 52`, `Community 53`, `Community 27`, `Community 30`?**
-  _High betweenness centrality (0.343) - this node is a cross-community bridge._
-- **Why does `GET()` connect `Community 0` to `Community 1`, `Community 2`, `Community 3`, `Community 4`, `Community 5`, `Community 6`, `Community 7`, `Community 9`, `Community 12`, `Community 14`, `Community 19`, `Community 27`?**
-  _High betweenness centrality (0.096) - this node is a cross-community bridge._
-- **Why does `getPool()` connect `Community 2` to `Community 0`, `Community 1`, `Community 3`, `Community 4`, `Community 5`, `Community 35`, `Community 7`, `Community 39`, `Community 10`, `Community 11`, `Community 12`, `Community 13`, `Community 14`, `Community 19`, `Community 27`, `Community 30`?**
-  _High betweenness centrality (0.080) - this node is a cross-community bridge._
-- **Are the 159 inferred relationships involving `POST()` (e.g. with `requireTileAccess()` and `createAgentGraph()`) actually correct?**
-  _`POST()` has 159 INFERRED edges - model-reasoned connections that need verification._
-- **Are the 244 inferred relationships involving `getPool()` (e.g. with `GET()` and `POST()`) actually correct?**
-  _`getPool()` has 244 INFERRED edges - model-reasoned connections that need verification._
-- **Are the 118 inferred relationships involving `GET()` (e.g. with `requireTileAccess()` and `getPool()`) actually correct?**
-  _`GET()` has 118 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `POST()` connect `Community 0` to `Community 1`, `Community 2`, `Community 3`, `Community 34`, `Community 5`, `Community 4`, `Community 9`, `Community 11`, `Community 12`, `Community 13`, `Community 16`, `Community 17`, `Community 50`, `Community 19`, `Community 49`, `Community 25`?**
+  _High betweenness centrality (0.283) - this node is a cross-community bridge._
+- **Why does `GET()` connect `Community 0` to `Community 1`, `Community 2`, `Community 3`, `Community 4`, `Community 5`, `Community 6`, `Community 8`, `Community 9`, `Community 11`, `Community 13`, `Community 17`?**
+  _High betweenness centrality (0.117) - this node is a cross-community bridge._
+- **Why does `getPool()` connect `Community 2` to `Community 0`, `Community 1`, `Community 3`, `Community 4`, `Community 5`, `Community 36`, `Community 8`, `Community 9`, `Community 10`, `Community 12`, `Community 13`, `Community 17`, `Community 25`?**
+  _High betweenness centrality (0.115) - this node is a cross-community bridge._
+- **Are the 163 inferred relationships involving `POST()` (e.g. with `requireTileAccess()` and `createAgentGraph()`) actually correct?**
+  _`POST()` has 163 INFERRED edges - model-reasoned connections that need verification._
+- **Are the 252 inferred relationships involving `getPool()` (e.g. with `GET()` and `POST()`) actually correct?**
+  _`getPool()` has 252 INFERRED edges - model-reasoned connections that need verification._
+- **Are the 122 inferred relationships involving `GET()` (e.g. with `requireTileAccess()` and `getPool()`) actually correct?**
+  _`GET()` has 122 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 56 inferred relationships involving `DELETE()` (e.g. with `requireTileAccess()` and `getPool()`) actually correct?**
   _`DELETE()` has 56 INFERRED edges - model-reasoned connections that need verification._

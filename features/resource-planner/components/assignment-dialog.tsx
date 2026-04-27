@@ -15,7 +15,7 @@ import {
 
 interface Props {
   initialUserId?: number;
-  initialDate?: string; // YYYY-MM-DD, beliebiger Werktag
+  initialDate?: string;
   forceSelfAbsence?: { selfUserId: number; selfName?: string };
   onClose: () => void;
   onSaved: () => void;
@@ -31,6 +31,12 @@ function fmtHours(h: number): string {
 }
 
 const WORKDAY_LABEL = ["", "Mo", "Di", "Mi", "Do", "Fr"];
+
+// Date-Inputs erzwingen das dunkle Farbschema inline — globales CSS reicht
+// in einigen Browser/Tailwind-v4-Konstellationen nicht, weil ein
+// :root-color-scheme die Element-Regel überstimmt. Inline-Style hat höchste
+// Priorität und macht den Picker-Indicator zuverlässig hell.
+const DARK_DATE_INPUT_STYLE: React.CSSProperties = { colorScheme: "dark" };
 
 export function AssignmentDialog({
   initialUserId,
@@ -51,13 +57,21 @@ export function AssignmentDialog({
   const [projectId, setProjectId] = useState<string | null>(null);
   const [absenceType, setAbsenceType] = useState<AllocationType>("vacation");
 
-  // Project mode — date-based ("Stunden pro Woche zwischen Datum X und Datum Y")
   const initialIso = initialDate ?? TODAY_ISO();
   const [fromDate, setFromDate] = useState<string>(initialIso);
   const [toDate, setToDate] = useState<string>(initialIso);
-  const [hoursPerWeek, setHoursPerWeek] = useState<number>(8);
+  // Hours-Input bleibt als roher String — sonst rendert React bei leerem
+  // Eingabefeld sofort wieder eine "0" (Number("") = 0), und der User kann
+  // die Zahl nicht ersetzen.
+  const [hoursPerWeekInput, setHoursPerWeekInput] = useState<string>("8");
+  const hoursPerWeek = Number(hoursPerWeekInput);
+  const hoursPerWeekValid =
+    hoursPerWeekInput.trim() !== "" &&
+    Number.isFinite(hoursPerWeek) &&
+    hoursPerWeek >= 0.25 &&
+    hoursPerWeek <= 60.0 &&
+    hoursPerWeek * 4 === Math.floor(hoursPerWeek * 4);
 
-  // Absence mode — same date inputs as project, plus half-day toggle
   const [absFromDate, setAbsFromDate] = useState<string>(initialIso);
   const [absToDate, setAbsToDate] = useState<string>(initialIso);
   const [halfDay, setHalfDay] = useState<boolean>(false);
@@ -86,9 +100,8 @@ export function AssignmentDialog({
   const notTeamMember =
     mode === "project" && !!selectedProject && !selectedProject.is_team_member;
 
-  // Project preview — pro-rated hours per week using identical logic as backend
   const projectPreview = useMemo(() => {
-    if (mode !== "project" || fromDate > toDate) return [];
+    if (mode !== "project" || fromDate > toDate || !hoursPerWeekValid) return [];
     const buckets = splitDateRangeByWeekWithDays(fromDate, toDate);
     return buckets.map((b) => {
       const raw = hoursPerWeek * (b.workdays / WORKDAYS_PER_WEEK);
@@ -100,10 +113,9 @@ export function AssignmentDialog({
         iso_week: isoWeekOf(b.week_start).week,
       };
     });
-  }, [mode, fromDate, toDate, hoursPerWeek]);
+  }, [mode, fromDate, toDate, hoursPerWeek, hoursPerWeekValid]);
   const projectTotalHours = projectPreview.reduce((s, r) => s + r.hours, 0);
 
-  // Absence preview — same algorithm but full workday × 8h (×0.5 if halfDay)
   const absencePreview = useMemo(() => {
     if (mode !== "absence" || absFromDate > absToDate) return [];
     const buckets = splitDateRangeByWeekWithDays(absFromDate, absToDate);
@@ -122,11 +134,7 @@ export function AssignmentDialog({
     if (mode === "project") {
       if (!projectId) return setError("Projekt wählen");
       if (fromDate > toDate) return setError("Von-Datum muss ≤ Bis-Datum sein");
-      if (
-        hoursPerWeek < 0.25 ||
-        hoursPerWeek > 60.0 ||
-        hoursPerWeek * 4 !== Math.floor(hoursPerWeek * 4)
-      ) {
+      if (!hoursPerWeekValid) {
         return setError("Stunden pro Woche zwischen 0.25 und 60.0 in 0.25er-Schritten");
       }
       if (projectPreview.length === 0)
@@ -198,17 +206,22 @@ export function AssignmentDialog({
     }
   };
 
-  // Modal-Block: Backdrop-Click schließt nicht; Mouse-Drag aus Inputs
-  // verlässt Dialog-Bounds harmlos. Nur X / Abbrechen / Save schließen.
+  // Tailwind-Klassen-Bündel für konsistent große Inputs/Selects/Buttons.
+  // Bewusst etwas größer als der Rest der App — Resource Planner wird häufig
+  // von älteren Manager-Usern benutzt.
+  const fieldLabel = "block text-sm text-slate-300";
+  const fieldInput =
+    "mt-1.5 w-full rounded border border-white/10 bg-slate-900 px-3 py-2.5 text-base text-white";
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-xl border border-white/10 bg-[#1a1d21] p-6">
+      <div className="max-h-[90vh] w-full max-w-2xl space-y-5 overflow-y-auto rounded-xl border border-white/10 bg-[#1a1d21] p-7">
         <div className="flex items-center justify-between">
-          <h2 className="font-bold text-white">
+          <h2 className="text-lg font-bold text-white">
             {forceSelfAbsence ? "Abwesenheit eintragen" : "Neue Zuweisung"}
           </h2>
           <button onClick={onClose} className="text-slate-400 hover:text-white" aria-label="Schließen">
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
@@ -217,7 +230,7 @@ export function AssignmentDialog({
             <div className="flex gap-2">
               <button
                 onClick={() => setMode("project")}
-                className={`flex-1 rounded px-3 py-2 text-xs ${
+                className={`flex-1 rounded px-4 py-2.5 text-sm ${
                   mode === "project"
                     ? "bg-amber-500 font-bold text-black"
                     : "bg-white/5 text-slate-300"
@@ -227,7 +240,7 @@ export function AssignmentDialog({
               </button>
               <button
                 onClick={() => setMode("absence")}
-                className={`flex-1 rounded px-3 py-2 text-xs ${
+                className={`flex-1 rounded px-4 py-2.5 text-sm ${
                   mode === "absence"
                     ? "bg-amber-500 font-bold text-black"
                     : "bg-white/5 text-slate-300"
@@ -237,12 +250,12 @@ export function AssignmentDialog({
               </button>
             </div>
 
-            <label className="block text-xs text-slate-400">
+            <label className={fieldLabel}>
               Mitarbeiter
               <select
                 value={userId ?? ""}
                 onChange={(e) => setUserId(Number(e.target.value) || null)}
-                className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
+                className={fieldInput}
               >
                 <option value="">—</option>
                 {users.map((u) => (
@@ -257,12 +270,12 @@ export function AssignmentDialog({
 
         {mode === "project" ? (
           <>
-            <label className="block text-xs text-slate-400">
+            <label className={fieldLabel}>
               Projekt
               <select
                 value={projectId ?? ""}
                 onChange={(e) => setProjectId(e.target.value || null)}
-                className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
+                className={fieldInput}
               >
                 <option value="">—</option>
                 {projects.map((p) => (
@@ -275,7 +288,7 @@ export function AssignmentDialog({
               </select>
             </label>
             {notTeamMember && (
-              <div className="flex items-start gap-2 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+              <div className="flex items-start gap-2 rounded border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-200">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <div className="flex-1">
                   {users.find((u) => u.id === userId)?.display_name || "Mitarbeiter"} ist kein
@@ -291,8 +304,8 @@ export function AssignmentDialog({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block text-xs text-slate-400">
+            <div className="grid grid-cols-2 gap-4">
+              <label className={fieldLabel}>
                 Von (Datum)
                 <input
                   type="date"
@@ -302,39 +315,41 @@ export function AssignmentDialog({
                     setFromDate(v);
                     if (v > toDate) setToDate(v);
                   }}
-                  className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
+                  style={DARK_DATE_INPUT_STYLE}
+                  className={fieldInput}
                 />
               </label>
-              <label className="block text-xs text-slate-400">
+              <label className={fieldLabel}>
                 Bis (Datum)
                 <input
                   type="date"
                   value={toDate}
                   min={fromDate}
                   onChange={(e) => setToDate(e.target.value)}
-                  className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
+                  style={DARK_DATE_INPUT_STYLE}
+                  className={fieldInput}
                 />
               </label>
             </div>
-            <label className="block text-xs text-slate-400">
+            <label className={fieldLabel}>
               Stunden pro Woche
               <input
                 type="number"
                 min={0.25}
                 max={60}
                 step={0.25}
-                value={hoursPerWeek}
-                onChange={(e) => setHoursPerWeek(Number(e.target.value))}
-                className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
+                value={hoursPerWeekInput}
+                onChange={(e) => setHoursPerWeekInput(e.target.value)}
+                className={fieldInput}
               />
             </label>
             {projectPreview.length > 0 ? (
-              <div className="rounded border border-slate-700/50 bg-slate-900/40 px-3 py-2 text-[11px] text-slate-300">
-                <div className="mb-1 flex items-center gap-1.5 font-bold text-slate-200">
-                  <Info className="h-3.5 w-3.5 text-slate-500" />
+              <div className="rounded border border-slate-700/50 bg-slate-900/40 px-4 py-3 text-sm text-slate-300">
+                <div className="mb-2 flex items-center gap-2 font-bold text-slate-200">
+                  <Info className="h-4 w-4 text-slate-500" />
                   Vorschau — wird so angelegt:
                 </div>
-                <ul className="space-y-0.5 text-[11px] text-slate-400">
+                <ul className="space-y-1 text-sm text-slate-400">
                   {projectPreview.map((r) => (
                     <li key={r.week_start} className="flex justify-between gap-2">
                       <span>
@@ -343,29 +358,31 @@ export function AssignmentDialog({
                       <span className="tabular-nums text-slate-200">{fmtHours(r.hours)}</span>
                     </li>
                   ))}
-                  <li className="mt-1 flex justify-between border-t border-slate-700/50 pt-1 font-bold text-slate-200">
+                  <li className="mt-1.5 flex justify-between border-t border-slate-700/50 pt-1.5 font-bold text-slate-200">
                     <span>Gesamt</span>
                     <span className="tabular-nums">{fmtHours(projectTotalHours)}</span>
                   </li>
                 </ul>
-                <div className="mt-1 text-[10px] text-slate-500">
+                <div className="mt-2 text-xs text-slate-500">
                   Angeschnittene Wochen werden anteilig nach Werktagen skaliert (Mo–Fr).
                 </div>
               </div>
             ) : (
-              <div className="rounded border border-amber-700/40 bg-amber-900/20 px-3 py-2 text-[11px] text-amber-300">
-                Zeitraum enthält keine Werktage (nur Wochenende ausgewählt?).
+              <div className="rounded border border-amber-700/40 bg-amber-900/20 px-4 py-3 text-sm text-amber-300">
+                {hoursPerWeekValid
+                  ? "Zeitraum enthält keine Werktage (nur Wochenende ausgewählt?)."
+                  : "Stunden pro Woche zwischen 0.25 und 60.0 in 0.25er-Schritten eingeben."}
               </div>
             )}
           </>
         ) : (
           <>
-            <label className="block text-xs text-slate-400">
+            <label className={fieldLabel}>
               Typ
               <select
                 value={absenceType}
                 onChange={(e) => setAbsenceType(e.target.value as AllocationType)}
-                className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
+                className={fieldInput}
               >
                 {ABSENCE_ALLOCATION_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -374,8 +391,8 @@ export function AssignmentDialog({
                 ))}
               </select>
             </label>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block text-xs text-slate-400">
+            <div className="grid grid-cols-2 gap-4">
+              <label className={fieldLabel}>
                 Von (Tag)
                 <input
                   type="date"
@@ -385,36 +402,38 @@ export function AssignmentDialog({
                     setAbsFromDate(v);
                     if (v > absToDate) setAbsToDate(v);
                   }}
-                  className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
+                  style={DARK_DATE_INPUT_STYLE}
+                  className={fieldInput}
                 />
               </label>
-              <label className="block text-xs text-slate-400">
+              <label className={fieldLabel}>
                 Bis (Tag)
                 <input
                   type="date"
                   value={absToDate}
                   min={absFromDate}
                   onChange={(e) => setAbsToDate(e.target.value)}
-                  className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
+                  style={DARK_DATE_INPUT_STYLE}
+                  className={fieldInput}
                 />
               </label>
             </div>
-            <label className="flex items-center gap-2 text-xs text-slate-300">
+            <label className="flex items-center gap-2.5 text-sm text-slate-300">
               <input
                 type="checkbox"
                 checked={halfDay}
                 onChange={(e) => setHalfDay(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-white/10 bg-slate-900"
+                className="h-4 w-4 rounded border-white/10 bg-slate-900"
               />
               Halbtags (4h pro Werktag)
             </label>
             {absencePreview.length > 0 ? (
-              <div className="rounded border border-slate-700/50 bg-slate-900/40 px-3 py-2 text-[11px] text-slate-300">
-                <div className="mb-1 flex items-center gap-1.5 font-bold text-slate-200">
-                  <Info className="h-3.5 w-3.5 text-slate-500" />
+              <div className="rounded border border-slate-700/50 bg-slate-900/40 px-4 py-3 text-sm text-slate-300">
+                <div className="mb-2 flex items-center gap-2 font-bold text-slate-200">
+                  <Info className="h-4 w-4 text-slate-500" />
                   Vorschau — wird so angelegt:
                 </div>
-                <ul className="space-y-0.5 text-[11px] text-slate-400">
+                <ul className="space-y-1 text-sm text-slate-400">
                   {absencePreview.map((r) => (
                     <li key={r.week_start} className="flex justify-between gap-2">
                       <span>
@@ -423,40 +442,40 @@ export function AssignmentDialog({
                       <span className="tabular-nums text-slate-200">{fmtHours(r.hours)}</span>
                     </li>
                   ))}
-                  <li className="mt-1 flex justify-between border-t border-slate-700/50 pt-1 font-bold text-slate-200">
+                  <li className="mt-1.5 flex justify-between border-t border-slate-700/50 pt-1.5 font-bold text-slate-200">
                     <span>Gesamt</span>
                     <span className="tabular-nums">{fmtHours(absenceTotalHours)}</span>
                   </li>
                 </ul>
-                <div className="mt-1 text-[10px] text-slate-500">
+                <div className="mt-2 text-xs text-slate-500">
                   Wochenendtage (Sa/So) werden automatisch übersprungen.
                 </div>
               </div>
             ) : (
-              <div className="rounded border border-amber-700/40 bg-amber-900/20 px-3 py-2 text-[11px] text-amber-300">
+              <div className="rounded border border-amber-700/40 bg-amber-900/20 px-4 py-3 text-sm text-amber-300">
                 Zeitraum enthält keine Werktage (nur Wochenende ausgewählt?).
               </div>
             )}
           </>
         )}
 
-        <label className="block text-xs text-slate-400">
+        <label className={fieldLabel}>
           Notiz (optional)
           <input
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             maxLength={500}
-            className="mt-1 w-full rounded border border-white/10 bg-slate-900 px-2 py-1.5 text-white"
+            className={fieldInput}
           />
         </label>
 
-        {error && <div className="text-xs text-red-400">{error}</div>}
+        {error && <div className="text-sm text-red-400">{error}</div>}
 
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-3">
           <button
             onClick={onClose}
-            className="px-3 py-1.5 text-xs text-slate-400 hover:text-white"
+            className="px-5 py-2.5 text-sm text-slate-400 hover:text-white"
           >
             Abbrechen
           </button>
@@ -464,10 +483,10 @@ export function AssignmentDialog({
             onClick={() => void submit(false)}
             disabled={
               saving ||
-              (mode === "project" && projectPreview.length === 0) ||
+              (mode === "project" && (!hoursPerWeekValid || projectPreview.length === 0)) ||
               (mode === "absence" && absencePreview.length === 0)
             }
-            className="rounded bg-amber-500 px-4 py-1.5 text-xs font-bold text-black hover:bg-amber-400 disabled:opacity-50"
+            className="rounded bg-amber-500 px-6 py-2.5 text-sm font-bold text-black hover:bg-amber-400 disabled:opacity-50"
           >
             {saving ? "Speichere…" : "Speichern"}
           </button>

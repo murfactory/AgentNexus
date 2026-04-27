@@ -211,24 +211,27 @@
 /*
  * Native date inputs follow the dark theme — picker popup is dark and the
  * calendar icon on the right edge is rendered white instead of black-on-dark.
- * Webkit only; Firefox respects only `color-scheme: dark` and renders its own
- * lighter icon already.
+ * `!important` is needed because Tailwind v4 + browser UA styles can apply
+ * `color-scheme: light dark` at the root level, which the browser falls back
+ * to in some Chromium builds even with element-level overrides. Components
+ * additionally pass `style={{ colorScheme: 'dark' }}` inline as belt-and-braces.
+ * Webkit-only filter handles the picker indicator across both modes.
  */
 input[type="date"],
 input[type="datetime-local"],
 input[type="time"],
 input[type="month"],
 input[type="week"] {
-  color-scheme: dark;
+  color-scheme: dark !important;
 }
 input[type="date"]::-webkit-calendar-picker-indicator,
 input[type="datetime-local"]::-webkit-calendar-picker-indicator,
 input[type="time"]::-webkit-calendar-picker-indicator,
 input[type="month"]::-webkit-calendar-picker-indicator,
 input[type="week"]::-webkit-calendar-picker-indicator {
-  filter: invert(1) brightness(1.2);
+  filter: invert(1) brightness(1.2) !important;
   cursor: pointer;
-  opacity: 0.7;
+  opacity: 0.85;
 }
 input[type="date"]::-webkit-calendar-picker-indicator:hover,
 input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover,

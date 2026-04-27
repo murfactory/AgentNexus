@@ -88,20 +88,20 @@ export function GanttGrid({ state, onMutate }: Props) {
   return (
     <>
       <div className="scrollbar-thin overflow-auto rounded-xl border border-white/5 bg-slate-950/40">
-        <table className="w-full border-collapse text-xs">
+        <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="bg-slate-950/80">
-              <th className="sticky left-0 z-10 w-56 border-b border-white/5 bg-slate-950/90 px-4 py-2 text-left font-bold text-slate-400">
+              <th className="sticky left-0 z-10 w-64 border-b border-white/5 bg-slate-950/90 px-4 py-3 text-left font-bold text-slate-400">
                 Mitarbeiter
               </th>
               {isDayMode
                 ? dayDates.map((d) => (
                     <th
                       key={d.iso}
-                      className="min-w-[160px] border-b border-white/5 px-2 py-2 text-center font-bold text-slate-500"
+                      className="min-w-[170px] border-b border-white/5 px-2 py-3 text-center font-bold text-slate-500"
                     >
                       <div>{d.label}</div>
-                      <div className="text-[9px] font-normal text-slate-600">{shortDate(d.iso)}</div>
+                      <div className="text-xs font-normal text-slate-600">{shortDate(d.iso)}</div>
                     </th>
                   ))
                 : weeks.map((w) => {
@@ -109,10 +109,10 @@ export function GanttGrid({ state, onMutate }: Props) {
                     return (
                       <th
                         key={w}
-                        className="min-w-[128px] border-b border-white/5 px-2 py-2 text-center font-bold text-slate-500"
+                        className="min-w-[140px] border-b border-white/5 px-2 py-3 text-center font-bold text-slate-500"
                       >
                         <div>KW {iw.week}</div>
-                        <div className="text-[9px] font-normal text-slate-600">{w.slice(5)}</div>
+                        <div className="text-xs font-normal text-slate-600">{w.slice(5)}</div>
                       </th>
                     );
                   })}
@@ -121,7 +121,7 @@ export function GanttGrid({ state, onMutate }: Props) {
           <tbody>
             {relevantUsers.map((u) => (
               <tr key={u.id} className="border-b border-white/5">
-                <td className="sticky left-0 z-10 whitespace-nowrap bg-slate-900/90 px-4 py-1 font-medium text-white">
+                <td className="sticky left-0 z-10 whitespace-nowrap bg-slate-900/90 px-4 py-2 text-base font-medium text-white">
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() =>
@@ -138,9 +138,9 @@ export function GanttGrid({ state, onMutate }: Props) {
                       title="Details + Wochen-Kapazität bearbeiten"
                       aria-label={`Details ${u.display_name || u.email}`}
                     >
-                      <Info className="h-3.5 w-3.5" />
+                      <Info className="h-4 w-4" />
                     </button>
-                    <span className="text-[10px] text-slate-500 tabular-nums">
+                    <span className="text-xs text-slate-500 tabular-nums">
                       {Number(u.weekly_capacity_hours)}h
                     </span>
                   </div>

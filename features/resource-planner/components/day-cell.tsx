@@ -43,23 +43,23 @@ export function DayCell({ allocations, projects, dayIndex, capacityHours, onClic
     <button
       type="button"
       onClick={onClick}
-      className="relative flex h-28 w-full flex-col gap-1 px-2 pb-2.5 pt-1.5 text-left transition-colors hover:bg-white/5"
+      className="relative flex h-32 w-full flex-col gap-1.5 px-2.5 pb-3 pt-2 text-left transition-colors hover:bg-white/5"
       aria-label={`Tag ${dayIndex} — ${total.toFixed(2)} / ${dayCap} h`}
     >
-      <div className="flex h-4 items-center justify-between text-[10px]">
+      <div className="flex h-5 items-center justify-between text-xs">
         {hasEntries ? (
           <>
             <span className="tabular-nums text-slate-400">
               {fmtHours(total)} / {fmtHours(dayCap)}
             </span>
             {ratio === 1 ? (
-              <span className="text-[9px] text-amber-300">voll</span>
+              <span className="text-[10px] text-amber-300">voll</span>
             ) : ratio > 1 ? (
-              <span className="rounded bg-red-500/20 px-1 text-[9px] font-bold text-red-300">+</span>
+              <span className="rounded bg-red-500/20 px-1.5 text-[10px] font-bold text-red-300">+</span>
             ) : null}
           </>
         ) : (
-          <span className="text-[9px] italic text-slate-600">frei</span>
+          <span className="text-xs italic text-slate-600">frei</span>
         )}
       </div>
 
@@ -77,7 +77,7 @@ export function DayCell({ allocations, projects, dayIndex, capacityHours, onClic
           return (
             <div
               key={a.id}
-              className="relative flex h-5 items-center overflow-hidden rounded-sm text-[10px] font-medium"
+              className="relative flex h-6 items-center overflow-hidden rounded-sm text-xs font-medium"
               title={`${label} — ${fmtHours(perDay)} (Wochen-Total ${fmtHours(Number(a.hours))})`}
             >
               <div
@@ -85,7 +85,7 @@ export function DayCell({ allocations, projects, dayIndex, capacityHours, onClic
                 style={{ width: `${widthPct}%`, background: `${color}44` }}
               />
               <div
-                className="relative z-10 flex w-full items-center gap-1 px-1.5"
+                className="relative z-10 flex w-full items-center gap-1.5 px-2"
                 style={{ color }}
               >
                 <span className="truncate">{label}</span>

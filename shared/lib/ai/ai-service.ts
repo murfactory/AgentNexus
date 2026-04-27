@@ -119,12 +119,16 @@ export async function generateCompletion(
       : { type: 'image', image: Buffer.from(b.data, 'base64'), mediaType: cleanMime(b.mediaType) });
   };
 
+  // Note: we deliberately do NOT pass `responseFormat: { type: 'json' }` to
+  // generateText. gpt-5.4 (Reasoning-Modell) lehnt das einfache JSON-Mode-Flag
+  // mit "API version not supported" ab — Reasoning-Modelle erwarten entweder
+  // ein JSON-Schema oder gar kein Format-Flag. Stattdessen verlassen wir uns
+  // auf den oben angehängten System-Prompt-Hinweis, der JSON-Output zuverlässig
+  // erzwingt. Aufrufer machen sowieso einen defensiven Markdown-Strip vor
+  // JSON.parse — siehe ai-coding-agent, bc-task-analyzer, profile-generator.
   const result = await generateText({
     model,
     messages: allMessages.map(m => ({ role: m.role, content: toVercelContent(m.content) })) as any,
-    ...(responseFormat === 'json_object'
-      ? { responseFormat: { type: 'json' as const } }
-      : {}),
   });
 
   return result.text;

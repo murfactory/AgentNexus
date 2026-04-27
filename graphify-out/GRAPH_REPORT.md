@@ -1,7 +1,7 @@
 # Graph Report - RSM-Solution-Nexus  (2026-04-27)
 
 ## Corpus Check
-- 600 files · ~451,762 words
+- 600 files · ~451,815 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary

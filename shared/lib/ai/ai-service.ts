@@ -38,6 +38,17 @@ export interface AIMessage {
  * Resolves endpoint / key / api-version from the standard AZURE_OPENAI_*
  * environment variables, which point to `solution-nexus-foundry-resource`
  * in production (West Europe, Data Zone Standard EUR).
+ *
+ * Why this is more verbose than `azure(deployment)`:
+ * - `@ai-sdk/azure@3.x` defaults to the *Responses* API at `/openai/v1/...`,
+ *   which gpt-5.4 on Foundry rejects with "API version not supported".
+ * - Setting `useDeploymentBasedUrls: true` + calling `azure.chat(deployment)`
+ *   produces the legacy URL `{endpoint}/openai/deployments/{name}/chat/completions?api-version=...`,
+ *   which is what gpt-5.4 actually accepts (same path the bare `openai`
+ *   SDK uses, e.g. in app/api/chat/route.ts where it works fine).
+ * - `baseURL` is set explicitly because the default uses `*.openai.azure.com`,
+ *   while our resource is `*.cognitiveservices.azure.com` — both are
+ *   technically the same Foundry resource but the SDK only knows the former.
  */
 function buildAzureModel(deployment: string) {
   const endpoint = process.env.AZURE_OPENAI_ENDPOINT;
@@ -45,16 +56,15 @@ function buildAzureModel(deployment: string) {
   if (!endpoint || !apiKey) {
     throw new Error('AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_API_KEY must be set');
   }
-  const resourceName = extractResourceName(endpoint);
-  if (!resourceName) {
-    throw new Error(`Invalid AZURE_OPENAI_ENDPOINT URL: ${endpoint}`);
-  }
+  const normalizedEndpoint = endpoint.endsWith('/') ? endpoint : endpoint + '/';
+  const baseURL = `${normalizedEndpoint}openai`;
   const azure = createAzure({
-    resourceName,
+    baseURL,
     apiKey,
     apiVersion: AZURE_OPENAI_API_VERSION,
+    useDeploymentBasedUrls: true,
   });
-  return azure(deployment);
+  return azure.chat(deployment);
 }
 
 /**
@@ -64,19 +74,6 @@ function buildAzureModel(deployment: string) {
  */
 export function getAIModel(modelId?: string) {
   return buildAzureModel(modelId || DEFAULT_CHAT_MODEL);
-}
-
-/**
- * Extract Azure resource name from endpoint URL.
- * Supports both `<name>.openai.azure.com` and `<name>.cognitiveservices.azure.com`.
- */
-function extractResourceName(endpoint: string): string {
-  try {
-    const url = new URL(endpoint);
-    return url.hostname.split('.')[0];
-  } catch {
-    return '';
-  }
 }
 
 /**

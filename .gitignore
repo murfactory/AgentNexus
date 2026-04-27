@@ -47,3 +47,9 @@ scripts/out/
 
 # local Claude Code settings
 .claude/
+
+# graphify build artifacts
+# committed: graph.json, graph.html, GRAPH_REPORT.md, manifest.json (manifest needed for --update across machines)
+# local-only: cost.json (per-machine token spend) and cache/ (rebuilt locally, can be large)
+graphify-out/cost.json
+graphify-out/cache/

@@ -13,7 +13,10 @@
     "migrate:dry": "tsx scripts/run-all-migrations.ts --dry-run",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:ui": "vitest --ui"
+    "test:ui": "vitest --ui",
+    "graph:sync": "node scripts/sync-graph.mjs",
+    "graph:hooks": "bash scripts/install-graphify-hooks.sh",
+    "pr": "npm run graph:sync && gh pr create"
   },
   "dependencies": {
     "@ai-sdk/azure": "^3.0.5",

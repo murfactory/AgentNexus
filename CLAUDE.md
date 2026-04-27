@@ -117,3 +117,18 @@ Migrationen in `shared/lib/db/migrations/` müssen manuell auf der Ziel-DB ausge
 - Vor dem Coden: Feature-Verzeichnis lesen und den aktuellen Stand verstehen
 - Scope einhalten: Nur das angefragte Feature bearbeiten, keine ungefragten Refactorings
 - Bei umfangreichen Aufgaben: Erst einen Plan erstellen und bestätigen lassen
+
+## graphify
+
+This project has a graphify knowledge graph at `graphify-out/`. It maps every code symbol and design-spec concept into one navigable graph and gives architecture answers in ~23k tokens instead of ~600k (26x reduction). `.graphifyignore` controls scope; `manifest.json` is committed so `--update` works across machines.
+
+Rules for Claude (auto-applied via this section):
+- Before answering architecture or codebase questions, read `graphify-out/GRAPH_REPORT.md` for god nodes, communities, and hyperedges
+- **Open every PR with `npm run pr`, never `gh pr create` directly.** `npm run pr` runs `graphify update .` (AST refresh, free) and stages the refreshed `graphify-out/` files before invoking `gh pr create`
+- If you changed `*.md` files (specs/plans/docs) in the branch, also run `/graphify --update .` in Claude Code before `npm run pr` to refresh doc-side edges (LLM, ~10× cheaper than a full rebuild thanks to caching)
+- After running `/graphify --update .`, `git add graphify-out/` so the refreshed files are part of the commit
+
+Onboarding (each developer, once per machine):
+1. `pip install graphifyy` (Python 3.10+)
+2. From repo root: `npm run graph:hooks` — installs the local `pre-push` git hook. The hook runs `graphify update .` before every push and blocks the push if `graph.json` drifts, so a stale graph can never be pushed.
+3. Optional: `graphify claude install` — re-registers the local PreToolUse hook so this CLAUDE.md section auto-applies in your Claude Code sessions

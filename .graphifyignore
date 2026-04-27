@@ -1,0 +1,40 @@
+# Build & dependency artifacts
+node_modules/
+.next/
+out/
+.vercel/
+dist/
+build/
+coverage/
+.worktrees/
+.feedback-attachments/
+
+# Static assets — no semantic value for code graph
+public/
+
+# Generated files
+*.generated.*
+*.tsbuildinfo
+next-env.d.ts
+
+# Lockfiles — huge, no graph value
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Logs / runtime data dumps
+rag_eval_logs.jsonl
+data/token_usage.json
+
+# Test runners (Playwright screenshots, ad-hoc scripts)
+test-*.mjs
+screenshots/
+scripts/out/
+
+# Local Claude / agent config
+.claude/
+
+# Agent-instruction files (would dominate the graph with meta-context)
+AGENTS.md
+CLAUDE.md
+GEMINI.md

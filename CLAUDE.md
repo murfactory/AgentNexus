@@ -130,5 +130,5 @@ Rules for Claude (auto-applied via this section):
 
 Onboarding (each developer, once per machine):
 1. `pip install graphifyy` (Python 3.10+)
-2. From repo root: `npm run graph:hooks` — installs the local `pre-push` git hook. The hook runs `graphify update .` before every push and blocks the push if `graph.json` drifts, so a stale graph can never be pushed.
+2. From repo root: `npm run graph:hooks` — installs the local `pre-push` git hook. The hook blocks pushes when `graphify-out/` has uncommitted changes, catching forgotten graph commits before they leave the laptop. (It does NOT auto-run `graphify update`, because community detection isn't strictly idempotent — instead `npm run pr` is the single trigger that refreshes the graph before opening a PR.)
 3. Optional: `graphify claude install` — re-registers the local PreToolUse hook so this CLAUDE.md section auto-applies in your Claude Code sessions

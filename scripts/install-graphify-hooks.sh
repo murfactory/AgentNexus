@@ -13,54 +13,35 @@ PRE_PUSH="$HOOK_DIR/pre-push"
 
 cat > "$PRE_PUSH" <<'HOOK'
 #!/usr/bin/env bash
-# graphify pre-push: ensure graphify-out/ matches actual code before push.
-# AST is free and fast; this catches "forgot to commit graph" cases.
-# Doc-side updates need /graphify --update . in Claude Code (LLM) — this hook only warns.
+# graphify pre-push: catch "forgot to commit graph updates" before they leave the laptop.
+#
+# Why this isn't `graphify update .`: community detection is not strictly idempotent,
+# so re-running update on unchanged code can produce a tiny diff and would block every
+# push. Instead, this hook verifies graphify-out/ matches HEAD — if you ran graphify
+# update (or npm run pr / graphify hook post-commit) and forgot to commit the result,
+# the hook stops you. If everything is committed, it gets out of the way.
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 [ -d "$REPO_ROOT/graphify-out" ] || exit 0
 
 cd "$REPO_ROOT"
 
-# git on Windows runs hooks in a stripped-down PATH. Try common Python install locations
-# so the hook works for users who installed graphify via `pip install graphifyy`.
-if ! command -v graphify >/dev/null 2>&1; then
-  for p in /c/Python3*/Scripts \
-           "$HOME/AppData/Local/Programs/Python/Python3"*/Scripts \
-           "$HOME/scoop/apps/python/current/Scripts" \
-           "$HOME/.local/bin" \
-           /usr/local/bin; do
-    [ -d "$p" ] && [ -x "$p/graphify" ] || [ -f "$p/graphify.exe" ] && PATH="$p:$PATH"
-  done
-fi
-
-if ! command -v graphify >/dev/null 2>&1; then
-  echo "⚠ graphify CLI not found — skipping pre-push graph check." >&2
-  echo "  Install with: pip install graphifyy   (then \`npm run graph:hooks\` again)" >&2
-  exit 0
-fi
-
-BEFORE=$(sha256sum graphify-out/graph.json 2>/dev/null | cut -d' ' -f1 || echo "")
-graphify update . >/dev/null 2>&1 || true
-AFTER=$(sha256sum graphify-out/graph.json 2>/dev/null | cut -d' ' -f1 || echo "")
-
-if [ "$BEFORE" != "$AFTER" ]; then
+if ! git diff --quiet HEAD -- graphify-out/ 2>/dev/null; then
   echo "" >&2
-  echo "✗ graphify pre-push: graph.json was out of sync with code." >&2
-  echo "  graphify update . has refreshed graphify-out/." >&2
-  echo "  Stage the refreshed files (git add graphify-out/), commit, then push again." >&2
+  echo "✗ graphify pre-push: uncommitted changes in graphify-out/" >&2
   echo "" >&2
-  echo "  Bypass (not recommended): git push --no-verify" >&2
+  git status --short -- graphify-out/ >&2
+  echo "" >&2
+  echo "  These look like graph updates that were never committed. Either:" >&2
+  echo "    • git add graphify-out/ && git commit --amend --no-edit   (fold into last commit)" >&2
+  echo "    • git checkout HEAD -- graphify-out/                     (discard them)" >&2
   echo "" >&2
   exit 1
 fi
 
 if git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -qE '\.md$'; then
-  echo "" >&2
-  echo "⚠ Doc/spec files changed in this branch. The AST hook only refreshes code edges." >&2
-  echo "  Consider running /graphify --update . in Claude Code before merging" >&2
-  echo "  to refresh doc-side edges." >&2
-  echo "" >&2
+  echo "⚠ *.md files changed in this branch. If they were spec/plan updates, consider" >&2
+  echo "  /graphify --update . in Claude Code to refresh doc-side edges before merging." >&2
 fi
 
 exit 0
@@ -68,6 +49,4 @@ HOOK
 
 chmod +x "$PRE_PUSH"
 echo "✔ pre-push hook installed at $PRE_PUSH"
-echo "  It will run \`graphify update .\` before every push and block if graph.json drifts."
-echo ""
-echo "Next: ensure graphify itself is installed: pip install graphifyy"
+echo "  Blocks pushes when graphify-out/ has uncommitted changes."

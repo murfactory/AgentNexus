@@ -96,15 +96,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         // a reply, which leaves the Description still incomplete for the next
         // analysis run.
         if (postComment && analysis.score < 95 && analysis.devopsComment) {
+            // DevOps Comments rendern Markdown nicht zuverlässig — Underscores
+            // und Sternchen werden als Plain-Text durchgereicht und `\n` wird
+            // zu Whitespace. Daher HTML: <b>, <i>, <br> sind robust.
             const wrapped = [
-                '🤖 **Automatische KI-Analyse (BC-Analyzer / Solution Nexus)**',
-                '_Dieser Kommentar wurde von einer KI generiert, ausgelöst durch einen Klick auf "Analysieren" im Dev Board._',
-                '',
+                '🤖 <b>Automatische KI-Analyse (BC-Analyzer / Solution Nexus)</b>',
+                '<i>Dieser Kommentar wurde von einer KI generiert, ausgelöst durch einen Klick auf "Analysieren" im Dev Board.</i>',
+                '<br>',
                 analysis.devopsComment,
-                '',
-                '---',
-                '⚠️ **Bitte ergänze die fehlenden Punkte direkt in der _Description_ des Tickets — nicht als Antwort hier in der Discussion.** Sonst sieht der nächste Analyse-Lauf die Ergänzungen nicht und das Ticket bleibt formal unvollständig.',
-            ].join('\n');
+                '<br>',
+                '⚠️ <b>Bitte ergänze die fehlenden Punkte direkt in der Description des Tickets — nicht als Antwort hier in der Discussion.</b> Sonst sieht der nächste Analyse-Lauf die Ergänzungen nicht und das Ticket bleibt formal unvollständig.',
+            ].join('<br>');
             try {
                 await service.addWorkItemComment(card.devops_project, card.work_item_id, wrapped);
             } catch (err) {

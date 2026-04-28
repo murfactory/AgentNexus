@@ -19,24 +19,24 @@ export function LiveActivityFeed({ messages }: LiveActivityFeedProps) {
     const recentMessages = [...messages].reverse().slice(0, 20);
 
     return (
-        <div className="h-10 border-t border-white/5 bg-slate-950/50 flex items-center px-4 overflow-hidden">
-            <span className="text-[9px] font-bold uppercase tracking-widest text-slate-600 mr-4 shrink-0">
+        <div className="h-14 border-t border-white/5 bg-slate-950/50 flex items-center px-5 overflow-hidden">
+            <span className="text-xs font-bold uppercase tracking-widest text-slate-500 mr-5 shrink-0">
                 Live Activity
             </span>
-            <div className="flex-1 overflow-x-auto flex items-center gap-4 custom-scrollbar">
+            <div className="flex-1 overflow-x-auto flex items-center gap-5 custom-scrollbar">
                 {recentMessages.length === 0 ? (
-                    <span className="text-[10px] text-slate-700 italic">Warte auf Agent-Aktivität...</span>
+                    <span className="text-sm text-slate-600 italic">Warte auf Agent-Aktivität...</span>
                 ) : (
                     recentMessages.map(msg => {
                         const dot = msg.from_agent_role ? ROLE_DOT[msg.from_agent_role] : 'bg-blue-400';
                         return (
-                            <div key={msg.id} className="flex items-center gap-1.5 shrink-0">
-                                <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
-                                <span className="text-[10px] text-slate-500 font-medium">
+                            <div key={msg.id} className="flex items-center gap-2 shrink-0">
+                                <span className={`w-2 h-2 rounded-full ${dot}`} />
+                                <span className="text-sm text-slate-400 font-medium">
                                     {msg.from_agent_name || 'Operator'}
                                 </span>
-                                <span className="text-[10px] text-slate-600 max-w-xs truncate">
-                                    {msg.content.slice(0, 80)}
+                                <span className="text-sm text-slate-500 max-w-md truncate">
+                                    {msg.content.slice(0, 100)}
                                 </span>
                             </div>
                         );

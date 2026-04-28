@@ -45,47 +45,35 @@ export default function SwarmCommandCenter() {
         setFlowPreset(null);
     };
 
-    // V3: alle Swarm-Sub-Views auf 2x skalieren — Dashboard-Komponenten waren
-    // grundsätzlich zu klein zum Lesen. CSS `zoom` ist layout-aware (anders als
-    // transform: scale) und in Chrome/Edge/Safari/Firefox nativ unterstützt.
-    // Wirkt nur auf Inhalt unterhalb der globalen TopBar (die liegt im Locale-Layout).
-    const scaled = (children: React.ReactNode) => (
-        <div style={{ zoom: 2 }} className="origin-top-left">
-            {children}
-        </div>
-    );
-
     if (view === 'flow-editor') {
-        return <TileGuard tileKey="swarm">{scaled(<FlowEditor onLaunch={handleLaunch} onBack={handleBack} initialPreset={flowPreset} />)}</TileGuard>;
+        return <TileGuard tileKey="swarm"><FlowEditor onLaunch={handleLaunch} onBack={handleBack} initialPreset={flowPreset} /></TileGuard>;
     }
 
     if (view === 'setup-wizard') {
-        return <TileGuard tileKey="swarm">{scaled(<SetupWizard onLaunch={handleLaunch} onBack={handleBack} />)}</TileGuard>;
+        return <TileGuard tileKey="swarm"><SetupWizard onLaunch={handleLaunch} onBack={handleBack} /></TileGuard>;
     }
 
     if (view === 'dashboard-v2' && activeSwarmId) {
-        return <TileGuard tileKey="swarm">{scaled(<SwarmDashboardV2 swarmId={activeSwarmId} onBack={handleBack} />)}</TileGuard>;
+        return <TileGuard tileKey="swarm"><SwarmDashboardV2 swarmId={activeSwarmId} onBack={handleBack} /></TileGuard>;
     }
 
     if (view === 'role-management') {
-        return <TileGuard tileKey="swarm">{scaled(<RoleList onBack={handleBack} />)}</TileGuard>;
+        return <TileGuard tileKey="swarm"><RoleList onBack={handleBack} /></TileGuard>;
     }
 
     if (view === 'skill-management') {
-        return <TileGuard tileKey="swarm">{scaled(<SkillList onBack={handleBack} />)}</TileGuard>;
+        return <TileGuard tileKey="swarm"><SkillList onBack={handleBack} /></TileGuard>;
     }
 
     return (
         <TileGuard tileKey="swarm">
-            {scaled(
-                <WorkspaceList
-                    onSelect={handleOpenSwarm}
-                    onNew={handleNewSwarm}
-                    onPickPreset={handlePickPreset}
-                    onManageRoles={() => setView('role-management')}
-                    onManageSkills={() => setView('skill-management')}
-                />,
-            )}
+            <WorkspaceList
+                onSelect={handleOpenSwarm}
+                onNew={handleNewSwarm}
+                onPickPreset={handlePickPreset}
+                onManageRoles={() => setView('role-management')}
+                onManageSkills={() => setView('skill-management')}
+            />
         </TileGuard>
     );
 }

@@ -430,14 +430,14 @@ export function SwarmGraph({ agents, messages, onAgentClick }: SwarmGraphProps) 
             </svg>
 
             {/* Legend */}
-            <div className="absolute bottom-2 left-3 flex items-center gap-3">
+            <div className="absolute bottom-3 left-4 flex items-center gap-4">
                 {(['coordinator', 'builder', 'scout', 'reviewer'] as SwarmAgentRole[]).map(role => (
-                    <div key={role} className="flex items-center gap-1.5">
+                    <div key={role} className="flex items-center gap-2">
                         <span
-                            className="w-2 h-2 rounded-full"
+                            className="w-3 h-3 rounded-full"
                             style={{ backgroundColor: ROLE_COLORS[role].primary }}
                         />
-                        <span className="text-[9px] text-slate-600 font-medium uppercase tracking-wider">
+                        <span className="text-xs text-slate-500 font-medium uppercase tracking-wider">
                             {SWARM_ROLES[role].label}
                         </span>
                     </div>

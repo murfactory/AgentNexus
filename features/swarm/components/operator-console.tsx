@@ -116,23 +116,23 @@ export function OperatorConsole({ messages, agents, onSendMessage, focusedAgentI
     return (
         <div className="flex flex-col h-full bg-[#0D1526] border-l border-white/5">
             {/* Header */}
-            <div className="px-4 py-3 border-b border-white/5">
-                <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-xs font-bold uppercase tracking-widest text-slate-300 flex items-center gap-2">
-                        <Zap className="w-3.5 h-3.5 text-cyan-400" />
+            <div className="px-5 py-4 border-b border-white/5">
+                <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-base font-bold uppercase tracking-widest text-slate-200 flex items-center gap-2">
+                        <Zap className="w-5 h-5 text-cyan-400" />
                         Operator Console
                     </h3>
-                    <span className="text-[10px] text-slate-600">{messages.length} msgs</span>
+                    <span className="text-sm text-slate-500">{messages.length} msgs</span>
                 </div>
 
                 {/* Gesprächspartner wählen */}
-                <label className="block text-[10px] uppercase tracking-wider font-medium text-slate-500 mb-1.5">
+                <label className="block text-sm uppercase tracking-wider font-medium text-slate-400 mb-2">
                     Gesprächspartner
                 </label>
                 <div className="flex items-center gap-1.5 flex-wrap mb-3">
                     <button
                         onClick={() => { setTargetAgent(''); onFocusAgent?.(null); }}
-                        className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-full font-medium transition-all border
+                        className={`flex items-center gap-2 text-sm px-3 py-2 rounded-full font-medium transition-all border
                             ${!targetAgent
                                 ? 'bg-slate-600/40 text-white border-slate-500/60'
                                 : 'bg-slate-800/30 text-slate-400 border-transparent hover:text-slate-200 hover:border-slate-700'
@@ -150,7 +150,7 @@ export function OperatorConsole({ messages, agents, onSendMessage, focusedAgentI
                                 key={a.id}
                                 onClick={() => selectTarget(a.id)}
                                 title={`Direkt an ${a.agent_name} (${a.role}) senden`}
-                                className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-full font-medium transition-all border
+                                className={`flex items-center gap-2 text-sm px-3 py-2 rounded-full font-medium transition-all border
                                     ${isSelected
                                         ? `${rc.activeBg} ${rc.text} ${rc.activeBorder}`
                                         : `bg-slate-800/30 text-slate-400 border-transparent hover:text-slate-200 hover:border-slate-700`
@@ -190,7 +190,7 @@ export function OperatorConsole({ messages, agents, onSendMessage, focusedAgentI
                         <div className="w-8 h-8 rounded-full bg-slate-800/50 flex items-center justify-center">
                             <Zap className="w-4 h-4 text-slate-700" />
                         </div>
-                        <span className="text-[10px]">Warte auf Agent-Aktivität...</span>
+                        <span className="text-sm">Warte auf Agent-Aktivität...</span>
                     </div>
                 ) : (
                     filteredMessages.map((msg, i) => {
@@ -216,25 +216,25 @@ export function OperatorConsole({ messages, agents, onSendMessage, focusedAgentI
                                         {isUser && (
                                             <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
                                         )}
-                                        <span className={`text-[10px] font-semibold ${isUser ? 'text-blue-300' : 'text-slate-300'}`}>
+                                        <span className={`text-sm font-semibold ${isUser ? 'text-blue-300' : 'text-slate-300'}`}>
                                             {isUser ? 'You (Operator)' : (msg.from_agent_name || 'System')}
                                         </span>
                                         {msg.to_agent_name && (
-                                            <span className="text-[9px] text-slate-600">
+                                            <span className="text-xs text-slate-500">
                                                 → {msg.to_agent_name}
                                             </span>
                                         )}
                                         {!msg.to_agent_id && msg.from_agent_id && (
-                                            <span className="text-[9px] text-slate-600 bg-slate-800/50 px-1 rounded">@all</span>
+                                            <span className="text-xs text-slate-500 bg-slate-800/50 px-1.5 py-0.5 rounded">@all</span>
                                         )}
-                                        <span className="ml-auto text-[8px] text-slate-700">
+                                        <span className="ml-auto text-xs text-slate-600">
                                             {formatTime(msg.created_at)}
                                         </span>
                                     </div>
                                 )}
                                 {/* Content */}
-                                <p className={`text-[11px] leading-relaxed whitespace-pre-wrap break-words
-                                    ${isUser ? 'text-blue-200/80' : 'text-slate-400'}`}>
+                                <p className={`text-sm leading-relaxed whitespace-pre-wrap break-words
+                                    ${isUser ? 'text-blue-200/90' : 'text-slate-300'}`}>
                                     {msg.content}
                                 </p>
                             </div>

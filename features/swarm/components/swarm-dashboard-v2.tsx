@@ -271,43 +271,43 @@ export function SwarmDashboardV2({ swarmId, onBack }: SwarmDashboardV2Props) {
                 {/* Swarm info */}
                 <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-3">
-                        <h1 className="text-sm font-bold text-slate-200 truncate">{workspace.name}</h1>
-                        <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${statusBadge.bg} ${statusBadge.text}`}>
+                        <h1 className="text-2xl font-bold text-slate-100 truncate">{workspace.name}</h1>
+                        <span className={`text-sm font-medium px-3 py-1 rounded-full border ${statusBadge.bg} ${statusBadge.text}`}>
                             {statusBadge.label}
                         </span>
                     </div>
-                    <p className="text-[10px] text-slate-500 truncate">{workspace.mission}</p>
+                    <p className="text-sm text-slate-400 truncate mt-1">{workspace.mission}</p>
                 </div>
 
                 {/* Stats */}
-                <div className="flex items-center gap-4 text-[10px] text-slate-500">
+                <div className="flex items-center gap-4 text-sm text-slate-400">
                     {/* Active agents */}
-                    <span className="flex items-center gap-1">
-                        <Zap className="w-3 h-3 text-cyan-500" />
+                    <span className="flex items-center gap-1.5">
+                        <Zap className="w-4 h-4 text-cyan-500" />
                         {runningAgents}/{agents.length} active
                     </span>
 
                     {/* Task progress */}
-                    <span className="flex items-center gap-1 text-emerald-500/70">
+                    <span className="flex items-center gap-1.5 text-emerald-500/80">
                         {completedTasks}/{tasks.length} tasks
                     </span>
 
                     {/* Iteration count */}
                     {showIteration && (
-                        <span className="flex items-center gap-1 text-purple-400/70">
-                            <RefreshCw className="w-3 h-3" />
+                        <span className="flex items-center gap-1.5 text-purple-400/80">
+                            <RefreshCw className="w-4 h-4" />
                             Iteration {workspace.current_iteration}/{workspace.max_iterations}
                         </span>
                     )}
 
                     {/* Effort level badge */}
-                    <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${effortBadge.bg} ${effortBadge.text}`}>
+                    <span className={`text-sm font-medium px-3 py-1 rounded-full border ${effortBadge.bg} ${effortBadge.text}`}>
                         {effortBadge.label}
                     </span>
 
                     {/* Runtime */}
-                    <span className="flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
+                    <span className="flex items-center gap-1.5">
+                        <Clock className="w-4 h-4" />
                         {Math.floor(totalRuntime / 60)}m {totalRuntime % 60}s
                     </span>
 
@@ -319,8 +319,8 @@ export function SwarmDashboardV2({ swarmId, onBack }: SwarmDashboardV2Props) {
                     />
 
                     {/* Connection status */}
-                    <span className={`flex items-center gap-1 ${connected ? 'text-emerald-500' : 'text-red-400'}`}>
-                        {connected ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+                    <span className={`flex items-center gap-1.5 ${connected ? 'text-emerald-500' : 'text-red-400'}`}>
+                        {connected ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
                         {connected ? 'Live' : 'Polling'}
                     </span>
                 </div>
@@ -331,17 +331,17 @@ export function SwarmDashboardV2({ swarmId, onBack }: SwarmDashboardV2Props) {
                     <div className="flex items-center bg-slate-800/50 rounded-lg border border-white/5 p-0.5">
                         <button
                             onClick={() => setViewMode('graph')}
-                            className={`p-1.5 rounded-md transition-colors ${viewMode === 'graph' ? 'bg-cyan-500/20 text-cyan-400' : 'text-slate-500 hover:text-slate-300'}`}
+                            className={`p-2 rounded-md transition-colors ${viewMode === 'graph' ? 'bg-cyan-500/20 text-cyan-400' : 'text-slate-500 hover:text-slate-300'}`}
                             title="Graph View"
                         >
-                            <Network className="w-3.5 h-3.5" />
+                            <Network className="w-5 h-5" />
                         </button>
                         <button
                             onClick={() => setViewMode('cards')}
-                            className={`p-1.5 rounded-md transition-colors ${viewMode === 'cards' ? 'bg-cyan-500/20 text-cyan-400' : 'text-slate-500 hover:text-slate-300'}`}
+                            className={`p-2 rounded-md transition-colors ${viewMode === 'cards' ? 'bg-cyan-500/20 text-cyan-400' : 'text-slate-500 hover:text-slate-300'}`}
                             title="Card View"
                         >
-                            <LayoutGrid className="w-3.5 h-3.5" />
+                            <LayoutGrid className="w-5 h-5" />
                         </button>
                     </div>
 
@@ -350,26 +350,26 @@ export function SwarmDashboardV2({ swarmId, onBack }: SwarmDashboardV2Props) {
                     <a
                         href={`/api/swarm/v2/${swarmId}/export`}
                         download
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border
                             border-cyan-500/20 text-cyan-400 hover:bg-cyan-500/10 transition-colors"
                         title="Ergebnisse als ZIP herunterladen"
                     >
-                        <Download className="w-3.5 h-3.5" />
+                        <Download className="w-4 h-4" />
                         Export
                     </a>
 
                     {(workspace.status === 'running' || workspace.status === 'paused') && (
                         <button
                             onClick={handlePauseResume}
-                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors
+                            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border transition-colors
                                 ${workspace.status === 'running'
                                     ? 'border-amber-500/20 text-amber-400 hover:bg-amber-500/10'
                                     : 'border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/10'
                                 }`}
                         >
                             {workspace.status === 'running'
-                                ? <><Pause className="w-3 h-3" /> Pause</>
-                                : <><Play className="w-3 h-3" /> Resume</>
+                                ? <><Pause className="w-4 h-4" /> Pause</>
+                                : <><Play className="w-4 h-4" /> Resume</>
                             }
                         </button>
                     )}

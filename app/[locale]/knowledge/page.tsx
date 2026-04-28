@@ -12,7 +12,7 @@ import { ScrollArea } from "@/shared/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs";
 import { Switch } from "@/shared/components/ui/switch"; 
 import { Label } from "@/shared/components/ui/label";
-import { Upload, FileText, Trash2, Loader2, CheckCircle, XCircle, RefreshCw, Server, Search, MessageSquare, Send, Bot, Github, BrainCircuit, User, Sparkles, Copy, Check, ThumbsUp, ThumbsDown, Coins, Users } from "lucide-react";
+import { Upload, FileText, Trash2, Loader2, CheckCircle, XCircle, RefreshCw, Server, Search, MessageSquare, Send, Bot, Github, BrainCircuit, User, Sparkles, Copy, Check, ThumbsUp, ThumbsDown, Coins, Users, ScrollText } from "lucide-react";
 import { TileGuard } from "@/shared/components/tile-guard";
 import { Link } from "@/i18n/navigation";
 import { usePageTitle } from "@/shared/components/page-title";
@@ -457,6 +457,13 @@ export default function KnowledgeBasePage() {
                             Empower your AI with superhuman knowledge of your processes and codebase.
                         </p>
                     </div>
+                    <Link
+                        href="/knowledge/transcripts"
+                        className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 hover:border-cyan-500/40 hover:text-cyan-300 transition-colors"
+                    >
+                        <ScrollText className="w-4 h-4" />
+                        Meeting-Transcripte
+                    </Link>
                 </div>
 
                 <div className={`grid gap-8 transition-all duration-500 ${tab === 'chat' ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-3'}`}>

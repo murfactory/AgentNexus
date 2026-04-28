@@ -282,9 +282,11 @@ export async function createAgentsFromFlowV3(
 
     for (const node of flowGraph.nodes) {
         if (node.config?.dynamic_pool) continue;
-        const role = roles.find(r => r.id === node.role_id);
+        // Case-insensitive: Azure SQL UNIQUEIDENTIFIER returns uppercase, seed used lowercase.
+        const targetRoleId = node.role_id.toLowerCase();
+        const role = roles.find(r => r.id.toLowerCase() === targetRoleId);
         if (!role) {
-            console.warn(`[EngineV3] Role "${node.role_id}" not found for node "${node.id}"`);
+            console.warn(`[EngineV3] Role "${node.role_id}" not found for node "${node.id}". Available role IDs: ${roles.map(r => r.id).join(', ')}`);
             continue;
         }
 
@@ -417,7 +419,8 @@ export async function runSwarmV3(ctx: SwarmExecutionContext): Promise<void> {
                 a => a.is_dynamic && a.status === 'idle' && !ctx.flowGraph.nodes.find(n => n.id === `dyn-${a.id}`),
             );
             for (const dynAgent of dynamicReady) {
-                const role = ctx.roles.find(r => r.id === dynAgent.role_id);
+                const dynRoleId = dynAgent.role_id.toLowerCase();
+                const role = ctx.roles.find(r => r.id.toLowerCase() === dynRoleId);
                 if (!role) continue;
                 const fakeNode: FlowNode = {
                     id: `dyn-${dynAgent.id}`,

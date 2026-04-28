@@ -10,6 +10,7 @@ interface DevOpsProjectOption {
 interface ApiResponse {
   projects?: DevOpsProjectOption[];
   error?: string;
+  detail?: string;
 }
 
 export function DevOpsProjectPicker({
@@ -31,7 +32,8 @@ export function DevOpsProjectPicker({
       .then((j: ApiResponse) => {
         if (cancelled) return;
         if (j.error) {
-          setError(j.error);
+          const msg = j.detail ? `${j.error}: ${j.detail}` : j.error;
+          setError(msg);
           setProjects([]);
         } else {
           const sorted = (j.projects ?? []).slice().sort((a, b) => a.name.localeCompare(b.name));
@@ -57,10 +59,18 @@ export function DevOpsProjectPicker({
   }
 
   if (error) {
+    const isAuthError = /401|unauthor|token|expired/i.test(error);
     return (
       <div className="space-y-2">
-        <div className="rounded border border-yellow-500/40 bg-yellow-500/10 px-3 py-2 text-xs text-yellow-100">
-          DevOps-Projekte konnten nicht geladen werden ({error}). Du kannst den Namen manuell eingeben.
+        <div className="rounded border border-yellow-500/40 bg-yellow-500/10 px-3 py-2 text-xs text-yellow-100 break-words">
+          <div className="font-medium mb-1">DevOps-Projekte konnten nicht geladen werden:</div>
+          <div className="font-mono text-[11px] opacity-80">{error}</div>
+          {isAuthError && (
+            <div className="mt-2">
+              <a href="/api/auth/signin" className="underline">Erneut bei Microsoft anmelden</a> — der ADO-Zugriffstoken läuft nach ~1 Stunde ab.
+            </div>
+          )}
+          <div className="mt-2 text-yellow-100/70">Du kannst den Namen alternativ manuell eingeben.</div>
         </div>
         <input
           type="text"

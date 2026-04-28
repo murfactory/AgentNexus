@@ -6,11 +6,11 @@ export const ADO_DECISION_WIT_TYPE = "Decision";
 export const ADO_RISK_WIT_TYPE = "Risk";
 
 export const ADO_FIELDS = {
-  decisionDate: "Custom.DecisionDate",
-  probability: "Custom.Probability",
-  impact: "Custom.Impact",
-  identifiedDate: "Custom.IdentifiedDate",
-  mitigationPlan: "Custom.MitigationPlan",
+  decisionDate: "Custom_DecisionDate",
+  probability: "Custom_Probability",
+  impact: "Custom_Impact",
+  identifiedDate: "Custom_IdentifiedDate",
+  mitigationPlan: "Custom_MitigationPlan",
 } as const;
 
 export type RiskLevel = "Low" | "Medium" | "High";

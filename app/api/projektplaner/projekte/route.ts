@@ -53,6 +53,8 @@ export async function POST(req: Request) {
     start_date: body.start_date ?? null,
     end_date: body.end_date ?? null,
     color: body.color ?? null,
+    devops_project_name: body.devops_project_name ?? null,
+    devops_area_path: body.devops_area_path ?? null,
   });
   return NextResponse.json({ project }, { status: 201 });
 }

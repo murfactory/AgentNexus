@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import type { Project, ProjectStatus } from "../types";
+import { DevOpsProjectPicker } from "./devops-project-picker";
 
 interface CustomerOpt {
   id: string;
@@ -305,25 +306,21 @@ export function ProjektSettingsDrawer({
 
           <div>
             <label className="block text-xs uppercase tracking-wide text-white/50 mb-1">
-              DevOps Project Name
+              Azure DevOps Projekt
             </label>
-            <input
-              type="text"
-              value={devopsProjectName}
-              onChange={(e) => setDevopsProjectName(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-[#0B1120] border border-[#2d3136] rounded text-white focus:outline-none focus:border-blue-500"
-            />
+            <DevOpsProjectPicker value={devopsProjectName} onChange={setDevopsProjectName} />
           </div>
 
           <div>
             <label className="block text-xs uppercase tracking-wide text-white/50 mb-1">
-              DevOps Area Path
+              DevOps Area Path <span className="text-white/30">(optional)</span>
             </label>
             <input
               type="text"
               value={devopsAreaPath}
               onChange={(e) => setDevopsAreaPath(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-[#0B1120] border border-[#2d3136] rounded text-white focus:outline-none focus:border-blue-500"
+              placeholder="leer = alle Items des Projekts"
+              className="w-full px-3 py-2 text-sm bg-[#0B1120] border border-[#2d3136] rounded text-white placeholder:text-white/30 focus:outline-none focus:border-blue-500"
             />
           </div>
 

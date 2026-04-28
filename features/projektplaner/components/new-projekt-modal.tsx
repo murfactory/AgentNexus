@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import type { ProjectStatus } from "../types";
+import { DevOpsProjectPicker } from "./devops-project-picker";
 
 interface CustomerOpt { id: string; name: string }
 interface UserOpt { id: number; display_name: string; email: string }
@@ -33,6 +34,8 @@ export function NewProjektModal({ onClose, onCreated }: Props) {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [color, setColor] = useState<string | null>(null);
+  const [devopsProjectName, setDevopsProjectName] = useState("");
+  const [devopsAreaPath, setDevopsAreaPath] = useState("");
   const [customers, setCustomers] = useState<CustomerOpt[]>([]);
   const [users, setUsers] = useState<UserOpt[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -77,6 +80,8 @@ export function NewProjektModal({ onClose, onCreated }: Props) {
           start_date: startDate || null,
           end_date: endDate || null,
           color,
+          devops_project_name: devopsProjectName || null,
+          devops_area_path: devopsAreaPath || null,
         }),
       });
       if (!res.ok) {
@@ -199,6 +204,28 @@ export function NewProjektModal({ onClose, onCreated }: Props) {
               ))}
             </div>
           </div>
+
+          <div>
+            <label className="block text-xs uppercase tracking-wide text-white/50 mb-1">
+              Azure DevOps Projekt <span className="text-white/30">(optional)</span>
+            </label>
+            <DevOpsProjectPicker value={devopsProjectName} onChange={setDevopsProjectName} />
+          </div>
+
+          {devopsProjectName && (
+            <div>
+              <label className="block text-xs uppercase tracking-wide text-white/50 mb-1">
+                DevOps Area Path <span className="text-white/30">(optional)</span>
+              </label>
+              <input
+                type="text"
+                value={devopsAreaPath}
+                onChange={e => setDevopsAreaPath(e.target.value)}
+                placeholder="leer = alle Items des Projekts"
+                className="w-full px-3 py-2 text-sm bg-[#0B1120] border border-[#2d3136] rounded text-white placeholder:text-white/30 focus:outline-none focus:border-blue-500"
+              />
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-[#2d3136] px-5 py-3">

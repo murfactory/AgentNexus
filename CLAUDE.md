@@ -124,11 +124,11 @@ This project has a graphify knowledge graph at `graphify-out/`. It maps every co
 
 Rules for Claude (auto-applied via this section):
 - Before answering architecture or codebase questions, read `graphify-out/GRAPH_REPORT.md` for god nodes, communities, and hyperedges
-- **Open every PR with `npm run pr`, never `gh pr create` directly.** `npm run pr` runs `graphify update .` (AST refresh, free) and stages the refreshed `graphify-out/` files before invoking `gh pr create`
-- If you changed `*.md` files (specs/plans/docs) in the branch, also run `/graphify --update .` in Claude Code before `npm run pr` to refresh doc-side edges (LLM, ~10× cheaper than a full rebuild thanks to caching)
-- After running `/graphify --update .`, `git add graphify-out/` so the refreshed files are part of the commit
+- **Auto-refresh runs after every Claude Code session** via the `Stop` hook in [.claude/settings.json](.claude/settings.json) → [scripts/claude-stop-hook-graphify.sh](scripts/claude-stop-hook-graphify.sh). The hook runs `graphify update .` (AST-only, free), and if `graphify-out/` changed it auto-commits as `chore(graphify): auto-refresh after Claude session`. **You do not need to run anything yourself for code-only changes** — just code, push, the hook handles the rest.
+- **Doc-side edges still need a manual LLM pass.** If you changed `*.md` files (specs/plans/docs) in the branch, run `/graphify --update .` in Claude Code before opening the PR. The Stop hook prints a hint to stderr when *.md files are dirty.
+- `npm run pr` is still the recommended PR opener (it does the same AST refresh + opens the PR via `gh`), but the auto-Stop-hook makes a forgotten refresh harmless. Use `gh pr create` directly only if `npm run pr` fails.
 
 Onboarding (each developer, once per machine):
-1. `pip install graphifyy` (Python 3.10+)
-2. From repo root: `npm run graph:hooks` — installs the local `pre-push` git hook. The hook blocks pushes when `graphify-out/` has uncommitted changes, catching forgotten graph commits before they leave the laptop. (It does NOT auto-run `graphify update`, because community detection isn't strictly idempotent — instead `npm run pr` is the single trigger that refreshes the graph before opening a PR.)
-3. Optional: `graphify claude install` — re-registers the local PreToolUse hook so this CLAUDE.md section auto-applies in your Claude Code sessions
+1. `pip install graphifyy` (Python 3.10+). On Windows, the bash PATH may not pick up the install — that's fine, our scripts fall back to `python -m graphify` and common Windows install paths (`C:\Python314\python.exe` etc.).
+2. From repo root: `npm run graph:hooks` — installs the local `pre-push` git hook that blocks pushes when `graphify-out/` is uncommitted. Belt-and-braces with the Claude Stop hook above.
+3. Optional: `graphify claude install` — registers a PreToolUse hook so this CLAUDE.md section auto-applies in your Claude Code sessions even when this file is not loaded.

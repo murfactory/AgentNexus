@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execSync } from "node:child_process";
+import { execSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 if (!existsSync("graphify-out")) {
@@ -7,12 +7,43 @@ if (!existsSync("graphify-out")) {
   process.exit(1);
 }
 
-try {
-  execSync("graphify --help", { stdio: "ignore" });
-} catch {
-  console.error("graphify CLI not found in PATH. Install with: pip install graphifyy");
+// Resolve a working `graphify` invocation. Falls back through:
+//   1. `graphify` on PATH (when `pip install --user graphifyy` put scripts on PATH)
+//   2. `python -m graphify` / `python3 -m graphify` / `py -m graphify`
+//   3. Common Windows Python install paths (covers Windows Bash sessions
+//      that don't auto-load the Python install on PATH)
+function resolveGraphify() {
+  const candidates = [
+    ["graphify"],
+    ["python", "-m", "graphify"],
+    ["python3", "-m", "graphify"],
+    ["py", "-m", "graphify"],
+  ];
+  if (process.platform === "win32") {
+    const versions = ["314", "313", "312", "311", "310"];
+    for (const v of versions) {
+      candidates.push([`C:\\Python${v}\\python.exe`, "-m", "graphify"]);
+    }
+  }
+  for (const cand of candidates) {
+    const [cmd, ...args] = cand;
+    const probe = spawnSync(cmd, [...args, "--help"], { stdio: "ignore" });
+    if (probe.status === 0) return cand;
+  }
+  return null;
+}
+
+const cmd = resolveGraphify();
+if (!cmd) {
+  console.error("graphify CLI not found. Install with: pip install graphifyy");
+  console.error("(Tried: `graphify`, `python -m graphify`, `py -m graphify`, common Windows Python paths.)");
   process.exit(1);
 }
+
+const [bin, ...prefix] = cmd;
+// Wrap binaries containing spaces (Windows paths) in double-quotes for shell.
+const binShell = bin.includes(" ") ? `"${bin}"` : bin;
+const updateCmd = [binShell, ...prefix, "update", "."].join(" ");
 
 // Snapshot report + html before the AST update. If graphify refuses to overwrite
 // graph.json (because it contains LLM-extracted doc nodes from a prior
@@ -24,10 +55,10 @@ const htmlPath = "graphify-out/graph.html";
 const reportBefore = existsSync(reportPath) ? readFileSync(reportPath) : null;
 const htmlBefore = existsSync(htmlPath) ? readFileSync(htmlPath) : null;
 
-console.log("→ graphify update . (AST refresh, no LLM cost)");
+console.log(`→ ${[bin, ...prefix].join(" ")} update . (AST refresh, no LLM cost)`);
 let updateOut = "";
 try {
-  updateOut = execSync("graphify update . 2>&1", { encoding: "utf8" });
+  updateOut = execSync(`${updateCmd} 2>&1`, { encoding: "utf8" });
 } catch (e) {
   updateOut = (e.stdout || "") + (e.stderr || "");
   process.stdout.write(updateOut);

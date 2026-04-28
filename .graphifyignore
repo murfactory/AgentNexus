@@ -34,6 +34,9 @@ scripts/out/
 # Local Claude / agent config
 .claude/
 
+# Graphify's own outputs — would self-index otherwise
+graphify-out/
+
 # Agent-instruction files (would dominate the graph with meta-context)
 AGENTS.md
 CLAUDE.md

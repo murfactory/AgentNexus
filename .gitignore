@@ -45,8 +45,10 @@ test-*.mjs
 /screenshots/
 scripts/out/
 
-# local Claude Code settings
-.claude/
+# local Claude Code settings — but commit the shared hook config so all
+# sessions in this repo auto-pick up the same auto-graphify behavior.
+.claude/*
+!.claude/settings.json
 
 # graphify build artifacts
 # committed: graph.json, graph.html, GRAPH_REPORT.md, manifest.json (manifest needed for --update across machines)

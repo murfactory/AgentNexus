@@ -157,7 +157,8 @@ export function FlowBottomBar({
 }: FlowBottomBarProps) {
     const [missionModalOpen, setMissionModalOpen] = useState(false);
 
-    const canLaunch = name.trim().length > 0 && mission.trim().length > 0 && nodeCount > 0;
+    // V3: leerer Canvas ist OK — API lädt Free-Form-Template (Lead-Coord-only) als Fallback.
+    const canLaunch = name.trim().length > 0 && mission.trim().length > 0;
     const canSaveTemplate = name.trim().length > 0 && nodeCount > 0;
 
     // Shared input style — visibly larger than before
@@ -312,7 +313,7 @@ export function FlowBottomBar({
                     <button
                         onClick={onLaunch}
                         disabled={!canLaunch || isLaunching}
-                        title={canLaunch ? TOOLTIPS.launch : 'Name + Mission + mindestens 1 Node nötig'}
+                        title={canLaunch ? TOOLTIPS.launch : 'Name + Mission nötig'}
                         className="flex items-center gap-2 px-6 py-2.5 rounded-lg text-sm font-semibold text-white
                             bg-gradient-to-r from-purple-600 via-cyan-600 to-emerald-600
                             hover:from-purple-500 hover:via-cyan-500 hover:to-emerald-500

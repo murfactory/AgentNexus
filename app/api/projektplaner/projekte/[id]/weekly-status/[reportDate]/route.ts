@@ -119,7 +119,10 @@ export async function PUT(
 
   // Fire-and-forget on Azure App Service: the Node process keeps running and
   // the promise gets to complete after the response is flushed.
-  renderAndStorePpt(snapshotId).catch((err) => {
+  // Pass the user's ADO access token explicitly — once the response has been
+  // sent, the request-scoped auth context may already be torn down.
+  const adoToken = session.accessToken;
+  renderAndStorePpt(snapshotId, { accessToken: adoToken }).catch((err) => {
     console.error(`background PPT render failed for snapshot ${snapshotId}:`, err);
   });
 

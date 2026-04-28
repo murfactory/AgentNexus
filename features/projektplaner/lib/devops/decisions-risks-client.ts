@@ -11,6 +11,9 @@ import type {
   DevOpsDecisionItem,
   DevOpsRiskItem,
   DevOpsItemBase,
+  ProjectDecision,
+  ProjectRisk,
+  RiskImpact,
 } from "../../types";
 
 /**
@@ -18,19 +21,30 @@ import type {
  * The existing getAuthenticatedDevOpsService() helper is gated on the devops
  * tile, which projektplaner users may not have. We intentionally don't reuse
  * it here.
+ *
+ * If `accessToken` is provided explicitly, it bypasses the `auth()` call —
+ * useful for fire-and-forget background work (e.g. the async PPT render after
+ * a status save), where the request-scoped auth context may already be torn
+ * down by the time the promise runs.
  */
-export async function getDevOpsServiceForProjektplaner(): Promise<
+export async function getDevOpsServiceForProjektplaner(
+  opts: { accessToken?: string } = {},
+): Promise<
   { service: AzureDevOpsService } | { error: { message: string; status: number } }
 > {
-  const session = await auth();
-  if (!session?.accessToken) {
+  let token = opts.accessToken;
+  if (!token) {
+    const session = await auth();
+    token = session?.accessToken;
+  }
+  if (!token) {
     return { error: { message: "no_devops_token", status: 401 } };
   }
   const org = process.env.AZURE_DEVOPS_ORG;
   if (!org) {
     return { error: { message: "AZURE_DEVOPS_ORG not configured", status: 500 } };
   }
-  return { service: new AzureDevOpsService(session.accessToken, org) };
+  return { service: new AzureDevOpsService(token, org) };
 }
 
 const STATE_CATEGORY: Record<string, DevOpsItemBase["state_category"]> = {
@@ -209,4 +223,146 @@ function scoreOrZero(r: DevOpsRiskItem): number {
   if (!r.probability || !r.impact) return 0;
   const v = (l: RiskLevel | null) => (l === "High" ? 3 : l === "Medium" ? 2 : l === "Low" ? 1 : 0);
   return v(r.probability) * v(r.impact);
+}
+
+// ──────────────────────────────────────────────────────────────
+// PPT adapters
+//
+// The weekly-status PPT template was originally written against the DB-backed
+// ProjectDecision / ProjectRisk shape. These helpers fetch from DevOps and
+// adapt to that legacy shape so the template keeps working without changes.
+// They never throw — if DevOps is unreachable or the project isn't linked,
+// they return empty arrays and the PPT renders the slide without rows.
+// ──────────────────────────────────────────────────────────────
+
+function stripHtml(html: string | null): string | null {
+  if (!html) return null;
+  return html
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim() || null;
+}
+
+function impactFromLevel(l: RiskLevel | null): RiskImpact {
+  if (l === "High") return "high";
+  if (l === "Medium") return "medium";
+  return "low";
+}
+
+function adaptDecisionForPpt(d: DevOpsDecisionItem): ProjectDecision {
+  return {
+    id: d.ado_id,
+    project_id: "",
+    decision_text: d.title,
+    details: stripHtml(d.description_html),
+    assignee_user_id: null,
+    assignee_name: d.owner_display_name,
+    due_date: d.decision_date,
+    ado_id: d.ado_id,
+    status: d.state === "Proposed" ? "open" : "closed",
+    closed_at: null,
+    created_by: 0,
+    created_at: d.changed_date,
+  };
+}
+
+function adaptRiskForPpt(r: DevOpsRiskItem): ProjectRisk {
+  // Risk state mapping: Open → open, Mitigating → mitigated, others → closed
+  const status =
+    r.state === "Open" ? "open"
+    : r.state === "Mitigating" ? "mitigated"
+    : "closed";
+  return {
+    id: r.ado_id,
+    project_id: "",
+    risk_text: r.title,
+    details: stripHtml(r.description_html),
+    impact: impactFromLevel(r.impact),
+    mitigation: stripHtml(r.mitigation_plan_html),
+    assignee_user_id: null,
+    assignee_name: r.owner_display_name,
+    ado_id: r.ado_id,
+    status,
+    created_by: 0,
+    created_at: r.changed_date,
+  };
+}
+
+/**
+ * Decisions for PPT export, bucketed open vs. closed.
+ * Open = State `Proposed`. Closed = everything else (Approved/Rejected/Superseded/Closed).
+ */
+export async function listDecisionsForPpt(
+  devopsProjectName: string | null,
+  devopsAreaPath: string | null,
+  opts: { accessToken?: string } = {},
+): Promise<{ open: ProjectDecision[]; closed: ProjectDecision[] }> {
+  if (!devopsProjectName) return { open: [], closed: [] };
+
+  const svc = await getDevOpsServiceForProjektplaner({ accessToken: opts.accessToken });
+  if ("error" in svc) {
+    console.warn("[ppt] DevOps service unavailable, decisions empty:", svc.error.message);
+    return { open: [], closed: [] };
+  }
+
+  try {
+    const items = await listDecisions({
+      service: svc.service,
+      org: process.env.AZURE_DEVOPS_ORG ?? "",
+      projectName: devopsProjectName,
+      areaPath: devopsAreaPath,
+    });
+    const open: ProjectDecision[] = [];
+    const closed: ProjectDecision[] = [];
+    for (const d of items) {
+      const adapted = adaptDecisionForPpt(d);
+      if (adapted.status === "open") open.push(adapted);
+      else closed.push(adapted);
+    }
+    return { open, closed };
+  } catch (err) {
+    console.warn("[ppt] DevOps decisions query failed:", err);
+    return { open: [], closed: [] };
+  }
+}
+
+/**
+ * Risks for PPT export — only "active" risks (Open + Mitigating).
+ * Accepted/Transferred/Closed are filtered out.
+ */
+export async function listRisksForPpt(
+  devopsProjectName: string | null,
+  devopsAreaPath: string | null,
+  opts: { accessToken?: string } = {},
+): Promise<ProjectRisk[]> {
+  if (!devopsProjectName) return [];
+
+  const svc = await getDevOpsServiceForProjektplaner({ accessToken: opts.accessToken });
+  if ("error" in svc) {
+    console.warn("[ppt] DevOps service unavailable, risks empty:", svc.error.message);
+    return [];
+  }
+
+  try {
+    const items = await listRisks({
+      service: svc.service,
+      org: process.env.AZURE_DEVOPS_ORG ?? "",
+      projectName: devopsProjectName,
+      areaPath: devopsAreaPath,
+    });
+    return items
+      .filter((r) => r.state === "Open" || r.state === "Mitigating")
+      .map(adaptRiskForPpt);
+  } catch (err) {
+    console.warn("[ppt] DevOps risks query failed:", err);
+    return [];
+  }
 }

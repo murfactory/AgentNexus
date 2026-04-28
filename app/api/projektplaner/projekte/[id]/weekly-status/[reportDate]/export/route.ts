@@ -6,8 +6,10 @@ import { getProject } from "@/features/projektplaner/lib/db/projects-repo";
 import { listPhases } from "@/features/projektplaner/lib/db/phases-repo";
 import { listMilestones } from "@/features/projektplaner/lib/db/milestones-repo";
 import { getStatus } from "@/features/projektplaner/lib/db/weekly-status-repo";
-import { listDecisions } from "@/features/projektplaner/lib/db/decisions-repo";
-import { listRisks } from "@/features/projektplaner/lib/db/risks-repo";
+import {
+  listDecisionsForPpt,
+  listRisksForPpt,
+} from "@/features/projektplaner/lib/devops/decisions-risks-client";
 import {
   generatePptx,
   type ExportActivity,
@@ -48,14 +50,16 @@ export async function POST(
     );
   }
 
-  const [phases, milestones, decisionsOpen, decisionsClosed, risksOpen] =
+  const adoOpts = { accessToken: session.accessToken };
+  const [phases, milestones, decisions, risksOpen] =
     await Promise.all([
       listPhases(id),
       listMilestones(id),
-      listDecisions(id, "open"),
-      listDecisions(id, "closed"),
-      listRisks(id, "open"),
+      listDecisionsForPpt(project.devops_project_name, project.devops_area_path, adoOpts),
+      listRisksForPpt(project.devops_project_name, project.devops_area_path, adoOpts),
     ]);
+  const decisionsOpen = decisions.open;
+  const decisionsClosed = decisions.closed;
 
   // DevOps activities: the `/api/projektplaner/projekte/[id]/devops-activity`
   // endpoint is currently a stub that always returns `{ items: [] }` (see its

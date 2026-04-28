@@ -1,12 +1,12 @@
-# Graph Report - C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\doc-rag-m3  (2026-04-28)
+# Graph Report - C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2  (2026-04-28)
 
 ## Corpus Check
-- 659 files · ~536,206 words
+- 659 files · ~536,838 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2323 nodes · 3875 edges · 275 communities detected
-- Extraction: 66% EXTRACTED · 34% INFERRED · 0% AMBIGUOUS · INFERRED: 1320 edges (avg confidence: 0.8)
+- 2329 nodes · 3894 edges · 275 communities detected
+- Extraction: 66% EXTRACTED · 34% INFERRED · 0% AMBIGUOUS · INFERRED: 1324 edges (avg confidence: 0.8)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
@@ -287,7 +287,7 @@
 - [[_COMMUNITY_Community 274|Community 274]]
 
 ## God Nodes (most connected - your core abstractions)
-1. `POST()` - 300 edges
+1. `POST()` - 302 edges
 2. `getPool()` - 279 edges
 3. `GET()` - 266 edges
 4. `DELETE()` - 105 edges
@@ -300,15 +300,15 @@
 
 ## Surprising Connections (you probably didn't know these)
 - `POST()` --calls--> `createAgentGraph()`  [INFERRED]
-  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\doc-rag-m3\app\api\workspace\work-packages\route.ts → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\doc-rag-m3\features\agents\lib\langgraph-engine.ts
+  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\app\api\workspace\work-packages\route.ts → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\features\agents\lib\langgraph-engine.ts
 - `POST()` --calls--> `safeParse()`  [INFERRED]
-  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\doc-rag-m3\app\api\workspace\work-packages\route.ts → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\doc-rag-m3\shared\lib\mcp\handlers\get-profile.ts
-- `GET()` --calls--> `getDevOpsServiceForProjektplaner()`  [INFERRED]
-  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\doc-rag-m3\app\api\workspace\work-packages\route.ts → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\doc-rag-m3\features\projektplaner\lib\devops\decisions-risks-client.ts
-- `toBuffer()` --calls--> `main()`  [INFERRED]
-  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\doc-rag-m3\app\api\knowledge-base\service.ts → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\doc-rag-m3\scripts\generate-starter-templates.ts
+  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\app\api\workspace\work-packages\route.ts → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\shared\lib\mcp\handlers\get-profile.ts
+- `GET()` --calls--> `addWeeksIso()`  [INFERRED]
+  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\app\api\workspace\work-packages\route.ts → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\features\resource-planner\lib\weeks.ts
 - `createSession()` --calls--> `getPool()`  [INFERRED]
-  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\doc-rag-m3\features\al-app-factory\lib\sessions.server.ts → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\doc-rag-m3\shared\lib\db\sql-client.ts
+  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\features\al-app-factory\lib\sessions.server.ts → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\shared\lib\db\sql-client.ts
+- `getMessages()` --calls--> `getPool()`  [INFERRED]
+  C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\features\al-app-factory\lib\sessions.server.ts → C:\Users\37761\Desktop\Entwicklung\Digital-Solutions\RSM-Solution Nexus\Nexus-App\.worktrees\projektplaner-v2\shared\lib\db\sql-client.ts
 
 ## Hyperedges (group relationships)
 - **Azure Foundry Migration Program** — foundry_migration_setup, plan_foundry_migration, devops_from_document_feature, foundry_gpt54, foundry_embedding_deployment [EXTRACTED 0.95]
@@ -319,135 +319,135 @@
 
 ### Community 0 - "Community 0"
 Cohesion: 0.01
-Nodes (145): requireAdmin(), fail(), ok(), buildClaudePrompt(), buildReviewPrompt(), createPullRequest(), runAutomation(), runClaudeCode() (+137 more)
+Nodes (134): requireAdmin(), fail(), ok(), buildClaudePrompt(), buildReviewPrompt(), createPullRequest(), runAutomation(), runClaudeCode() (+126 more)
 
 ### Community 1 - "Community 1"
 Cohesion: 0.01
-Nodes (154): del(), delGroup(), patchHours(), submit(), AzureDevOpsService, walk(), handleCancel(), loadEvents() (+146 more)
+Nodes (152): del(), delGroup(), patchHours(), submit(), AzureDevOpsService, walk(), handleCancel(), loadEvents() (+144 more)
 
 ### Community 2 - "Community 2"
 Cohesion: 0.02
-Nodes (203): computeOverbookings(), computeWeeklyUsage(), createAssignment(), deleteAllocation(), deleteAssignmentGroup(), getAllocation(), getAssignmentGroupHeader(), listAllocations() (+195 more)
+Nodes (205): computeOverbookings(), computeWeeklyUsage(), createAssignment(), deleteAllocation(), deleteAssignmentGroup(), getAllocation(), getAssignmentGroupHeader(), listAllocations() (+197 more)
 
 ### Community 3 - "Community 3"
 Cohesion: 0.02
 Nodes (97): AI-Service Cleanup (remove OpenAI/Z.ai/Anthropic paths), Agent Factory (Workflow Builder), Agent Squad (Multi-Agent Chat), AL-App Factory Feature, Dev Board (Kanban + DevOps Sync), DevOps & Project Module, 40 VerbesserungsvorschlÃ¤ge, Knowledge Base Feature (+89 more)
 
 ### Community 4 - "Community 4"
-Cohesion: 0.04
-Nodes (77): buildContainerGroupName(), buildStartupScript(), calculateCost(), checkCostLimits(), createAciClient(), executeCode(), getAzureConfig(), getContainerImage() (+69 more)
+Cohesion: 0.03
+Nodes (46): askHandler(), writeAuditLog(), withAudit(), CacheLayer, escapeOData(), collectContext(), decodeSourcesHeader(), send() (+38 more)
 
 ### Community 5 - "Community 5"
 Cohesion: 0.04
-Nodes (56): enrichChunk(), formatPageFieldsForIndex(), formatTableFieldsForIndex(), parseALFile(), parseAppJson(), chunkCodeFile(), extractBraceFunctions(), extractFunctions() (+48 more)
+Nodes (53): enrichChunk(), formatPageFieldsForIndex(), formatTableFieldsForIndex(), parseALFile(), parseAppJson(), chunkCodeFile(), extractBraceFunctions(), extractFunctions() (+45 more)
 
 ### Community 6 - "Community 6"
-Cohesion: 0.04
-Nodes (38): askHandler(), writeAuditLog(), withAudit(), escapeOData(), findCallSites(), findEventSubscribers(), findReferencesHandler(), snippetAroundMatch() (+30 more)
+Cohesion: 0.05
+Nodes (58): client(), deleteBlob(), getDownloadUrl(), uploadBuffer(), createDecision(), deleteDecision(), getDecision(), listDecisions() (+50 more)
 
 ### Community 7 - "Community 7"
 Cohesion: 0.07
 Nodes (50): extractDecision(), extractPlan(), runClaude(), safeJsonParse(), checkoutMainFresh(), commitAll(), configureIdentity(), createBranchFromMain() (+42 more)
 
 ### Community 8 - "Community 8"
-Cohesion: 0.06
-Nodes (46): client(), deleteBlob(), getDownloadUrl(), uploadBuffer(), createDecision(), deleteDecision(), getDecision(), listDecisions() (+38 more)
+Cohesion: 0.05
+Nodes (40): buildSystemPrompt(), buildUserPrompt(), loadChannelContext(), parseSupervisorResult(), resolveRole(), resolveSkills(), runAgentNode(), runSingleAgent() (+32 more)
 
 ### Community 9 - "Community 9"
+Cohesion: 0.06
+Nodes (49): buildResultSummary(), createAgentsFromFlowV3(), evaluateCondition(), findReadyNodes(), formatRuntime(), initializeFlowState(), isSwarmPaused(), processCompletedNode() (+41 more)
+
+### Community 10 - "Community 10"
 Cohesion: 0.05
 Nodes (29): requireCustomerIndices(), getModelFor(), IndexManager, ensureIndex(), getClients(), main(), parseArgs(), walkAL() (+21 more)
 
-### Community 10 - "Community 10"
+### Community 11 - "Community 11"
 Cohesion: 0.07
 Nodes (28): async(), onToggleShare(), buildAutoFixPrompt(), checkMermaidParse(), onSend(), sendMessage(), remove(), copyPngToClipboard() (+20 more)
 
-### Community 11 - "Community 11"
+### Community 12 - "Community 12"
 Cohesion: 0.08
 Nodes (18): addContact(), removeContact(), saveContact(), remove(), toggleEnabled(), triggerSync(), load(), extractExcelText() (+10 more)
 
-### Community 12 - "Community 12"
+### Community 13 - "Community 13"
 Cohesion: 0.08
 Nodes (10): loadBlueprintFromRepo(), buildIdRegistryFromBlueprint(), migrateBlueprint(), BuildMonitor, DebugAgent, createALRepo(), GitHubService, parseALCodeToFiles() (+2 more)
 
-### Community 13 - "Community 13"
+### Community 14 - "Community 14"
+Cohesion: 0.08
+Nodes (14): ALGenerator, generateCodeunitAL(), generateEnumAL(), generatePageAL(), generateTableAL(), handleAcceptProposal(), handleDevelopApp(), handleSendMessage() (+6 more)
+
+### Community 15 - "Community 15"
 Cohesion: 0.13
 Nodes (23): canDeleteLead(), canEditLead(), canSeeLead(), createContact(), deleteContact(), listContacts(), requireLeadAccess(), rowToContact() (+15 more)
 
-### Community 14 - "Community 14"
+### Community 16 - "Community 16"
 Cohesion: 0.14
 Nodes (18): formatWeekOption(), weekFromClientX(), generatePptx(), bullets(), dot(), escapeHtml(), renderHistoryPdf(), snapshotPage() (+10 more)
 
-### Community 15 - "Community 15"
+### Community 17 - "Community 17"
 Cohesion: 0.21
 Nodes (24): buildObjectSymbol(), buildSignature(), countParen(), extractEnumValues(), extractFieldModifications(), extractMembers(), extractObsolete(), extractPageActions() (+16 more)
-
-### Community 16 - "Community 16"
-Cohesion: 0.12
-Nodes (15): AICodingAgent, buildAzureModel(), generateCompletion(), generateCompletionWithTools(), getAIModel(), getVercelAIModel(), deepResearchLead(), normalize() (+7 more)
-
-### Community 17 - "Community 17"
-Cohesion: 0.1
-Nodes (21): Claude Sonnet 4.6 via Azure Foundry, Document Extractor (PDF/DOCX/PPTX/MD/Image), DevOps from Document Implementation Plan, Vercel AI SDK streamObject + Zod Proposal Schema, AI-Service Cleanup (Phase 2), Dev Board Worker Pause/Refactor (Phase 7), Foundry Migration Plan (GPT-5.4 only), Rationale: EU Data Boundary Compliance (+13 more)
 
 ### Community 18 - "Community 18"
 Cohesion: 0.12
 Nodes (18): ADO Custom WIT 'Decision', ADO Inherited Process (RSM Projektplaner), ADO Custom WIT 'Risk' (P/I/Mitigation), Azure Storage Account (rsmnxsstgprd / rsmnxsstgstg), shared/lib/services/blob-storage.ts, Old /decisions /risks Routes 410 Gone, decisions-risks-client.ts (WIQL + Mapping), History PDF Export (Puppeteer) (+10 more)
 
 ### Community 19 - "Community 19"
-Cohesion: 0.13
-Nodes (10): ALGenerator, generateCodeunitAL(), generateEnumAL(), generatePageAL(), generateTableAL(), handleAcceptProposal(), createEmptyRegistry(), getOrAssignId() (+2 more)
+Cohesion: 0.1
+Nodes (21): Claude Sonnet 4.6 via Azure Foundry, Document Extractor (PDF/DOCX/PPTX/MD/Image), DevOps from Document Implementation Plan, Vercel AI SDK streamObject + Zod Proposal Schema, AI-Service Cleanup (Phase 2), Dev Board Worker Pause/Refactor (Phase 7), Foundry Migration Plan (GPT-5.4 only), Rationale: EU Data Boundary Compliance (+13 more)
 
 ### Community 20 - "Community 20"
 Cohesion: 0.11
 Nodes (19): Migration 017 Azure Search indexed_at Field, Kunden-Hub Design Spec V1, Auto-Profile Generation via Claude, Customers Table (Migration 015), nexus-patterns-global Federated Index, Deep Research via Swarm V2 Flow, AI Enrichment via Web-Search, Leads Tile Design Spec (+11 more)
 
 ### Community 21 - "Community 21"
-Cohesion: 0.12
-Nodes (8): CustomerHubDetail(), DevOpsDashboard(), CustomersOverviewPage(), ResourcePlannerPage(), SharedHubsPage(), PageTitle(), usePageTitle(), TranscriptsPage()
-
-### Community 22 - "Community 22"
 Cohesion: 0.19
 Nodes (13): extractDocxText(), classifyByMime(), collectWorkItemAttachments(), extractFromHtml(), extractRelations(), guessNameFromUrl(), isDevOpsAttachmentUrl(), parsePdfToText() (+5 more)
 
-### Community 23 - "Community 23"
-Cohesion: 0.17
-Nodes (12): bumpNotifyAttempts(), insertFeedbackReport(), listOpenReports(), lookupUserIdByEmail(), markReportNotified(), buildFeedbackResolvedMail(), escape(), processReport() (+4 more)
+### Community 22 - "Community 22"
+Cohesion: 0.12
+Nodes (8): CustomerHubDetail(), DevOpsDashboard(), CustomersOverviewPage(), ResourcePlannerPage(), SharedHubsPage(), PageTitle(), usePageTitle(), TranscriptsPage()
 
-### Community 24 - "Community 24"
+### Community 23 - "Community 23"
 Cohesion: 0.14
 Nodes (16): Projektplaner Implementation Plan, Migration 028 Projektplaner Schema, PPTX Export Pipeline (docxtemplater + sharp), Shared Projects Table, easy-template-x token replacement library, Weekly Status PPTX Template README, Docxtemplater Pixel-Perfect Export, Mammoth Live Preview (90% fidelity) (+8 more)
 
-### Community 25 - "Community 25"
+### Community 24 - "Community 24"
 Cohesion: 0.24
 Nodes (10): analyzeWorkItemWithClaude(), buildAnalysisPrompt(), fallbackAnalysis(), formatMsLearnContext(), searchAndFormatMsLearn(), searchMsLearn(), formatRagContext(), getOpenAIClient() (+2 more)
 
-### Community 26 - "Community 26"
+### Community 25 - "Community 25"
 Cohesion: 0.18
 Nodes (4): handleSend(), onUpdate(), handleAddLanguage(), handleTranslationChange()
 
-### Community 27 - "Community 27"
+### Community 26 - "Community 26"
 Cohesion: 0.25
 Nodes (7): createNewChat(), createSession(), deleteSession(), handleAgentChange(), handleSendMessage(), scrollToBottom(), updateSessionMessages()
+
+### Community 27 - "Community 27"
+Cohesion: 0.33
+Nodes (10): buildContainerGroupName(), buildStartupScript(), calculateCost(), checkCostLimits(), createAciClient(), executeCode(), getAzureConfig(), getContainerImage() (+2 more)
 
 ### Community 28 - "Community 28"
 Cohesion: 0.2
 Nodes (10): Plan: Resource Planner Wochenstunden, 1W Day-Granularity Zoom (Mo-Fr), Date Input Dark-Theme Calendar Icon, Soll/Ist Auslastungsbalken pro Wochen-Cell, ResourceAllocations Hours-Schema (Migration daysâ†’hours), Modal Backdrop Click Fix (no-close-on-drag), UserDetailSheet (Capacity & Role Edit), workday_start/workday_end Columns (Migration 032) (+2 more)
 
 ### Community 29 - "Community 29"
-Cohesion: 0.22
-Nodes (0): 
+Cohesion: 0.33
+Nodes (7): createAgentGraph(), dynamicAgentNode(), executeToolCalls(), isValidAgent(), resolveAgent(), getToolsForAgent(), getCustomAgent()
 
 ### Community 30 - "Community 30"
 Cohesion: 0.22
-Nodes (1): handlePauseResume()
+Nodes (0): 
 
 ### Community 31 - "Community 31"
-Cohesion: 0.25
-Nodes (2): AgentMetrics, TelemetryService
+Cohesion: 0.22
+Nodes (1): handlePauseResume()
 
 ### Community 32 - "Community 32"
-Cohesion: 0.33
-Nodes (7): createAgentGraph(), dynamicAgentNode(), executeToolCalls(), isValidAgent(), resolveAgent(), getToolsForAgent(), getCustomAgent()
+Cohesion: 0.25
+Nodes (2): AgentMetrics, TelemetryService
 
 ### Community 33 - "Community 33"
 Cohesion: 0.25
@@ -462,32 +462,32 @@ Cohesion: 0.25
 Nodes (8): BRD/SVD Prompt Migration to doc-generator, AL App Factory Polish (Rund machen), AL-App Factory Restructuring, AlFactorySessions DB Persistence (Migration 026), Target Structure: features/al-app-factory/, Diagram Generator Design, AI-Chat to Mermaid Diagram, diagram_sessions / diagram_messages Tables
 
 ### Community 36 - "Community 36"
-Cohesion: 0.33
-Nodes (2): emptyEpic(), ProposalTree()
-
-### Community 37 - "Community 37"
-Cohesion: 0.33
-Nodes (3): collectContext(), handleSubmit(), validate()
-
-### Community 38 - "Community 38"
 Cohesion: 0.38
 Nodes (4): setTab(), detectSourceType(), handleSubmit(), reset()
 
-### Community 39 - "Community 39"
+### Community 37 - "Community 37"
+Cohesion: 0.33
+Nodes (2): emptyEpic(), ProposalTree()
+
+### Community 38 - "Community 38"
 Cohesion: 0.33
 Nodes (0): 
 
-### Community 40 - "Community 40"
+### Community 39 - "Community 39"
 Cohesion: 0.47
 Nodes (3): accept(), handleDrop(), pasteFromClipboard()
 
+### Community 40 - "Community 40"
+Cohesion: 0.33
+Nodes (3): authenticateAndBuildContext(), AuthError, getAllowedCustomerSlugs()
+
 ### Community 41 - "Community 41"
 Cohesion: 0.5
-Nodes (3): assertRateLimit(), checkRateLimit(), RateLimitError
+Nodes (2): handleKeyDown(), handleSend()
 
 ### Community 42 - "Community 42"
-Cohesion: 0.5
-Nodes (2): handleKeyDown(), handleSend()
+Cohesion: 0.7
+Nodes (4): ensureMigrationsTable(), getExecutedMigrations(), markMigrationExecuted(), runMigrations()
 
 ### Community 43 - "Community 43"
 Cohesion: 0.5
@@ -514,12 +514,12 @@ Cohesion: 0.5
 Nodes (0): 
 
 ### Community 49 - "Community 49"
-Cohesion: 0.5
-Nodes (2): ResourcePlannerShell(), usePlannerState()
-
-### Community 50 - "Community 50"
 Cohesion: 0.67
 Nodes (2): allocationColor(), hashColor()
+
+### Community 50 - "Community 50"
+Cohesion: 0.5
+Nodes (2): ResourcePlannerShell(), usePlannerState()
 
 ### Community 51 - "Community 51"
 Cohesion: 0.67
@@ -1812,14 +1812,14 @@ Nodes (1): Next.js Bootstrap README
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `POST()` connect `Community 0` to `Community 32`, `Community 1`, `Community 2`, `Community 4`, `Community 5`, `Community 6`, `Community 8`, `Community 9`, `Community 10`, `Community 12`, `Community 13`, `Community 14`, `Community 16`, `Community 22`, `Community 23`, `Community 25`?**
-  _High betweenness centrality (0.300) - this node is a cross-community bridge._
-- **Why does `GET()` connect `Community 0` to `Community 1`, `Community 2`, `Community 4`, `Community 5`, `Community 8`, `Community 9`, `Community 10`, `Community 12`, `Community 13`, `Community 18`, `Community 23`, `Community 25`?**
-  _High betweenness centrality (0.158) - this node is a cross-community bridge._
-- **Why does `getPool()` connect `Community 2` to `Community 32`, `Community 0`, `Community 1`, `Community 4`, `Community 5`, `Community 6`, `Community 8`, `Community 9`, `Community 10`, `Community 11`, `Community 13`, `Community 23`?**
+- **Why does `POST()` connect `Community 0` to `Community 1`, `Community 2`, `Community 4`, `Community 5`, `Community 6`, `Community 8`, `Community 9`, `Community 10`, `Community 11`, `Community 13`, `Community 15`, `Community 16`, `Community 18`, `Community 21`, `Community 24`, `Community 29`?**
+  _High betweenness centrality (0.275) - this node is a cross-community bridge._
+- **Why does `GET()` connect `Community 0` to `Community 1`, `Community 2`, `Community 4`, `Community 5`, `Community 6`, `Community 9`, `Community 10`, `Community 11`, `Community 13`, `Community 15`, `Community 18`, `Community 24`?**
   _High betweenness centrality (0.116) - this node is a cross-community bridge._
-- **Are the 176 inferred relationships involving `POST()` (e.g. with `requireTileAccess()` and `createAgentGraph()`) actually correct?**
-  _`POST()` has 176 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `getPool()` connect `Community 2` to `Community 0`, `Community 1`, `Community 4`, `Community 5`, `Community 6`, `Community 8`, `Community 9`, `Community 42`, `Community 11`, `Community 12`, `Community 10`, `Community 15`, `Community 27`, `Community 29`?**
+  _High betweenness centrality (0.098) - this node is a cross-community bridge._
+- **Are the 178 inferred relationships involving `POST()` (e.g. with `requireTileAccess()` and `createAgentGraph()`) actually correct?**
+  _`POST()` has 178 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 272 inferred relationships involving `getPool()` (e.g. with `GET()` and `POST()`) actually correct?**
   _`getPool()` has 272 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 137 inferred relationships involving `GET()` (e.g. with `requireTileAccess()` and `getPool()`) actually correct?**

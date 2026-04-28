@@ -37,7 +37,7 @@ export async function POST(
   }
 
   try {
-    await renderAndStorePpt(sid);
+    await renderAndStorePpt(sid, { accessToken: session.accessToken });
     return NextResponse.json({ ok: true });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

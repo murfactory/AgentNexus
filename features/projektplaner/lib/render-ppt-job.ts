@@ -2,11 +2,13 @@ import { generatePptx } from "./export/pptx-generator";
 import { getProject } from "./db/projects-repo";
 import { listPhases } from "./db/phases-repo";
 import { listMilestones } from "./db/milestones-repo";
-import { listDecisions } from "./db/decisions-repo";
-import { listRisks } from "./db/risks-repo";
 import { getSnapshot, updateBlobStatus } from "./db/snapshots-repo";
 import { getStatus } from "./db/weekly-status-repo";
 import { uploadBuffer } from "@/shared/lib/services/blob-storage";
+import {
+  listDecisionsForPpt,
+  listRisksForPpt,
+} from "./devops/decisions-risks-client";
 
 export const PPT_BLOB_CONTAINER = "weekly-status-reports";
 const PPT_CONTENT_TYPE =
@@ -25,7 +27,10 @@ function blobPathFor(projectId: string, snapshotId: number): string {
  * remain frozen (read from snapshot data) but surrounding lists may have
  * drifted. This is acknowledged and documented in the spec.
  */
-export async function renderAndStorePpt(snapshotId: number): Promise<void> {
+export async function renderAndStorePpt(
+  snapshotId: number,
+  opts: { accessToken?: string } = {},
+): Promise<void> {
   const snap = await getSnapshot(snapshotId);
   if (!snap) {
     throw new Error(`Snapshot ${snapshotId} not found`);
@@ -61,14 +66,16 @@ export async function renderAndStorePpt(snapshotId: number): Promise<void> {
       upcoming_bullets: snap.upcoming_bullets,
     };
 
-    const [phases, milestones, decisionsOpen, decisionsClosed, risksOpen] =
+    const adoOpts = { accessToken: opts.accessToken };
+    const [phases, milestones, decisions, risksOpen] =
       await Promise.all([
         listPhases(snap.project_id),
         listMilestones(snap.project_id),
-        listDecisions(snap.project_id, "open"),
-        listDecisions(snap.project_id, "closed"),
-        listRisks(snap.project_id, "open"),
+        listDecisionsForPpt(project.devops_project_name, project.devops_area_path, adoOpts),
+        listRisksForPpt(project.devops_project_name, project.devops_area_path, adoOpts),
       ]);
+    const decisionsOpen = decisions.open;
+    const decisionsClosed = decisions.closed;
 
     const buf = await generatePptx({
       project,

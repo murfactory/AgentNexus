@@ -55,7 +55,7 @@ export function WorkspaceList({ onSelect, onNew, onPickPreset, onManageRoles, on
 
     const fetchWorkspaces = async () => {
         try {
-            const res = await fetch('/api/swarm');
+            const res = await fetch('/api/swarm/v2');
             const data = await res.json();
             setWorkspaces(data.workspaces || []);
         } catch {
@@ -68,11 +68,7 @@ export function WorkspaceList({ onSelect, onNew, onPickPreset, onManageRoles, on
     const handleDelete = async (e: React.MouseEvent, id: string) => {
         e.stopPropagation();
         if (!confirm('Swarm Workspace wirklich löschen?')) return;
-        await fetch('/api/swarm', {
-            method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id }),
-        });
+        await fetch(`/api/swarm/v2/${id}`, { method: 'DELETE' });
         setWorkspaces(prev => prev.filter(w => w.id !== id));
     };
 

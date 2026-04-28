@@ -174,8 +174,8 @@ export function SwarmGraph({ agents, messages, onAgentClick }: SwarmGraphProps) 
                     fromX: fromNode.x, fromY: fromNode.y,
                     toX: target.x, toY: target.y,
                     progress: 0,
-                    color: ROLE_COLORS[fromAgent.role].primary,
-                    rgb: ROLE_COLORS[fromAgent.role].rgb,
+                    color: ROLE_COLORS[fromAgent.role]?.primary ?? '#64748b',
+                    rgb: ROLE_COLORS[fromAgent.role]?.rgb ?? '100,116,139',
                 });
             }
         }
@@ -319,7 +319,7 @@ export function SwarmGraph({ agents, messages, onAgentClick }: SwarmGraphProps) 
                 {/* Nodes */}
                 {nodes.map(node => {
                     const { agent, x, y } = node;
-                    const roleColor = ROLE_COLORS[agent.role];
+                    const roleColor = ROLE_COLORS[agent.role] ?? { primary: '#64748b', rgb: '100,116,139' };
                     const statusColor = STATUS_RING[agent.status] || STATUS_RING.idle;
                     const isActive = agent.status === 'running';
                     const nodeRadius = agent.role === 'coordinator' ? 28 : 22;
@@ -396,7 +396,7 @@ export function SwarmGraph({ agents, messages, onAgentClick }: SwarmGraphProps) 
                                 fontSize={agent.role === 'coordinator' ? '18' : '14'}
                                 className="select-none pointer-events-none"
                             >
-                                {SWARM_ROLES[agent.role].icon}
+                                {SWARM_ROLES[agent.role]?.icon ?? '🤖'}
                             </text>
 
                             {/* Agent name label */}

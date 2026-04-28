@@ -6,6 +6,7 @@ import {
     getAgentRoles,
     getAgentSkills,
 } from '@/shared/lib/db/swarm-v2-client';
+import { getSwarmWorkspaces } from '@/shared/lib/db/swarm-client';
 import { runSwarmV3, initializeFlowState } from '@/features/swarm/lib/engine-v3';
 import type {
     FlowGraph,
@@ -15,6 +16,25 @@ import type {
 } from '@/features/swarm/lib/types-v3';
 
 export const runtime = 'nodejs';
+
+/** GET /api/swarm/v2 — Liste aller Swarm-Workspaces des Users (für workspace-list UI) */
+export async function GET() {
+    const denied = await requireTileAccess('swarm');
+    if (denied) return denied;
+
+    const session = await auth();
+    if (!session?.user?.email) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    try {
+        const workspaces = await getSwarmWorkspaces(session.user.email);
+        return NextResponse.json({ workspaces });
+    } catch (error: any) {
+        console.error('Failed to list swarm workspaces:', error?.message);
+        return NextResponse.json({ workspaces: [] });
+    }
+}
 
 export async function POST(req: NextRequest) {
     const denied = await requireTileAccess('swarm');

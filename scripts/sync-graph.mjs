@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 if (!existsSync("graphify-out")) {
   console.error("graphify-out/ not found. Run /graphify . in Claude Code first to bootstrap the graph.");
@@ -14,8 +14,34 @@ try {
   process.exit(1);
 }
 
+// Snapshot report + html before the AST update. If graphify refuses to overwrite
+// graph.json (because it contains LLM-extracted doc nodes from a prior
+// `/graphify --update`), the CLI still regenerates report and html from the
+// smaller AST-only graph — which would silently drop those doc nodes from the
+// human-readable outputs. We restore them in that case.
+const reportPath = "graphify-out/GRAPH_REPORT.md";
+const htmlPath = "graphify-out/graph.html";
+const reportBefore = existsSync(reportPath) ? readFileSync(reportPath) : null;
+const htmlBefore = existsSync(htmlPath) ? readFileSync(htmlPath) : null;
+
 console.log("→ graphify update . (AST refresh, no LLM cost)");
-execSync("graphify update .", { stdio: "inherit" });
+let updateOut = "";
+try {
+  updateOut = execSync("graphify update . 2>&1", { encoding: "utf8" });
+} catch (e) {
+  updateOut = (e.stdout || "") + (e.stderr || "");
+  process.stdout.write(updateOut);
+  process.exit(e.status ?? 1);
+}
+process.stdout.write(updateOut);
+
+if (/Refusing to overwrite/i.test(updateOut)) {
+  if (reportBefore) writeFileSync(reportPath, reportBefore);
+  if (htmlBefore) writeFileSync(htmlPath, htmlBefore);
+  console.log("");
+  console.log("ℹ AST update would have shrunk the graph (LLM-extracted doc nodes preserved in graph.json).");
+  console.log("  Restored GRAPH_REPORT.md and graph.html from pre-update snapshot to keep them consistent.");
+}
 
 console.log("→ git add graphify-out/graph.json graphify-out/graph.html graphify-out/manifest.json graphify-out/GRAPH_REPORT.md");
 execSync("git add graphify-out/graph.json graphify-out/graph.html graphify-out/manifest.json graphify-out/GRAPH_REPORT.md", { stdio: "inherit" });

@@ -30,8 +30,17 @@ import {
 } from "@/shared/components/ui/select";
 import { Badge } from "@/shared/components/ui/badge";
 import { Checkbox } from "@/shared/components/ui/checkbox";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from "@/shared/components/ui/dialog";
+import { KnowledgeSourcePicker, EMPTY_SELECTION } from "@/shared/components/knowledge-source-picker";
+import type { KnowledgeSelection } from "@/shared/components/knowledge-source-picker";
 
-import type { DevOpsProject, WorkItem, DocumentType, DocGeneratorResponse } from "../lib/types";
+import type { DevOpsProject, WorkItem, DocumentType, DocGeneratorResponse, UsedSource } from "../lib/types";
 import { MODELS, WI_COLORS } from "../lib/types";
 import { CLIENT_DEFAULT_MODEL } from "@/shared/config/models";
 
@@ -65,6 +74,14 @@ export function DocGeneratorDashboard() {
 
     // Admin flag for template-management link
     const [isAdmin, setIsAdmin] = useState(false);
+
+    // Knowledge-Source-Picker + RAG
+    const [knowledgeSelection, setKnowledgeSelection] = useState<KnowledgeSelection>(EMPTY_SELECTION);
+    const [topK, setTopK] = useState(5);
+    const [searchHint, setSearchHint] = useState("");
+    const [showRegenerateForm, setShowRegenerateForm] = useState(false);
+    const [usedSources, setUsedSources] = useState<UsedSource[]>([]);
+    const [showInlineUpload, setShowInlineUpload] = useState(false);
 
     const resultRef = useRef<HTMLDivElement>(null);
     const abortControllerRef = useRef<AbortController | null>(null);
@@ -167,12 +184,16 @@ export function DocGeneratorDashboard() {
                     context: additionalContext || undefined,
                     projectName: projectName || undefined,
                     template: showTemplateInput && customTemplate ? customTemplate : undefined,
+                    knowledgeSelection: totalKnowledge > 0 ? knowledgeSelection : undefined,
+                    searchHint: searchHint || undefined,
+                    topK,
                 }),
             });
 
             const data: DocGeneratorResponse = await res.json();
             if (data.success && data.document) {
                 setGeneratedDocument(data.document);
+                setUsedSources(data.usedSources ?? []);
                 setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
             } else {
                 setError(data.error || "Fehler bei der Dokumentgenerierung");
@@ -227,7 +248,17 @@ export function DocGeneratorDashboard() {
 
     // ── Derived ────────────────────────────────────────────────
 
-    const canGenerate = !generating && (selectedWorkItemIds.size > 0 || additionalContext.trim().length > 0);
+    const totalKnowledge =
+        knowledgeSelection.customerHubs.length +
+        knowledgeSelection.sharedHubs.length +
+        knowledgeSelection.transcriptIds.length +
+        knowledgeSelection.inlineFiles.length;
+
+    const canGenerate = !generating && (
+        selectedWorkItemIds.size > 0 ||
+        additionalContext.trim().length > 0 ||
+        totalKnowledge > 0
+    );
 
     // ── Render ─────────────────────────────────────────────────
 
@@ -330,6 +361,17 @@ export function DocGeneratorDashboard() {
                             </Button>
                         </div>
                     </div>
+                </div>
+
+                {/* Knowledge-Source-Picker */}
+                <div className="px-4 py-3 border-b border-slate-700">
+                    <KnowledgeSourcePicker value={knowledgeSelection} onChange={setKnowledgeSelection} topK={topK} />
+                    <button
+                        onClick={() => setShowInlineUpload(true)}
+                        className="mt-2 text-xs text-slate-400 hover:text-cyan-300 flex items-center gap-1 transition-colors"
+                    >
+                        + Transcript hochladen
+                    </button>
                 </div>
 
                 {/* Work Items List */}
@@ -561,6 +603,61 @@ export function DocGeneratorDashboard() {
                                         {generatedDocument}
                                     </ReactMarkdown>
                                 </div>
+
+                                {/* Used Sources Panel */}
+                                {usedSources.length > 0 && (
+                                    <div className="mt-8 rounded-lg border border-slate-700 bg-slate-900/50 p-4 space-y-2">
+                                        <h3 className="text-sm font-semibold text-slate-200">Verwendete Quellen ({usedSources.length})</h3>
+                                        <ul className="space-y-1 text-xs text-slate-400">
+                                            {usedSources.map((s, i) => (
+                                                <li key={i} className="flex items-start gap-2">
+                                                    <span className="text-slate-500">•</span>
+                                                    <span>
+                                                        <span className="text-slate-300">[{s.source}{s.object ? ` — ${s.object}` : ""}]</span>
+                                                        <span className="ml-2 text-slate-500">Score {s.score.toFixed(2)} · {s.originIndex}</span>
+                                                        <div className="text-slate-500 italic mt-0.5 truncate max-w-xl">{s.contentSnippet}…</div>
+                                                    </span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                        <button
+                                            onClick={() => setShowRegenerateForm((v) => !v)}
+                                            className="mt-2 text-xs text-cyan-400 hover:text-cyan-300 transition-colors"
+                                        >
+                                            {showRegenerateForm ? "Abbrechen" : "Mit erweiterter Suche neu generieren ▾"}
+                                        </button>
+                                        {showRegenerateForm && (
+                                            <div className="space-y-2 pt-2 border-t border-slate-700">
+                                                <div>
+                                                    <label className="text-[10px] text-slate-400">Suchhinweis (optional)</label>
+                                                    <input
+                                                        value={searchHint}
+                                                        onChange={(e) => setSearchHint(e.target.value)}
+                                                        placeholder="z.B. 'Approval-Workflow', 'Posting-Setup'..."
+                                                        className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-white mt-1"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="text-[10px] text-slate-400">Treffer pro Quelle: {topK}</label>
+                                                    <input
+                                                        type="range"
+                                                        min={1}
+                                                        max={20}
+                                                        value={topK}
+                                                        onChange={(e) => setTopK(Number(e.target.value))}
+                                                        className="w-full"
+                                                    />
+                                                </div>
+                                                <button
+                                                    onClick={() => { setShowRegenerateForm(false); void handleGenerate(); }}
+                                                    className="w-full bg-cyan-600 hover:bg-cyan-500 text-white text-xs px-3 py-1.5 rounded transition-colors"
+                                                >
+                                                    Neu generieren
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>
                         )}
 
@@ -593,6 +690,123 @@ export function DocGeneratorDashboard() {
                         )}
                     </div>
                 </ScrollArea>
+            </div>
+
+            {/* Inline Transcript Upload Dialog */}
+            <Dialog open={showInlineUpload} onOpenChange={(o) => { if (!o) setShowInlineUpload(false); }}>
+                <DialogContent className="bg-slate-900 border-slate-700 text-white max-w-xl">
+                    <DialogHeader>
+                        <DialogTitle>Transcript hochladen</DialogTitle>
+                        <DialogDescription className="text-slate-400">
+                            Persistierte Uploads stehen in zukünftigen Generierungen wieder zur Verfügung.
+                            Inline-Mode injiziert den Text einmalig in den Prompt (max 8k Tokens).
+                        </DialogDescription>
+                    </DialogHeader>
+                    <InlineUploadForm
+                        onClose={() => setShowInlineUpload(false)}
+                        onPersisted={(transcriptId) => {
+                            setShowInlineUpload(false);
+                            setKnowledgeSelection((prev) => ({
+                                ...prev,
+                                transcriptIds: [...prev.transcriptIds, transcriptId],
+                            }));
+                        }}
+                        onInline={(file) => {
+                            setShowInlineUpload(false);
+                            setKnowledgeSelection((prev) => ({
+                                ...prev,
+                                inlineFiles: [...prev.inlineFiles, file],
+                            }));
+                        }}
+                    />
+                </DialogContent>
+            </Dialog>
+        </div>
+    );
+}
+
+// ── Inline Upload Form (not exported) ────────────────────────
+
+function InlineUploadForm({
+    onClose,
+    onPersisted,
+    onInline,
+}: {
+    onClose: () => void;
+    onPersisted: (id: string) => void;
+    onInline: (f: { name: string; rawText: string; tokens: number }) => void;
+}) {
+    const [persist, setPersist] = useState(true);
+    const [title, setTitle] = useState("");
+    const [pasteText, setPasteText] = useState("");
+    const [file, setFile] = useState<File | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const submit = async () => {
+        setBusy(true);
+        setError(null);
+        try {
+            const fd = new FormData();
+            fd.append("persist", String(persist));
+            if (title) fd.append("title", title);
+            if (file) fd.append("file", file);
+            else fd.append("raw_text", pasteText);
+            const res = await fetch("/api/doc-generator/upload-transcript", { method: "POST", body: fd });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+            if (data.persist) onPersisted(data.transcript_id);
+            else onInline({ name: data.name, rawText: data.rawText, tokens: data.tokens });
+        } catch (e: unknown) {
+            setError(e instanceof Error ? e.message : "Upload fehlgeschlagen");
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <div className="space-y-3">
+            <div className="flex items-center gap-2">
+                <input
+                    type="checkbox"
+                    id="inline-persist"
+                    checked={persist}
+                    onChange={(e) => setPersist(e.target.checked)}
+                    className="rounded"
+                />
+                <label htmlFor="inline-persist" className="text-sm text-slate-200">
+                    Zum dauerhaften Wissen hinzufügen
+                </label>
+            </div>
+            {persist && (
+                <input
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Titel (Pflicht)"
+                    className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-sm text-white placeholder:text-slate-500"
+                />
+            )}
+            <input
+                type="file"
+                accept=".vtt,.docx,.md,.txt"
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                className="text-sm text-slate-300"
+            />
+            <textarea
+                value={pasteText}
+                onChange={(e) => setPasteText(e.target.value)}
+                placeholder="…oder Text einfügen"
+                className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-sm text-white placeholder:text-slate-500 min-h-[120px]"
+                disabled={!!file}
+            />
+            {error && <p className="text-xs text-red-400">{error}</p>}
+            <div className="flex gap-2 justify-end">
+                <Button variant="ghost" onClick={onClose}>
+                    Abbrechen
+                </Button>
+                <Button onClick={submit} disabled={busy || (!file && !pasteText.trim())}>
+                    {busy ? "Lade hoch…" : "Hochladen"}
+                </Button>
             </div>
         </div>
     );

@@ -1,4 +1,5 @@
 // ── Types ──────────────────────────────────────────────────────
+import type { KnowledgeSelection } from "@/shared/components/knowledge-source-picker/types";
 
 export interface DevOpsProject {
     id: string;
@@ -32,6 +33,15 @@ export type DocumentType = "brd" | "svd";
 
 // ── API Request / Response ────────────────────────────────────
 
+export interface UsedSource {
+    source: string;
+    object: string | null;
+    type: string | null;
+    score: number;
+    originIndex: string;
+    contentSnippet: string;
+}
+
 export interface DocGeneratorRequest {
     documentType: DocumentType;
     model: string;
@@ -39,6 +49,9 @@ export interface DocGeneratorRequest {
     context?: string;
     projectName?: string;
     template?: string;
+    knowledgeSelection?: KnowledgeSelection;
+    searchHint?: string;
+    topK?: number;
 }
 
 export interface DocGeneratorResponse {
@@ -47,6 +60,7 @@ export interface DocGeneratorResponse {
     documentType?: DocumentType;
     projectName?: string;
     error?: string;
+    usedSources?: UsedSource[];
 }
 
 // ── Models ─────────────────────────────────────────────────────

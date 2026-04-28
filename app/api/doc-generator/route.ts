@@ -3,12 +3,15 @@ import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { generateCompletion } from "@/shared/lib/ai/ai-service";
 import { getBRDSystemPrompt, getSVDSystemPrompt } from "@/features/doc-generator/lib/prompts";
 import type { DocGeneratorRequest } from "@/features/doc-generator/lib/types";
+import { loadCustomerAccess } from "@/shared/lib/auth/customer-access";
+import { buildKnowledgeRagBlock } from "@/shared/lib/rag/knowledge-source-rag";
 
 /**
  * POST /api/doc-generator
  *
  * Generates BRD or SVD documents using AI.
- * Accepts work items, free-text context, and an optional template.
+ * Accepts work items, free-text context, an optional template,
+ * and an optional knowledgeSelection for RAG-augmented generation.
  */
 export async function POST(request: NextRequest) {
     const denied = await requireTileAccess("doc-generator");
@@ -23,6 +26,9 @@ export async function POST(request: NextRequest) {
             context,
             projectName,
             template,
+            knowledgeSelection,
+            searchHint,
+            topK,
         } = body;
 
         if (!documentType || !["brd", "svd"].includes(documentType)) {
@@ -83,6 +89,45 @@ export async function POST(request: NextRequest) {
             userMessage += `## Vorlage / Template-Vorgabe\n\nBitte verwende folgende Vorlage als Grundstruktur und fülle sie mit den oben genannten Informationen:\n\n${template}\n\n`;
         }
 
+        // ── Knowledge-Source RAG injection ──────────────────────────────────
+        let usedSources: Awaited<ReturnType<typeof buildKnowledgeRagBlock>>["usedSources"] = [];
+        const totalSelected =
+            (knowledgeSelection?.customerHubs.length ?? 0) +
+            (knowledgeSelection?.sharedHubs.length ?? 0) +
+            (knowledgeSelection?.transcriptIds.length ?? 0) +
+            (knowledgeSelection?.inlineFiles.length ?? 0);
+
+        if (knowledgeSelection && totalSelected > 0) {
+            const access = await loadCustomerAccess();
+            if (!access.ok) return access.response;
+
+            const queryParts: string[] = [];
+            if (projectName) queryParts.push(projectName);
+            if (workItems) {
+                workItems.slice(0, 5).forEach((wi) => {
+                    const title = wi.fields?.["System.Title"];
+                    if (title) queryParts.push(String(title));
+                });
+            }
+            if (context) queryParts.push(context.slice(0, 500));
+            if (searchHint) queryParts.push(searchHint);
+            const ragQuery = queryParts.join(" | ").slice(0, 500) || `${documentType} document`;
+
+            try {
+                const rag = await buildKnowledgeRagBlock({
+                    selection: knowledgeSelection,
+                    query: ragQuery,
+                    topK,
+                    accessCtx: access.ctx,
+                });
+                if (rag.promptBlock) userMessage += `\n${rag.promptBlock}\n`;
+                usedSources = rag.usedSources;
+            } catch (e: unknown) {
+                const message = e instanceof Error ? e.message : "RAG failed";
+                return NextResponse.json({ success: false, error: message }, { status: 403 });
+            }
+        }
+
         if (!userMessage.trim()) {
             userMessage = documentType === "brd"
                 ? "Erstelle ein allgemeines BRD-Template für eine Business Central Anpassung. Fülle die Struktur mit Platzhaltern und Beispieldaten."
@@ -100,6 +145,7 @@ export async function POST(request: NextRequest) {
             document: completion,
             documentType,
             projectName: projectName || "Unbenanntes Projekt",
+            usedSources,
         });
     } catch (error: unknown) {
         console.error("Doc Generator Error:", error);

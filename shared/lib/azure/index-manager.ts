@@ -69,52 +69,51 @@ export class IndexManager {
      * @param options Search options (filter, top, select)
      */
     public async federatedSearch(
-        query: string, 
-        indices: string[] = [KNOWN_INDICES.CORE], 
-        options: any = {}
+        query: string,
+        indices: string[] = [KNOWN_INDICES.CORE],
+        options: any = {},
     ): Promise<any[]> {
-        
-        // Deduplicate indices
+
         const uniqueIndices = [...new Set(indices)];
-        
         console.log(`[Federated Search] Querying: ${uniqueIndices.join(", ")}`);
+
+        // Per-index filter override: if options.filterByIndex[name] is set, use that
+        // instead of options.filter for that index.
+        const filterByIndex: Record<string, string> | undefined = options.filterByIndex;
+        const baseFilter: string | undefined = options.filter;
+        const restOptions = { ...options };
+        delete restOptions.filterByIndex;
+        delete restOptions.filter;
 
         const searchPromises = uniqueIndices.map(async (indexName) => {
             try {
                 const client = this.getClient(indexName);
+                const indexFilter = filterByIndex?.[indexName] ?? baseFilter;
                 const searchResults = await client.search(query, {
-                    ...options,
-                    // If we want equal distribution, we might divide 'top' by count? 
-                    // No, usually ask for 'top' from each and Rerank later.
-                    top: options.top || 5 
+                    ...restOptions,
+                    ...(indexFilter ? { filter: indexFilter } : {}),
+                    top: options.top || 5,
                 });
 
                 const results = [];
                 for await (const result of searchResults.results) {
                     results.push({
                         ...result,
-                        __origin_index: indexName // Tag source index
+                        __origin_index: indexName,
                     });
                 }
                 return results;
             } catch (e) {
                 console.warn(`[Federated Search] Failed to query index '${indexName}':`, e);
-                return []; // Fail safe for one index
+                return [];
             }
         });
 
         const allResults = await Promise.all(searchPromises);
-        
-        // Flatten
         const flatResults = allResults.flat();
-
-        // Simple Score sort (Azure returns score, we assume they are comparable across indices for now)
-        // In reality, scores might need normalization or Reranking (Reciprocal Rank Fusion).
-        // For V2, simple sort is acceptable.
         flatResults.sort((a, b) => (b.score || 0) - (a.score || 0));
 
-        // Limit total return
-        const totalLimit = options.top ? options.top * uniqueIndices.length : 10; // Allow a bit more than single top
+        const totalLimit = options.top ? options.top * uniqueIndices.length : 10;
         return flatResults.slice(0, totalLimit);
     }
 

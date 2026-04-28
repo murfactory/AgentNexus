@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import { UserBadge } from "@/shared/components/user-badge";
 import { TopBarBackButton } from "@/shared/components/top-bar-back-button";
 import { TopBarSettingsButton } from "@/shared/components/top-bar-settings-button";
+import { NotificationBell } from "@/shared/components/notification-bell";
 
 export async function TopBar() {
     const session = await auth();
@@ -12,6 +13,7 @@ export async function TopBar() {
             <TopBarBackButton />
             <div className="flex-1" />
             <TopBarSettingsButton isAdmin={isAdmin} />
+            {session?.user && <NotificationBell />}
             <UserBadge />
         </header>
     );

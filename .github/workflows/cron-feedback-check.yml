@@ -1,0 +1,28 @@
+name: Cron — Feedback Issue Check
+
+on:
+  schedule:
+    # alle 4 Stunden
+    - cron: "17 */4 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger production endpoint
+        run: |
+          curl -fsSL -X POST \
+            -H "x-api-key: ${{ secrets.FEEDBACK_CRON_API_KEY_PROD }}" \
+            "https://rsm-nxs-prd-8r2.azurewebsites.net/api/feedback/check-closed-issues" \
+            -w "\nHTTP %{http_code}\n"
+      - name: Trigger staging endpoint (best effort)
+        continue-on-error: true
+        run: |
+          curl -fsSL -X POST \
+            -H "x-api-key: ${{ secrets.FEEDBACK_CRON_API_KEY_STG }}" \
+            "https://rsm-nxs-stg-4q7.azurewebsites.net/api/feedback/check-closed-issues" \
+            -w "\nHTTP %{http_code}\n"

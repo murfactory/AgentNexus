@@ -15,6 +15,7 @@ import {
   FEEDBACK_TITLE_MAX,
   FEEDBACK_TITLE_MIN,
 } from "@/features/feedback/lib/types";
+import { insertFeedbackReport, lookupUserIdByEmail } from "@/shared/lib/db/feedback-reports-client";
 
 export const runtime = "nodejs";
 
@@ -201,6 +202,26 @@ export async function POST(req: NextRequest) {
       body,
       labels: ["user-feedback", type === "bug" ? "bug" : "feature-request"],
     });
+
+    // Persist mapping issue → reporter for later notification.
+    // Best-effort: a failure here must not break the user-facing flow,
+    // because the GHE issue is already created.
+    try {
+      const reporterEmail = session.user.email || "unknown@unknown";
+      const userId = await lookupUserIdByEmail(reporterEmail);
+      await insertFeedbackReport({
+        issueNumber: issue.number,
+        issueUrl: issue.html_url,
+        reportType: type,
+        title: formatTitle(type, title),
+        reporterUserId: userId,
+        reporterEmail,
+        reporterName: session.user.name || "Unbekannter Nutzer",
+      });
+    } catch (persistErr) {
+      console.error("[feedback/github-issue] persist failed:", persistErr);
+      // intentionally not thrown — see comment above
+    }
 
     return NextResponse.json({ issueUrl: issue.html_url, issueNumber: issue.number });
   } catch (err: unknown) {

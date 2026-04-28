@@ -277,16 +277,16 @@ export function OperatorConsole({ messages, agents, onSendMessage, focusedAgentI
                         placeholder={targetAgentObj
                             ? `Nachricht an ${targetAgentObj.agent_name}…  (Enter = senden, Shift+Enter = neue Zeile)`
                             : 'Nachricht an alle Agents…  (Enter = senden, Shift+Enter = neue Zeile)'}
-                        rows={2}
-                        className="flex-1 bg-[#151921] border border-[#2d3136] rounded-lg px-3 py-2.5 text-sm text-slate-100
+                        rows={4}
+                        className="flex-1 bg-[#151921] border border-[#2d3136] rounded-lg px-4 py-3 text-base text-slate-100
                             placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/50 transition-colors
-                            resize-none min-h-[60px] max-h-[140px] leading-relaxed"
+                            resize-none min-h-[110px] max-h-[260px] leading-relaxed"
                     />
                     <button
                         onClick={handleSend}
                         disabled={!input.trim()}
                         title="Senden (Enter)"
-                        className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-medium text-sm
+                        className="px-5 py-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-medium text-base
                             flex items-center gap-2
                             disabled:opacity-30 disabled:cursor-not-allowed transition-colors
                             shadow-lg shadow-cyan-900/30"

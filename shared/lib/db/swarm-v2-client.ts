@@ -996,10 +996,10 @@ export async function createSwarmAgentV2(
         .input('isDynamic', sql.Bit, params.isDynamic ? 1 : 0)
         .query(`
             INSERT INTO SwarmAgents
-                (swarm_id, role_id, agent_name, agent_index, skill_ids, effort_level, flow_node_id, spawned_by_agent_id, is_dynamic)
+                (swarm_id, role, role_id, agent_name, agent_index, skill_ids, effort_level, flow_node_id, spawned_by_agent_id, is_dynamic)
             OUTPUT INSERTED.*
             VALUES
-                (@swarmId, @roleId, @agentName, @agentIndex, @skillIds, @effortLevel, @flowNodeId, @spawnedByAgentId, @isDynamic)
+                (@swarmId, 'agent', @roleId, @agentName, @agentIndex, @skillIds, @effortLevel, @flowNodeId, @spawnedByAgentId, @isDynamic)
         `);
     return mapAgentV2(result.recordset[0]);
 }

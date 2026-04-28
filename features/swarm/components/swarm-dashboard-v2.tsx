@@ -154,7 +154,7 @@ export function SwarmDashboardV2({ swarmId, onBack }: SwarmDashboardV2Props) {
         sendMessage,
     } = useSwarmStreamV2(swarmId);
 
-    const [consoleWidth, setConsoleWidth] = useState(380);
+    const [consoleWidth, setConsoleWidth] = useState(520);
     const [isResizing, setIsResizing] = useState(false);
     const [focusedAgentId, setFocusedAgentId] = useState<string | null>(null);
     const [viewMode, setViewMode] = useState<ViewMode>('graph');
@@ -199,7 +199,7 @@ export function SwarmDashboardV2({ swarmId, onBack }: SwarmDashboardV2Props) {
 
         const handleMouseMove = (e: MouseEvent) => {
             const newWidth = window.innerWidth - e.clientX;
-            setConsoleWidth(Math.max(280, Math.min(600, newWidth)));
+            setConsoleWidth(Math.max(320, Math.min(900, newWidth)));
         };
 
         const handleMouseUp = () => setIsResizing(false);

@@ -153,11 +153,11 @@ export async function spawnAgentRow(args: {
         .input('effort', sql.NVarChar, args.effortLevel)
         .query(`
             INSERT INTO SwarmAgents
-                (swarm_id, role_id, agent_name, agent_index, status, skill_ids,
+                (swarm_id, role, role_id, agent_name, agent_index, status, skill_ids,
                  spawned_by_agent_id, is_dynamic, flow_node_id, spawn_reason,
                  scope_label, scope_paths, allowed_spawn_role_ids, effort_level)
             OUTPUT INSERTED.*
-            VALUES (@sid, @rid, @name, @idx, 'idle', @skills,
+            VALUES (@sid, 'agent', @rid, @name, @idx, 'idle', @skills,
                     @spawnedBy, 1, @node, @reason,
                     @scopeLabel, @scopePaths, @allowed, @effort);
         `);

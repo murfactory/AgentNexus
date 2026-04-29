@@ -51,6 +51,9 @@ export const DEFAULT_LEADS_MODEL = process.env.MODEL_LEADS || BASE_CHAT_MODEL;
 /** Default model for meeting-transcript summarisation (high-volume, cost-sensitive — gpt-5.4-mini ideal) */
 export const DEFAULT_TRANSCRIPT_SUMMARY_MODEL = process.env.MODEL_TRANSCRIPT_SUMMARY || BASE_CHAT_MODEL;
 
+/** Default model for release-notification summaries (one short user-facing blurb per PR — cheap/fast preferred) */
+export const DEFAULT_RELEASE_SUMMARY_MODEL = process.env.MODEL_RELEASE_SUMMARY || BASE_CHAT_MODEL;
+
 // ── Feature-Routed Model Resolver ─────────────────────────────────
 // One entry point for every server-side caller: pick a feature bucket,
 // get back the model deployment that an admin can re-route via env var
@@ -66,7 +69,8 @@ export type ModelFeature =
     | 'code'         // code generation (AL App Factory)
     | 'bcAnalyzer'   // BC task analysis (Dev Board) — vision-fähig
     | 'leads'        // sales-CRM enrichment + deep research
-    | 'transcriptSummary'; // meeting-transcript summarisation — cheap/fast preferred
+    | 'transcriptSummary' // meeting-transcript summarisation — cheap/fast preferred
+    | 'releaseSummary';   // PR → user-facing release blurb for the bell
 
 export function getModelFor(feature: ModelFeature): string {
     switch (feature) {
@@ -78,6 +82,7 @@ export function getModelFor(feature: ModelFeature): string {
         case 'bcAnalyzer':        return DEFAULT_BC_ANALYZER_MODEL;
         case 'leads':             return DEFAULT_LEADS_MODEL;
         case 'transcriptSummary': return DEFAULT_TRANSCRIPT_SUMMARY_MODEL;
+        case 'releaseSummary':    return DEFAULT_RELEASE_SUMMARY_MODEL;
     }
 }
 

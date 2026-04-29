@@ -32,6 +32,6 @@ export async function GET() {
         return NextResponse.json({ hubs });
     } catch (error: any) {
         console.error('Failed to list knowledge hubs for swarm picker:', error?.message);
-        return NextResponse.json({ hubs: [] });
+        return NextResponse.json({ hubs: [], error: error?.message ?? 'Unknown error' });
     }
 }

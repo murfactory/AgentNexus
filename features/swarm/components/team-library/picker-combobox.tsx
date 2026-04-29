@@ -51,8 +51,13 @@ export function PickerCombobox({
     const inputRef = useRef<HTMLInputElement>(null);
 
     // Lazy-fetch candidates on first open; cache forever per instance.
+    //
+    // CRITICAL: do NOT include `loading` in the deps. Calling setLoading(true)
+    // would re-run the effect, fire the cleanup with `cancelled=true`, and the
+    // in-flight promise would never call setItems. Result: items stays null
+    // forever, picker shows "Keine Treffer" permanently.
     useEffect(() => {
-        if (!open || items !== null || loading) return;
+        if (!open || items !== null) return;
 
         let cancelled = false;
         setLoading(true);
@@ -60,11 +65,23 @@ export function PickerCombobox({
 
         fetch(url)
             .then(async (res) => {
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                if (!res.ok) {
+                    let bodyError: string | undefined;
+                    try {
+                        const body = await res.json();
+                        bodyError = typeof body?.error === 'string' ? body.error : undefined;
+                    } catch { /* ignore */ }
+                    throw new Error(bodyError ? `${res.status} — ${bodyError}` : `HTTP ${res.status}`);
+                }
                 return res.json();
             })
             .then((data) => {
                 if (cancelled) return;
+                // Server-side soft-fail (200 + {error, items:[]}) — surface the
+                // message so the user knows why the list is empty.
+                if (typeof data?.error === 'string' && data.error.length > 0) {
+                    setError(data.error);
+                }
                 const raw = data?.[responseKey];
                 const rows: PickerValue[] = Array.isArray(raw)
                     ? raw.map((r: Record<string, unknown>) => normalize(r, valueKey, labelKey))
@@ -84,7 +101,7 @@ export function PickerCombobox({
         return () => {
             cancelled = true;
         };
-    }, [open, items, loading, url, responseKey, valueKey, labelKey]);
+    }, [open, items, url, responseKey, valueKey, labelKey]);
 
     // Auto-focus the search input once the dropdown opens.
     useEffect(() => {

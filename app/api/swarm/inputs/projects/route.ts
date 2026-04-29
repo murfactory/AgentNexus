@@ -32,6 +32,6 @@ export async function GET() {
         return NextResponse.json({ projects });
     } catch (error: any) {
         console.error('Failed to list projects for swarm picker:', error?.message);
-        return NextResponse.json({ projects: [] });
+        return NextResponse.json({ projects: [], error: error?.message ?? 'Unknown error' });
     }
 }

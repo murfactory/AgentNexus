@@ -17,6 +17,13 @@ export interface TileAiConfig {
     tileKey: string;
     /** Foundry deployment id. Resolved from DB → env-var → hard code default. */
     model: string;
+    /**
+     * `true` iff the model came from an admin-set DB row (i.e. `TileAiSettings.model`
+     * was non-null and a known model). Callers that also accept a per-call model
+     * (e.g. user-picked from a UI dropdown) should let admin's choice win when
+     * `modelIsExplicit` — otherwise fall back to the per-call value.
+     */
+    modelIsExplicit: boolean;
     /** Replace tile-internal default prompt. `null` = caller uses its own default. */
     systemPrompt: string | null;
     /** Resolved sampling temperature. */
@@ -103,9 +110,11 @@ export async function resolveTileAiConfig(tileKey: string): Promise<TileAiConfig
     }
 
     let model = codeDefault.model;
+    let modelIsExplicit = false;
     if (dbRow?.model) {
         if (isKnownModel(dbRow.model)) {
             model = dbRow.model;
+            modelIsExplicit = true;
         } else {
             console.warn(
                 `[tile-ai] Tile "${tileKey}" has model="${dbRow.model}" in DB but it ` +
@@ -117,6 +126,7 @@ export async function resolveTileAiConfig(tileKey: string): Promise<TileAiConfig
     return {
         tileKey,
         model,
+        modelIsExplicit,
         systemPrompt: dbRow?.system_prompt ?? null,
         temperature: dbRow?.temperature ?? codeDefault.temperature,
         knowledgeIndex: dbRow?.knowledge_index ?? null,

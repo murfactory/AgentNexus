@@ -1,12 +1,12 @@
-# Graph Report - admin-pr-b  (2026-04-29)
+# Graph Report - tile-ai-c1  (2026-04-29)
 
 ## Corpus Check
-- 668 files · ~542,455 words
+- 668 files · ~542,968 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2351 nodes · 3939 edges · 56 communities detected
-- Extraction: 66% EXTRACTED · 34% INFERRED · 0% AMBIGUOUS · INFERRED: 1348 edges (avg confidence: 0.8)
+- 2351 nodes · 3943 edges · 56 communities detected
+- Extraction: 66% EXTRACTED · 34% INFERRED · 0% AMBIGUOUS · INFERRED: 1352 edges (avg confidence: 0.8)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
@@ -68,7 +68,7 @@
 - [[_COMMUNITY_Community 274|Community 274]]
 
 ## God Nodes (most connected - your core abstractions)
-1. `POST()` - 303 edges
+1. `POST()` - 305 edges
 2. `getPool()` - 281 edges
 3. `GET()` - 271 edges
 4. `DELETE()` - 108 edges
@@ -100,7 +100,7 @@
 
 ### Community 0 - "Community 0"
 Cohesion: 0.01
-Nodes (258): requireAdmin(), computeOverbookings(), computeWeeklyUsage(), createAssignment(), deleteAllocation(), deleteAssignmentGroup(), getAllocation(), getAssignmentGroupHeader() (+250 more)
+Nodes (255): requireAdmin(), computeOverbookings(), computeWeeklyUsage(), createAssignment(), deleteAllocation(), deleteAssignmentGroup(), getAllocation(), getAssignmentGroupHeader() (+247 more)
 
 ### Community 1 - "Community 1"
 Cohesion: 0.01
@@ -123,8 +123,8 @@ Cohesion: 0.04
 Nodes (56): enrichChunk(), formatPageFieldsForIndex(), formatTableFieldsForIndex(), parseALFile(), parseAppJson(), chunkCodeFile(), extractBraceFunctions(), extractFunctions() (+48 more)
 
 ### Community 6 - "Community 6"
-Cohesion: 0.05
-Nodes (62): buildSystemPrompt(), buildUserPrompt(), loadChannelContext(), parseSupervisorResult(), resolveRole(), resolveSkills(), runAgentNode(), runSingleAgent() (+54 more)
+Cohesion: 0.04
+Nodes (65): buildSystemPrompt(), buildUserPrompt(), loadChannelContext(), parseSupervisorResult(), resolveRole(), resolveSkills(), runAgentNode(), runSingleAgent() (+57 more)
 
 ### Community 7 - "Community 7"
 Cohesion: 0.05
@@ -167,12 +167,12 @@ Cohesion: 0.21
 Nodes (24): buildObjectSymbol(), buildSignature(), countParen(), extractEnumValues(), extractFieldModifications(), extractMembers(), extractObsolete(), extractPageActions() (+16 more)
 
 ### Community 17 - "Community 17"
-Cohesion: 0.13
-Nodes (19): buildClaudePrompt(), buildReviewPrompt(), createPullRequest(), runAutomation(), runClaudeCode(), runGit(), analyzeWorkItemWithClaude(), buildAnalysisPrompt() (+11 more)
-
-### Community 18 - "Community 18"
 Cohesion: 0.12
 Nodes (15): AICodingAgent, buildAzureModel(), generateCompletion(), generateCompletionWithTools(), getAIModel(), getVercelAIModel(), deepResearchLead(), normalize() (+7 more)
+
+### Community 18 - "Community 18"
+Cohesion: 0.13
+Nodes (19): buildClaudePrompt(), buildReviewPrompt(), createPullRequest(), runAutomation(), runClaudeCode(), runGit(), analyzeWorkItemWithClaude(), buildAnalysisPrompt() (+11 more)
 
 ### Community 19 - "Community 19"
 Cohesion: 0.1
@@ -366,13 +366,13 @@ Nodes (1): Next.js Bootstrap README
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `POST()` connect `Community 2` to `Community 0`, `Community 1`, `Community 4`, `Community 5`, `Community 38`, `Community 7`, `Community 6`, `Community 9`, `Community 10`, `Community 12`, `Community 13`, `Community 14`, `Community 15`, `Community 17`, `Community 18`, `Community 27`?**
-  _High betweenness centrality (0.318) - this node is a cross-community bridge._
-- **Why does `getPool()` connect `Community 0` to `Community 1`, `Community 2`, `Community 4`, `Community 6`, `Community 7`, `Community 40`, `Community 9`, `Community 10`, `Community 11`, `Community 13`, `Community 14`, `Community 17`, `Community 27`?**
-  _High betweenness centrality (0.104) - this node is a cross-community bridge._
-- **Why does `GET()` connect `Community 0` to `Community 1`, `Community 2`, `Community 4`, `Community 5`, `Community 6`, `Community 7`, `Community 9`, `Community 10`, `Community 12`, `Community 13`, `Community 17`, `Community 27`?**
-  _High betweenness centrality (0.083) - this node is a cross-community bridge._
-- **Are the 179 inferred relationships involving `POST()` (e.g. with `requireTileAccess()` and `createAgentGraph()`) actually correct?**
-  _`POST()` has 179 INFERRED edges - model-reasoned connections that need verification._
+  _High betweenness centrality (0.320) - this node is a cross-community bridge._
+- **Why does `getPool()` connect `Community 0` to `Community 1`, `Community 2`, `Community 4`, `Community 6`, `Community 7`, `Community 40`, `Community 9`, `Community 10`, `Community 11`, `Community 13`, `Community 14`, `Community 18`, `Community 27`?**
+  _High betweenness centrality (0.103) - this node is a cross-community bridge._
+- **Why does `GET()` connect `Community 0` to `Community 1`, `Community 2`, `Community 4`, `Community 5`, `Community 6`, `Community 7`, `Community 9`, `Community 10`, `Community 12`, `Community 13`, `Community 18`, `Community 27`?**
+  _High betweenness centrality (0.082) - this node is a cross-community bridge._
+- **Are the 181 inferred relationships involving `POST()` (e.g. with `requireTileAccess()` and `createAgentGraph()`) actually correct?**
+  _`POST()` has 181 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 274 inferred relationships involving `getPool()` (e.g. with `GET()` and `POST()`) actually correct?**
   _`getPool()` has 274 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 140 inferred relationships involving `GET()` (e.g. with `requireAdmin()` and `getAllTileAiSettings()`) actually correct?**

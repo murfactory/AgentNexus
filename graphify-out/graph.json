@@ -820,7 +820,7 @@
       "source_file": "app\\api\\diagram-generator\\sessions\\route.ts",
       "source_location": "L1",
       "id": "app_api_diagram_generator_sessions_route_ts",
-      "community": 2,
+      "community": 0,
       "norm_label": "route.ts"
     },
     {
@@ -1945,7 +1945,7 @@
       "source_file": "app\\api\\swarm\\skills\\route.ts",
       "source_location": "L1",
       "id": "app_api_swarm_skills_route_ts",
-      "community": 2,
+      "community": 0,
       "norm_label": "route.ts"
     },
     {
@@ -2296,7 +2296,7 @@
       "source_file": "app\\api\\workspace\\templates\\route.ts",
       "source_location": "L1",
       "id": "app_api_workspace_templates_route_ts",
-      "community": 0,
+      "community": 2,
       "norm_label": "route.ts"
     },
     {
@@ -5158,7 +5158,7 @@
       "source_file": "features\\dev-board\\lib\\automation-engine.ts",
       "source_location": "L1",
       "id": "features_dev_board_lib_automation_engine_ts",
-      "community": 17,
+      "community": 18,
       "norm_label": "automation-engine.ts"
     },
     {
@@ -5167,7 +5167,7 @@
       "source_file": "features\\dev-board\\lib\\automation-engine.ts",
       "source_location": "L43",
       "id": "automation_engine_slugify",
-      "community": 17,
+      "community": 18,
       "norm_label": "slugify()"
     },
     {
@@ -5176,7 +5176,7 @@
       "source_file": "features\\dev-board\\lib\\automation-engine.ts",
       "source_location": "L52",
       "id": "automation_engine_rungit",
-      "community": 17,
+      "community": 18,
       "norm_label": "rungit()"
     },
     {
@@ -5185,7 +5185,7 @@
       "source_file": "features\\dev-board\\lib\\automation-engine.ts",
       "source_location": "L75",
       "id": "automation_engine_runclaudecode",
-      "community": 17,
+      "community": 18,
       "norm_label": "runclaudecode()"
     },
     {
@@ -5194,7 +5194,7 @@
       "source_file": "features\\dev-board\\lib\\automation-engine.ts",
       "source_location": "L126",
       "id": "automation_engine_buildreviewprompt",
-      "community": 17,
+      "community": 18,
       "norm_label": "buildreviewprompt()"
     },
     {
@@ -5203,7 +5203,7 @@
       "source_file": "features\\dev-board\\lib\\automation-engine.ts",
       "source_location": "L156",
       "id": "automation_engine_buildclaudeprompt",
-      "community": 17,
+      "community": 18,
       "norm_label": "buildclaudeprompt()"
     },
     {
@@ -5212,7 +5212,7 @@
       "source_file": "features\\dev-board\\lib\\automation-engine.ts",
       "source_location": "L245",
       "id": "automation_engine_createpullrequest",
-      "community": 17,
+      "community": 18,
       "norm_label": "createpullrequest()"
     },
     {
@@ -5221,7 +5221,7 @@
       "source_file": "features\\dev-board\\lib\\automation-engine.ts",
       "source_location": "L292",
       "id": "automation_engine_runautomation",
-      "community": 17,
+      "community": 18,
       "norm_label": "runautomation()"
     },
     {
@@ -5230,34 +5230,34 @@
       "source_file": "features\\dev-board\\lib\\bc-task-analyzer.ts",
       "source_location": "L1",
       "id": "features_dev_board_lib_bc_task_analyzer_ts",
-      "community": 17,
+      "community": 18,
       "norm_label": "bc-task-analyzer.ts"
     },
     {
       "label": "buildAnalysisPrompt()",
       "file_type": "code",
       "source_file": "features\\dev-board\\lib\\bc-task-analyzer.ts",
-      "source_location": "L137",
+      "source_location": "L136",
       "id": "bc_task_analyzer_buildanalysisprompt",
-      "community": 17,
+      "community": 18,
       "norm_label": "buildanalysisprompt()"
     },
     {
       "label": "analyzeWorkItemWithClaude()",
       "file_type": "code",
       "source_file": "features\\dev-board\\lib\\bc-task-analyzer.ts",
-      "source_location": "L264",
+      "source_location": "L263",
       "id": "bc_task_analyzer_analyzeworkitemwithclaude",
-      "community": 17,
+      "community": 18,
       "norm_label": "analyzeworkitemwithclaude()"
     },
     {
       "label": "fallbackAnalysis()",
       "file_type": "code",
       "source_file": "features\\dev-board\\lib\\bc-task-analyzer.ts",
-      "source_location": "L388",
+      "source_location": "L392",
       "id": "bc_task_analyzer_fallbackanalysis",
-      "community": 17,
+      "community": 18,
       "norm_label": "fallbackanalysis()"
     },
     {
@@ -5662,7 +5662,7 @@
       "source_file": "features\\devops\\lib\\proposal-generator.ts",
       "source_location": "L1",
       "id": "features_devops_lib_proposal_generator_ts",
-      "community": 18,
+      "community": 17,
       "norm_label": "proposal-generator.ts"
     },
     {
@@ -5671,7 +5671,7 @@
       "source_file": "features\\devops\\lib\\proposal-generator.ts",
       "source_location": "L9",
       "id": "proposal_generator_buildsystemprompt",
-      "community": 18,
+      "community": 17,
       "norm_label": "buildsystemprompt()"
     },
     {
@@ -5680,7 +5680,7 @@
       "source_file": "features\\devops\\lib\\proposal-generator.ts",
       "source_location": "L27",
       "id": "proposal_generator_buildusercontent",
-      "community": 18,
+      "community": 17,
       "norm_label": "buildusercontent()"
     },
     {
@@ -5689,7 +5689,7 @@
       "source_file": "features\\devops\\lib\\proposal-generator.ts",
       "source_location": "L53",
       "id": "proposal_generator_streamproposal",
-      "community": 18,
+      "community": 17,
       "norm_label": "streamproposal()"
     },
     {
@@ -6218,7 +6218,7 @@
       "label": "loadProjects()",
       "file_type": "code",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L104",
+      "source_location": "L107",
       "id": "doc_generator_dashboard_loadprojects",
       "community": 1,
       "norm_label": "loadprojects()"
@@ -6227,7 +6227,7 @@
       "label": "loadWorkItems()",
       "file_type": "code",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L123",
+      "source_location": "L126",
       "id": "doc_generator_dashboard_loadworkitems",
       "community": 1,
       "norm_label": "loadworkitems()"
@@ -6236,7 +6236,7 @@
       "label": "toggleWorkItem()",
       "file_type": "code",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L144",
+      "source_location": "L147",
       "id": "doc_generator_dashboard_toggleworkitem",
       "community": 1,
       "norm_label": "toggleworkitem()"
@@ -6245,7 +6245,7 @@
       "label": "selectAll()",
       "file_type": "code",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L153",
+      "source_location": "L156",
       "id": "doc_generator_dashboard_selectall",
       "community": 1,
       "norm_label": "selectall()"
@@ -6254,7 +6254,7 @@
       "label": "handleGenerate()",
       "file_type": "code",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L163",
+      "source_location": "L166",
       "id": "doc_generator_dashboard_handlegenerate",
       "community": 1,
       "norm_label": "handlegenerate()"
@@ -6263,7 +6263,7 @@
       "label": "handleCancel()",
       "file_type": "code",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L211",
+      "source_location": "L215",
       "id": "doc_generator_dashboard_handlecancel",
       "community": 1,
       "norm_label": "handlecancel()"
@@ -6272,7 +6272,7 @@
       "label": "handleCopy()",
       "file_type": "code",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L218",
+      "source_location": "L222",
       "id": "doc_generator_dashboard_handlecopy",
       "community": 1,
       "norm_label": "handlecopy()"
@@ -6281,7 +6281,7 @@
       "label": "resize()",
       "file_type": "code",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L232",
+      "source_location": "L236",
       "id": "doc_generator_dashboard_resize",
       "community": 1,
       "norm_label": "resize()"
@@ -6290,7 +6290,7 @@
       "label": "stop()",
       "file_type": "code",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L238",
+      "source_location": "L242",
       "id": "doc_generator_dashboard_stop",
       "community": 1,
       "norm_label": "stop()"
@@ -6299,7 +6299,7 @@
       "label": "submit()",
       "file_type": "code",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L746",
+      "source_location": "L787",
       "id": "doc_generator_dashboard_submit",
       "community": 1,
       "norm_label": "submit()"
@@ -8380,7 +8380,7 @@
       "source_file": "features\\leads\\lib\\deep-research.ts",
       "source_location": "L1",
       "id": "features_leads_lib_deep_research_ts",
-      "community": 18,
+      "community": 17,
       "norm_label": "deep-research.ts"
     },
     {
@@ -8389,7 +8389,7 @@
       "source_file": "features\\leads\\lib\\deep-research.ts",
       "source_location": "L100",
       "id": "deep_research_websearchraw",
-      "community": 18,
+      "community": 17,
       "norm_label": "websearchraw()"
     },
     {
@@ -8398,7 +8398,7 @@
       "source_file": "features\\leads\\lib\\deep-research.ts",
       "source_location": "L122",
       "id": "deep_research_deepresearchlead",
-      "community": 18,
+      "community": 17,
       "norm_label": "deepresearchlead()"
     },
     {
@@ -8407,7 +8407,7 @@
       "source_file": "features\\leads\\lib\\deep-research.ts",
       "source_location": "L204",
       "id": "deep_research_normalize",
-      "community": 18,
+      "community": 17,
       "norm_label": "normalize()"
     },
     {
@@ -8416,7 +8416,7 @@
       "source_file": "features\\leads\\lib\\enrichment.ts",
       "source_location": "L1",
       "id": "features_leads_lib_enrichment_ts",
-      "community": 18,
+      "community": 17,
       "norm_label": "enrichment.ts"
     },
     {
@@ -8425,7 +8425,7 @@
       "source_file": "features\\leads\\lib\\enrichment.ts",
       "source_location": "L41",
       "id": "enrichment_websearchraw",
-      "community": 18,
+      "community": 17,
       "norm_label": "websearchraw()"
     },
     {
@@ -8434,7 +8434,7 @@
       "source_file": "features\\leads\\lib\\enrichment.ts",
       "source_location": "L64",
       "id": "enrichment_enrichcompany",
-      "community": 18,
+      "community": 17,
       "norm_label": "enrichcompany()"
     },
     {
@@ -11996,7 +11996,7 @@
       "label": "runAgentNode()",
       "file_type": "code",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L52",
+      "source_location": "L53",
       "id": "agent_executor_runagentnode",
       "community": 6,
       "norm_label": "runagentnode()"
@@ -12005,7 +12005,7 @@
       "label": "runSingleAgent()",
       "file_type": "code",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L84",
+      "source_location": "L85",
       "id": "agent_executor_runsingleagent",
       "community": 6,
       "norm_label": "runsingleagent()"
@@ -12014,7 +12014,7 @@
       "label": "loadChannelContext()",
       "file_type": "code",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L246",
+      "source_location": "L255",
       "id": "agent_executor_loadchannelcontext",
       "community": 6,
       "norm_label": "loadchannelcontext()"
@@ -12023,7 +12023,7 @@
       "label": "resolveRole()",
       "file_type": "code",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L273",
+      "source_location": "L282",
       "id": "agent_executor_resolverole",
       "community": 6,
       "norm_label": "resolverole()"
@@ -12032,7 +12032,7 @@
       "label": "resolveSkills()",
       "file_type": "code",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L292",
+      "source_location": "L301",
       "id": "agent_executor_resolveskills",
       "community": 6,
       "norm_label": "resolveskills()"
@@ -12041,7 +12041,7 @@
       "label": "buildSystemPrompt()",
       "file_type": "code",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L331",
+      "source_location": "L340",
       "id": "agent_executor_buildsystemprompt",
       "community": 6,
       "norm_label": "buildsystemprompt()"
@@ -12050,7 +12050,7 @@
       "label": "buildUserPrompt()",
       "file_type": "code",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L371",
+      "source_location": "L380",
       "id": "agent_executor_builduserprompt",
       "community": 6,
       "norm_label": "builduserprompt()"
@@ -12059,7 +12059,7 @@
       "label": "parseSupervisorResult()",
       "file_type": "code",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L438",
+      "source_location": "L447",
       "id": "agent_executor_parsesupervisorresult",
       "community": 6,
       "norm_label": "parsesupervisorresult()"
@@ -14419,7 +14419,7 @@
       "source_file": "shared\\lib\\ai\\ai-coding-agent.ts",
       "source_location": "L1",
       "id": "shared_lib_ai_ai_coding_agent_ts",
-      "community": 18,
+      "community": 17,
       "norm_label": "ai-coding-agent.ts"
     },
     {
@@ -14428,7 +14428,7 @@
       "source_file": "shared\\lib\\ai\\ai-coding-agent.ts",
       "source_location": "L29",
       "id": "ai_coding_agent_aicodingagent",
-      "community": 18,
+      "community": 17,
       "norm_label": "aicodingagent"
     },
     {
@@ -14437,7 +14437,7 @@
       "source_file": "shared\\lib\\ai\\ai-coding-agent.ts",
       "source_location": "L32",
       "id": "ai_coding_agent_aicodingagent_constructor",
-      "community": 18,
+      "community": 17,
       "norm_label": ".constructor()"
     },
     {
@@ -14446,7 +14446,7 @@
       "source_file": "shared\\lib\\ai\\ai-coding-agent.ts",
       "source_location": "L39",
       "id": "ai_coding_agent_aicodingagent_generateapp",
-      "community": 18,
+      "community": 17,
       "norm_label": ".generateapp()"
     },
     {
@@ -14455,7 +14455,7 @@
       "source_file": "shared\\lib\\ai\\ai-service.ts",
       "source_location": "L1",
       "id": "shared_lib_ai_ai_service_ts",
-      "community": 18,
+      "community": 17,
       "norm_label": "ai-service.ts"
     },
     {
@@ -14464,7 +14464,7 @@
       "source_file": "shared\\lib\\ai\\ai-service.ts",
       "source_location": "L53",
       "id": "ai_service_buildazuremodel",
-      "community": 18,
+      "community": 17,
       "norm_label": "buildazuremodel()"
     },
     {
@@ -14473,7 +14473,7 @@
       "source_file": "shared\\lib\\ai\\ai-service.ts",
       "source_location": "L75",
       "id": "ai_service_getaimodel",
-      "community": 18,
+      "community": 17,
       "norm_label": "getaimodel()"
     },
     {
@@ -14482,7 +14482,7 @@
       "source_file": "shared\\lib\\ai\\ai-service.ts",
       "source_location": "L90",
       "id": "ai_service_generatecompletion",
-      "community": 18,
+      "community": 17,
       "norm_label": "generatecompletion()"
     },
     {
@@ -14491,7 +14491,7 @@
       "source_file": "shared\\lib\\ai\\ai-service.ts",
       "source_location": "L138",
       "id": "ai_service_getvercelaimodel",
-      "community": 18,
+      "community": 17,
       "norm_label": "getvercelaimodel()"
     },
     {
@@ -14500,7 +14500,7 @@
       "source_file": "shared\\lib\\ai\\ai-service.ts",
       "source_location": "L146",
       "id": "ai_service_generatecompletionwithtools",
-      "community": 18,
+      "community": 17,
       "norm_label": "generatecompletionwithtools()"
     },
     {
@@ -14509,7 +14509,7 @@
       "source_file": "shared\\lib\\ai\\ai-service.ts",
       "source_location": "L196",
       "id": "ai_service_getavailablemodels",
-      "community": 18,
+      "community": 17,
       "norm_label": "getavailablemodels()"
     },
     {
@@ -14581,34 +14581,34 @@
       "source_file": "shared\\lib\\ai\\tile-ai-config.ts",
       "source_location": "L1",
       "id": "shared_lib_ai_tile_ai_config_ts",
-      "community": 0,
+      "community": 6,
       "norm_label": "tile-ai-config.ts"
     },
     {
       "label": "parseConfigJson()",
       "file_type": "code",
       "source_file": "shared\\lib\\ai\\tile-ai-config.ts",
-      "source_location": "L64",
+      "source_location": "L71",
       "id": "tile_ai_config_parseconfigjson",
-      "community": 0,
+      "community": 6,
       "norm_label": "parseconfigjson()"
     },
     {
       "label": "isKnownModel()",
       "file_type": "code",
       "source_file": "shared\\lib\\ai\\tile-ai-config.ts",
-      "source_location": "L76",
+      "source_location": "L83",
       "id": "tile_ai_config_isknownmodel",
-      "community": 0,
+      "community": 6,
       "norm_label": "isknownmodel()"
     },
     {
       "label": "resolveTileAiConfig()",
       "file_type": "code",
       "source_file": "shared\\lib\\ai\\tile-ai-config.ts",
-      "source_location": "L95",
+      "source_location": "L102",
       "id": "tile_ai_config_resolvetileaiconfig",
-      "community": 0,
+      "community": 6,
       "norm_label": "resolvetileaiconfig()"
     },
     {
@@ -15238,7 +15238,7 @@
       "source_file": "shared\\lib\\customers\\profile-generator.ts",
       "source_location": "L1",
       "id": "shared_lib_customers_profile_generator_ts",
-      "community": 18,
+      "community": 17,
       "norm_label": "profile-generator.ts"
     },
     {
@@ -15247,7 +15247,7 @@
       "source_file": "shared\\lib\\customers\\profile-generator.ts",
       "source_location": "L28",
       "id": "profile_generator_generatecustomerprofile",
-      "community": 18,
+      "community": 17,
       "norm_label": "generatecustomerprofile()"
     },
     {
@@ -15553,7 +15553,7 @@
       "source_file": "shared\\lib\\db\\dev-board-client.ts",
       "source_location": "L192",
       "id": "dev_board_client_incrementiterationcount",
-      "community": 17,
+      "community": 18,
       "norm_label": "incrementiterationcount()"
     },
     {
@@ -15607,7 +15607,7 @@
       "source_file": "shared\\lib\\db\\dev-board-client.ts",
       "source_location": "L338",
       "id": "dev_board_client_updatecardautomation",
-      "community": 17,
+      "community": 18,
       "norm_label": "updatecardautomation()"
     },
     {
@@ -15634,7 +15634,7 @@
       "source_file": "shared\\lib\\db\\dev-board-client.ts",
       "source_location": "L397",
       "id": "dev_board_client_getdevboardconfig",
-      "community": 17,
+      "community": 18,
       "norm_label": "getdevboardconfig()"
     },
     {
@@ -18289,7 +18289,7 @@
       "source_file": "shared\\lib\\rag\\ms-learn-search.ts",
       "source_location": "L1",
       "id": "shared_lib_rag_ms_learn_search_ts",
-      "community": 17,
+      "community": 18,
       "norm_label": "ms-learn-search.ts"
     },
     {
@@ -18298,7 +18298,7 @@
       "source_file": "shared\\lib\\rag\\ms-learn-search.ts",
       "source_location": "L22",
       "id": "ms_learn_search_searchmslearn",
-      "community": 17,
+      "community": 18,
       "norm_label": "searchmslearn()"
     },
     {
@@ -18307,7 +18307,7 @@
       "source_file": "shared\\lib\\rag\\ms-learn-search.ts",
       "source_location": "L67",
       "id": "ms_learn_search_formatmslearncontext",
-      "community": 17,
+      "community": 18,
       "norm_label": "formatmslearncontext()"
     },
     {
@@ -18316,7 +18316,7 @@
       "source_file": "shared\\lib\\rag\\ms-learn-search.ts",
       "source_location": "L86",
       "id": "ms_learn_search_searchandformatmslearn",
-      "community": 17,
+      "community": 18,
       "norm_label": "searchandformatmslearn()"
     },
     {
@@ -18325,7 +18325,7 @@
       "source_file": "shared\\lib\\rag\\rag-search.ts",
       "source_location": "L1",
       "id": "shared_lib_rag_rag_search_ts",
-      "community": 17,
+      "community": 18,
       "norm_label": "rag-search.ts"
     },
     {
@@ -18334,7 +18334,7 @@
       "source_file": "shared\\lib\\rag\\rag-search.ts",
       "source_location": "L36",
       "id": "rag_search_getopenaiclient",
-      "community": 17,
+      "community": 18,
       "norm_label": "getopenaiclient()"
     },
     {
@@ -18343,7 +18343,7 @@
       "source_file": "shared\\lib\\rag\\rag-search.ts",
       "source_location": "L48",
       "id": "rag_search_ragsearch",
-      "community": 17,
+      "community": 18,
       "norm_label": "ragsearch()"
     },
     {
@@ -18352,7 +18352,7 @@
       "source_file": "shared\\lib\\rag\\rag-search.ts",
       "source_location": "L122",
       "id": "rag_search_formatragcontext",
-      "community": 17,
+      "community": 18,
       "norm_label": "formatragcontext()"
     },
     {
@@ -18361,7 +18361,7 @@
       "source_file": "shared\\lib\\rag\\rag-search.ts",
       "source_location": "L145",
       "id": "rag_search_searchandformat",
-      "community": 17,
+      "community": 18,
       "norm_label": "searchandformat()"
     },
     {
@@ -27766,7 +27766,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app\\api\\doc-generator\\route.ts",
-      "source_location": "L16",
+      "source_location": "L20",
       "weight": 1.0,
       "_src": "app_api_doc_generator_route_ts",
       "_tgt": "route_post",
@@ -29531,6 +29531,18 @@
       "confidence": "INFERRED",
       "confidence_score": 0.8,
       "source_file": "app\\api\\doc-generator\\route.ts",
+      "source_location": "L47",
+      "weight": 1.0,
+      "_src": "route_post",
+      "_tgt": "tile_ai_config_resolvetileaiconfig",
+      "source": "route_post",
+      "target": "tile_ai_config_resolvetileaiconfig"
+    },
+    {
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "app\\api\\doc-generator\\route.ts",
       "source_location": "L44",
       "weight": 1.0,
       "_src": "route_post",
@@ -29561,6 +29573,18 @@
       "_tgt": "customer_access_loadcustomeraccess",
       "source": "route_post",
       "target": "customer_access_loadcustomeraccess"
+    },
+    {
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "app\\api\\doc-generator\\route.ts",
+      "source_location": "L129",
+      "weight": 1.0,
+      "_src": "route_post",
+      "_tgt": "transcripts_client_gettranscriptbyid",
+      "source": "route_post",
+      "target": "transcripts_client_gettranscriptbyid"
     },
     {
       "relation": "calls",
@@ -38542,7 +38566,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\dev-board\\lib\\bc-task-analyzer.ts",
-      "source_location": "L137",
+      "source_location": "L136",
       "weight": 1.0,
       "_src": "features_dev_board_lib_bc_task_analyzer_ts",
       "_tgt": "bc_task_analyzer_buildanalysisprompt",
@@ -38554,7 +38578,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\dev-board\\lib\\bc-task-analyzer.ts",
-      "source_location": "L264",
+      "source_location": "L263",
       "weight": 1.0,
       "_src": "features_dev_board_lib_bc_task_analyzer_ts",
       "_tgt": "bc_task_analyzer_analyzeworkitemwithclaude",
@@ -38566,7 +38590,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\dev-board\\lib\\bc-task-analyzer.ts",
-      "source_location": "L388",
+      "source_location": "L392",
       "weight": 1.0,
       "_src": "features_dev_board_lib_bc_task_analyzer_ts",
       "_tgt": "bc_task_analyzer_fallbackanalysis",
@@ -38578,7 +38602,7 @@
       "relation": "calls",
       "confidence": "EXTRACTED",
       "source_file": "features\\dev-board\\lib\\bc-task-analyzer.ts",
-      "source_location": "L270",
+      "source_location": "L274",
       "weight": 1.0,
       "_src": "bc_task_analyzer_analyzeworkitemwithclaude",
       "_tgt": "bc_task_analyzer_buildanalysisprompt",
@@ -38590,13 +38614,25 @@
       "relation": "calls",
       "confidence": "EXTRACTED",
       "source_file": "features\\dev-board\\lib\\bc-task-analyzer.ts",
-      "source_location": "L370",
+      "source_location": "L374",
       "weight": 1.0,
       "_src": "bc_task_analyzer_analyzeworkitemwithclaude",
       "_tgt": "bc_task_analyzer_fallbackanalysis",
       "source": "bc_task_analyzer_analyzeworkitemwithclaude",
       "target": "bc_task_analyzer_fallbackanalysis",
       "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "features\\dev-board\\lib\\bc-task-analyzer.ts",
+      "source_location": "L269",
+      "weight": 1.0,
+      "_src": "bc_task_analyzer_analyzeworkitemwithclaude",
+      "_tgt": "tile_ai_config_resolvetileaiconfig",
+      "source": "bc_task_analyzer_analyzeworkitemwithclaude",
+      "target": "tile_ai_config_resolvetileaiconfig"
     },
     {
       "relation": "calls",
@@ -40258,7 +40294,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L104",
+      "source_location": "L107",
       "weight": 1.0,
       "_src": "features_doc_generator_components_doc_generator_dashboard_tsx",
       "_tgt": "doc_generator_dashboard_loadprojects",
@@ -40270,7 +40306,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L123",
+      "source_location": "L126",
       "weight": 1.0,
       "_src": "features_doc_generator_components_doc_generator_dashboard_tsx",
       "_tgt": "doc_generator_dashboard_loadworkitems",
@@ -40282,7 +40318,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L144",
+      "source_location": "L147",
       "weight": 1.0,
       "_src": "features_doc_generator_components_doc_generator_dashboard_tsx",
       "_tgt": "doc_generator_dashboard_toggleworkitem",
@@ -40294,7 +40330,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L153",
+      "source_location": "L156",
       "weight": 1.0,
       "_src": "features_doc_generator_components_doc_generator_dashboard_tsx",
       "_tgt": "doc_generator_dashboard_selectall",
@@ -40306,7 +40342,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L163",
+      "source_location": "L166",
       "weight": 1.0,
       "_src": "features_doc_generator_components_doc_generator_dashboard_tsx",
       "_tgt": "doc_generator_dashboard_handlegenerate",
@@ -40318,7 +40354,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L211",
+      "source_location": "L215",
       "weight": 1.0,
       "_src": "features_doc_generator_components_doc_generator_dashboard_tsx",
       "_tgt": "doc_generator_dashboard_handlecancel",
@@ -40330,7 +40366,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L218",
+      "source_location": "L222",
       "weight": 1.0,
       "_src": "features_doc_generator_components_doc_generator_dashboard_tsx",
       "_tgt": "doc_generator_dashboard_handlecopy",
@@ -40342,7 +40378,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L232",
+      "source_location": "L236",
       "weight": 1.0,
       "_src": "features_doc_generator_components_doc_generator_dashboard_tsx",
       "_tgt": "doc_generator_dashboard_resize",
@@ -40354,7 +40390,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L238",
+      "source_location": "L242",
       "weight": 1.0,
       "_src": "features_doc_generator_components_doc_generator_dashboard_tsx",
       "_tgt": "doc_generator_dashboard_stop",
@@ -40366,7 +40402,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\doc-generator\\components\\doc-generator-dashboard.tsx",
-      "source_location": "L746",
+      "source_location": "L787",
       "weight": 1.0,
       "_src": "features_doc_generator_components_doc_generator_dashboard_tsx",
       "_tgt": "doc_generator_dashboard_submit",
@@ -51058,7 +51094,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L52",
+      "source_location": "L53",
       "weight": 1.0,
       "_src": "features_swarm_lib_agent_executor_ts",
       "_tgt": "agent_executor_runagentnode",
@@ -51070,7 +51106,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L84",
+      "source_location": "L85",
       "weight": 1.0,
       "_src": "features_swarm_lib_agent_executor_ts",
       "_tgt": "agent_executor_runsingleagent",
@@ -51082,7 +51118,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L246",
+      "source_location": "L255",
       "weight": 1.0,
       "_src": "features_swarm_lib_agent_executor_ts",
       "_tgt": "agent_executor_loadchannelcontext",
@@ -51094,7 +51130,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L273",
+      "source_location": "L282",
       "weight": 1.0,
       "_src": "features_swarm_lib_agent_executor_ts",
       "_tgt": "agent_executor_resolverole",
@@ -51106,7 +51142,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L292",
+      "source_location": "L301",
       "weight": 1.0,
       "_src": "features_swarm_lib_agent_executor_ts",
       "_tgt": "agent_executor_resolveskills",
@@ -51118,7 +51154,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L331",
+      "source_location": "L340",
       "weight": 1.0,
       "_src": "features_swarm_lib_agent_executor_ts",
       "_tgt": "agent_executor_buildsystemprompt",
@@ -51130,7 +51166,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L371",
+      "source_location": "L380",
       "weight": 1.0,
       "_src": "features_swarm_lib_agent_executor_ts",
       "_tgt": "agent_executor_builduserprompt",
@@ -51142,7 +51178,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L438",
+      "source_location": "L447",
       "weight": 1.0,
       "_src": "features_swarm_lib_agent_executor_ts",
       "_tgt": "agent_executor_parsesupervisorresult",
@@ -51154,7 +51190,7 @@
       "relation": "calls",
       "confidence": "EXTRACTED",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L62",
+      "source_location": "L63",
       "weight": 1.0,
       "_src": "agent_executor_runagentnode",
       "_tgt": "agent_executor_runsingleagent",
@@ -51166,7 +51202,7 @@
       "relation": "calls",
       "confidence": "EXTRACTED",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L92",
+      "source_location": "L99",
       "weight": 1.0,
       "_src": "agent_executor_runsingleagent",
       "_tgt": "agent_executor_resolverole",
@@ -51178,7 +51214,7 @@
       "relation": "calls",
       "confidence": "EXTRACTED",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L98",
+      "source_location": "L105",
       "weight": 1.0,
       "_src": "agent_executor_runsingleagent",
       "_tgt": "agent_executor_resolveskills",
@@ -51190,7 +51226,7 @@
       "relation": "calls",
       "confidence": "EXTRACTED",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L101",
+      "source_location": "L109",
       "weight": 1.0,
       "_src": "agent_executor_runsingleagent",
       "_tgt": "agent_executor_buildsystemprompt",
@@ -51202,7 +51238,7 @@
       "relation": "calls",
       "confidence": "EXTRACTED",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L107",
+      "source_location": "L115",
       "weight": 1.0,
       "_src": "agent_executor_runsingleagent",
       "_tgt": "agent_executor_loadchannelcontext",
@@ -51214,7 +51250,7 @@
       "relation": "calls",
       "confidence": "EXTRACTED",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L110",
+      "source_location": "L118",
       "weight": 1.0,
       "_src": "agent_executor_runsingleagent",
       "_tgt": "agent_executor_builduserprompt",
@@ -51226,13 +51262,25 @@
       "relation": "calls",
       "confidence": "EXTRACTED",
       "source_file": "features\\swarm\\lib\\agent-executor.ts",
-      "source_location": "L212",
+      "source_location": "L221",
       "weight": 1.0,
       "_src": "agent_executor_runsingleagent",
       "_tgt": "agent_executor_parsesupervisorresult",
       "source": "agent_executor_runsingleagent",
       "target": "agent_executor_parsesupervisorresult",
       "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "features\\swarm\\lib\\agent-executor.ts",
+      "source_location": "L95",
+      "weight": 1.0,
+      "_src": "agent_executor_runsingleagent",
+      "_tgt": "tile_ai_config_resolvetileaiconfig",
+      "source": "agent_executor_runsingleagent",
+      "target": "tile_ai_config_resolvetileaiconfig"
     },
     {
       "relation": "calls",
@@ -56182,7 +56230,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "shared\\lib\\ai\\tile-ai-config.ts",
-      "source_location": "L64",
+      "source_location": "L71",
       "weight": 1.0,
       "_src": "shared_lib_ai_tile_ai_config_ts",
       "_tgt": "tile_ai_config_parseconfigjson",
@@ -56194,7 +56242,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "shared\\lib\\ai\\tile-ai-config.ts",
-      "source_location": "L76",
+      "source_location": "L83",
       "weight": 1.0,
       "_src": "shared_lib_ai_tile_ai_config_ts",
       "_tgt": "tile_ai_config_isknownmodel",
@@ -56206,7 +56254,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "shared\\lib\\ai\\tile-ai-config.ts",
-      "source_location": "L95",
+      "source_location": "L102",
       "weight": 1.0,
       "_src": "shared_lib_ai_tile_ai_config_ts",
       "_tgt": "tile_ai_config_resolvetileaiconfig",
@@ -56218,7 +56266,7 @@
       "relation": "calls",
       "confidence": "EXTRACTED",
       "source_file": "shared\\lib\\ai\\tile-ai-config.ts",
-      "source_location": "L123",
+      "source_location": "L133",
       "weight": 1.0,
       "_src": "tile_ai_config_resolvetileaiconfig",
       "_tgt": "tile_ai_config_parseconfigjson",
@@ -56230,7 +56278,7 @@
       "relation": "calls",
       "confidence": "EXTRACTED",
       "source_file": "shared\\lib\\ai\\tile-ai-config.ts",
-      "source_location": "L107",
+      "source_location": "L115",
       "weight": 1.0,
       "_src": "tile_ai_config_resolvetileaiconfig",
       "_tgt": "tile_ai_config_isknownmodel",

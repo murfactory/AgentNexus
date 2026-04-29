@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { generateCompletion } from "@/shared/lib/ai/ai-service";
+import { resolveTileAiConfig } from "@/shared/lib/ai/tile-ai-config";
+import { TileAiDisabledError } from "@/shared/lib/ai/errors";
 import { getBRDSystemPrompt, getSVDSystemPrompt } from "@/features/doc-generator/lib/prompts";
 import type { DocGeneratorRequest } from "@/features/doc-generator/lib/types";
 import { loadCustomerAccess } from "@/shared/lib/auth/customer-access";
@@ -40,17 +42,17 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        if (!model) {
-            return NextResponse.json(
-                { success: false, error: "model is required" },
-                { status: 400 }
-            );
-        }
+        // Tile-AI: admin's DB-set choices override per-call values; otherwise
+        // fall back to the user-picked model from the request.
+        const tileCfg = await resolveTileAiConfig("doc-generator");
+        if (!tileCfg.enabled) throw new TileAiDisabledError("doc-generator");
+        const effectiveModel = tileCfg.modelIsExplicit ? tileCfg.model : (model ?? tileCfg.model);
 
         // Build system prompt
-        const systemPrompt = documentType === "brd"
+        const tileDefaultPrompt = documentType === "brd"
             ? getBRDSystemPrompt()
             : getSVDSystemPrompt();
+        const systemPrompt = tileCfg.systemPrompt ?? tileDefaultPrompt;
 
         // Build user message from work items + context
         let userMessage = "";
@@ -158,7 +160,7 @@ export async function POST(request: NextRequest) {
 
         const messages = [{ role: "user" as const, content: userMessage }];
 
-        const completion = await generateCompletion(model, messages, systemPrompt);
+        const completion = await generateCompletion(effectiveModel, messages, systemPrompt);
 
         return NextResponse.json({
             success: true,
@@ -168,6 +170,12 @@ export async function POST(request: NextRequest) {
             usedSources,
         });
     } catch (error: unknown) {
+        if (error instanceof TileAiDisabledError) {
+            return NextResponse.json(
+                { success: false, error: error.message },
+                { status: 423 }
+            );
+        }
         console.error("Doc Generator Error:", error);
         const message = error instanceof Error ? error.message : "Failed to generate document";
         return NextResponse.json(

@@ -1,5 +1,6 @@
 import { generateCompletion, type AIContentBlock } from '@/shared/lib/ai/ai-service';
-import { DEFAULT_BC_ANALYZER_MODEL } from '@/shared/config/defaults';
+import { resolveTileAiConfig } from '@/shared/lib/ai/tile-ai-config';
+import { TileAiDisabledError } from '@/shared/lib/ai/errors';
 import { searchAndFormat } from '@/shared/lib/rag/rag-search';
 import { searchAndFormatMsLearn } from '@/shared/lib/rag/ms-learn-search';
 import type { TicketAttachment } from '@/features/dev-board/lib/ticket-attachments';
@@ -116,8 +117,6 @@ export interface BCTaskAnalysis {
     // DevOps comment
     devopsComment: string;              // Kommentar der in DevOps gepostet wird
 }
-
-const ANALYZER_MODEL = DEFAULT_BC_ANALYZER_MODEL;
 
 const SYSTEM_PROMPT = `Du bist ein Senior Microsoft Business Central Entwickler und Analyst bei einem BC-Beratungshaus.
 
@@ -267,16 +266,21 @@ export async function analyzeWorkItemWithClaude(
     knowledgeIndex?: string,
     attachments: TicketAttachment[] = []
 ): Promise<BCTaskAnalysis> {
+    const tileCfg = await resolveTileAiConfig('dev-board');
+    if (!tileCfg.enabled) throw new TileAiDisabledError('dev-board');
+    const effectiveSystemPrompt = tileCfg.systemPrompt ?? SYSTEM_PROMPT;
+    const effectiveKnowledgeIndex = knowledgeIndex ?? tileCfg.knowledgeIndex ?? undefined;
+
     let prompt = buildAnalysisPrompt(workItem, comments);
 
     // Combine searches: customer RAG + MS Learn
     const query = `${workItem.fields?.["System.Title"] || ""} ${workItem.fields?.["System.Description"] || ""} ${workItem.fields?.["Custom.Goal"] || ""} ${workItem.fields?.["Custom.To_Be"] || ""}`.substring(0, 2000);
 
     // RAG: customer knowledge
-    if (knowledgeIndex) {
+    if (effectiveKnowledgeIndex) {
         try {
             const ragContext = await searchAndFormat(
-                { indexName: knowledgeIndex, query, topK: 5, scoreThreshold: 0.6 },
+                { indexName: effectiveKnowledgeIndex, query, topK: 5, scoreThreshold: 0.6 },
                 "Kunden-Wissen (Base-Code + Historie)"
             );
             if (ragContext) prompt += `\n\n${ragContext}\n`;
@@ -327,9 +331,9 @@ export async function analyzeWorkItemWithClaude(
 
     const runAnalyzer = async (content: string | AIContentBlock[]) => {
         const response = await generateCompletion(
-            ANALYZER_MODEL,
+            tileCfg.model,
             [{ role: 'user', content }],
-            SYSTEM_PROMPT,
+            effectiveSystemPrompt,
             'json_object'
         );
         let jsonStr = response.trim();

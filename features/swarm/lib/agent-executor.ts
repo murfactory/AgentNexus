@@ -6,7 +6,8 @@
 // =============================================
 
 import { generateCompletionWithTools } from '@/shared/lib/ai/ai-service';
-import { DEFAULT_AGENT_MODEL } from '@/shared/config/defaults';
+import { resolveTileAiConfig } from '@/shared/lib/ai/tile-ai-config';
+import { TileAiDisabledError } from '@/shared/lib/ai/errors';
 import { updateSwarmAgent } from '@/shared/lib/db/swarm-client';
 import {
     addSwarmMessageV2,
@@ -88,6 +89,12 @@ async function runSingleAgent(
 ): Promise<unknown> {
     const startTime = Date.now();
 
+    // ── 0. Resolve tile-AI config ─────────────────
+    // Admin-set values from /admin/tile-ai-settings override per-call ones.
+    // `enabled=false` is a hard stop — refuse to issue any swarm LLM calls.
+    const tileCfg = await resolveTileAiConfig('swarm');
+    if (!tileCfg.enabled) throw new TileAiDisabledError('swarm');
+
     // ── 1. Resolve role ───────────────────────────
     const role = await resolveRole(ctx, agent.role_id);
     if (!role) {
@@ -98,7 +105,8 @@ async function runSingleAgent(
     const skills = await resolveSkills(ctx, agent.skill_ids);
 
     // ── 3. Build system prompt ────────────────────
-    const systemPrompt = buildSystemPrompt(ctx, role, skills, agent);
+    // Admin's tile-prompt fully replaces the per-role/per-skill assembly when set.
+    const systemPrompt = tileCfg.systemPrompt ?? buildSystemPrompt(ctx, role, skills, agent);
 
     // ── 4. Build tools ────────────────────────────
     const tools = buildToolsForAgent(ctx, agent, role, node);
@@ -153,7 +161,8 @@ async function runSingleAgent(
     }));
 
     // ── 10. Call LLM ─────────────────────────────────
-    const modelId = ctx.modelId || DEFAULT_AGENT_MODEL;
+    // Resolution order: admin DB-set tile model → per-call ctx.modelId → code default.
+    const modelId = tileCfg.modelIsExplicit ? tileCfg.model : (ctx.modelId || tileCfg.model);
 
     try {
         const result = await generateCompletionWithTools(

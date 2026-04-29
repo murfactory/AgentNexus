@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "@/i18n/navigation";
-import { Users, Shield, Loader2, UserCheck, UserX, Search, Eye, Key } from "lucide-react";
+import { Link, useRouter } from "@/i18n/navigation";
+import { Users, Shield, Loader2, UserCheck, UserX, Search, Eye, Key, Sparkles, ArrowRight } from "lucide-react";
 import { CustomerTilesSection } from "@/features/workspace/components/customer-tiles-section";
 import { TILES } from "@/shared/lib/tiles/tile-registry";
 import { usePageTitle } from "@/shared/components/page-title";
@@ -216,7 +216,7 @@ export default function AdminPage() {
                         <Users className="h-5 w-5 text-[#009cde]" />
                         <h1 className="text-xl font-bold">Benutzerverwaltung</h1>
                     </div>
-                    <div className="flex items-center gap-3 text-sm text-slate-400">
+                    <div className="flex items-center gap-4 text-sm text-slate-400">
                         <span className="flex items-center gap-1.5">
                             <UserCheck className="w-4 h-4 text-[#3f9c35]" />
                             {activeUsers.length} aktiv
@@ -225,6 +225,15 @@ export default function AdminPage() {
                             <UserX className="w-4 h-4 text-slate-600" />
                             {inactiveUsers.length} deaktiviert
                         </span>
+                        <span className="h-4 w-px bg-slate-700" aria-hidden="true" />
+                        <Link
+                            href="/admin/tile-ai-settings"
+                            className="group flex items-center gap-1.5 px-3 py-1.5 border border-slate-700 bg-slate-900/60 text-slate-300 hover:border-[#009cde]/40 hover:text-white transition-colors"
+                        >
+                            <Sparkles className="w-3.5 h-3.5 text-[#009cde]" />
+                            Tile-KI-Einstellungen
+                            <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
+                        </Link>
                     </div>
                 </div>
             </div>

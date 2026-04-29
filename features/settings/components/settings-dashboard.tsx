@@ -3,8 +3,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
-import { Loader2, Save, ShieldAlert, Users, Sparkles, ArrowRight } from "lucide-react";
-import { Link } from "@/i18n/navigation";
+import { Loader2, Save, ShieldAlert } from "lucide-react";
 import { TooltipProvider } from "@/shared/components/ui/tooltip";
 import { SettingInput } from "@/features/settings/components/setting-input";
 import { SettingSelect } from "@/features/settings/components/setting-select";
@@ -86,36 +85,6 @@ export function SettingsDashboard() {
                     <div className="border-b border-slate-800/50 pb-6">
                         <h1 className="text-3xl font-bold text-white">System Configuration</h1>
                         <p className="text-slate-400 mt-1">Manage API Keys, Endpoints, and Integrations.</p>
-                    </div>
-
-                    {/* ADMIN NAV — sibling admin pages that have no other entry point in the UI */}
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        <Link
-                            href="/admin"
-                            className="group flex items-center justify-between gap-3 border border-slate-800 bg-slate-900/50 px-4 py-3 transition-colors hover:border-[#009cde]/40 hover:bg-slate-900/80"
-                        >
-                            <div className="flex items-center gap-3 min-w-0">
-                                <Users className="h-5 w-5 shrink-0 text-[#009cde]" />
-                                <div className="min-w-0">
-                                    <p className="font-semibold text-white">Benutzerverwaltung</p>
-                                    <p className="truncate text-xs text-slate-400">Rollen, Aktivierung, Tile-Rechte pro User.</p>
-                                </div>
-                            </div>
-                            <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-[#009cde]" />
-                        </Link>
-                        <Link
-                            href="/admin/tile-ai-settings"
-                            className="group flex items-center justify-between gap-3 border border-slate-800 bg-slate-900/50 px-4 py-3 transition-colors hover:border-[#009cde]/40 hover:bg-slate-900/80"
-                        >
-                            <div className="flex items-center gap-3 min-w-0">
-                                <Sparkles className="h-5 w-5 shrink-0 text-[#009cde]" />
-                                <div className="min-w-0">
-                                    <p className="font-semibold text-white">Tile-KI-Einstellungen</p>
-                                    <p className="truncate text-xs text-slate-400">Modell, Prompt, Temperature pro Tile.</p>
-                                </div>
-                            </div>
-                            <ArrowRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-[#009cde]" />
-                        </Link>
                     </div>
 
                 {/* MASTER CONFIGURATION CARD */}

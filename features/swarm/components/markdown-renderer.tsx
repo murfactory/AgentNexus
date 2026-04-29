@@ -5,74 +5,87 @@ import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 /**
- * Shared dark-themed Markdown renderer for Swarm V3 Result-Panel and Agent-Detail-Drawer.
+ * Shared dark-themed Markdown renderer for Swarm V3.
  *
- * Tailwind v4 hier ohne @tailwindcss/typography → prose-* Klassen wären No-Ops.
- * Stattdessen styled `components` jedes Element explizit.
+ * NUTZT INLINE-STYLES statt Tailwind-Klassen, damit es nicht von der Tailwind v4
+ * Content-Scan-Konfiguration abhängt (markdown-renderer.tsx könnte sonst nicht
+ * im Scan-Path liegen → Klassen nicht in CSS → schwarzer Default-Text auf
+ * dunklem Panel-BG). Inline-Styles greifen IMMER, unabhängig vom Build.
  */
+
+const C = {
+    text: '#f1f5f9',          // slate-100
+    textBright: '#ffffff',
+    textMuted: '#cbd5e1',     // slate-300
+    accent: '#67e8f9',         // cyan-300
+    codeBg: 'rgba(30, 41, 59, 0.7)',  // slate-800/70
+    border: 'rgba(255,255,255,0.1)',
+    preBg: 'rgba(15, 23, 42, 0.8)',   // slate-900/80
+};
+
 const components: Components = {
     h1: ({ children, ...props }) => (
-        <h1 className="text-2xl font-bold text-white mt-0 mb-4 leading-tight" {...props}>{children}</h1>
+        <h1 style={{ fontSize: '1.5rem', fontWeight: 700, color: C.textBright, marginTop: 0, marginBottom: '1rem', lineHeight: 1.25 }} {...props}>{children}</h1>
     ),
     h2: ({ children, ...props }) => (
-        <h2 className="text-xl font-bold text-white mt-6 mb-3 leading-tight" {...props}>{children}</h2>
+        <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: C.textBright, marginTop: '1.5rem', marginBottom: '0.75rem', lineHeight: 1.3 }} {...props}>{children}</h2>
     ),
     h3: ({ children, ...props }) => (
-        <h3 className="text-lg font-semibold text-white mt-5 mb-2 leading-tight" {...props}>{children}</h3>
+        <h3 style={{ fontSize: '1.125rem', fontWeight: 600, color: C.textBright, marginTop: '1.25rem', marginBottom: '0.5rem', lineHeight: 1.3 }} {...props}>{children}</h3>
     ),
     h4: ({ children, ...props }) => (
-        <h4 className="text-base font-semibold text-slate-100 mt-4 mb-2" {...props}>{children}</h4>
+        <h4 style={{ fontSize: '1rem', fontWeight: 600, color: C.text, marginTop: '1rem', marginBottom: '0.5rem' }} {...props}>{children}</h4>
     ),
     p: ({ children, ...props }) => (
-        <p className="text-base text-slate-100 leading-relaxed my-3" {...props}>{children}</p>
+        <p style={{ fontSize: '1rem', color: C.text, lineHeight: 1.65, margin: '0.75rem 0' }} {...props}>{children}</p>
     ),
     strong: ({ children, ...props }) => (
-        <strong className="font-semibold text-white" {...props}>{children}</strong>
+        <strong style={{ fontWeight: 600, color: C.textBright }} {...props}>{children}</strong>
     ),
     em: ({ children, ...props }) => (
-        <em className="italic text-slate-100" {...props}>{children}</em>
+        <em style={{ fontStyle: 'italic', color: C.text }} {...props}>{children}</em>
     ),
     ul: ({ children, ...props }) => (
-        <ul className="list-disc list-outside pl-6 my-3 space-y-1.5" {...props}>{children}</ul>
+        <ul style={{ listStyleType: 'disc', listStylePosition: 'outside', paddingLeft: '1.5rem', margin: '0.75rem 0' }} {...props}>{children}</ul>
     ),
     ol: ({ children, ...props }) => (
-        <ol className="list-decimal list-outside pl-6 my-3 space-y-1.5" {...props}>{children}</ol>
+        <ol style={{ listStyleType: 'decimal', listStylePosition: 'outside', paddingLeft: '1.5rem', margin: '0.75rem 0' }} {...props}>{children}</ol>
     ),
     li: ({ children, ...props }) => (
-        <li className="text-base text-slate-100 leading-relaxed marker:text-cyan-400" {...props}>{children}</li>
+        <li style={{ fontSize: '1rem', color: C.text, lineHeight: 1.65, marginTop: '0.375rem', marginBottom: '0.375rem' }} {...props}>{children}</li>
     ),
     a: ({ children, href, ...props }) => (
-        <a href={href} className="text-cyan-300 hover:text-cyan-200 underline-offset-2 hover:underline" target="_blank" rel="noreferrer" {...props}>{children}</a>
+        <a href={href} target="_blank" rel="noreferrer" style={{ color: C.accent, textDecoration: 'none' }} {...props}>{children}</a>
     ),
     code: ({ children, className, ...props }) => {
         const isBlock = typeof className === 'string' && className.startsWith('language-');
         if (isBlock) {
-            return <code className={`${className ?? ''} text-cyan-200 text-sm font-mono`} {...props}>{children}</code>;
+            return <code className={className} style={{ color: '#a5f3fc', fontSize: '0.875rem', fontFamily: 'ui-monospace, SFMono-Regular, monospace' }} {...props}>{children}</code>;
         }
-        return <code className="bg-slate-800/70 text-cyan-300 px-1.5 py-0.5 rounded text-sm font-mono" {...props}>{children}</code>;
+        return <code style={{ background: C.codeBg, color: C.accent, padding: '0.125rem 0.375rem', borderRadius: '0.25rem', fontSize: '0.875rem', fontFamily: 'ui-monospace, SFMono-Regular, monospace' }} {...props}>{children}</code>;
     },
     pre: ({ children, ...props }) => (
-        <pre className="bg-slate-900/80 border border-white/10 rounded-lg p-4 my-4 overflow-x-auto custom-scrollbar" {...props}>{children}</pre>
+        <pre style={{ background: C.preBg, border: `1px solid ${C.border}`, borderRadius: '0.5rem', padding: '1rem', margin: '1rem 0', overflowX: 'auto' }} {...props}>{children}</pre>
     ),
     blockquote: ({ children, ...props }) => (
-        <blockquote className="border-l-4 border-cyan-500/60 pl-4 my-4 text-slate-200 italic" {...props}>{children}</blockquote>
+        <blockquote style={{ borderLeft: `4px solid rgba(34, 211, 238, 0.6)`, paddingLeft: '1rem', margin: '1rem 0', color: C.textMuted, fontStyle: 'italic' }} {...props}>{children}</blockquote>
     ),
     hr: ({ ...props }) => (
-        <hr className="border-0 border-t border-white/10 my-6" {...props} />
+        <hr style={{ border: 0, borderTop: `1px solid ${C.border}`, margin: '1.5rem 0' }} {...props} />
     ),
     table: ({ children, ...props }) => (
-        <div className="my-4 overflow-x-auto custom-scrollbar">
-            <table className="border-collapse border border-white/10 text-base text-slate-100" {...props}>{children}</table>
+        <div style={{ margin: '1rem 0', overflowX: 'auto' }}>
+            <table style={{ borderCollapse: 'collapse', border: `1px solid ${C.border}`, color: C.text, fontSize: '1rem' }} {...props}>{children}</table>
         </div>
     ),
     thead: ({ children, ...props }) => (
-        <thead className="bg-slate-800/60 text-white" {...props}>{children}</thead>
+        <thead style={{ background: 'rgba(30, 41, 59, 0.6)', color: C.textBright }} {...props}>{children}</thead>
     ),
     th: ({ children, ...props }) => (
-        <th className="border border-white/10 px-3 py-2 text-left font-semibold" {...props}>{children}</th>
+        <th style={{ border: `1px solid ${C.border}`, padding: '0.5rem 0.75rem', textAlign: 'left', fontWeight: 600 }} {...props}>{children}</th>
     ),
     td: ({ children, ...props }) => (
-        <td className="border border-white/10 px-3 py-2" {...props}>{children}</td>
+        <td style={{ border: `1px solid ${C.border}`, padding: '0.5rem 0.75rem' }} {...props}>{children}</td>
     ),
 };
 
@@ -83,7 +96,7 @@ interface SwarmMarkdownProps {
 
 export function SwarmMarkdown({ content, className }: SwarmMarkdownProps) {
     return (
-        <div className={className ?? 'text-slate-100'}>
+        <div className={className} style={{ color: C.text }}>
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
                 {content}
             </ReactMarkdown>

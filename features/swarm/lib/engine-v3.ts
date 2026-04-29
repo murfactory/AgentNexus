@@ -604,9 +604,10 @@ async function buildResultSummaryV3(ctx: SwarmExecutionContext): Promise<string>
     const agents = await getSwarmAgents(ctx.swarmId);
     if (agents.length === 0) return 'Swarm completed without agents.';
 
+    // V1 SwarmAgent type doesn't expose spawned_by_agent_id (V2+ field, present in DB row).
     const lead = ctx.leadAgentId
         ? agents.find(a => a.id === ctx.leadAgentId)
-        : agents.find(a => a.spawned_by_agent_id == null);
+        : agents.find(a => (a as unknown as { spawned_by_agent_id: string | null }).spawned_by_agent_id == null);
 
     if (lead?.last_output) {
         const others = agents

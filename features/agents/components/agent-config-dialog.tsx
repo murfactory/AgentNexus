@@ -12,8 +12,11 @@ import { AVAILABLE_MODELS } from "@/shared/config/models";
 import { useState } from "react";
 
 export function AgentConfigDialog({ trigger }: { trigger?: React.ReactNode }) {
-    const { config, updateConfig } = useAgentConfig();
+    const { config, updateConfig, modelIsAdminLocked } = useAgentConfig();
     const [open, setOpen] = useState(false);
+    const adminLockTitle = modelIsAdminLocked
+        ? `Administrator hat das Modell für dieses Tile festgelegt: ${config.model}`
+        : undefined;
 
     const handleFileUpload = (key: 'context' | 'skills', e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -53,10 +56,19 @@ export function AgentConfigDialog({ trigger }: { trigger?: React.ReactNode }) {
                 <div className="space-y-6 py-4">
                     {/* Model & Template */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <Label className="text-xs uppercase tracking-wider font-semibold text-slate-400">AI Model</Label>
-                            <Select value={config.model} onValueChange={(val) => updateConfig('model', val)}>
-                                <SelectTrigger className="bg-slate-900 border-white/10">
+                        <div className="space-y-2" title={adminLockTitle}>
+                            <Label className="text-xs uppercase tracking-wider font-semibold text-slate-400">
+                                AI Model
+                                {modelIsAdminLocked && (
+                                    <span className="ml-2 text-[10px] normal-case text-amber-400">— vom Administrator gesperrt</span>
+                                )}
+                            </Label>
+                            <Select
+                                value={config.model}
+                                onValueChange={(val) => updateConfig('model', val)}
+                                disabled={modelIsAdminLocked}
+                            >
+                                <SelectTrigger className="bg-slate-900 border-white/10 disabled:opacity-60 disabled:cursor-not-allowed">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent className="bg-slate-900 border-white/10 text-white">

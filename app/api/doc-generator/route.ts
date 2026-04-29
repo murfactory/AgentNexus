@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireTileAccess } from "@/shared/lib/auth/tile-access";
 import { generateCompletion } from "@/shared/lib/ai/ai-service";
 import { resolveTileAiConfig } from "@/shared/lib/ai/tile-ai-config";
-import { TileAiDisabledError } from "@/shared/lib/ai/errors";
+import { TileAiDisabledError, handleTileAiError } from "@/shared/lib/ai/errors";
 import { getBRDSystemPrompt, getSVDSystemPrompt } from "@/features/doc-generator/lib/prompts";
 import type { DocGeneratorRequest } from "@/features/doc-generator/lib/types";
 import { loadCustomerAccess } from "@/shared/lib/auth/customer-access";
@@ -176,12 +176,8 @@ export async function POST(request: NextRequest) {
             usedSources,
         });
     } catch (error: unknown) {
-        if (error instanceof TileAiDisabledError) {
-            return NextResponse.json(
-                { success: false, error: error.message },
-                { status: 423 }
-            );
-        }
+        const tileAiResponse = handleTileAiError(error);
+        if (tileAiResponse) return tileAiResponse;
         console.error("Doc Generator Error:", error);
         const message = error instanceof Error ? error.message : "Failed to generate document";
         return NextResponse.json(

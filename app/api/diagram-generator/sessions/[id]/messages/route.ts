@@ -18,7 +18,7 @@ import {
 } from "@/features/diagram-generator/lib/prompts";
 import { generateCompletion, getVercelAIModel } from "@/shared/lib/ai/ai-service";
 import { resolveTileAiConfig } from "@/shared/lib/ai/tile-ai-config";
-import { TileAiDisabledError } from "@/shared/lib/ai/errors";
+import { tileAiDisabledResponse } from "@/shared/lib/ai/errors";
 import { DEFAULT_CHAT_MODEL } from "@/shared/config/defaults";
 import { LEGACY_MODEL_ID } from "@/shared/config/models";
 import { msLearnTools } from "@/features/diagram-generator/lib/ms-learn-tool";
@@ -87,10 +87,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     // over per-session and per-request models if set.
     const tileCfg = await resolveTileAiConfig("diagram-generator");
     if (!tileCfg.enabled) {
-        return NextResponse.json(
-            { error: new TileAiDisabledError("diagram-generator").message },
-            { status: 423 },
-        );
+        return tileAiDisabledResponse("diagram-generator");
     }
     const model = tileCfg.modelIsExplicit ? tileCfg.model : sessionModel;
     const useMsLearn = body.useMsLearn === true;

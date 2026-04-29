@@ -14,6 +14,9 @@ interface AgentConfigContextType {
     config: AgentConfig;
     updateConfig: (key: keyof AgentConfig, value: string) => void;
     isLoading: boolean;
+    /** True when /admin/tile-ai-settings has pinned the model for this tile.
+     *  UI should disable the per-session model picker. */
+    modelIsAdminLocked: boolean;
 }
 
 const AgentConfigContext = createContext<AgentConfigContextType | undefined>(undefined);
@@ -26,6 +29,7 @@ export function AgentConfigProvider({ children }: { children: React.ReactNode })
         skills: ""
     });
     const [isLoading, setIsLoading] = useState(true);
+    const [modelIsAdminLocked, setModelIsAdminLocked] = useState(false);
 
     // Initial load from the al-app-factory tile-AI config. Admin-set DB values
     // win; legacy AGENT_DEFAULT_* env-vars are served as backward-compat fallback
@@ -38,6 +42,7 @@ export function AgentConfigProvider({ children }: { children: React.ReactNode })
                 if (res.ok) {
                     const data = (await res.json()) as {
                         model: string;
+                        modelIsExplicit?: boolean;
                         extras: { template?: string; context?: string; skills?: string };
                     };
                     setConfig({
@@ -46,6 +51,7 @@ export function AgentConfigProvider({ children }: { children: React.ReactNode })
                         context: data.extras?.context ?? "",
                         skills: data.extras?.skills ?? "",
                     });
+                    setModelIsAdminLocked(data.modelIsExplicit === true);
                 }
             } catch (error) {
                 console.error("Failed to load agent settings:", error);
@@ -61,7 +67,7 @@ export function AgentConfigProvider({ children }: { children: React.ReactNode })
     };
 
     return (
-        <AgentConfigContext.Provider value={{ config, updateConfig, isLoading }}>
+        <AgentConfigContext.Provider value={{ config, updateConfig, isLoading, modelIsAdminLocked }}>
             {children}
         </AgentConfigContext.Provider>
     );

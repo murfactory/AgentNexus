@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateCompletion } from '@/shared/lib/ai/ai-service';
 import { resolveTileAiConfig } from '@/shared/lib/ai/tile-ai-config';
-import { TileAiDisabledError } from '@/shared/lib/ai/errors';
+import { TileAiDisabledError, handleTileAiError } from '@/shared/lib/ai/errors';
 import {
   getALDeveloperSystemPrompt,
   getConsultantSystemPrompt,
@@ -104,12 +104,8 @@ export async function POST(request: NextRequest) {
       data: finalData,
     });
   } catch (error: any) {
-    if (error instanceof TileAiDisabledError) {
-      return NextResponse.json(
-        { success: false, error: error.message },
-        { status: 423 }
-      );
-    }
+    const tileAiResponse = handleTileAiError(error);
+    if (tileAiResponse) return tileAiResponse;
     console.error('Error in generation API:', error);
 
     const errorMessage = error.message || 'Failed to generate response';

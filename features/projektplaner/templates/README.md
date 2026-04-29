@@ -81,9 +81,17 @@ Row loop:
 
 ### Slide 9 — Budget
 
-- `{budgetAmount}`
-- `{budgetUsed}`
-- `{budgetRemaining}`
+EUR-basierte Tokens (Default für Kunden-Reports):
+- `{budgetAmount}` — z.B. `"50.000,00 EUR"` (formatiert nach DE-Locale; `"n/a"` wenn `Projects.budget_amount` nicht gesetzt)
+- `{budgetUsed}` — Summe aller WorkspaceTimeEntries × hourly_rate, EUR-formatiert
+- `{budgetRemaining}` — `budget_amount − used`, EUR-formatiert (`"n/a"` wenn Total nicht gesetzt)
+
+Stunden-basierte Tokens (für interne Reports):
+- `{budgetHoursTotal}` — z.B. `"500,0 Std"` (aus `Projects.budget_hours`)
+- `{budgetHoursUsed}` — Summe `duration_minutes/60` aller TimeEntries
+- `{budgetHoursRemaining}` — `budget_hours − used`
+
+Alle Tokens fallen auf `"n/a"` zurück, wenn keine Zeiterfassungs-Daten oder kein Budget-Wert vorhanden.
 
 ## Robustness
 

@@ -140,6 +140,7 @@ export interface DevOpsItemBase {
   iteration_path: string | null;
   ado_url: string;
   changed_date: string; // ISO datetime
+  closed_date: string | null; // Microsoft.VSTS.Common.ClosedDate, null while open
 }
 
 export interface DevOpsDecisionItem extends DevOpsItemBase {

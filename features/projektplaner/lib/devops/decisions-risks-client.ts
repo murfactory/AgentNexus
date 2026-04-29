@@ -112,6 +112,7 @@ function toBase(
     iteration_path: (f["System.IterationPath"] as string | undefined) ?? null,
     ado_url: adoUrl(org, projectName, item.id),
     changed_date: String(f["System.ChangedDate"] ?? new Date().toISOString()),
+    closed_date: (f["Microsoft.VSTS.Common.ClosedDate"] as string | undefined) ?? null,
   };
 }
 
@@ -258,6 +259,10 @@ function impactFromLevel(l: RiskLevel | null): RiskImpact {
 }
 
 function adaptDecisionForPpt(d: DevOpsDecisionItem): ProjectDecision {
+  const isClosed = d.state !== "Proposed";
+  // Prefer ADO ClosedDate; fallback to ChangedDate (the most recent edit, which
+  // for a closed item is usually the close itself or a later edit).
+  const closedAt = isClosed ? d.closed_date ?? d.changed_date : null;
   return {
     id: d.ado_id,
     project_id: "",
@@ -267,8 +272,8 @@ function adaptDecisionForPpt(d: DevOpsDecisionItem): ProjectDecision {
     assignee_name: d.owner_display_name,
     due_date: d.decision_date,
     ado_id: d.ado_id,
-    status: d.state === "Proposed" ? "open" : "closed",
-    closed_at: null,
+    status: isClosed ? "closed" : "open",
+    closed_at: closedAt,
     created_by: 0,
     created_at: d.changed_date,
   };

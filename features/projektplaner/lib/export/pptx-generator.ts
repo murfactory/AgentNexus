@@ -11,6 +11,7 @@ import type {
 } from "../../types";
 import { renderTimelinePng, computeRange } from "./timeline-renderer";
 import { renderAmpelDot } from "./ampel-renderer";
+import { getProjectBudgetUsage } from "../db/budget-repo";
 import { isoWeek } from "../weeks";
 
 export interface ExportActivity {
@@ -69,6 +70,7 @@ export async function generatePptx(input: ExportInput): Promise<Buffer> {
     budgetDotPng,
     scopeDotPng,
     resourcesDotPng,
+    budgetUsage,
   ] = await Promise.all([
     renderTimelinePng({
       phases: input.phases,
@@ -81,7 +83,28 @@ export async function generatePptx(input: ExportInput): Promise<Buffer> {
     renderAmpelDot(input.status.budget_status),
     renderAmpelDot(input.status.scope_status),
     renderAmpelDot(input.status.resources_status),
+    getProjectBudgetUsage(input.project.id),
   ]);
+
+  const budgetTotalEur = input.project.budget_amount;
+  const budgetTotalHours = input.project.budget_hours;
+  const eurFmt = (v: number | null) =>
+    v == null ? "n/a" : v.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " EUR";
+  const hoursFmt = (v: number | null) =>
+    v == null ? "n/a" : v.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " Std";
+
+  const budgetAmountStr = eurFmt(budgetTotalEur);
+  const budgetUsedStr = eurFmt(budgetUsage.eurUsed);
+  const budgetRemainingStr =
+    budgetTotalEur != null
+      ? eurFmt(budgetTotalEur - budgetUsage.eurUsed)
+      : "n/a";
+  const budgetHoursTotalStr = hoursFmt(budgetTotalHours);
+  const budgetHoursUsedStr = hoursFmt(budgetUsage.hoursUsed);
+  const budgetHoursRemainingStr =
+    budgetTotalHours != null
+      ? hoursFmt(budgetTotalHours - budgetUsage.hoursUsed)
+      : "n/a";
 
   const dotBinding = (buf: Buffer) => ({
     _type: "image" as const,
@@ -121,12 +144,12 @@ export async function generatePptx(input: ExportInput): Promise<Buffer> {
     decisionsClosed: input.decisionsClosed,
     risksOpen: input.risksOpen,
 
-    budgetAmount:
-      input.project.budget_amount != null
-        ? input.project.budget_amount.toFixed(2) + " EUR"
-        : "n/a",
-    budgetUsed: "n/a",
-    budgetRemaining: "n/a",
+    budgetAmount: budgetAmountStr,
+    budgetUsed: budgetUsedStr,
+    budgetRemaining: budgetRemainingStr,
+    budgetHoursTotal: budgetHoursTotalStr,
+    budgetHoursUsed: budgetHoursUsedStr,
+    budgetHoursRemaining: budgetHoursRemainingStr,
 
     timelineImage: {
       _type: "image",

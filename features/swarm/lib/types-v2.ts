@@ -162,6 +162,12 @@ export interface FlowTemplate {
     flow_graph: FlowGraph;
     default_settings: FlowTemplateSettings;
     is_published: boolean;
+    /** V3 fields (Migration 032). Optional for V2 backwards-compat. */
+    icon_emoji?: string | null;
+    category?: string | null;
+    template_version?: number;
+    parent_template_id?: string | null;
+    mcp_connection_ids?: string[];
     created_by: string | null;
     created_at: string;
     updated_at: string;

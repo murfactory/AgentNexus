@@ -95,6 +95,11 @@ function mapFlowTemplate(row: any): FlowTemplate {
             max_iterations: 5,
         }),
         is_published: !!row.is_published,
+        icon_emoji: row.icon_emoji ?? null,
+        category: row.category ?? null,
+        template_version: row.template_version ?? 1,
+        parent_template_id: row.parent_template_id ?? null,
+        mcp_connection_ids: parseJson<string[]>(row.mcp_connection_ids, []),
         created_by: row.created_by ?? null,
         created_at: row.created_at,
         updated_at: row.updated_at,
@@ -462,6 +467,40 @@ export async function getFlowTemplates(userId?: string): Promise<FlowTemplate[]>
     }
     const result = await request.query(
         `SELECT * FROM SwarmTeamTemplates WHERE ${where} ORDER BY name ASC`
+    );
+    return result.recordset.map(mapFlowTemplate);
+}
+
+/**
+ * V3-aware fetch.
+ * - scope='system' → user_id IS NULL (system seeds, e.g. Free-Form from Migration 032)
+ * - scope='user'   → user_id = @userId (caller's own custom templates)
+ * - scope='all'    → both, system first
+ */
+export async function getTeamTemplates(opts: {
+    scope: 'system' | 'user' | 'all';
+    userId?: string;
+}): Promise<FlowTemplate[]> {
+    const pool = await getPool();
+    const req = pool.request();
+    let where: string;
+    if (opts.scope === 'system') {
+        where = 'user_id IS NULL';
+    } else if (opts.scope === 'user') {
+        if (!opts.userId) return [];
+        req.input('userId', sql.NVarChar, opts.userId);
+        where = 'user_id = @userId';
+    } else {
+        if (!opts.userId) {
+            where = 'user_id IS NULL';
+        } else {
+            req.input('userId', sql.NVarChar, opts.userId);
+            where = '(user_id IS NULL OR user_id = @userId)';
+        }
+    }
+    const result = await req.query(
+        `SELECT * FROM SwarmTeamTemplates WHERE ${where}
+         ORDER BY CASE WHEN user_id IS NULL THEN 0 ELSE 1 END, name ASC`
     );
     return result.recordset.map(mapFlowTemplate);
 }

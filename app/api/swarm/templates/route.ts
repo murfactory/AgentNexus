@@ -1,15 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
-import { getFlowTemplates, createFlowTemplate } from '@/shared/lib/db/swarm-v2-client';
+import { getTeamTemplates, createFlowTemplate } from '@/shared/lib/db/swarm-v2-client';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
     const session = await auth();
     if (!session?.user?.email) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     try {
-        const templates = await getFlowTemplates(session.user.email);
+        const scopeParam = request.nextUrl.searchParams.get('scope');
+        const scope: 'system' | 'user' | 'all' =
+            scopeParam === 'system' || scopeParam === 'user' ? scopeParam : 'all';
+        const templates = await getTeamTemplates({ scope, userId: session.user.email });
         return NextResponse.json({ templates });
     } catch (error: any) {
         console.error('Failed to fetch flow templates:', error?.message);

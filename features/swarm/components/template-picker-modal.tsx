@@ -2,21 +2,30 @@
 
 import React from 'react';
 import { X, Sparkles } from 'lucide-react';
+import { TeamLibrary } from './team-library/team-library';
 
 interface TemplatePickerModalProps {
     open: boolean;
     onClose: () => void;
-    /** id is null for Free-Form; M2 will load real templates from /api/swarm/templates */
-    onPickPreset: (id: string | null) => void;
+    /**
+     * Callback when the user picks a template card.
+     * `id` is the SwarmTeamTemplates UUID; `null` no longer occurs from
+     * the TeamLibrary path (kept permissive for backwards-compat).
+     * `mission` is the user's free-form mission text (>= 10 chars enforced
+     * in the drawer); empty string for the legacy null path.
+     */
+    onPickPreset: (id: string | null, mission: string) => void;
     onStartBlank: () => void;
 }
 
 /**
  * Modal shown when the user clicks "Neuer Swarm".
  *
- * M1: Only the Free-Form (default) option is available.
- *     The V2 phase-presets (flow-presets.ts) have been removed as part of the V3 migration.
- * M2: Load real templates from /api/swarm/templates and render a grid here.
+ * M2a: Renders the DB-driven <TeamLibrary> (system + custom templates from
+ *      /api/swarm/templates). Direct-launch happens in the parent — picking
+ *      a card POSTs /api/swarm/v2 with the template_id and routes to the
+ *      dashboard. The "Blank Canvas" button (footer) and "Eigenes Flowchart"
+ *      (top-right inside TeamLibrary) both fall back to the flow-editor.
  */
 export function TemplatePickerModal({
     open,
@@ -45,7 +54,7 @@ export function TemplatePickerModal({
                         <div>
                             <h2 className="text-base font-semibold text-slate-100">Swarm starten</h2>
                             <p className="text-xs text-slate-500">
-                                Beschreibe deine Mission — der Lead-Coordinator übernimmt die Aufgabenplanung.
+                                Wähle ein Team-Template — der Lead-Coordinator übernimmt die Aufgabenplanung.
                             </p>
                         </div>
                     </div>
@@ -57,40 +66,12 @@ export function TemplatePickerModal({
                     </button>
                 </div>
 
-                {/* Grid — M1: single Free-Form option; M2: dynamic template list */}
+                {/* Body — DB-driven TeamLibrary brings its own grid + tabs */}
                 <div className="overflow-y-auto max-h-[calc(85vh-64px-72px)] p-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        <button
-                            onClick={() => onPickPreset(null)}
-                            className="group text-left bg-[#151921] hover:bg-[#1a1d21]
-                                border border-[#2d3136] hover:border-white/20
-                                rounded-xl p-5 transition-all duration-200
-                                hover:scale-[1.01]
-                                relative overflow-hidden"
-                        >
-                            {/* Accent bar */}
-                            <div className="absolute top-0 left-0 right-0 h-1 opacity-60 group-hover:opacity-100 transition-opacity bg-gradient-to-r from-purple-500 to-cyan-500" />
-
-                            <div className="flex items-start justify-between mb-3">
-                                <span className="text-3xl">🤖</span>
-                            </div>
-
-                            <h3 className="text-sm font-semibold text-slate-100 mb-1">Free-Form (Standard)</h3>
-                            <p className="text-[11px] font-mono mb-3 tracking-tight text-cyan-400">
-                                lead-coordinator-default
-                            </p>
-                            <p className="text-xs text-slate-400 leading-relaxed mb-3">
-                                Der Lead-Coordinator analysiert deine Mission und entscheidet zur Laufzeit, welche Agents er spawnt und wie die Aufgaben verteilt werden.
-                            </p>
-
-                            <div className="pt-3 border-t border-white/5">
-                                <p className="text-[10px] text-slate-600 uppercase tracking-wider mb-1">
-                                    Gut für
-                                </p>
-                                <p className="text-[11px] text-slate-400">Alle Missionstypen — Coding, Research, Analyse</p>
-                            </div>
-                        </button>
-                    </div>
+                    <TeamLibrary
+                        onPickTemplate={(templateId, mission) => onPickPreset(templateId, mission)}
+                        onStartBlank={onStartBlank}
+                    />
                 </div>
 
                 {/* Footer: blank option */}

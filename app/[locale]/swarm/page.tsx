@@ -5,7 +5,7 @@ import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { WorkspaceList } from '@/features/swarm/components/workspace-list';
 import { SetupWizard } from '@/features/swarm/components/setup-wizard';
 import { SwarmDashboardV2 } from '@/features/swarm/components/swarm-dashboard-v2';
-import { FlowEditor, type FlowPresetId } from '@/features/swarm/components/flow-editor/flow-editor';
+import { FlowEditor } from '@/features/swarm/components/flow-editor/flow-editor';
 import { RoleList } from '@/features/swarm/components/role-management';
 import { SkillList } from '@/features/swarm/components/skill-management';
 import { TileGuard } from '@/shared/components/tile-guard';
@@ -20,7 +20,10 @@ function SwarmCommandCenterInner() {
 
     const [view, setView] = useState<SwarmView>(idFromUrl ? 'dashboard-v2' : 'workspace-list');
     const [activeSwarmId, setActiveSwarmId] = useState<string | null>(idFromUrl);
-    const [flowPreset, setFlowPreset] = useState<FlowPresetId | null>(null);
+    // V3/M2a: flowPreset always stays null (template-driven launch happens via
+    // handlePickTemplate → POST /api/swarm/v2). The state remains for the
+    // "Blank Canvas → flow-editor without preset" path.
+    const [flowPreset, setFlowPreset] = useState<string | null>(null);
 
     // Sync URL → state when ?id= changes (z.B. via Bell-Notification-Klick)
     useEffect(() => {
@@ -43,9 +46,32 @@ function SwarmCommandCenterInner() {
         setView('flow-editor');
     };
 
-    const handlePickPreset = (preset: FlowPresetId) => {
-        setFlowPreset(preset);
-        setView('flow-editor');
+    const handlePickTemplate = async (templateId: string, mission: string) => {
+        // V3/M2a: direct-launch — create workspace from the chosen team template
+        // and route straight to the dashboard. No flow-editor detour, no input
+        // form yet (that's M2b).
+        try {
+            const res = await fetch('/api/swarm/v2', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ template_id: templateId, mission }),
+            });
+            if (!res.ok) {
+                console.error('Failed to launch template', await res.text());
+                setView('workspace-list');
+                return;
+            }
+            const data = await res.json();
+            if (data?.workspace?.id) {
+                handleLaunch(data.workspace.id);
+            } else {
+                console.error('Launch response missing workspace.id', data);
+                setView('workspace-list');
+            }
+        } catch (err) {
+            console.error('Failed to launch template', err);
+            setView('workspace-list');
+        }
     };
 
     const handleLaunch = (swarmId: string) => {
@@ -87,7 +113,17 @@ function SwarmCommandCenterInner() {
             <WorkspaceList
                 onSelect={handleOpenSwarm}
                 onNew={handleNewSwarm}
-                onPickPreset={handlePickPreset}
+                onPickPreset={(templateId, mission) => {
+                    // V3/M2a: TeamLibrary now always passes a UUID string + a
+                    // user-typed mission (>= 10 chars enforced in the drawer).
+                    // Guard the legacy `null` case (Free-Form-via-null) by
+                    // routing it back to the blank-canvas flow editor.
+                    if (templateId === null) {
+                        handleNewSwarm();
+                        return;
+                    }
+                    void handlePickTemplate(templateId, mission);
+                }}
                 onManageRoles={() => setView('role-management')}
                 onManageSkills={() => setView('skill-management')}
             />

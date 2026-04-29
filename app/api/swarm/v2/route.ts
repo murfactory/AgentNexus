@@ -5,6 +5,7 @@ import {
     createSwarmWorkspaceV2,
     getAgentRoles,
     getAgentSkills,
+    getFlowTemplate,
 } from '@/shared/lib/db/swarm-v2-client';
 import { getSwarmWorkspaces } from '@/shared/lib/db/swarm-client';
 import { runSwarmV3, initializeFlowState } from '@/features/swarm/lib/engine-v3';
@@ -47,8 +48,8 @@ export async function POST(req: NextRequest) {
 
     try {
         const {
-            name,
-            mission,
+            name: name_in,
+            mission: mission_in,
             flow_graph: flow_graph_in,
             effort_level,
             max_spawnable_agents,
@@ -59,8 +60,8 @@ export async function POST(req: NextRequest) {
             template_id,
             flow_template_id,
         } = await req.json() as {
-            name: string;
-            mission: string;
+            name?: string;
+            mission?: string;
             flow_graph?: FlowGraph;
             effort_level?: EffortLevel;
             max_spawnable_agents?: number;
@@ -71,7 +72,56 @@ export async function POST(req: NextRequest) {
             template_id?: string;
             flow_template_id?: string;
         };
+
+        let name: string | undefined = name_in;
+        let mission: string | undefined = mission_in;
         let flow_graph: FlowGraph | undefined = flow_graph_in;
+        let effortLevel: EffortLevel = effort_level ?? 'standard';
+        let maxSpawnableAgents = max_spawnable_agents ?? 5;
+        let maxIterations = max_iterations ?? 3;
+        let modelId = model_id ?? 'default';
+
+        // ── V3/M2a: resolve template_id (accept both legacy field names) ──
+        // Direct-launch from the TeamLibrary card sends only { template_id }.
+        // Hydrate name / flow_graph / default settings from the template row
+        // so the workspace can be created without a separate inputs form
+        // (that comes in M2b).
+        let resolvedTemplateId = template_id ?? flow_template_id ?? null;
+        if (resolvedTemplateId) {
+            const tpl = await getFlowTemplate(resolvedTemplateId);
+            if (!tpl) {
+                return NextResponse.json(
+                    { error: `Template ${resolvedTemplateId} nicht gefunden.` },
+                    { status: 404 },
+                );
+            }
+            if (!name) name = tpl.name;
+            if (!mission) mission = `Mission für ${tpl.name}`;
+            if (!flow_graph?.nodes || flow_graph.nodes.length < 1) {
+                // V2 / V3 FlowGraph share the runtime shape (Migration 032
+                // adds `dynamic_pool`-nodes which V3 understands). The unified
+                // type-file lives in M2d; for now cast through `unknown` to
+                // bridge the two structurally-equal definitions.
+                flow_graph = tpl.flow_graph as unknown as FlowGraph;
+            }
+            // Apply template's default settings only when the caller did
+            // not pass an explicit override.
+            const defaults = tpl.default_settings;
+            if (defaults) {
+                if (effort_level === undefined && defaults.effort_level) {
+                    effortLevel = defaults.effort_level;
+                }
+                if (max_spawnable_agents === undefined && defaults.max_spawnable_agents) {
+                    maxSpawnableAgents = defaults.max_spawnable_agents;
+                }
+                if (max_iterations === undefined && defaults.max_iterations) {
+                    maxIterations = defaults.max_iterations;
+                }
+                if (model_id === undefined && defaults.model_id) {
+                    modelId = defaults.model_id;
+                }
+            }
+        }
 
         // ── Validation ────────────────────────────────
         if (!name || typeof name !== 'string') {
@@ -86,7 +136,8 @@ export async function POST(req: NextRequest) {
         if (mission.length > 10000) {
             return NextResponse.json({ error: 'Mission darf maximal 10.000 Zeichen lang sein.' }, { status: 400 });
         }
-        // V3: wenn kein flow_graph mitgeschickt wird, lade Free-Form-Template aus DB
+        // V3: wenn kein flow_graph mitgeschickt wird (und auch kein Template
+        // resolved hat), lade Free-Form-Template aus DB als letzten Fallback.
         if (!flow_graph?.nodes || flow_graph.nodes.length < 1) {
             const { getPool: getPoolForGraph } = await import('@/shared/lib/db/sql-client');
             const pool = await getPoolForGraph();
@@ -103,14 +154,7 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'flow_graph must contain at least 1 node.' }, { status: 400 });
         }
 
-        // ── Defaults ──────────────────────────────────
-        const effortLevel: EffortLevel = effort_level ?? 'standard';
-        const maxSpawnableAgents = max_spawnable_agents ?? 5;
-        const maxIterations = max_iterations ?? 3;
-        const modelId = model_id ?? 'default';
-
-        // ── V3: resolve template_id (accept both names; fallback to Free-Form) ──
-        let resolvedTemplateId = template_id ?? flow_template_id ?? null;
+        // ── Final fallback: pin Free-Form template id if still unresolved ──
         if (!resolvedTemplateId) {
             const { getPool } = await import('@/shared/lib/db/sql-client');
             const pool = await getPool();

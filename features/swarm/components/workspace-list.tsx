@@ -17,8 +17,13 @@ const ROLE_PILL_STYLES: Record<SwarmAgentRole, string> = {
 interface WorkspaceListProps {
     onSelect: (swarmId: string) => void;
     onNew: () => void;
-    /** id is null for Free-Form; M2 will pass real template ids from /api/swarm/templates */
-    onPickPreset?: (preset: string | null) => void;
+    /**
+     * V3/M2a: id is now the SwarmTeamTemplates UUID (never null). The parent
+     * direct-launches via POST /api/swarm/v2 with template_id + mission and
+     * routes to the dashboard. Type stays permissive (string | null) for
+     * back-compat with the old Free-Form-via-null callsite.
+     */
+    onPickPreset?: (preset: string | null, mission: string) => void;
     onManageRoles?: () => void;
     onManageSkills?: () => void;
 }
@@ -39,9 +44,9 @@ export function WorkspaceList({ onSelect, onNew, onPickPreset, onManageRoles, on
     const openPicker = () => setPickerOpen(true);
     const closePicker = () => setPickerOpen(false);
 
-    const handlePickPreset = (preset: string | null) => {
+    const handlePickPreset = (preset: string | null, mission: string) => {
         setPickerOpen(false);
-        onPickPreset?.(preset);
+        onPickPreset?.(preset, mission);
     };
 
     const handleStartBlank = () => {

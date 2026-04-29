@@ -8,6 +8,7 @@ import { uploadBuffer } from "@/shared/lib/services/blob-storage";
 import {
   listDecisionsForPpt,
   listRisksForPpt,
+  listActivitiesForPpt,
 } from "./devops/decisions-risks-client";
 
 export const PPT_BLOB_CONTAINER = "weekly-status-reports";
@@ -67,12 +68,13 @@ export async function renderAndStorePpt(
     };
 
     const adoOpts = { accessToken: opts.accessToken };
-    const [phases, milestones, decisions, risksOpen] =
+    const [phases, milestones, decisions, risksOpen, activities] =
       await Promise.all([
         listPhases(snap.project_id),
         listMilestones(snap.project_id),
         listDecisionsForPpt(project.devops_project_name, project.devops_area_path, adoOpts),
         listRisksForPpt(project.devops_project_name, project.devops_area_path, adoOpts),
+        listActivitiesForPpt(project.devops_project_name, project.devops_area_path, adoOpts),
       ]);
     const decisionsOpen = decisions.open;
     const decisionsClosed = decisions.closed;
@@ -86,7 +88,7 @@ export async function renderAndStorePpt(
       decisionsOpen,
       decisionsClosed,
       risksOpen,
-      activities: [],
+      activities,
     });
 
     const blobPath = blobPathFor(snap.project_id, snap.id);

@@ -9,11 +9,9 @@ import { getStatus } from "@/features/projektplaner/lib/db/weekly-status-repo";
 import {
   listDecisionsForPpt,
   listRisksForPpt,
+  listActivitiesForPpt,
 } from "@/features/projektplaner/lib/devops/decisions-risks-client";
-import {
-  generatePptx,
-  type ExportActivity,
-} from "@/features/projektplaner/lib/export/pptx-generator";
+import { generatePptx } from "@/features/projektplaner/lib/export/pptx-generator";
 
 // This route uses `fs`, `sharp`, and other Node-only APIs — force the Node.js
 // runtime and disable static optimisation so it always executes server-side.
@@ -51,22 +49,16 @@ export async function POST(
   }
 
   const adoOpts = { accessToken: session.accessToken };
-  const [phases, milestones, decisions, risksOpen] =
+  const [phases, milestones, decisions, risksOpen, activities] =
     await Promise.all([
       listPhases(id),
       listMilestones(id),
       listDecisionsForPpt(project.devops_project_name, project.devops_area_path, adoOpts),
       listRisksForPpt(project.devops_project_name, project.devops_area_path, adoOpts),
+      listActivitiesForPpt(project.devops_project_name, project.devops_area_path, adoOpts),
     ]);
   const decisionsOpen = decisions.open;
   const decisionsClosed = decisions.closed;
-
-  // DevOps activities: the `/api/projektplaner/projekte/[id]/devops-activity`
-  // endpoint is currently a stub that always returns `{ items: [] }` (see its
-  // route file for the TODO). Rather than HTTP-loop back into our own process
-  // we simply default to an empty list here. Once a server-side DevOps
-  // list-by-area helper lands, wire it in directly (not via fetch).
-  const activities: ExportActivity[] = [];
 
   let buf: Buffer;
   try {

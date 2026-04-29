@@ -366,3 +366,108 @@ export async function listRisksForPpt(
     return [];
   }
 }
+
+// ──────────────────────────────────────────────────────────────
+// Activities (open work items, NOT Decision/Risk) for PPT slide 5
+// ──────────────────────────────────────────────────────────────
+
+export interface PptActivity {
+  id: number;
+  area: string;
+  title: string;
+  state: string;
+  assignee: string;
+}
+
+const ACTIVITY_WIT_TYPES = ["Task", "Bug", "User Story"] as const;
+const ACTIVITY_DONE_STATES = ["Done", "Closed", "Removed", "Resolved"] as const;
+
+/**
+ * Open ADO work items for PPT slide 5. Filtered to types that represent
+ * day-to-day work (Task/Bug/User Story) — Decision/Risk/Epic/Feature are
+ * deliberately excluded (they're either on other slides or too high-level
+ * for a weekly status). Returns empty array on any failure so PPT export
+ * never fails because of this slide.
+ */
+export async function listActivitiesForPpt(
+  devopsProjectName: string | null,
+  devopsAreaPath: string | null,
+  opts: { accessToken?: string } = {},
+): Promise<PptActivity[]> {
+  if (!devopsProjectName) return [];
+
+  const svc = await getDevOpsServiceForProjektplaner({ accessToken: opts.accessToken });
+  if ("error" in svc) {
+    console.warn("[ppt] DevOps service unavailable, activities empty:", svc.error.message);
+    return [];
+  }
+
+  try {
+    const escapedProject = devopsProjectName.replace(/'/g, "''");
+    const typeClause = ACTIVITY_WIT_TYPES
+      .map((t) => `'${t}'`)
+      .join(", ");
+    const doneClause = ACTIVITY_DONE_STATES
+      .map((s) => `'${s}'`)
+      .join(", ");
+    const areaClause = devopsAreaPath
+      ? `AND [System.AreaPath] UNDER '${devopsAreaPath.replace(/'/g, "''")}'`
+      : "";
+    const wiql = {
+      query: `SELECT [System.Id] FROM WorkItems
+              WHERE [System.TeamProject] = '${escapedProject}'
+                AND [System.WorkItemType] IN (${typeClause})
+                ${areaClause}
+                AND [System.State] NOT IN (${doneClause})
+              ORDER BY [System.AreaPath], [System.State]`,
+    };
+
+    const result = await (svc.service as unknown as {
+      fetch: (path: string, init?: RequestInit) => Promise<Record<string, unknown>>;
+    }).fetch(`${encodeURIComponent(devopsProjectName)}/_apis/wit/wiql?api-version=${ADO_API_VERSION}`, {
+      method: "POST",
+      body: JSON.stringify(wiql),
+    });
+
+    const refs = (result.workItems as { id: number; url: string }[] | undefined) ?? [];
+    if (refs.length === 0) return [];
+
+    const ids = refs.map((r) => r.id);
+    const chunks: number[][] = [];
+    for (let i = 0; i < ids.length; i += 200) chunks.push(ids.slice(i, i + 200));
+
+    const all: ADOWorkItem[] = [];
+    for (const chunk of chunks) {
+      const r = await (svc.service as unknown as {
+        fetch: (path: string, init?: RequestInit) => Promise<{ value: ADOWorkItem[] }>;
+      }).fetch(
+        `${encodeURIComponent(devopsProjectName)}/_apis/wit/workitems?ids=${chunk.join(",")}&api-version=${ADO_API_VERSION}`,
+      );
+      all.push(...r.value);
+    }
+
+    return all.map((item) => {
+      const f = item.fields as Record<string, unknown>;
+      const assignedTo = f["System.AssignedTo"] as
+        | { displayName?: string }
+        | string
+        | undefined;
+      const assignee = typeof assignedTo === "object"
+        ? assignedTo?.displayName ?? "—"
+        : "—";
+      // Last segment of the area path is the readable area name
+      const fullArea = String(f["System.AreaPath"] ?? "");
+      const area = fullArea.includes("\\") ? fullArea.split("\\").slice(-1)[0] : fullArea;
+      return {
+        id: item.id,
+        area,
+        title: String(f["System.Title"] ?? "Untitled"),
+        state: String(f["System.State"] ?? ""),
+        assignee,
+      };
+    });
+  } catch (err) {
+    console.warn("[ppt] DevOps activities query failed:", err);
+    return [];
+  }
+}

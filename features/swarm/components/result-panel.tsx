@@ -1,9 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { CheckCircle2, AlertTriangle, Copy, Check, ChevronDown, ChevronUp, Download } from 'lucide-react';
+import { SwarmMarkdown } from './markdown-renderer';
 
 interface ResultPanelProps {
     status: string;
@@ -97,22 +96,8 @@ export function ResultPanel({ status, resultSummary, finishedAt, workspaceName }
 
             {/* Body */}
             {expanded && (
-                <div className="px-6 py-5 max-h-[50vh] overflow-y-auto custom-scrollbar
-                    prose prose-invert prose-base max-w-none
-                    prose-headings:text-white prose-headings:font-bold
-                    prose-h1:text-2xl prose-h1:mb-4 prose-h1:mt-0
-                    prose-h2:text-xl prose-h2:mb-3 prose-h2:mt-6
-                    prose-h3:text-lg prose-h3:mb-2 prose-h3:mt-4
-                    prose-p:text-slate-100 prose-p:leading-relaxed
-                    prose-strong:text-white prose-strong:font-semibold
-                    prose-code:text-cyan-300 prose-code:bg-slate-800/60 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none
-                    prose-pre:bg-slate-900/80 prose-pre:border prose-pre:border-white/10
-                    prose-a:text-cyan-300 prose-a:no-underline hover:prose-a:underline
-                    prose-li:text-slate-100 prose-li:my-1
-                    prose-ul:my-3 prose-ol:my-3
-                    prose-blockquote:text-slate-200 prose-blockquote:border-l-cyan-500/50
-                    prose-hr:border-white/10">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{resultSummary}</ReactMarkdown>
+                <div className="px-6 py-5 max-h-[50vh] overflow-y-auto custom-scrollbar">
+                    <SwarmMarkdown content={resultSummary} />
                 </div>
             )}
         </div>

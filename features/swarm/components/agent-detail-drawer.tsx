@@ -1,10 +1,9 @@
 'use client';
 
 import React from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { X, User as UserIcon, Clock, Zap } from 'lucide-react';
 import type { SwarmAgent } from '@/features/swarm/lib/types';
+import { SwarmMarkdown } from './markdown-renderer';
 
 interface AgentDetailDrawerProps {
     agent: SwarmAgent | null;
@@ -79,19 +78,7 @@ export function AgentDetailDrawer({ agent, onClose }: AgentDetailDrawerProps) {
                     <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-3">Output</h3>
 
                     {agent.last_output ? (
-                        <div className="prose prose-invert prose-base max-w-none
-                            prose-headings:text-white prose-headings:font-bold
-                            prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg
-                            prose-p:text-slate-100 prose-p:leading-relaxed
-                            prose-strong:text-white prose-strong:font-semibold
-                            prose-code:text-cyan-300 prose-code:bg-slate-800/60 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none
-                            prose-pre:bg-slate-900/80 prose-pre:border prose-pre:border-white/10
-                            prose-a:text-cyan-300 prose-a:no-underline hover:prose-a:underline
-                            prose-li:text-slate-100 prose-li:my-1
-                            prose-blockquote:text-slate-200 prose-blockquote:border-l-cyan-500/50
-                            prose-hr:border-white/10">
-                            <ReactMarkdown remarkPlugins={[remarkGfm]}>{agent.last_output}</ReactMarkdown>
-                        </div>
+                        <SwarmMarkdown content={agent.last_output} />
                     ) : (
                         <p className="text-sm text-slate-500 italic">
                             Noch keine Ausgabe. Der Agent läuft noch oder hat nichts produziert.

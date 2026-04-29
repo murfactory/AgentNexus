@@ -54,8 +54,8 @@ function validateBody(body: unknown): PutBody | NextResponse {
     if (temperature !== null && typeof temperature !== 'number') {
         return bad('temperature', 'must be number or null');
     }
-    if (typeof temperature === 'number' && (temperature < TEMP_MIN || temperature > TEMP_MAX || Number.isNaN(temperature))) {
-        return bad('temperature', `must be in [${TEMP_MIN}, ${TEMP_MAX}]`);
+    if (typeof temperature === 'number' && (!Number.isFinite(temperature) || temperature < TEMP_MIN || temperature > TEMP_MAX)) {
+        return bad('temperature', `must be a finite number in [${TEMP_MIN}, ${TEMP_MAX}]`);
     }
 
     const knowledgeIndex = b.knowledge_index;

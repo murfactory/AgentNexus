@@ -53,7 +53,7 @@ export const KNOWN_TILES: TileMeta[] = [
   { key: 'projektplaner',     label: 'Projektplaner',      hasLlm: false },
   { key: 'resource-planner',  label: 'Resource Planner',   hasLlm: false },
   { key: 'leads',             label: 'Leads',              hasLlm: true  },
-  { key: 'knowledge',         label: 'Kundenhub',          hasLlm: true  },
+  { key: 'knowledge',         label: 'Knowledge Base',     hasLlm: true  },
   { key: 'diagram-generator', label: 'Diagram Generator',  hasLlm: true  },
   { key: 'al-app-factory',    label: 'AL App Factory',     hasLlm: true  },
   { key: 'agents',            label: 'Agents',             hasLlm: true  },

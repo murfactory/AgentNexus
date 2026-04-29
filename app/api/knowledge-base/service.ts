@@ -550,7 +550,7 @@ export async function indexContent(
     (isAL || file.type === "pdf") &&
     rawText.length < 50000
   ) {
-    sendLog(`  > [AI] Deep Semantic Research (${ANALYSIS_DEPLOYMENT})...`);
+    sendLog(`  > [AI] Deep Semantic Research (${summaryModel})...`);
     aiMeta = await performDeepAnalysis(file.name, scrubbedText, openai);
     sendLog(`  > [AI] Analysis complete.`);
   }

@@ -40,11 +40,15 @@ export async function GET(_req: NextRequest, ctx: RouteContext) {
     // if the DB hasn't been populated yet. Admin-set DB values always win.
     let extras = cfg.extras;
     if (tileKey === "al-app-factory") {
+        // Spread admin-set extras first, then fill any missing fields from
+        // the legacy AGENT_DEFAULT_* env-vars. `||` (not `??`) so that an
+        // empty-string env-var is treated as "unset" — admin "" stays as "",
+        // missing env-var becomes "".
         extras = {
-            template: extras.template ?? process.env.AGENT_DEFAULT_TEMPLATE ?? "",
-            context: extras.context ?? process.env.AGENT_DEFAULT_CONTEXT ?? "",
-            skills: extras.skills ?? process.env.AGENT_DEFAULT_SKILLS ?? "",
             ...extras,
+            template: extras.template || process.env.AGENT_DEFAULT_TEMPLATE || "",
+            context: extras.context || process.env.AGENT_DEFAULT_CONTEXT || "",
+            skills: extras.skills || process.env.AGENT_DEFAULT_SKILLS || "",
         };
     }
 

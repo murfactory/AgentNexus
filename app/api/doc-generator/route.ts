@@ -146,7 +146,15 @@ export async function POST(request: NextRequest) {
                 usedSources = rag.usedSources;
             } catch (e: unknown) {
                 const message = e instanceof Error ? e.message : "RAG failed";
-                return NextResponse.json({ success: false, error: message }, { status: 403 });
+                // Permission errors must surface (user picked a hub they can't see).
+                if (message.startsWith("Access denied")) {
+                    return NextResponse.json({ success: false, error: message }, { status: 403 });
+                }
+                // Everything else (Azure Search 404 on never-provisioned customer
+                // index, SDK timeout, embedding hiccup) is best-effort: log and
+                // continue without RAG context. The UI shows the empty-state from
+                // PR #214 instead of crashing the whole generation with a 502.
+                console.warn(`[doc-generator] RAG failed (continuing without knowledge): ${message}`);
             }
         }
 

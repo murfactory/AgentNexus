@@ -15,7 +15,10 @@ import {
 import {
     updateSwarmStatus,
     getSwarmWorkspace,
+    getSwarmAgents,
 } from '@/shared/lib/db/swarm-client';
+import { getUserByEmail } from '@/shared/lib/db/workspace-client';
+import { insertNotification } from '@/shared/lib/db/notifications-client';
 import {
     initSwarmBranch,
     tagIteration,
@@ -560,25 +563,91 @@ export async function runSwarmV3(ctx: SwarmExecutionContext): Promise<void> {
             }
         }
 
+        const finalSummary = await buildResultSummaryV3(ctx);
         await updateSwarmStatus(ctx.swarmId, 'completed', {
-            result_summary: buildResultSummary(ctx.flowState),
+            result_summary: finalSummary,
             finished_at: new Date(),
         });
         await addSwarmMessageV2(ctx.swarmId, null, null, 'done',
             `Swarm V3 completed in ${formatRuntime(runtimeSeconds)}. All nodes finished.`
         );
 
+        // V3: Bell-Notification an den User
+        await notifySwarmDone(ctx, 'completed', finalSummary).catch(err => {
+            console.warn('[EngineV3] notifySwarmDone failed:', err?.message);
+        });
+
     } catch (error: any) {
         console.error(`[EngineV3] Swarm ${ctx.swarmId} fatal error:`, error);
 
+        const failSummary = `Error: ${error?.message}`;
         await updateSwarmStatus(ctx.swarmId, 'failed', {
-            result_summary: `Error: ${error?.message}`,
+            result_summary: failSummary,
             finished_at: new Date(),
         });
         await addSwarmMessageV2(ctx.swarmId, null, null, 'err',
             `Swarm V3 failed: ${error?.message}`
         );
+
+        await notifySwarmDone(ctx, 'failed', failSummary).catch(err => {
+            console.warn('[EngineV3] notifySwarmDone failed:', err?.message);
+        });
     }
+}
+
+/**
+ * V3 result-summary: enthält das Lead-Coord-Output (oder, falls kein Lead,
+ * eine Liste aller Agent-Outputs). Wird im Dashboard prominent als „Result"
+ * gerendert wenn der Run fertig ist.
+ */
+async function buildResultSummaryV3(ctx: SwarmExecutionContext): Promise<string> {
+    const agents = await getSwarmAgents(ctx.swarmId);
+    if (agents.length === 0) return 'Swarm completed without agents.';
+
+    const lead = ctx.leadAgentId
+        ? agents.find(a => a.id === ctx.leadAgentId)
+        : agents.find(a => a.spawned_by_agent_id == null);
+
+    if (lead?.last_output) {
+        const others = agents
+            .filter(a => a.id !== lead.id && a.last_output)
+            .map(a => `- **${a.agent_name}**: ${(a.last_output ?? '').slice(0, 200).replace(/\s+/g, ' ').trim()}…`);
+        const tail = others.length ? `\n\n---\n_Sub-Agents (${others.length}):_\n${others.join('\n')}` : '';
+        return `${lead.last_output}${tail}`;
+    }
+
+    // Fallback: concatenate everything
+    return agents
+        .map(a => `## ${a.agent_name}\n${a.last_output ?? '(no output)'}`)
+        .join('\n\n---\n\n');
+}
+
+/**
+ * V3 bell-notification: insert per Notification an die globale UI.
+ * Source = 'swarm', SourceId = swarmId, LinkUrl öffnet das Dashboard.
+ */
+async function notifySwarmDone(
+    ctx: SwarmExecutionContext,
+    status: 'completed' | 'failed',
+    body: string,
+): Promise<void> {
+    const me = await getUserByEmail(ctx.userId);
+    if (!me?.id) return;
+
+    const workspace = await getSwarmWorkspace(ctx.swarmId);
+    const name = workspace?.name ?? 'Swarm';
+    const title = status === 'completed'
+        ? `Swarm "${name}" fertig`
+        : `Swarm "${name}" fehlgeschlagen`;
+
+    await insertNotification({
+        userId: me.id,
+        source: 'swarm',
+        sourceId: ctx.swarmId,
+        title,
+        body: body.slice(0, 900),
+        linkUrl: `/de/swarm`,
+    });
 }
 
 // =============================================

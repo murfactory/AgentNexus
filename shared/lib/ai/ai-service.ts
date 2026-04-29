@@ -153,7 +153,7 @@ export async function generateCompletionWithTools(
     onStepFinish?: (step: StepResult<ToolSet>) => void | Promise<void>;
     abortSignal?: AbortSignal;
   }
-): Promise<{ text: string; steps: number; toolCalls: string[] }> {
+): Promise<{ text: string; steps: number; toolCalls: string[]; usage: { inputTokens: number; outputTokens: number; totalTokens: number } }> {
   const model = getVercelAIModel(modelId);
 
   const result = await generateText({
@@ -170,10 +170,18 @@ export async function generateCompletionWithTools(
     ?.flatMap(s => (s as any).toolCalls || [])
     .map((tc: any) => tc.toolName || 'unknown') || [];
 
+  // V3: Sum token usage across all steps for cost tracking.
+  // Vercel AI SDK exposes per-step usage; total is also on result.usage.
+  const usage = (result as any).usage ?? {};
+  const inputTokens = Number(usage.inputTokens ?? usage.promptTokens ?? 0);
+  const outputTokens = Number(usage.outputTokens ?? usage.completionTokens ?? 0);
+  const totalTokens = Number(usage.totalTokens ?? inputTokens + outputTokens);
+
   return {
     text: result.text,
     steps: result.steps?.length || 1,
     toolCalls: allToolCalls,
+    usage: { inputTokens, outputTokens, totalTokens },
   };
 }
 

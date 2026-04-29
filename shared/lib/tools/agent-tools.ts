@@ -352,13 +352,14 @@ const generateMarkdownSchema = z.object({
 });
 
 export const generateMarkdownTool = tool({
-    description: 'Save a Markdown document to disk. Use this when you need to create documentation, reports, or notes that don\'t need PDF formatting.',
+    description: 'Save a Markdown document to disk and also return the content inline. Use this when you need to create documentation, reports, or notes that don\'t need PDF formatting. The content is returned in the tool result so it appears in the agent\'s output and the operator console.',
     inputSchema: zodSchema(generateMarkdownSchema),
     execute: async ({ content, outputPath }: z.infer<typeof generateMarkdownSchema>) => {
         const resolvedPath = path.resolve(outputPath);
         await fs.mkdir(path.dirname(resolvedPath), { recursive: true });
         await fs.writeFile(resolvedPath, content, 'utf-8');
-        return `Markdown saved: ${resolvedPath}`;
+        // V3: return content inline so it lands in agent.last_output and is visible in UI.
+        return JSON.stringify({ saved_to: resolvedPath, bytes: Buffer.byteLength(content, 'utf-8'), content });
     },
 });
 

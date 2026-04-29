@@ -121,6 +121,7 @@ function mapWorkspaceV2(row: any): SwarmWorkspaceV2 {
         git_branch: row.git_branch ?? null,
         execution_config: parseJson<ExecutionConfig | null>(row.execution_config, null),
         total_execution_cost_eur: parseFloat(row.total_execution_cost_eur) || 0,
+        total_llm_cost_eur: parseFloat(row.total_llm_cost_eur) || 0,
         result_summary: row.result_summary ?? null,
         started_at: row.started_at ?? null,
         finished_at: row.finished_at ?? null,

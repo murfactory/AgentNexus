@@ -15,6 +15,7 @@ import {
     getSubscribedChannelMessages,
 } from '@/shared/lib/db/swarm-v2-client';
 import { getOperatorMessagesForAgent } from '@/shared/lib/db/swarm-v3-client';
+import { addLlmCost } from '@/shared/lib/db/swarm-v3-client';
 import { buildToolsForAgent } from './tool-registry';
 import type {
     SwarmExecutionContext,
@@ -189,8 +190,21 @@ async function runSingleAgent(
             last_activity: new Date().toISOString(),
         });
 
+        // V3: aggregate LLM token cost on the workspace.
+        // Foundry-Default-Rates für gpt-5.4: ~€0.0005/1k input, €0.0015/1k output.
+        // Dies ist eine einfache Schätzung — in M3 ersetzen wir es mit einem
+        // pro-Modell-Lookup, falls präzisere Abrechnung gewünscht ist.
+        const inputCostEur = (result.usage.inputTokens / 1000) * 0.0005;
+        const outputCostEur = (result.usage.outputTokens / 1000) * 0.0015;
+        const llmCostEur = inputCostEur + outputCostEur;
+        if (llmCostEur > 0) {
+            await addLlmCost(ctx.swarmId, llmCostEur).catch(err => {
+                console.warn('[agent-executor] addLlmCost failed:', err?.message);
+            });
+        }
+
         await addSwarmMessageV2(ctx.swarmId, agent.id, null, 'done',
-            `Agent "${agent.agent_name}" completed in ${runtimeSeconds}s (${result.steps} step(s), ${result.toolCalls.length} tool call(s)).`,
+            `Agent "${agent.agent_name}" completed in ${runtimeSeconds}s (${result.steps} step(s), ${result.toolCalls.length} tool call(s), ~€${llmCostEur.toFixed(4)} LLM).`,
         );
 
         // ── 12. Parse supervisor result if applicable ──

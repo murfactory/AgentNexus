@@ -16,6 +16,22 @@ function parseJson<T>(raw: string | null | undefined, fallback: T): T {
 }
 
 /**
+ * Atomically add `amountEur` to SwarmWorkspaces.total_llm_cost_eur.
+ * Used by agent-executor after each generateText call.
+ */
+export async function addLlmCost(swarmId: string, amountEur: number): Promise<void> {
+    const pool = await getPool();
+    await pool.request()
+        .input('id', sql.UniqueIdentifier, swarmId)
+        .input('amt', sql.Decimal(10, 4), amountEur)
+        .query(`
+            UPDATE SwarmWorkspaces
+               SET total_llm_cost_eur = ISNULL(total_llm_cost_eur, 0) + @amt
+             WHERE id = @id
+        `);
+}
+
+/**
  * Read all skills for a user with their currently-active prompt_snippet
  * resolved from SwarmAgentSkillVersions (active_version_id pointer).
  */

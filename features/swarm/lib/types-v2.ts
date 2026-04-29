@@ -204,6 +204,8 @@ export interface SwarmWorkspaceV2 {
     git_branch: string | null;
     execution_config: ExecutionConfig | null;
     total_execution_cost_eur: number;
+    /** V3: Foundry-Token-Kosten, separat zur ACI-Code-Execution. */
+    total_llm_cost_eur?: number;
     result_summary: string | null;
     started_at: string | null;
     finished_at: string | null;

@@ -59,7 +59,7 @@ export function useSwarmStreamV2(swarmId: string | null) {
                 messages: data.messages,
                 channels: data.channels,
                 executions: data.executions,
-                totalCost: data.workspace?.total_execution_cost_eur ?? prev.totalCost,
+                totalCost: ((data.workspace?.total_execution_cost_eur ?? 0) + (data.workspace?.total_llm_cost_eur ?? 0)) || prev.totalCost,
                 error: null,
             }));
 
@@ -104,7 +104,7 @@ export function useSwarmStreamV2(swarmId: string | null) {
                     messages: data.messages ?? prev.messages,
                     channels: data.channels ?? prev.channels,
                     executions: data.executions ?? prev.executions,
-                    totalCost: data.workspace?.total_execution_cost_eur ?? prev.totalCost,
+                    totalCost: ((data.workspace?.total_execution_cost_eur ?? 0) + (data.workspace?.total_llm_cost_eur ?? 0)) || prev.totalCost,
                     connected: true,
                     error: null,
                 }));

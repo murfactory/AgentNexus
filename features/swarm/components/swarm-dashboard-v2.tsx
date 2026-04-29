@@ -5,6 +5,8 @@ import { useSwarmStreamV2 } from '@/shared/lib/hooks/use-swarm-stream-v2';
 import { CostIndicator } from './cost-indicator';
 import { SwarmGraph } from './swarm-graph';
 import { LiveActivityFeed } from './live-activity-feed';
+import { ResultPanel } from './result-panel';
+import { AgentDetailDrawer } from './agent-detail-drawer';
 import { TaskBoard } from './task-board';
 import { ControlLayer } from './control-layer';
 import { ExecutionLayer } from './execution-layer';
@@ -487,8 +489,21 @@ export function SwarmDashboardV2({ swarmId, onBack }: SwarmDashboardV2Props) {
                 </div>
             </div>
 
+            {/* V3: Result Panel — prominenter Markdown-Output wenn der Run fertig ist */}
+            <ResultPanel
+                status={workspace.status}
+                resultSummary={workspace.result_summary}
+                finishedAt={workspace.finished_at}
+            />
+
             {/* Bottom: Live Activity Feed */}
             <LiveActivityFeed messages={v1Messages} />
+
+            {/* V3: Agent-Detail-Drawer — öffnet bei focusedAgentId */}
+            <AgentDetailDrawer
+                agent={focusedAgentId ? (v1Agents.find(a => a.id === focusedAgentId) ?? null) : null}
+                onClose={() => setFocusedAgentId(null)}
+            />
         </div>
     );
 }

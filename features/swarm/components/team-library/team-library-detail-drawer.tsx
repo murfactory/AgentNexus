@@ -21,6 +21,8 @@ import type {
 } from '@/features/swarm/lib/types-v2';
 import { InputForm, isInputFormValid } from './input-form';
 import { resolveMissionTemplate } from '@/features/swarm/lib/mission-resolver';
+import { RunModeSelector, resolveCronForMode, type RunMode } from './run-mode-selector';
+import { validateCron } from '@/features/swarm/lib/cron';
 
 /**
  * Migration 032 added icon_emoji to SwarmTeamTemplates;
@@ -66,10 +68,20 @@ export function TeamLibraryDetailDrawer({
     const [rolesLoading, setRolesLoading] = useState(false);
     const [rolesError, setRolesError] = useState<string | null>(null);
     const [values, setValues] = useState<InputValues>({});
+    // M3a: schedule-mode state. `once` keeps the existing one-off-run flow.
+    const [runMode, setRunMode] = useState<RunMode>('once');
+    const [customCron, setCustomCron] = useState<string>('');
+    const [scheduleSubmitting, setScheduleSubmitting] = useState(false);
+    const [scheduleError, setScheduleError] = useState<string | null>(null);
+    const [scheduleSuccess, setScheduleSuccess] = useState<{ nextRunAt: string } | null>(null);
 
-    // Reset input values whenever a different template is opened.
+    // Reset input values + schedule state whenever a different template is opened.
     useEffect(() => {
         setValues({});
+        setRunMode('once');
+        setCustomCron('');
+        setScheduleError(null);
+        setScheduleSuccess(null);
     }, [template?.id]);
 
     // Lazy-fetch roles the first time the drawer opens.
@@ -191,7 +203,7 @@ export function TeamLibraryDetailDrawer({
     // Compute submit-validity + a payload that always exposes
     // `mission_text` so the parent can build the legacy `mission` field.
     let canSubmit = false;
-    let submitLabel = 'Mit diesem Team starten';
+    let onceLabel = 'Mit diesem Team starten';
     let payload: InputValues = values;
     if (useFormPath) {
         canSubmit = isInputFormValid(schema, values);
@@ -203,7 +215,7 @@ export function TeamLibraryDetailDrawer({
             }
         }
         payload = materialized;
-        if (!canSubmit) submitLabel = 'Pflichtfelder ausfüllen';
+        if (!canSubmit) onceLabel = 'Pflichtfelder ausfüllen';
     } else {
         // M2b-2: InputValues now allows PickerValue objects, but the
         // schema-less fallback only ever uses the legacy `mission_text` string
@@ -212,10 +224,65 @@ export function TeamLibraryDetailDrawer({
         const fallbackMission =
             typeof rawMission === 'string' ? rawMission.trim() : '';
         canSubmit = fallbackMission.length >= MIN_MISSION_LENGTH;
-        submitLabel = canSubmit
+        onceLabel = canSubmit
             ? 'Mit diesem Team starten'
             : 'Mission eingeben (min. 10 Zeichen)';
         payload = { ...values, mission_text: fallbackMission };
+    }
+
+    // M3a: schedule-mode submit-state. Once `runMode !== 'once'`, the inputs
+    // must still validate AND the cron expression must parse.
+    const cronExpression = resolveCronForMode(runMode, customCron);
+    const cronValid =
+        runMode === 'once'
+            ? true
+            : !!cronExpression && validateCron(cronExpression).ok;
+    const scheduleCanSubmit = canSubmit && cronValid && !scheduleSubmitting && !scheduleSuccess;
+    const submitLabel =
+        runMode === 'once'
+            ? onceLabel
+            : scheduleSubmitting
+                ? 'Schedule wird angelegt …'
+                : !cronValid
+                    ? 'Cron-Ausdruck ungültig'
+                    : !canSubmit
+                        ? onceLabel
+                        : 'Schedule anlegen';
+
+    async function handleSubmitClick() {
+        if (!template) return;
+        if (runMode === 'once') {
+            onUseTemplate(template.id, payload);
+            return;
+        }
+        if (!cronExpression) return;
+        setScheduleError(null);
+        setScheduleSubmitting(true);
+        try {
+            const res = await fetch('/api/swarm/schedules', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    template_id: template.id,
+                    name: `${template.name} (Auto)`,
+                    cron_expression: cronExpression,
+                    input_values: payload,
+                }),
+            });
+            const json = await res.json();
+            if (!res.ok) {
+                throw new Error(json?.error ?? `HTTP ${res.status}`);
+            }
+            setScheduleSuccess({ nextRunAt: json.schedule?.next_run_at ?? '' });
+            setTimeout(() => {
+                onClose();
+            }, 1500);
+        } catch (err: unknown) {
+            const message = err instanceof Error ? err.message : 'Unbekannter Fehler';
+            setScheduleError(message);
+        } finally {
+            setScheduleSubmitting(false);
+        }
     }
 
     return (
@@ -396,9 +463,35 @@ export function TeamLibraryDetailDrawer({
                             {missionPreview || '— Inputs befüllen —'}
                         </div>
                     )}
+
+                    {/* M3a: Run-Mode selector (Einmalig / Täglich / Wöchentlich / Custom Cron) */}
+                    <RunModeSelector
+                        value={runMode}
+                        onChange={(mode) => setRunMode(mode)}
+                        customCron={customCron}
+                        onCustomCronChange={setCustomCron}
+                    />
+
+                    {scheduleError && (
+                        <div className="px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-300">
+                            {scheduleError}
+                        </div>
+                    )}
+
+                    {scheduleSuccess && (
+                        <div className="px-3 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300">
+                            Schedule angelegt. Nächste Ausführung: {scheduleSuccess.nextRunAt
+                                ? new Date(scheduleSuccess.nextRunAt).toLocaleString('de-DE', {
+                                    dateStyle: 'short',
+                                    timeStyle: 'short',
+                                })
+                                : '—'}
+                        </div>
+                    )}
+
                     <button
-                        onClick={() => onUseTemplate(template.id, payload)}
-                        disabled={!canSubmit}
+                        onClick={handleSubmitClick}
+                        disabled={runMode === 'once' ? !canSubmit : !scheduleCanSubmit}
                         className="w-full px-4 py-3 rounded-lg text-sm font-semibold
                             text-white bg-gradient-to-r from-purple-600 to-cyan-600
                             hover:from-purple-500 hover:to-cyan-500

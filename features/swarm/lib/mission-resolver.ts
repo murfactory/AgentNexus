@@ -23,12 +23,17 @@
  * @param template Raw template string with `{{...}}` placeholders.
  * @param values   Field-keyed payload (string or PickerValue object per field).
  * @param now      Reference date for `{{now}}` / `{{now±Nd}}`. Defaults to `new Date()`.
+ * @param extras   Optional extra context (M3a). Path lookups try `extras` first
+ *                 and fall back to `values` so e.g. `{{last_run_at}}` resolves
+ *                 from `extras.last_run_at` even when the user-form payload
+ *                 does not carry that key.
  * @returns        Substituted string. Unresolved placeholders collapse to empty.
  */
 export function resolveMissionTemplate(
     template: string,
     values: Record<string, unknown>,
     now: Date = new Date(),
+    extras?: Record<string, unknown>,
 ): string {
     return template.replace(/\{\{([^}]+)\}\}/g, (_, expr: string) => {
         const [pathPartRaw, ...filterParts] = expr.split('|').map((s) => s.trim());
@@ -47,13 +52,25 @@ export function resolveMissionTemplate(
         }
 
         // ── Path lookup: "customer.name" → values.customer.name ──
+        // M3a: extras (e.g. `last_run_at`) is consulted FIRST so cron-driven
+        // schedule context can override user-form values for shared keys.
         const parts = pathPart.split('.');
-        let v: unknown = values;
-        for (const p of parts) {
-            if (v && typeof v === 'object' && p in (v as Record<string, unknown>)) {
-                v = (v as Record<string, unknown>)[p];
-            } else {
-                v = undefined;
+        const sources: Array<Record<string, unknown> | undefined> = [extras, values];
+        let v: unknown = undefined;
+        for (const source of sources) {
+            if (!source) continue;
+            let cur: unknown = source;
+            let ok = true;
+            for (const p of parts) {
+                if (cur && typeof cur === 'object' && p in (cur as Record<string, unknown>)) {
+                    cur = (cur as Record<string, unknown>)[p];
+                } else {
+                    ok = false;
+                    break;
+                }
+            }
+            if (ok && cur !== undefined && cur !== null && cur !== '') {
+                v = cur;
                 break;
             }
         }

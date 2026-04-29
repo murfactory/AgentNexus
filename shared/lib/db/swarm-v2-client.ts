@@ -21,7 +21,9 @@ import type {
     RolePermissions,
     Attachment,
     InputSchema,
+    InputValues,
 } from '@/features/swarm/lib/types-v2';
+import type { SwarmSchedule } from '@/features/swarm/lib/types-v3';
 
 // =============================================
 // HELPERS
@@ -816,6 +818,8 @@ export interface CreateSwarmWorkspaceV2Params {
     modelId?: string;
     /** M2b-1: payload from the team-library drawer's <InputForm>. */
     inputValues?: Record<string, unknown>;
+    /** M3a: link this run back to its parent schedule (null for one-off runs). */
+    scheduleId?: string | null;
 }
 
 export async function createSwarmWorkspaceV2(
@@ -841,12 +845,13 @@ export async function createSwarmWorkspaceV2(
         .input('settings', sql.NVarChar, settings)
         .input('engineVersion', sql.NVarChar, 'v3')
         .input('inputValues', sql.NVarChar, inputValuesJson)
+        .input('scheduleId', sql.UniqueIdentifier, params.scheduleId ?? null)
         .query(`
             INSERT INTO SwarmWorkspaces
-                (user_id, name, mission, flow_graph, template_id, effort_level, max_spawnable_agents, max_iterations, execution_config, git_repo_path, settings, engine_version, input_values)
+                (user_id, name, mission, flow_graph, template_id, effort_level, max_spawnable_agents, max_iterations, execution_config, git_repo_path, settings, engine_version, input_values, schedule_id)
             OUTPUT INSERTED.*
             VALUES
-                (@userId, @name, @mission, @flowGraph, @flowTemplateId, @effortLevel, @maxSpawnableAgents, @maxIterations, @executionConfig, @gitRepoPath, @settings, @engineVersion, @inputValues)
+                (@userId, @name, @mission, @flowGraph, @flowTemplateId, @effortLevel, @maxSpawnableAgents, @maxIterations, @executionConfig, @gitRepoPath, @settings, @engineVersion, @inputValues, @scheduleId)
         `);
     return mapWorkspaceV2(result.recordset[0]);
 }
@@ -1099,4 +1104,186 @@ export async function addSwarmMessageV2(
             .input('agentId', sql.UniqueIdentifier, fromAgentId)
             .query('UPDATE SwarmAgents SET message_count = message_count + 1 WHERE id = @agentId');
     }
+}
+
+// =============================================
+// SWARM SCHEDULES (M3a — cron-driven recurring runs)
+// =============================================
+
+function mapSchedule(row: any): SwarmSchedule {
+    return {
+        id: row.id,
+        user_id: row.user_id,
+        template_id: row.template_id,
+        name: row.name,
+        cron_expression: row.cron_expression,
+        input_values: parseJson<InputValues | null>(row.input_values, null),
+        enabled: !!row.enabled,
+        last_run_at: row.last_run_at ?? null,
+        next_run_at: row.next_run_at ?? null,
+        created_at: row.created_at,
+    };
+}
+
+export async function listSchedules(userId: string): Promise<SwarmSchedule[]> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('userId', sql.NVarChar, userId)
+        .query(`
+            SELECT * FROM SwarmSchedules
+            WHERE user_id = @userId
+            ORDER BY created_at DESC
+        `);
+    return result.recordset.map(mapSchedule);
+}
+
+export async function getSchedule(id: string): Promise<SwarmSchedule | null> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('id', sql.UniqueIdentifier, id)
+        .query('SELECT * FROM SwarmSchedules WHERE id = @id');
+    return result.recordset[0] ? mapSchedule(result.recordset[0]) : null;
+}
+
+export interface CreateScheduleParams {
+    userId: string;
+    templateId: string;
+    name: string;
+    cronExpression: string;
+    inputValues: InputValues | null;
+    nextRunAt: Date;
+    enabled?: boolean;
+}
+
+export async function createSchedule(opts: CreateScheduleParams): Promise<SwarmSchedule> {
+    const pool = await getPool();
+    const inputValuesJson =
+        opts.inputValues && Object.keys(opts.inputValues).length > 0
+            ? JSON.stringify(opts.inputValues)
+            : null;
+    const result = await pool.request()
+        .input('userId', sql.NVarChar, opts.userId)
+        .input('templateId', sql.UniqueIdentifier, opts.templateId)
+        .input('name', sql.NVarChar, opts.name)
+        .input('cronExpression', sql.NVarChar, opts.cronExpression)
+        .input('inputValues', sql.NVarChar, inputValuesJson)
+        .input('enabled', sql.Bit, opts.enabled === false ? 0 : 1)
+        .input('nextRunAt', sql.DateTime2, opts.nextRunAt)
+        .query(`
+            INSERT INTO SwarmSchedules
+                (user_id, template_id, name, cron_expression, input_values, enabled, next_run_at)
+            OUTPUT INSERTED.*
+            VALUES
+                (@userId, @templateId, @name, @cronExpression, @inputValues, @enabled, @nextRunAt)
+        `);
+    return mapSchedule(result.recordset[0]);
+}
+
+export interface UpdateSchedulePatch {
+    enabled?: boolean;
+    cronExpression?: string;
+    name?: string;
+    nextRunAt?: Date;
+}
+
+/**
+ * Updates a schedule. Caller must restrict by user_id externally; this helper
+ * applies a hard `WHERE id = @id AND user_id = @userId` to prevent cross-tenant edits.
+ */
+export async function updateSchedule(
+    id: string,
+    userId: string,
+    patch: UpdateSchedulePatch,
+): Promise<void> {
+    const pool = await getPool();
+    const setClauses: string[] = [];
+    const request = pool.request()
+        .input('id', sql.UniqueIdentifier, id)
+        .input('userId', sql.NVarChar, userId);
+
+    if (patch.enabled !== undefined) {
+        request.input('enabled', sql.Bit, patch.enabled ? 1 : 0);
+        setClauses.push('enabled = @enabled');
+    }
+    if (patch.cronExpression !== undefined) {
+        request.input('cronExpression', sql.NVarChar, patch.cronExpression);
+        setClauses.push('cron_expression = @cronExpression');
+    }
+    if (patch.name !== undefined) {
+        request.input('name', sql.NVarChar, patch.name);
+        setClauses.push('name = @name');
+    }
+    if (patch.nextRunAt !== undefined) {
+        request.input('nextRunAt', sql.DateTime2, patch.nextRunAt);
+        setClauses.push('next_run_at = @nextRunAt');
+    }
+
+    if (setClauses.length === 0) return;
+
+    await request.query(
+        `UPDATE SwarmSchedules SET ${setClauses.join(', ')} WHERE id = @id AND user_id = @userId`
+    );
+}
+
+export async function deleteSchedule(id: string, userId: string): Promise<void> {
+    const pool = await getPool();
+    await pool.request()
+        .input('id', sql.UniqueIdentifier, id)
+        .input('userId', sql.NVarChar, userId)
+        .query('DELETE FROM SwarmSchedules WHERE id = @id AND user_id = @userId');
+}
+
+/**
+ * Returns schedules whose `next_run_at` is in the past (or now) and which are
+ * enabled. Used by the tick endpoint to find due schedules.
+ */
+export async function getDueSchedules(now: Date): Promise<SwarmSchedule[]> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('now', sql.DateTime2, now)
+        .query(`
+            SELECT * FROM SwarmSchedules
+            WHERE enabled = 1 AND next_run_at IS NOT NULL AND next_run_at <= @now
+            ORDER BY next_run_at ASC
+        `);
+    return result.recordset.map(mapSchedule);
+}
+
+/**
+ * Atomically updates `last_run_at` + `next_run_at` after a schedule has been
+ * processed by the tick endpoint. Updated BEFORE the actual run is fired so a
+ * long-running execution does not block subsequent ticks.
+ */
+export async function markScheduleRun(
+    id: string,
+    lastRunAt: Date,
+    nextRunAt: Date,
+): Promise<void> {
+    const pool = await getPool();
+    await pool.request()
+        .input('id', sql.UniqueIdentifier, id)
+        .input('lastRunAt', sql.DateTime2, lastRunAt)
+        .input('nextRunAt', sql.DateTime2, nextRunAt)
+        .query(`
+            UPDATE SwarmSchedules
+            SET last_run_at = @lastRunAt,
+                next_run_at = @nextRunAt
+            WHERE id = @id
+        `);
+}
+
+/**
+ * Returns true if the given schedule has a workspace currently in `running`
+ * or `paused` state. Used by the tick endpoint to skip overlapping runs.
+ */
+export async function hasActiveRunForSchedule(scheduleId: string): Promise<boolean> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('scheduleId', sql.UniqueIdentifier, scheduleId)
+        .query(`
+            SELECT TOP 1 status FROM SwarmWorkspaces
+            WHERE schedule_id = @scheduleId AND status IN ('running', 'paused')
+            ORDER BY created_at DESC
+        `);
+    return result.recordset.length > 0;
 }

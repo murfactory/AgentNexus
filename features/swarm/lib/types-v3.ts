@@ -414,7 +414,7 @@ export interface SwarmSchedule {
     template_id: string;
     name: string;
     cron_expression: string;
-    input_values: Record<string, unknown> | null;
+    input_values: InputValues | null;
     enabled: boolean;
     last_run_at: string | null;
     next_run_at: string | null;

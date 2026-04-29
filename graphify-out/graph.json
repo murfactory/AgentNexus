@@ -42379,8 +42379,8 @@
       "source_file": "features\\azure-costs\\lib\\thresholds.ts",
       "source_location": "L129",
       "weight": 1.0,
-      "_src": "thresholds_checkandnotifythresholds",
-      "_tgt": "format_formatmoney",
+      "_src": "format_formatmoney",
+      "_tgt": "thresholds_checkandnotifythresholds",
       "source": "format_formatmoney",
       "target": "thresholds_checkandnotifythresholds"
     },

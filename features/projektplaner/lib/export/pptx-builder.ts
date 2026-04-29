@@ -8,9 +8,10 @@ import type {
   ProjectRisk,
   TrafficLight,
 } from "../../types";
-import { renderTimelinePng, computeRange } from "./timeline-renderer";
+import { computeRange } from "./timeline-renderer";
 import { renderAmpelDot } from "./ampel-renderer";
-import { isoWeek } from "../weeks";
+import { addWeeks, isoWeek, weekDiff } from "../weeks";
+import { PHASE_KEYS, PHASE_LABELS, PHASE_COLORS } from "../../types";
 
 // ──────────────────────────────────────────────────────────────
 // RSM Ebner Stolz brand
@@ -108,45 +109,101 @@ function ampelColor(s: TrafficLight): string {
 // Slides
 // ──────────────────────────────────────────────────────────────
 
+// ──────────────────────────────────────────────────────────────
+// Cover (Slide 1) — RSM Ebner Stolz brand cover.
+// Dark navy background, blocky brand-blue mosaic in lower-right
+// (algorithmic recreation), white headline + meta, RSM-textmark.
+// ──────────────────────────────────────────────────────────────
+
+const NAVY_BG = "001E40";        // dark navy
+const NAVY_BLOCK = "0099CC";     // brand-blue blocks
+const NAVY_BLOCK_DIM = "0080AC"; // slightly darker block for variation
+const RSM_GREEN = "8DC73F";       // small green accent square in the logo
+
+function buildCoverMosaic(s: PptxGenJS.Slide): void {
+  // Fill entire slide with navy background
+  s.addShape("rect", {
+    x: 0, y: 0, w: SLIDE_W, h: SLIDE_H,
+    fill: { color: NAVY_BG }, line: { color: NAVY_BG },
+  });
+
+  // Mosaic of pixel-style blocks in the lower-right corner that
+  // approximates the original RSM cover design — randomised but
+  // deterministic per slide so the output is stable.
+  const tile = 0.3; // inches
+  const cols = Math.ceil((SLIDE_W * 0.55) / tile);
+  const rows = Math.ceil((SLIDE_H * 0.7) / tile);
+  const startX = SLIDE_W - cols * tile;
+  const startY = SLIDE_H - rows * tile;
+
+  // Pseudo-random with a fixed seed so renders are reproducible
+  let seed = 42;
+  const rand = () => {
+    seed = (seed * 9301 + 49297) % 233280;
+    return seed / 233280;
+  };
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      // Density gradient: more blocks toward bottom-right corner
+      const cornerProx =
+        (c / cols) * 0.6 + (r / rows) * 0.6;
+      const fillProb = Math.max(0, cornerProx - 0.25);
+      if (rand() > fillProb) continue;
+
+      const variant = rand();
+      const color = variant < 0.85 ? NAVY_BLOCK : NAVY_BLOCK_DIM;
+      s.addShape("rect", {
+        x: startX + c * tile,
+        y: startY + r * tile,
+        w: tile - 0.02,
+        h: tile - 0.02,
+        fill: { color },
+        line: { color },
+      });
+    }
+  }
+}
+
 async function buildSlide1Cover(pres: PptxGenJS, input: BuilderInput): Promise<void> {
   const s = pres.addSlide();
-  strapline(s, input.customer_name);
-  pageTitle(s, "Project status - Overview");
+  buildCoverMosaic(s);
 
-  // Brand-blue accent bar to anchor the cover visually
-  s.addShape("rect", {
-    x: 0.4, y: 2.4, w: 0.15, h: 1.6,
-    fill: { color: BRAND_BLUE }, line: { color: BRAND_BLUE },
+  // RSM Ebner Stolz textmark (top-right, matches the original logo block)
+  s.addShape("rect", { x: 11.5, y: 0.35, w: 0.15, h: 0.18, fill: { color: "C0C0C0" }, line: { color: "C0C0C0" } });
+  s.addShape("rect", { x: 11.7, y: 0.35, w: 0.18, h: 0.18, fill: { color: RSM_GREEN }, line: { color: RSM_GREEN } });
+  s.addShape("rect", { x: 11.92, y: 0.35, w: 0.6, h: 0.18, fill: { color: BRAND_BLUE }, line: { color: BRAND_BLUE } });
+  s.addText("RSM", {
+    x: 11.5, y: 0.55, w: 1.5, h: 0.4,
+    fontFace: FONT_FAMILY, fontSize: 26, bold: true, color: "FFFFFF",
+  });
+  s.addText("EBNER\nSTOLZ", {
+    x: 12.05, y: 0.55, w: 1.0, h: 0.6,
+    fontFace: FONT_FAMILY, fontSize: 11, bold: true, color: "FFFFFF",
+    paraSpaceBefore: 0, paraSpaceAfter: 0,
   });
 
+  // Headline
+  s.addText("Weekly Status Report", {
+    x: 0.7, y: 3.6, w: 8.5, h: 0.6,
+    fontFace: FONT_FAMILY, fontSize: 28, color: "FFFFFF",
+  });
+
+  // Project name
   s.addText(input.project.name, {
-    x: 0.8, y: 2.4, w: 12.0, h: 0.9,
-    fontFace: FONT_FAMILY, fontSize: 40, bold: true, color: TEXT_DARK,
-    valign: "middle",
+    x: 0.7, y: 4.2, w: 8.5, h: 0.5,
+    fontFace: FONT_FAMILY, fontSize: 18, color: "FFFFFF",
   });
 
-  s.addText([
-    { text: "Berichtswoche\n", options: { color: TEXT_MUTED, fontSize: 11 } },
-    { text: `KW ${isoWeek(input.status.report_date)} · ${input.status.report_date}`, options: { color: TEXT_DARK, fontSize: 18, bold: true } },
-  ], {
-    x: 0.8, y: 3.35, w: 12.0, h: 0.7,
-    fontFace: FONT_FAMILY,
-    valign: "top",
+  // Date / KW (smaller, below)
+  s.addText(input.status.report_date, {
+    x: 0.7, y: 4.95, w: 8.5, h: 0.3,
+    fontFace: FONT_FAMILY, fontSize: 12, color: "FFFFFF",
   });
-
-  // Customer line below — matches the title-page style of the original deck
-  if (input.customer_name) {
-    s.addText([
-      { text: "Kunde\n", options: { color: TEXT_MUTED, fontSize: 11 } },
-      { text: input.customer_name, options: { color: TEXT_DARK, fontSize: 18 } },
-    ], {
-      x: 0.8, y: 4.2, w: 12.0, h: 0.7,
-      fontFace: FONT_FAMILY,
-      valign: "top",
-    });
-  }
-
-  pageFooter(s, 1);
+  s.addText(`KW ${isoWeek(input.status.report_date)}`, {
+    x: 0.7, y: 5.25, w: 8.5, h: 0.3,
+    fontFace: FONT_FAMILY, fontSize: 12, color: "FFFFFF",
+  });
 }
 
 async function buildSlide2Timeline(pres: PptxGenJS, input: BuilderInput): Promise<void> {
@@ -155,18 +212,124 @@ async function buildSlide2Timeline(pres: PptxGenJS, input: BuilderInput): Promis
   pageTitle(s, "Project status - Timeline");
 
   const { rangeStart, rangeWeeks } = computeRange(input.phases, input.milestones);
-  const png = await renderTimelinePng({
-    phases: input.phases,
-    milestones: input.milestones,
-    rangeStart,
-    rangeWeeks,
-  });
-  s.addImage({
-    data: `data:image/png;base64,${png.toString("base64")}`,
-    x: 0.4, y: 1.5, w: 12.5, h: 5,
+
+  // Layout — all in inches, all native pptx shapes (no rasterised image).
+  const CHART_X = 1.6;       // left edge after lane labels
+  const CHART_Y = 2.0;       // top of week-header line
+  const CHART_W = 11.4;      // width of chart area
+  const CHART_H = 4.6;       // height of chart area (incl. lanes)
+  const HEADER_H = 0.35;     // KW labels strip
+  const LANE_H = (CHART_H - HEADER_H) / PHASE_KEYS.length;
+  const cellW = CHART_W / Math.max(1, rangeWeeks);
+
+  const xOfWeek = (mondayStr: string) =>
+    CHART_X + weekDiff(rangeStart, mondayStr) * cellW;
+  const laneTop = (i: number) => CHART_Y + HEADER_H + i * LANE_H;
+
+  // Background tint for lane rows (subtle banding)
+  for (let i = 0; i < PHASE_KEYS.length; i++) {
+    if (i % 2 === 0) {
+      s.addShape("rect", {
+        x: CHART_X, y: laneTop(i), w: CHART_W, h: LANE_H,
+        fill: { color: "F8FAFC" }, line: { color: "F8FAFC" },
+      });
+    }
+  }
+
+  // Week-header gridlines + KW labels
+  for (let i = 0; i <= rangeWeeks; i++) {
+    const x = CHART_X + i * cellW;
+    s.addShape("line", {
+      x, y: CHART_Y, w: 0, h: CHART_H,
+      line: { color: "E5E7EB", width: 0.5 },
+    });
+    if (i < rangeWeeks) {
+      s.addText(`KW ${isoWeek(addWeeks(rangeStart, i))}`, {
+        x: x, y: CHART_Y, w: cellW, h: HEADER_H,
+        fontFace: FONT_FAMILY, fontSize: 9, color: "6B7280",
+        align: "center", valign: "middle",
+      });
+    }
+  }
+
+  // Lane labels (left of chart)
+  PHASE_KEYS.forEach((k, i) => {
+    s.addText(PHASE_LABELS[k], {
+      x: 0.4, y: laneTop(i), w: CHART_X - 0.5, h: LANE_H,
+      fontFace: FONT_FAMILY, fontSize: 11, bold: true, color: TEXT_DARK,
+      align: "right", valign: "middle",
+    });
+    // Bottom border of each lane
+    s.addShape("line", {
+      x: CHART_X, y: laneTop(i) + LANE_H, w: CHART_W, h: 0,
+      line: { color: "F3F4F6", width: 0.5 },
+    });
   });
 
+  // Phase bars
+  for (const ph of input.phases) {
+    const lane = PHASE_KEYS.indexOf(ph.phase_key);
+    if (lane < 0) continue;
+    const x = xOfWeek(ph.start_week);
+    const w = (weekDiff(ph.start_week, ph.end_week) + 1) * cellW;
+    const yTop = laneTop(lane) + LANE_H * 0.18;
+    const h = LANE_H * 0.64;
+    const color = (PHASE_COLORS[ph.phase_key] ?? "#3B82F6").replace("#", "");
+    s.addShape("rect", {
+      x, y: yTop, w, h,
+      fill: { color },
+      line: { color },
+      rectRadius: 0.05,
+    });
+  }
+
+  // Milestones — small diamonds on the week-header strip
+  for (const m of input.milestones) {
+    const x = xOfWeek(m.due_date) + cellW / 2 - 0.1;
+    const y = CHART_Y - 0.18;
+    s.addShape("diamond", {
+      x, y, w: 0.2, h: 0.25,
+      fill: { color: "F59E0B" }, line: { color: "F59E0B" },
+    });
+  }
+
+  // Today marker — a vertical red dotted line at the current Monday
+  // Position: weekDiff between rangeStart and now
+  const todayMondayDelta = weekDiff(rangeStart, todayMonday());
+  if (todayMondayDelta >= 0 && todayMondayDelta <= rangeWeeks) {
+    const x = CHART_X + todayMondayDelta * cellW;
+    s.addShape("line", {
+      x, y: CHART_Y, w: 0, h: CHART_H,
+      line: { color: "EF4444", width: 1.25, dashType: "dash" },
+    });
+  }
+
+  // Phase legend strip below the chart
+  const legendY = CHART_Y + CHART_H + 0.3;
+  let legendX = CHART_X;
+  for (const k of PHASE_KEYS) {
+    const color = PHASE_COLORS[k].replace("#", "");
+    s.addShape("rect", {
+      x: legendX, y: legendY, w: 0.18, h: 0.18,
+      fill: { color }, line: { color },
+    });
+    s.addText(PHASE_LABELS[k], {
+      x: legendX + 0.22, y: legendY - 0.04, w: 1.7, h: 0.3,
+      fontFace: FONT_FAMILY, fontSize: 10, color: TEXT_DARK,
+      valign: "middle",
+    });
+    legendX += 1.95;
+  }
+
   pageFooter(s, 2);
+}
+
+function todayMonday(): string {
+  const now = new Date();
+  // ISO week starts Monday
+  const day = now.getUTCDay() || 7;
+  if (day !== 1) now.setUTCDate(now.getUTCDate() - (day - 1));
+  return now.toISOString().slice(0, 10);
 }
 
 async function buildSlide3Status(pres: PptxGenJS, input: BuilderInput): Promise<void> {
@@ -421,17 +584,6 @@ async function buildSlide9Budget(pres: PptxGenJS, input: BuilderInput): Promise<
     rowH: [0.5, 1.0],
     border: { type: "solid", pt: 0.5, color: BORDER_GREY },
   });
-
-  // Optional EUR sub-line if total is set
-  if (input.budgetAmountTotal != null) {
-    s.addText(
-      `In Euro: ${fmtEur(input.budgetAmountTotal)} · verbraucht ${fmtEur(input.budgetAmountUsed)} · verbleibend ${fmtEur(input.budgetAmountRemaining)}`,
-      {
-        x: 0.4, y: 3.4, w: 12.5, h: 0.4,
-        fontFace: FONT_FAMILY, fontSize: 12, color: TEXT_MUTED, italic: true,
-      },
-    );
-  }
 
   pageFooter(s, 9);
 }

@@ -27,18 +27,24 @@ export function AgentConfigProvider({ children }: { children: React.ReactNode })
     });
     const [isLoading, setIsLoading] = useState(true);
 
-    // Initial Load from Master Settings
+    // Initial load from the al-app-factory tile-AI config. Admin-set DB values
+    // win; legacy AGENT_DEFAULT_* env-vars are served as backward-compat fallback
+    // by /api/tile-ai/[tileKey]/effective. Replaces the previous /api/settings
+    // call (which is now admin-only and no longer carries these keys).
     useEffect(() => {
         const loadSettings = async () => {
             try {
-                const res = await fetch("/api/settings");
+                const res = await fetch("/api/tile-ai/al-app-factory/effective");
                 if (res.ok) {
-                    const data = await res.json();
+                    const data = (await res.json()) as {
+                        model: string;
+                        extras: { template?: string; context?: string; skills?: string };
+                    };
                     setConfig({
-                        model: data.AGENT_DEFAULT_MODEL || CLIENT_DEFAULT_MODEL,
-                        template: data.AGENT_DEFAULT_TEMPLATE || "",
-                        context: data.AGENT_DEFAULT_CONTEXT || "",
-                        skills: data.AGENT_DEFAULT_SKILLS || ""
+                        model: data.model || CLIENT_DEFAULT_MODEL,
+                        template: data.extras?.template ?? "",
+                        context: data.extras?.context ?? "",
+                        skills: data.extras?.skills ?? "",
                     });
                 }
             } catch (error) {

@@ -8,11 +8,11 @@ import { hasPermission, type Role } from "@/shared/lib/auth/rbac";
 export const runtime = "nodejs";
 
 // Keys that can be saved from the UI.
-// Model selection is no longer here — use /admin/tile-ai-settings instead.
+// Model selection AND AL-Factory agent defaults (template/context/skills)
+// have moved to /admin/tile-ai-settings → al-app-factory tile config_json.
+// Legacy AGENT_DEFAULT_* env-vars are still read as backward-compat fallback
+// by /api/tile-ai/al-app-factory/effective.
 const SAVEABLE_KEYS = [
-    'AGENT_DEFAULT_TEMPLATE',
-    'AGENT_DEFAULT_CONTEXT',
-    'AGENT_DEFAULT_SKILLS',
     'AZURE_OPENAI_ENDPOINT',
     'AZURE_OPENAI_API_KEY',
     'AZURE_OPENAI_CHAT_DEPLOYMENT',

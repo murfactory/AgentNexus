@@ -8,7 +8,6 @@ import { Link } from "@/i18n/navigation";
 import { TooltipProvider } from "@/shared/components/ui/tooltip";
 import { SettingInput } from "@/features/settings/components/setting-input";
 import { SettingSelect } from "@/features/settings/components/setting-select";
-import { SettingTextAreaWithFile } from "@/features/settings/components/setting-textarea-with-file";
 import { usePageTitle } from "@/shared/components/page-title";
 
 export function SettingsDashboard() {
@@ -87,15 +86,15 @@ export function SettingsDashboard() {
                         <p className="text-slate-400 mt-1">Endpoints, API-Keys und Drittanbieter-Tokens.</p>
                     </div>
 
-                    {/* Info banner — model selection moved to Tile-AI-Settings */}
+                    {/* Info banner — tile-AI-related config has its own page */}
                     <div className="flex items-start gap-3 border border-[#009cde]/30 bg-[#009cde]/5 px-4 py-3 text-sm">
                         <Sparkles className="h-4 w-4 shrink-0 text-[#009cde] mt-0.5" />
                         <p className="text-slate-300">
-                            Modell-Wahl pro Tile (z.B. Doc Generator vs. Dev Board) wird jetzt in{" "}
+                            Modell-Wahl, System-Prompts und tile-spezifische Defaults (inkl. AL-Factory Template / Context / Skills)
+                            wandern nach{" "}
                             <Link href="/admin/tile-ai-settings" className="text-[#009cde] hover:underline">
                                 Tile-KI-Einstellungen
-                            </Link>{" "}
-                            konfiguriert — nicht mehr hier. Diese Seite verwaltet nur Endpoints, Keys und Drittanbieter-Tokens.
+                            </Link>. Diese Seite verwaltet nur Endpoints, Keys und Drittanbieter-Tokens.
                         </p>
                     </div>
 
@@ -109,46 +108,11 @@ export function SettingsDashboard() {
                     </CardHeader>
                     <CardContent className="space-y-12">
 
-                        {/* 1. AGENT BEHAVIOR */}
+                        {/* 1. AZURE OPENAI (INTELLIGENCE) — keep section number stable */}
                         <div className="space-y-6">
                             <div className="border-b border-slate-800 pb-2 mb-4">
                                 <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-                                    <span className="text-cyan-500">1.</span> Agent Behavior
-                                </h3>
-                                <p className="text-sm text-slate-400">Default instructions for new sessions. Modell-Wahl pro Tile lebt in <Link href="/admin/tile-ai-settings" className="text-[#009cde] hover:underline">Tile-KI-Einstellungen</Link>.</p>
-                            </div>
-
-                            <SettingInput
-                                label="Default Template Repo"
-                                confKey="AGENT_DEFAULT_TEMPLATE"
-                                placeholder="org/repo-template"
-                                description="The GitHub template repository used when creating new apps."
-                                tooltip="e.g. 'Start-Digital-Solutions/AL-Go-App-Template'"
-                                settings={settings} handleChange={handleChange} showSecrets={showSecrets} toggleSecret={toggleSecret}
-                            />
-                            <SettingTextAreaWithFile
-                                label="Default Context Rules"
-                                confKey="AGENT_DEFAULT_CONTEXT"
-                                placeholder="e.g. 'Always use the check-then-act pattern. Prefix all variables with l...'"
-                                description="Global instructions injected into the AI context."
-                                tooltip="Upload a markdown file to append large rule sets."
-                                settings={settings} handleChange={handleChange}
-                            />
-                             <SettingTextAreaWithFile
-                                label="Default Agent Skills"
-                                confKey="AGENT_DEFAULT_SKILLS"
-                                placeholder="CI/CD, Testing, Report Layouts"
-                                description="Comma-separated list of capabilities or detailed skill instructions."
-                                tooltip="Upload file to provide complex skill definitions."
-                                settings={settings} handleChange={handleChange}
-                            />
-                        </div>
-
-                        {/* 2. AZURE OPENAI (INTELLIGENCE) */}
-                        <div className="space-y-6">
-                            <div className="border-b border-slate-800 pb-2 mb-4">
-                                <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-                                    <span className="text-green-500">2.</span> Azure OpenAI (The Brain)
+                                    <span className="text-green-500">1.</span> Azure OpenAI (The Brain)
                                 </h3>
                                 <p className="text-sm text-slate-400">Connection to LLMs and Embedding models.</p>
                             </div>
@@ -212,11 +176,11 @@ export function SettingsDashboard() {
                             />
                         </div>
 
-                        {/* 3. AZURE AI SEARCH (KNOWLEDGE) */}
+                        {/* 2. AZURE AI SEARCH (KNOWLEDGE) */}
                         <div className="space-y-6">
                             <div className="border-b border-slate-800 pb-2 mb-4">
                                 <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-                                    <span className="text-blue-500">3.</span> Azure AI Search (The Memory)
+                                    <span className="text-blue-500">2.</span> Azure AI Search (The Memory)
                                 </h3>
                                 <p className="text-sm text-slate-400">Vector database for RAG (Retrieval Augmented Generation).</p>
                             </div>

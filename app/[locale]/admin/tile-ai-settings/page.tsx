@@ -131,9 +131,26 @@ interface FormState {
     knowledgeIndex: string; // empty = none
     configJson: string;     // empty = none
     enabled: boolean;
+    // AL App Factory structured extras (rendered instead of free-form JSON for that tile)
+    alTemplate: string;
+    alContext: string;
+    alSkills: string;
+}
+
+function safeParseExtras(raw: string | null | undefined): Record<string, unknown> {
+    if (!raw) return {};
+    try {
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+            ? (parsed as Record<string, unknown>)
+            : {};
+    } catch {
+        return {};
+    }
 }
 
 function settingsToForm(s: SettingsRow | null): FormState {
+    const extras = safeParseExtras(s?.config_json ?? null);
     return {
         model: s?.model ?? "",
         systemPrompt: s?.system_prompt ?? "",
@@ -141,6 +158,9 @@ function settingsToForm(s: SettingsRow | null): FormState {
         knowledgeIndex: s?.knowledge_index ?? "",
         configJson: s?.config_json ?? "",
         enabled: s?.enabled ?? true,
+        alTemplate: typeof extras.template === "string" ? extras.template : "",
+        alContext: typeof extras.context === "string" ? extras.context : "",
+        alSkills: typeof extras.skills === "string" ? extras.skills : "",
     };
 }
 
@@ -163,6 +183,9 @@ function TileAiCard({ item, onChange }: TileCardProps) {
         tempNum !== null && (Number.isNaN(tempNum) || tempNum < TEMP_MIN || tempNum > TEMP_MAX);
 
     const configJsonInvalid = (() => {
+        // For al-app-factory the JSON field isn't shown — we synthesize the JSON
+        // ourselves from the AL-* form fields, so it's always valid.
+        if (item.key === "al-app-factory") return false;
         if (!form.configJson.trim()) return false;
         try {
             JSON.parse(form.configJson);
@@ -178,12 +201,26 @@ function TileAiCard({ item, onChange }: TileCardProps) {
         setSaving(true);
         setError(null);
         try {
+            // For al-app-factory, derive config_json from the structured AL fields
+            // so the JSON shape stays canonical even when the admin only edits the
+            // dedicated inputs.
+            let serializedConfigJson: string | null;
+            if (item.key === "al-app-factory") {
+                const alExtras: Record<string, string> = {};
+                if (form.alTemplate.trim()) alExtras.template = form.alTemplate;
+                if (form.alContext.trim()) alExtras.context = form.alContext;
+                if (form.alSkills.trim()) alExtras.skills = form.alSkills;
+                serializedConfigJson = Object.keys(alExtras).length > 0 ? JSON.stringify(alExtras) : null;
+            } else {
+                serializedConfigJson = form.configJson.trim() === "" ? null : form.configJson;
+            }
+
             const body = {
                 model: form.model.trim() === "" ? null : form.model,
                 system_prompt: form.systemPrompt === "" ? null : form.systemPrompt,
                 temperature: tempNum,
                 knowledge_index: form.knowledgeIndex.trim() === "" ? null : form.knowledgeIndex,
-                config_json: form.configJson.trim() === "" ? null : form.configJson,
+                config_json: serializedConfigJson,
                 enabled: form.enabled,
             };
             const res = await fetch(`/api/admin/tile-ai-settings/${item.key}`, {
@@ -340,24 +377,79 @@ function TileAiCard({ item, onChange }: TileCardProps) {
                     />
                 </div>
 
-                <div>
-                    <label className="text-[10px] text-slate-400 uppercase tracking-wider block mb-1.5">
-                        Tile-spezifische Extras (JSON, optional)
-                    </label>
-                    <input
-                        type="text"
-                        value={form.configJson}
-                        onChange={(e) => setForm({ ...form, configJson: e.target.value })}
-                        placeholder='{"key":"value"}'
-                        className={`w-full bg-slate-800 border px-3 py-2 text-sm text-white font-mono focus:outline-none ${
-                            configJsonInvalid ? "border-[#e40046]" : "border-slate-700 focus:border-[#009cde]"
-                        }`}
-                    />
-                    {configJsonInvalid && (
-                        <p className="text-[10px] text-[#e40046] mt-1">Ungültiges JSON.</p>
-                    )}
-                </div>
+                {item.key !== "al-app-factory" && (
+                    <div>
+                        <label className="text-[10px] text-slate-400 uppercase tracking-wider block mb-1.5">
+                            Tile-spezifische Extras (JSON, optional)
+                        </label>
+                        <input
+                            type="text"
+                            value={form.configJson}
+                            onChange={(e) => setForm({ ...form, configJson: e.target.value })}
+                            placeholder='{"key":"value"}'
+                            className={`w-full bg-slate-800 border px-3 py-2 text-sm text-white font-mono focus:outline-none ${
+                                configJsonInvalid ? "border-[#e40046]" : "border-slate-700 focus:border-[#009cde]"
+                            }`}
+                        />
+                        {configJsonInvalid && (
+                            <p className="text-[10px] text-[#e40046] mt-1">Ungültiges JSON.</p>
+                        )}
+                    </div>
+                )}
             </div>
+
+            {item.key === "al-app-factory" && (
+                <div className="mt-4 border-t border-slate-800 pt-4 space-y-4">
+                    <p className="text-[10px] text-slate-500 uppercase tracking-wider">
+                        AL App Factory — Defaults für neue Sessions
+                    </p>
+                    <div>
+                        <label className="text-[10px] text-slate-400 uppercase tracking-wider block mb-1.5">
+                            Default Template-Repo
+                        </label>
+                        <input
+                            type="text"
+                            value={form.alTemplate}
+                            onChange={(e) => setForm({ ...form, alTemplate: e.target.value })}
+                            placeholder="z.B. Start-Digital-Solutions/AL-Go-App-Template"
+                            className="w-full bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-[#009cde]"
+                        />
+                        <p className="text-[10px] text-slate-500 mt-1">
+                            GitHub-Template-Repository, von dem neue AL-Apps abgeleitet werden.
+                        </p>
+                    </div>
+                    <div>
+                        <label className="text-[10px] text-slate-400 uppercase tracking-wider block mb-1.5">
+                            Default Context-Rules
+                        </label>
+                        <textarea
+                            value={form.alContext}
+                            onChange={(e) => setForm({ ...form, alContext: e.target.value })}
+                            placeholder='z.B. "Always use the check-then-act pattern. Prefix variables with l..."'
+                            rows={4}
+                            className="w-full bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-[#009cde]"
+                        />
+                        <p className="text-[10px] text-slate-500 mt-1">
+                            Globale Anweisungen, die in den AI-Kontext jeder neuen Session eingespeist werden.
+                        </p>
+                    </div>
+                    <div>
+                        <label className="text-[10px] text-slate-400 uppercase tracking-wider block mb-1.5">
+                            Default Skills
+                        </label>
+                        <textarea
+                            value={form.alSkills}
+                            onChange={(e) => setForm({ ...form, alSkills: e.target.value })}
+                            placeholder="CI/CD, Testing, Report Layouts"
+                            rows={3}
+                            className="w-full bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-[#009cde]"
+                        />
+                        <p className="text-[10px] text-slate-500 mt-1">
+                            Komma-separierte Capabilities oder ausführliche Skill-Anweisungen.
+                        </p>
+                    </div>
+                </div>
+            )}
 
             {error && (
                 <p className="mt-3 text-xs text-[#e40046] bg-[#e40046]/10 border border-[#e40046]/30 px-3 py-2">

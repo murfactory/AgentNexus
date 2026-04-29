@@ -1,6 +1,7 @@
 import sql from "mssql";
 import { getPool } from "@/shared/lib/db/sql-client";
 import { fetchAllCostData } from "./azure-cost-api";
+import { checkAndNotifyThresholds } from "./thresholds";
 import type { CostOverview } from "./types";
 
 export const SNAPSHOT_KEY = "overview-v1";
@@ -108,6 +109,7 @@ export async function getCostOverview(
         const now = new Date();
         const overview = buildOverview(raw, now, false);
         await writeSnapshot(raw.subscriptionId, raw.currency, overview, triggeredBy);
+        await checkAndNotifyThresholds(overview);
         return overview;
     } catch (err) {
         if (cached) {

@@ -8,6 +8,7 @@ import { KpiCards } from "./kpi-cards";
 import { MonthlyTrendChart } from "./monthly-trend-chart";
 import { ServiceDonut } from "./service-donut";
 import { ResourceGroupTable } from "./rg-table";
+import { ThresholdsCard } from "./thresholds-card";
 import { formatDateTime } from "../lib/format";
 import type { CostOverview } from "../lib/types";
 
@@ -166,6 +167,8 @@ export function AzureCostsDashboard() {
                             total={overview.mtd.total}
                         />
                     </div>
+
+                    <ThresholdsCard currencyLabel={overview.currency === "EUR" ? "€" : overview.currency} />
 
                     <div className="text-[11px] text-slate-600 text-right">
                         Subscription: <span className="font-mono">{overview.subscriptionId}</span>

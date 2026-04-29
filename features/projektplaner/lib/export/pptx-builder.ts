@@ -113,18 +113,38 @@ async function buildSlide1Cover(pres: PptxGenJS, input: BuilderInput): Promise<v
   strapline(s, input.customer_name);
   pageTitle(s, "Project status - Overview");
 
+  // Brand-blue accent bar to anchor the cover visually
+  s.addShape("rect", {
+    x: 0.4, y: 2.4, w: 0.15, h: 1.6,
+    fill: { color: BRAND_BLUE }, line: { color: BRAND_BLUE },
+  });
+
   s.addText(input.project.name, {
-    x: 0.4, y: 2.5, w: 12.5, h: 0.8,
-    fontFace: FONT_FAMILY, fontSize: 36, bold: true, color: TEXT_DARK,
+    x: 0.8, y: 2.4, w: 12.0, h: 0.9,
+    fontFace: FONT_FAMILY, fontSize: 40, bold: true, color: TEXT_DARK,
+    valign: "middle",
   });
 
   s.addText([
-    { text: "Berichtswoche: ", options: { bold: true, color: TEXT_MUTED } },
-    { text: `KW ${isoWeek(input.status.report_date)} (${input.status.report_date})`, options: { color: TEXT_DARK } },
+    { text: "Berichtswoche\n", options: { color: TEXT_MUTED, fontSize: 11 } },
+    { text: `KW ${isoWeek(input.status.report_date)} · ${input.status.report_date}`, options: { color: TEXT_DARK, fontSize: 18, bold: true } },
   ], {
-    x: 0.4, y: 3.5, w: 12.5, h: 0.4,
-    fontFace: FONT_FAMILY, fontSize: 14,
+    x: 0.8, y: 3.35, w: 12.0, h: 0.7,
+    fontFace: FONT_FAMILY,
+    valign: "top",
   });
+
+  // Customer line below — matches the title-page style of the original deck
+  if (input.customer_name) {
+    s.addText([
+      { text: "Kunde\n", options: { color: TEXT_MUTED, fontSize: 11 } },
+      { text: input.customer_name, options: { color: TEXT_DARK, fontSize: 18 } },
+    ], {
+      x: 0.8, y: 4.2, w: 12.0, h: 0.7,
+      fontFace: FONT_FAMILY,
+      valign: "top",
+    });
+  }
 
   pageFooter(s, 1);
 }
@@ -278,6 +298,7 @@ async function buildSlide5Activities(pres: PptxGenJS, input: BuilderInput): Prom
   s.addTable(rows, {
     x: 0.4, y: 1.6, w: 12.5,
     colW: [2.2, 6.5, 1.8, 2.0],
+    rowH: 0.5,
     border: { type: "solid", pt: 0.5, color: BORDER_GREY },
   });
 
@@ -315,6 +336,7 @@ function decisionsTable(pres: PptxGenJS, slide: PptxGenJS.Slide, items: ProjectD
   slide.addTable(rows, {
     x: 0.4, y: 1.6, w: 12.5,
     colW,
+    rowH: 0.5,
     border: { type: "solid", pt: 0.5, color: BORDER_GREY },
   });
 }
@@ -368,7 +390,8 @@ async function buildSlide8Risks(pres: PptxGenJS, input: BuilderInput): Promise<v
 
   s.addTable(rows, {
     x: 0.4, y: 1.6, w: 12.5,
-    colW: [1.0, 3.5, 5.5, 2.0, 1.5],
+    colW: [1.0, 3.0, 5.0, 2.0, 1.5],
+    rowH: 0.5,
     border: { type: "solid", pt: 0.5, color: BORDER_GREY },
   });
 

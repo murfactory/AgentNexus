@@ -35,6 +35,10 @@ export async function renderTimelinePng(input: TimelineInput): Promise<Buffer> {
 
   const parts: string[] = [];
   parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`);
+  // Force a sans-serif font that's reliably present in librsvg/sharp on
+  // Linux containers — without this the renderer falls back to a font
+  // missing Latin glyphs and renders □□□□ tofu boxes.
+  parts.push(`<style>text { font-family: "DejaVu Sans", "Liberation Sans", "Arial", sans-serif; }</style>`);
   parts.push(`<rect width="${W}" height="${H}" fill="#ffffff"/>`);
 
   // Week header

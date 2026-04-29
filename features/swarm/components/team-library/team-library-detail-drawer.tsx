@@ -20,6 +20,7 @@ import type {
     InputValues,
 } from '@/features/swarm/lib/types-v2';
 import { InputForm, isInputFormValid } from './input-form';
+import { resolveMissionTemplate } from '@/features/swarm/lib/mission-resolver';
 
 /**
  * Migration 032 added icon_emoji to SwarmTeamTemplates;
@@ -28,6 +29,12 @@ import { InputForm, isInputFormValid } from './input-form';
 type ExtendedTemplate = FlowTemplate & {
     icon_emoji?: string | null;
 };
+
+/** Pull the optional `mission_template` from the loosely-typed default_settings. */
+function readMissionTemplate(tpl: FlowTemplate | null): string | undefined {
+    const ds = tpl?.default_settings as { mission_template?: unknown } | undefined;
+    return typeof ds?.mission_template === 'string' ? ds.mission_template : undefined;
+}
 
 export interface TeamLibraryDetailDrawerProps {
     template: FlowTemplate | null; // null = closed
@@ -156,6 +163,18 @@ export function TeamLibraryDetailDrawer({
         return { rfNodes: nodes, rfEdges: edges };
     }, [template, roles]);
 
+    // M2b-2: resolved mission preview for templates that declare a
+    // `mission_template`. Computed at top-level (before the early-return)
+    // so the hook order is stable across renders.
+    const missionTemplate = readMissionTemplate(template);
+    const missionPreview = useMemo(() => {
+        if (!missionTemplate) return '';
+        return resolveMissionTemplate(
+            missionTemplate,
+            values as Record<string, unknown>,
+        ).trim();
+    }, [missionTemplate, values]);
+
     if (!template) return null;
 
     const ext = template as ExtendedTemplate;
@@ -186,7 +205,12 @@ export function TeamLibraryDetailDrawer({
         payload = materialized;
         if (!canSubmit) submitLabel = 'Pflichtfelder ausfüllen';
     } else {
-        const fallbackMission = (values.mission_text ?? '').trim();
+        // M2b-2: InputValues now allows PickerValue objects, but the
+        // schema-less fallback only ever uses the legacy `mission_text` string
+        // — coerce defensively so TypeScript narrows the union.
+        const rawMission = values.mission_text;
+        const fallbackMission =
+            typeof rawMission === 'string' ? rawMission.trim() : '';
         canSubmit = fallbackMission.length >= MIN_MISSION_LENGTH;
         submitLabel = canSubmit
             ? 'Mit diesem Team starten'
@@ -344,7 +368,11 @@ export function TeamLibraryDetailDrawer({
                             </label>
                             <textarea
                                 id="team-library-mission"
-                                value={values.mission_text ?? ''}
+                                value={
+                                    typeof values.mission_text === 'string'
+                                        ? values.mission_text
+                                        : ''
+                                }
                                 onChange={(e) =>
                                     setValues((v) => ({ ...v, mission_text: e.target.value }))
                                 }
@@ -355,6 +383,17 @@ export function TeamLibraryDetailDrawer({
                                     focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/30
                                     resize-none"
                             />
+                        </div>
+                    )}
+                    {missionTemplate && (
+                        <div
+                            className="mt-1 px-3 py-2 rounded-lg bg-[#0B1120] border border-cyan-500/20
+                                text-xs text-slate-300 whitespace-pre-wrap"
+                        >
+                            <div className="text-[10px] uppercase tracking-widest text-cyan-400 mb-1">
+                                Mission-Vorschau
+                            </div>
+                            {missionPreview || '— Inputs befüllen —'}
                         </div>
                     )}
                     <button

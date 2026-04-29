@@ -26,13 +26,23 @@ export type McpTransport = 'http' | 'sse' | 'stdio';
 export type McpAuthType = 'none' | 'bearer' | 'api_key';
 
 // ---------------------
-// Input-Schema Types (M2b-1)
+// Input-Schema Types (M2b-1 / M2b-2)
 // ---------------------
 // Discriminated union of input fields driving the dynamic <InputForm> renderer
-// in the team-library detail-drawer. Picker-types (customer/repo/project/...)
-// land in M2b-2 with their own union variants.
+// in the team-library detail-drawer. M2b-2 adds the four picker variants
+// (customer / github_repo / project / knowledge_hub) whose values are
+// PickerValue objects rather than plain strings, so mission-templating
+// can reference nested paths like `{{customer.name}}`.
 
-export type InputFieldType = 'text' | 'long_string' | 'date' | 'enum';
+export type InputFieldType =
+    | 'text'
+    | 'long_string'
+    | 'date'
+    | 'enum'
+    | 'customer_picker'
+    | 'github_repo_picker'
+    | 'project_picker'
+    | 'knowledge_hub_picker';
 
 export interface InputFieldBase {
     /** referenced in input_values + mission_template */
@@ -46,18 +56,42 @@ export interface InputFieldBase {
     placeholder?: string;
 }
 
+/** Picker-variant: stored value is a full PickerValue object, not a string. */
+export interface InputFieldPicker extends InputFieldBase {
+    type:
+        | 'customer_picker'
+        | 'github_repo_picker'
+        | 'project_picker'
+        | 'knowledge_hub_picker';
+}
+
 export type InputField =
     | (InputFieldBase & { type: 'text' | 'long_string' | 'date' })
     | (InputFieldBase & {
           type: 'enum';
           options: { value: string; label: string }[];
           default?: string;
-      });
+      })
+    | InputFieldPicker;
 
 export type InputSchema = InputField[];
 
-/** All values are strings in M2b-1; picker variants returning objects come in M2b-2. */
-export type InputValues = Record<string, string>;
+/**
+ * Picker-stored value. Always carries `id` + `name` for templating; arbitrary
+ * extra display fields (e.g. `customer.color`, `repo.fullName`,
+ * `project.customer_name`) live alongside under their original keys.
+ */
+export interface PickerValue {
+    id: string;
+    name: string;
+    [extra: string]: unknown;
+}
+
+/**
+ * Field-keyed payload from <InputForm>. M2b-1 only emitted strings;
+ * M2b-2 widens to allow PickerValue objects for picker-variants.
+ */
+export type InputValues = Record<string, string | PickerValue | undefined>;
 
 // ---------------------
 // RolePermissions, AgentRole, AgentSkill + SkillVersion

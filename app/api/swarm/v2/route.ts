@@ -9,6 +9,7 @@ import {
 } from '@/shared/lib/db/swarm-v2-client';
 import { getSwarmWorkspaces } from '@/shared/lib/db/swarm-client';
 import { runSwarmV3, initializeFlowState } from '@/features/swarm/lib/engine-v3';
+import { resolveMissionTemplate } from '@/features/swarm/lib/mission-resolver';
 import type {
     FlowGraph,
     EffortLevel,
@@ -104,6 +105,25 @@ export async function POST(req: NextRequest) {
                 );
             }
             if (!name) name = tpl.name;
+
+            // M2b-2: when the template carries a `mission_template`, resolve it
+            // against the user-supplied `input_values` and let it override the
+            // request-body mission ONLY when the body's mission is empty/whitespace.
+            const missionTemplate =
+                typeof tpl.default_settings?.mission_template === 'string'
+                    ? tpl.default_settings.mission_template
+                    : undefined;
+            const bodyMissionEmpty =
+                typeof mission !== 'string' || mission.trim().length === 0;
+            if (
+                missionTemplate &&
+                Object.keys(inputValues).length > 0 &&
+                bodyMissionEmpty
+            ) {
+                const resolved = resolveMissionTemplate(missionTemplate, inputValues).trim();
+                if (resolved) mission = resolved;
+            }
+
             if (!mission) mission = `Mission für ${tpl.name}`;
             if (!flow_graph?.nodes || flow_graph.nodes.length < 1) {
                 // V2 / V3 FlowGraph share the runtime shape (Migration 032

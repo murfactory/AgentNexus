@@ -1,7 +1,13 @@
 'use client';
 
 import React from 'react';
-import type { InputField, InputSchema, InputValues } from '@/features/swarm/lib/types-v3';
+import type {
+    InputField,
+    InputSchema,
+    InputValues,
+    PickerValue,
+} from '@/features/swarm/lib/types-v3';
+import { PickerCombobox } from './picker-combobox';
 
 export interface InputFormProps {
     schema: InputSchema;
@@ -19,10 +25,19 @@ export interface InputFormProps {
  *   - date          → native <input type="date"> (YYYY-MM-DD)
  *   - enum          → <select> with options
  *
- * Picker types (customer/repo/project/...) land in M2b-2.
+ * Picker types in M2b-2 (value stored as PickerValue object, not string):
+ *   - customer_picker       → /api/swarm/inputs/customers
+ *   - github_repo_picker    → /api/swarm/inputs/github-repos
+ *   - project_picker        → /api/swarm/inputs/projects
+ *   - knowledge_hub_picker  → /api/swarm/inputs/knowledge-hubs
  */
 export function InputForm({ schema, values, onChange }: InputFormProps) {
-    const setField = (key: string, value: string) => {
+    /**
+     * Generic setter — the picker variants pass full PickerValue objects,
+     * scalar fields pass plain strings. We never spread the value itself,
+     * we only spread the values record.
+     */
+    const setField = (key: string, value: string | PickerValue | undefined) => {
         onChange({ ...values, [key]: value });
     };
 
@@ -32,7 +47,7 @@ export function InputForm({ schema, values, onChange }: InputFormProps) {
                 <FieldRenderer
                     key={field.key}
                     field={field}
-                    value={values[field.key] ?? ''}
+                    value={values[field.key]}
                     onChange={(v) => setField(field.key, v)}
                 />
             ))}
@@ -42,8 +57,8 @@ export function InputForm({ schema, values, onChange }: InputFormProps) {
 
 interface FieldRendererProps {
     field: InputField;
-    value: string;
-    onChange: (next: string) => void;
+    value: string | PickerValue | undefined;
+    onChange: (next: string | PickerValue | undefined) => void;
 }
 
 function FieldRenderer({ field, value, onChange }: FieldRendererProps) {
@@ -68,13 +83,46 @@ function FieldRenderer({ field, value, onChange }: FieldRendererProps) {
         'text-slate-100 placeholder-slate-500 ' +
         'focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/30';
 
+    // Picker-typed fields: value is a PickerValue object.
+    if (
+        field.type === 'customer_picker' ||
+        field.type === 'github_repo_picker' ||
+        field.type === 'project_picker' ||
+        field.type === 'knowledge_hub_picker'
+    ) {
+        const pickerValue =
+            value && typeof value === 'object' ? (value as PickerValue) : undefined;
+
+        const pickerProps = pickerConfig(field.type);
+
+        return (
+            <div>
+                {labelEl}
+                <PickerCombobox
+                    id={`input-form-${field.key}`}
+                    url={pickerProps.url}
+                    responseKey={pickerProps.responseKey}
+                    labelKey={pickerProps.labelKey}
+                    valueKey={pickerProps.valueKey}
+                    value={pickerValue}
+                    onChange={(v) => onChange(v)}
+                    placeholder={field.placeholder ?? pickerProps.placeholder}
+                />
+                {descEl}
+            </div>
+        );
+    }
+
+    // For scalar fields, ignore object-shaped legacy values defensively.
+    const stringValue = typeof value === 'string' ? value : '';
+
     if (field.type === 'long_string') {
         return (
             <div>
                 {labelEl}
                 <textarea
                     id={`input-form-${field.key}`}
-                    value={value}
+                    value={stringValue}
                     onChange={(e) => onChange(e.target.value)}
                     rows={3}
                     placeholder={field.placeholder}
@@ -92,7 +140,7 @@ function FieldRenderer({ field, value, onChange }: FieldRendererProps) {
                 <input
                     id={`input-form-${field.key}`}
                     type="date"
-                    value={value}
+                    value={stringValue}
                     onChange={(e) => onChange(e.target.value)}
                     className={baseInputClass}
                 />
@@ -104,7 +152,7 @@ function FieldRenderer({ field, value, onChange }: FieldRendererProps) {
     if (field.type === 'enum') {
         // Initialize from `default` once if value is empty.
         // (Parent owns state; we just emit the default on first render.)
-        const effectiveValue = value || field.default || '';
+        const effectiveValue = stringValue || field.default || '';
         return (
             <div>
                 {labelEl}
@@ -137,7 +185,7 @@ function FieldRenderer({ field, value, onChange }: FieldRendererProps) {
             <input
                 id={`input-form-${field.key}`}
                 type="text"
-                value={value}
+                value={stringValue}
                 onChange={(e) => onChange(e.target.value)}
                 placeholder={field.placeholder}
                 className={baseInputClass}
@@ -147,10 +195,63 @@ function FieldRenderer({ field, value, onChange }: FieldRendererProps) {
     );
 }
 
+/** Mapping picker-type → bypass-route URL + response shape. */
+function pickerConfig(type: string): {
+    url: string;
+    responseKey: string;
+    labelKey: string;
+    valueKey: string;
+    placeholder: string;
+} {
+    switch (type) {
+        case 'customer_picker':
+            return {
+                url: '/api/swarm/inputs/customers',
+                responseKey: 'customers',
+                labelKey: 'name',
+                valueKey: 'id',
+                placeholder: 'Kunde wählen…',
+            };
+        case 'github_repo_picker':
+            return {
+                url: '/api/swarm/inputs/github-repos',
+                responseKey: 'repos',
+                labelKey: 'fullName',
+                valueKey: 'fullName',
+                placeholder: 'GitHub-Repo wählen…',
+            };
+        case 'project_picker':
+            return {
+                url: '/api/swarm/inputs/projects',
+                responseKey: 'projects',
+                labelKey: 'name',
+                valueKey: 'id',
+                placeholder: 'Projekt wählen…',
+            };
+        case 'knowledge_hub_picker':
+            return {
+                url: '/api/swarm/inputs/knowledge-hubs',
+                responseKey: 'hubs',
+                labelKey: 'name',
+                valueKey: 'id',
+                placeholder: 'Knowledge-Hub wählen…',
+            };
+        default:
+            return {
+                url: '',
+                responseKey: '',
+                labelKey: 'name',
+                valueKey: 'id',
+                placeholder: 'Wählen…',
+            };
+    }
+}
+
 /**
  * Returns true when every required field has a non-empty value.
  * - For text/long_string: trims whitespace.
  * - For date/enum: any non-empty value passes.
+ * - For picker fields: a PickerValue with non-empty `id`.
  *
  * For enum-with-default, an empty stored value is still considered valid because
  * the renderer falls back to `field.default` at submit-time (parent reads from
@@ -160,11 +261,25 @@ export function isInputFormValid(schema: InputSchema, values: InputValues): bool
     for (const field of schema) {
         if (!field.required) continue;
         const raw = values[field.key];
+
+        if (
+            field.type === 'customer_picker' ||
+            field.type === 'github_repo_picker' ||
+            field.type === 'project_picker' ||
+            field.type === 'knowledge_hub_picker'
+        ) {
+            const pv = raw && typeof raw === 'object' ? (raw as PickerValue) : undefined;
+            if (!pv?.id) return false;
+            continue;
+        }
+
         if (field.type === 'enum') {
-            const effective = raw || field.default || '';
+            const effective =
+                (typeof raw === 'string' ? raw : '') || field.default || '';
             if (!effective) return false;
             continue;
         }
+
         if (typeof raw !== 'string' || raw.trim().length === 0) return false;
     }
     return true;

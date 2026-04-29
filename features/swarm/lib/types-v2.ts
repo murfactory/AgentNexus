@@ -163,6 +163,12 @@ export interface FlowTemplateSettings {
     max_spawnable_agents: number;
     max_iterations: number;
     model_id?: string;
+    /**
+     * V3 (M2b-2): mission-template string with `{{...}}` placeholders.
+     * Resolved server-side against `input_values` on workspace creation
+     * — see `features/swarm/lib/mission-resolver.ts`.
+     */
+    mission_template?: string;
 }
 
 export interface FlowTemplate {

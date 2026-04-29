@@ -105,6 +105,24 @@ export async function POST(request: NextRequest) {
             const access = await loadCustomerAccess();
             if (!access.ok) return access.response;
 
+            // Pre-flight permission check on every picked customerHub.
+            // Doing this here (instead of relying on buildKnowledgeRagBlock to
+            // throw) ensures permission errors surface cleanly as 403 even if
+            // the resolver later changes shape or the slug doesn't exist in DB.
+            // Shared hubs and transcripts have their own permission paths inside
+            // the resolver and don't need this pre-check.
+            if (!access.ctx.isAdmin && access.ctx.allowed !== "*") {
+                const allowed = access.ctx.allowed as string[];
+                for (const slug of knowledgeSelection.customerHubs) {
+                    if (!allowed.includes(slug)) {
+                        return NextResponse.json(
+                            { success: false, error: `Access denied to customer hub '${slug}'` },
+                            { status: 403 },
+                        );
+                    }
+                }
+            }
+
             const queryParts: string[] = [];
             if (projectName) queryParts.push(projectName);
             if (workItems) {
@@ -168,13 +186,23 @@ export async function POST(request: NextRequest) {
 
         const messages = [{ role: "user" as const, content: userMessage }];
 
-        const completion = await generateCompletion(
-            effectiveModel,
-            messages,
-            systemPrompt,
-            'text',
-            tileCfg.temperature,
-        );
+        let completion: string;
+        try {
+            completion = await generateCompletion(
+                effectiveModel,
+                messages,
+                systemPrompt,
+                'text',
+                tileCfg.temperature,
+            );
+        } catch (e: unknown) {
+            // Surface LLM-call failures as a clean 500 with JSON body instead of
+            // letting them bubble up to the App Service / Front Door layer where
+            // they'd land as a 502 with empty body and crash the client's response.json().
+            const message = e instanceof Error ? e.message : "LLM call failed";
+            console.error("[doc-generator] generateCompletion threw:", e);
+            return NextResponse.json({ success: false, error: `LLM call failed: ${message}` }, { status: 500 });
+        }
 
         return NextResponse.json({
             success: true,

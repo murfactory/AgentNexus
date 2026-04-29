@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { WorkspaceList } from '@/features/swarm/components/workspace-list';
 import { SetupWizard } from '@/features/swarm/components/setup-wizard';
 import { SwarmDashboardV2 } from '@/features/swarm/components/swarm-dashboard-v2';
@@ -11,16 +12,30 @@ import { TileGuard } from '@/shared/components/tile-guard';
 
 type SwarmView = 'workspace-list' | 'setup-wizard' | 'flow-editor' | 'dashboard-v2' | 'role-management' | 'skill-management';
 
-export default function SwarmCommandCenter() {
-    const [view, setView] = useState<SwarmView>('workspace-list');
-    const [activeSwarmId, setActiveSwarmId] = useState<string | null>(null);
+function SwarmCommandCenterInner() {
+    const router = useRouter();
+    const pathname = usePathname();
+    const searchParams = useSearchParams();
+    const idFromUrl = searchParams.get('id');
+
+    const [view, setView] = useState<SwarmView>(idFromUrl ? 'dashboard-v2' : 'workspace-list');
+    const [activeSwarmId, setActiveSwarmId] = useState<string | null>(idFromUrl);
     const [flowPreset, setFlowPreset] = useState<FlowPresetId | null>(null);
 
+    // Sync URL → state when ?id= changes (z.B. via Bell-Notification-Klick)
+    useEffect(() => {
+        if (idFromUrl && idFromUrl !== activeSwarmId) {
+            setActiveSwarmId(idFromUrl);
+            setView('dashboard-v2');
+        }
+    }, [idFromUrl, activeSwarmId]);
+
     const handleOpenSwarm = (swarmId: string) => {
-        // V3: alle Swarms laufen über die V2-Dashboard-UI (post-V3-Engine).
-        // V1-only-Workspaces aus History rendern read-only über dieselbe Route.
         setActiveSwarmId(swarmId);
         setView('dashboard-v2');
+        // V3: deep-link in der URL spiegeln, damit Bell-Notifications direkt
+        // auf den konkreten Run führen und der User die URL teilen/bookmarken kann.
+        router.replace(`${pathname}?id=${swarmId}`);
     };
 
     const handleNewSwarm = () => {
@@ -35,14 +50,16 @@ export default function SwarmCommandCenter() {
 
     const handleLaunch = (swarmId: string) => {
         setActiveSwarmId(swarmId);
-        // Swarms launched from FlowEditor are always V2
         setView('dashboard-v2');
+        router.replace(`${pathname}?id=${swarmId}`);
     };
 
     const handleBack = () => {
         setView('workspace-list');
         setActiveSwarmId(null);
         setFlowPreset(null);
+        // V3: ?id= aus der URL räumen wenn der User zurück zur Liste geht
+        router.replace(pathname);
     };
 
     if (view === 'flow-editor') {
@@ -75,5 +92,13 @@ export default function SwarmCommandCenter() {
                 onManageSkills={() => setView('skill-management')}
             />
         </TileGuard>
+    );
+}
+
+export default function SwarmCommandCenter() {
+    return (
+        <Suspense fallback={null}>
+            <SwarmCommandCenterInner />
+        </Suspense>
     );
 }

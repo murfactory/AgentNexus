@@ -647,7 +647,7 @@ async function notifySwarmDone(
         sourceId: ctx.swarmId,
         title,
         body: body.slice(0, 900),
-        linkUrl: `/de/swarm`,
+        linkUrl: `/de/swarm?id=${ctx.swarmId}`,
     });
 }
 

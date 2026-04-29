@@ -83,6 +83,11 @@
             "description": "Neue Projekte auf dem Radar — Kontakte, Status, Notizen und KI-gestützte Recherche für den Vertrieb.",
             "cta": "Pipeline öffnen"
         },
+        "azureCosts": {
+            "title": "Azure Kosten",
+            "description": "Übersicht der Cloud-Kosten — Monatsverlauf, Top-Services und Resource Groups in einer Ansicht.",
+            "cta": "Kosten ansehen"
+        },
         "admin": {
             "title": "Administration",
             "description": "Benutzerverwaltung, Rollenzuweisung und Modulfreischaltung. Steuern Sie, wer auf welche Funktionen zugreifen darf.",

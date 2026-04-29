@@ -33,6 +33,7 @@ export const KNOWN_TILES: TileMeta[] = [
     { key: 'agents',            label: 'Agents',            hasLlm: true  },
     { key: 'dev-board',         label: 'Dev Board',         hasLlm: true  },
     { key: 'workspace',         label: 'Workspace',         hasLlm: false },
+    { key: 'azure-costs',       label: 'Azure Kosten',      hasLlm: false },
 ];
 
 export const KNOWN_TILE_KEYS: ReadonlySet<string> = new Set(KNOWN_TILES.map((t) => t.key));

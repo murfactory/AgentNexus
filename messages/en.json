@@ -83,6 +83,11 @@
             "description": "New projects on the radar — contacts, status, notes and AI-powered research for your sales team.",
             "cta": "Open pipeline"
         },
+        "azureCosts": {
+            "title": "Azure Costs",
+            "description": "Overview of cloud spending — monthly trend, top services and resource groups at a glance.",
+            "cta": "View costs"
+        },
         "admin": {
             "title": "Administration",
             "description": "User management, role assignment, and module access control. Manage who can access which features.",

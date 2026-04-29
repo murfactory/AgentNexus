@@ -14,7 +14,7 @@ export function TopBarSettingsButton({ isAdmin }: { isAdmin: boolean }) {
 
     return (
         <Link
-            href={`/${locale}/settings`}
+            href={`/${locale}/admin`}
             className="flex items-center gap-1.5 rounded-md border border-[#2d3136] bg-slate-900/60 px-2.5 py-1.5 text-xs text-gray-300 transition-colors hover:bg-slate-800/80 hover:text-white"
             aria-label={t("Settings")}
         >

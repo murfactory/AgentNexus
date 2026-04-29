@@ -10,6 +10,7 @@ import type {
   ProjectRisk,
 } from "../../types";
 import { renderTimelinePng, computeRange } from "./timeline-renderer";
+import { renderAmpelDot } from "./ampel-renderer";
 import { isoWeek } from "../weeks";
 
 export interface ExportActivity {
@@ -61,11 +62,33 @@ export async function generatePptx(input: ExportInput): Promise<Buffer> {
   }
 
   const { rangeStart, rangeWeeks } = computeRange(input.phases, input.milestones);
-  const timelinePng = await renderTimelinePng({
-    phases: input.phases,
-    milestones: input.milestones,
-    rangeStart,
-    rangeWeeks,
+  const [
+    timelinePng,
+    overallDotPng,
+    scheduleDotPng,
+    budgetDotPng,
+    scopeDotPng,
+    resourcesDotPng,
+  ] = await Promise.all([
+    renderTimelinePng({
+      phases: input.phases,
+      milestones: input.milestones,
+      rangeStart,
+      rangeWeeks,
+    }),
+    renderAmpelDot(input.status.overall_status),
+    renderAmpelDot(input.status.schedule_status),
+    renderAmpelDot(input.status.budget_status),
+    renderAmpelDot(input.status.scope_status),
+    renderAmpelDot(input.status.resources_status),
+  ]);
+
+  const dotBinding = (buf: Buffer) => ({
+    _type: "image" as const,
+    source: buf,
+    format: MimeType.Png,
+    width: 32,
+    height: 32,
   });
 
   const data = {
@@ -75,14 +98,19 @@ export async function generatePptx(input: ExportInput): Promise<Buffer> {
     reportWeek: `KW ${isoWeek(input.status.report_date)}`,
 
     overallStatus: input.status.overall_status,
+    overallStatusDot: dotBinding(overallDotPng),
     overallNote: input.status.overall_note ?? "",
     scheduleStatus: input.status.schedule_status,
+    scheduleStatusDot: dotBinding(scheduleDotPng),
     scheduleNote: input.status.schedule_note ?? "",
     budgetStatus: input.status.budget_status,
+    budgetStatusDot: dotBinding(budgetDotPng),
     budgetNote: input.status.budget_note ?? "",
     scopeStatus: input.status.scope_status,
+    scopeStatusDot: dotBinding(scopeDotPng),
     scopeNote: input.status.scope_note ?? "",
     resourcesStatus: input.status.resources_status,
+    resourcesStatusDot: dotBinding(resourcesDotPng),
     resourcesNote: input.status.resources_note ?? "",
 
     completed: input.status.completed_bullets.map((t) => ({ ".": t })),

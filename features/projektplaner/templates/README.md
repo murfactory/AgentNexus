@@ -31,16 +31,31 @@ PowerPoint before the first real export:
 
 ### Slide 3 — Traffic Light Table
 
-Each row carries a status cell (traffic light color, static design) + a note
-cell (text). Add these placeholders in the note cells:
+Each row has three cells: an Area label (static text), a Note cell (text), and
+a Status cell that gets a dynamically-coloured circle PNG.
 
-| Dimension | Status key | Note key |
-|-----------|------------|----------|
-| Overall | `{overallStatus}` | `{overallNote}` |
-| Schedule | `{scheduleStatus}` | `{scheduleNote}` |
-| Budget | `{budgetStatus}` | `{budgetNote}` |
-| Scope | `{scopeStatus}` | `{scopeNote}` |
-| Resources | `{resourcesStatus}` | `{resourcesNote}` |
+**Area cells** — set static labels, not placeholders:
+- `Overall` / `Schedule` / `Budget` / `Scope` / `Resources`
+
+**Note cells** — token gets replaced with the note text:
+- `{overallNote}` / `{scheduleNote}` / `{budgetNote}` / `{scopeNote}` / `{resourcesNote}`
+
+**Status cells** — delete any hard-coded coloured circles in the template and
+insert a small text box (~1 cm × 1 cm) per row, containing one of these
+tokens. The token is replaced by a 32×32 PNG circle filled green/yellow/red
+according to the actual status value:
+
+- `{overallStatusDot}`
+- `{scheduleStatusDot}`
+- `{budgetStatusDot}`
+- `{scopeStatusDot}`
+- `{resourcesStatusDot}`
+
+**Legacy text-only tokens** (still bound to the raw status string `green` /
+`yellow` / `red`) are kept for backward compatibility but should NOT be used
+on the visual table — they exist for cases where you want the literal word
+somewhere off-table:
+`{overallStatus}` / `{scheduleStatus}` / `{budgetStatus}` / `{scopeStatus}` / `{resourcesStatus}`
 
 ### Slide 4 — Completed / Upcoming Bullets
 

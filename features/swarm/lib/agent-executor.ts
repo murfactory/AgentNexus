@@ -236,8 +236,18 @@ async function runSingleAgent(
             last_activity: new Date().toISOString(),
         });
 
+        // M2-Fix: surface the modelId in the error message so a Foundry
+        // "deployment does not exist" error tells the operator WHICH deployment
+        // is missing. Otherwise the user sees a generic Azure error and can't
+        // pinpoint whether tileCfg, ctx, or the env-default is broken.
+        const isDeploymentMissing = typeof error?.message === 'string' &&
+            error.message.includes('API deployment for this resource does not exist');
+        const errorWithModel = isDeploymentMissing
+            ? `${error.message} [requested deployment: "${modelId}", source: ${tileCfg.modelIsExplicit ? 'tile-ai-settings' : 'env/code-default'}]`
+            : error?.message;
+
         await addSwarmMessageV2(ctx.swarmId, agent.id, null, 'err',
-            `Agent "${agent.agent_name}" failed after ${runtimeSeconds}s: ${error?.message}`,
+            `Agent "${agent.agent_name}" failed after ${runtimeSeconds}s: ${errorWithModel}`,
         );
 
         throw error;

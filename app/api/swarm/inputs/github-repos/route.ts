@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { requireTileAccess } from '@/shared/lib/auth/tile-access';
-import { listFactoryRepos } from '@/features/al-app-factory/lib/repo-source';
+import { listFactoryRepos, resolveFactoryOrg } from '@/features/al-app-factory/lib/repo-source';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 /**
  * GET /api/swarm/inputs/github-repos
@@ -21,6 +22,7 @@ export async function GET() {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const org = resolveFactoryOrg();
     try {
         const rows = await listFactoryRepos();
         const repos = rows.map((r) => ({
@@ -29,9 +31,20 @@ export async function GET() {
             fullName: r.fullName,
             defaultBranch: r.defaultBranch,
         }));
-        return NextResponse.json({ repos });
+        return NextResponse.json({
+            repos,
+            _debug: {
+                listLen: repos.length,
+                org,
+                hasTokenEnv: !!process.env.GH_AL_APP_FACTORY_TOKEN || !!process.env.GITHUB_TOKEN,
+            },
+        });
     } catch (error: any) {
         console.error('Failed to list GitHub repos for swarm picker:', error?.message);
-        return NextResponse.json({ repos: [], error: error?.message ?? 'Unknown error' });
+        return NextResponse.json({
+            repos: [],
+            error: error?.message ?? 'Unknown error',
+            _debug: { org, hasTokenEnv: !!process.env.GH_AL_APP_FACTORY_TOKEN || !!process.env.GITHUB_TOKEN },
+        });
     }
 }

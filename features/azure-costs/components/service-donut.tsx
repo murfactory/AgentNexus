@@ -12,13 +12,13 @@ interface Props {
 }
 
 export function ServiceDonut({ rows, currency, total, title = "Aktueller Monat nach Service" }: Props) {
-    const data = topNWithRest(rows.filter((r) => r.cost > 0), 10);
+    const data = topNWithRest(rows.filter((r) => r.cost > 0), 14);
 
     return (
-        <div className="border border-slate-800 bg-slate-900/40 p-5">
-            <h3 className="text-sm font-semibold text-white mb-4">{title}</h3>
-            <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-6 items-center">
-                <div className="h-[220px] relative">
+        <div className="border border-slate-800 bg-slate-900/40 p-6">
+            <h3 className="text-sm font-semibold text-white mb-6">{title}</h3>
+            <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-8 items-center">
+                <div className="h-[380px] relative">
                     <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                             <Pie
@@ -27,8 +27,8 @@ export function ServiceDonut({ rows, currency, total, title = "Aktueller Monat n
                                 nameKey="name"
                                 cx="50%"
                                 cy="50%"
-                                innerRadius={55}
-                                outerRadius={90}
+                                innerRadius={100}
+                                outerRadius={170}
                                 paddingAngle={1}
                                 stroke="#0B1120"
                                 strokeWidth={2}
@@ -41,7 +41,7 @@ export function ServiceDonut({ rows, currency, total, title = "Aktueller Monat n
                                 contentStyle={{
                                     background: "#0f172a",
                                     border: "1px solid #1e293b",
-                                    fontSize: 12,
+                                    fontSize: 13,
                                 }}
                                 labelStyle={{ color: "#e2e8f0" }}
                                 itemStyle={{ color: "#e2e8f0" }}
@@ -50,24 +50,24 @@ export function ServiceDonut({ rows, currency, total, title = "Aktueller Monat n
                         </PieChart>
                     </ResponsiveContainer>
                     <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                        <span className="text-[10px] uppercase text-slate-500 tracking-wide">Gesamt</span>
-                        <span className="text-base font-bold text-white">{formatMoney(total, currency)}</span>
+                        <span className="text-xs uppercase text-slate-500 tracking-wide">Gesamt</span>
+                        <span className="text-2xl font-bold text-white mt-1">{formatMoney(total, currency)}</span>
                     </div>
                 </div>
-                <ul className="space-y-1.5 max-h-[220px] overflow-y-auto pr-2">
+                <ul className="space-y-2.5">
                     {data.map((row, idx) => {
                         const pct = total > 0 ? (row.cost / total) * 100 : 0;
                         return (
-                            <li key={row.name} className="flex items-center gap-3 text-xs">
+                            <li key={row.name} className="flex items-center gap-3 text-sm">
                                 <span
-                                    className="h-2.5 w-2.5 flex-shrink-0"
+                                    className="h-3 w-3 flex-shrink-0"
                                     style={{ background: colorFor(idx) }}
                                 />
-                                <span className="flex-1 truncate text-slate-300">{row.name}</span>
-                                <span className="tabular-nums text-slate-400 w-12 text-right">
-                                    {pct.toFixed(1)}%
+                                <span className="flex-1 truncate text-slate-200">{row.name}</span>
+                                <span className="tabular-nums text-slate-400 w-14 text-right">
+                                    {pct.toFixed(1)} %
                                 </span>
-                                <span className="tabular-nums text-white w-20 text-right">
+                                <span className="tabular-nums text-white w-24 text-right font-medium">
                                     {formatMoney(row.cost, currency)}
                                 </span>
                             </li>

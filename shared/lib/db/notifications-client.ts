@@ -78,3 +78,38 @@ export async function markAllNotificationsRead(userId: number): Promise<number> 
     .query(`UPDATE Notifications SET read_at = GETUTCDATE() WHERE user_id = @user_id AND read_at IS NULL`);
   return result.rowsAffected[0] ?? 0;
 }
+
+export interface ReleaseNotificationFanout {
+  prNumber: number;
+  title: string;
+  body: string | null;
+  linkUrl: string;
+}
+
+// Single-statement fan-out: 1 INSERT writes a notification for every active
+// workspace user that does not already have one for this PR. The filtered
+// UNIQUE index UQ_Notifications_release_user_pr makes the NOT EXISTS guard
+// hard-enforced, so workflow reruns can't produce duplicates.
+export async function insertReleaseNotificationsForAllUsers(
+  input: ReleaseNotificationFanout,
+): Promise<number> {
+  const pool = await getPool();
+  const result = await pool.request()
+    .input("source_id", sql.NVarChar(100), String(input.prNumber))
+    .input("title", sql.NVarChar(200), input.title)
+    .input("body", sql.NVarChar(1000), input.body ?? null)
+    .input("link_url", sql.NVarChar(500), input.linkUrl)
+    .query(`
+      INSERT INTO Notifications (user_id, source, source_id, title, body, link_url)
+      SELECT u.id, 'release', @source_id, @title, @body, @link_url
+      FROM WorkspaceUsers u
+      WHERE u.is_active = 1
+        AND NOT EXISTS (
+          SELECT 1 FROM Notifications n
+          WHERE n.user_id = u.id
+            AND n.source = 'release'
+            AND n.source_id = @source_id
+        )
+    `);
+  return result.rowsAffected[0] ?? 0;
+}

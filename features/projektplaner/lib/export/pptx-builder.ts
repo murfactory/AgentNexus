@@ -11,7 +11,7 @@ import type {
 import { computeRange } from "./timeline-renderer";
 import { renderAmpelDot } from "./ampel-renderer";
 import { addWeeks, isoWeek, weekDiff } from "../weeks";
-import { PHASE_KEYS, PHASE_LABELS, PHASE_COLORS } from "../../types";
+import { PHASE_KEYS } from "../../types";
 
 // ──────────────────────────────────────────────────────────────
 // RSM Ebner Stolz brand
@@ -30,7 +30,30 @@ const TRAFFIC: Record<TrafficLight, string> = {
   red: "EF4444",
 };
 
-const FONT_FAMILY = "Calibri"; // RSM Office default
+const FONT_FAMILY = "Arial"; // RSM Ebner Stolz template uses Arial throughout
+
+// Single source of truth for type-scale across every slide. Headers/titles
+// override colour and weight (see strapline / pageTitle), but everyone
+// pulls their pt-size from these constants so the deck stays uniform.
+const FS_STRAPLINE     = 10;  // top-of-page customer strapline
+const FS_PAGE_TITLE    = 30;  // brand-blue page title (regular weight)
+const FS_PAGE_FOOTER   = 9;   // bottom-right "RSM Ebner Stolz | n"
+const FS_TABLE_HEADER  = 12;  // white-on-blue header bars in tables
+const FS_TABLE_BODY    = 11;  // standard table body cells
+const FS_TABLE_BODY_SM = 10;  // dense tables (decisions/risks: many cols)
+const FS_KPI           = 18;  // big budget numbers
+const FS_DISCLAIMER    = 7;   // last-slide legal copy
+
+// PPT-specific German labels for the phase rows on the timeline slide.
+// We keep PHASE_LABELS in types/ for the UI; the printable status report
+// uses the wording the original RSM Ebner Stolz template ships with.
+const PPT_PHASE_LABELS_DE: Record<typeof PHASE_KEYS[number], string> = {
+  "mobilization": "Mobilisierung",
+  "design": "Design",
+  "implementation": "Implementierung",
+  "deployment": "Vorbereitung",
+  "go-live": "Betrieb",
+};
 
 // 16:9 widescreen
 const SLIDE_W = 13.333; // inches
@@ -72,22 +95,25 @@ export interface BuilderInput {
 
 function strapline(slide: PptxGenJS.Slide, customerName: string | null): void {
   slide.addText(`${customerName ?? "Internal"} – Status report`, {
-    x: 0.4, y: 0.3, w: 12.5, h: 0.35,
-    fontFace: FONT_FAMILY, fontSize: 12, color: TEXT_MUTED,
+    x: 0.4, y: 0.3, w: 12.5, h: 0.3,
+    fontFace: FONT_FAMILY, fontSize: FS_STRAPLINE, color: TEXT_DARK,
   });
 }
 
 function pageTitle(slide: PptxGenJS.Slide, title: string): void {
+  // Slim, elegant brand-blue title — Arial Regular at 30pt to match the
+  // RSM Ebner Stolz template proportions (no bold; the original uses a
+  // light weight which renders as thin strokes, not a chunky block).
   slide.addText(title, {
-    x: 0.4, y: 0.65, w: 12.5, h: 0.6,
-    fontFace: FONT_FAMILY, fontSize: 24, bold: true, color: BRAND_BLUE,
+    x: 0.4, y: 0.6, w: 12.5, h: 0.7,
+    fontFace: FONT_FAMILY, fontSize: FS_PAGE_TITLE, bold: false, color: BRAND_BLUE,
   });
 }
 
 function pageFooter(slide: PptxGenJS.Slide, slideNo: number): void {
   slide.addText(`RSM Ebner Stolz | ${slideNo}`, {
     x: 10.5, y: 7.1, w: 2.5, h: 0.3,
-    fontFace: FONT_FAMILY, fontSize: 9, color: FOOTER_GREY, align: "right",
+    fontFace: FONT_FAMILY, fontSize: FS_PAGE_FOOTER, color: FOOTER_GREY, align: "right",
   });
 }
 
@@ -127,16 +153,13 @@ function buildCoverMosaic(s: PptxGenJS.Slide): void {
     fill: { color: NAVY_BG }, line: { color: NAVY_BG },
   });
 
-  // Mosaic of pixel-style blocks in the lower-right corner that
-  // approximates the original RSM cover design — randomised but
-  // deterministic per slide so the output is stable.
-  const tile = 0.3; // inches
-  const cols = Math.ceil((SLIDE_W * 0.55) / tile);
-  const rows = Math.ceil((SLIDE_H * 0.7) / tile);
-  const startX = SLIDE_W - cols * tile;
-  const startY = SLIDE_H - rows * tile;
+  // Diagonal mosaic wedge in the lower-right — solid in the corner,
+  // fades along a diagonal towards the upper-left. Deterministic seed
+  // so the cover is stable across renders.
+  const tile = 0.26; // inches per tile (slightly smaller for finer pattern)
+  const cols = Math.ceil(SLIDE_W / tile);
+  const rows = Math.ceil(SLIDE_H / tile);
 
-  // Pseudo-random with a fixed seed so renders are reproducible
   let seed = 42;
   const rand = () => {
     seed = (seed * 9301 + 49297) % 233280;
@@ -145,17 +168,25 @@ function buildCoverMosaic(s: PptxGenJS.Slide): void {
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      // Density gradient: more blocks toward bottom-right corner
-      const cornerProx =
-        (c / cols) * 0.6 + (r / rows) * 0.6;
-      const fillProb = Math.max(0, cornerProx - 0.25);
-      if (rand() > fillProb) continue;
+      const colNorm = c / cols; // 0 left -> 1 right
+      const rowNorm = r / rows; // 0 top -> 1 bottom
+      // Diagonal sum: 0 top-left .. 2 bottom-right.
+      // Cells with sum below threshold stay navy; above threshold get a tile.
+      const diag = colNorm + rowNorm;
+      const edge = diag - 0.95; // start of the wedge
+      if (edge < 0) continue;
+      // Fade band: probability ramps from 0 → 1 over a 0.35 wide slice.
+      const prob = Math.min(1, edge / 0.35);
+      if (rand() > prob) continue;
 
       const variant = rand();
-      const color = variant < 0.85 ? NAVY_BLOCK : NAVY_BLOCK_DIM;
+      const color =
+        variant < 0.72 ? NAVY_BLOCK :
+        variant < 0.92 ? NAVY_BLOCK_DIM :
+        "00B5E2"; // brighter cyan accent
       s.addShape("rect", {
-        x: startX + c * tile,
-        y: startY + r * tile,
+        x: c * tile,
+        y: r * tile,
         w: tile - 0.02,
         h: tile - 0.02,
         fill: { color },
@@ -165,160 +196,238 @@ function buildCoverMosaic(s: PptxGenJS.Slide): void {
   }
 }
 
+function buildCoverLogo(s: PptxGenJS.Slide): void {
+  // Three color tabs (silver / green / brand blue) above the wordmark,
+  // matching the RSM Ebner Stolz brand header.
+  const tabY = 0.4;
+  const tabW = 0.22;
+  const tabH = 0.16;
+  const tabGap = 0.05;
+  const tabsX = 11.55;
+  s.addShape("rect", { x: tabsX, y: tabY, w: tabW, h: tabH,
+    fill: { color: "B8B8B8" }, line: { color: "B8B8B8" } });
+  s.addShape("rect", { x: tabsX + tabW + tabGap, y: tabY, w: tabW, h: tabH,
+    fill: { color: RSM_GREEN }, line: { color: RSM_GREEN } });
+  s.addShape("rect", { x: tabsX + 2 * (tabW + tabGap), y: tabY, w: tabW, h: tabH,
+    fill: { color: BRAND_BLUE }, line: { color: BRAND_BLUE } });
+
+  // "RSM" wordmark — big, bold, white
+  s.addText("RSM", {
+    x: 11.45, y: tabY + tabH + 0.06, w: 1.05, h: 0.55,
+    fontFace: FONT_FAMILY, fontSize: 28, bold: true, color: "FFFFFF",
+    align: "left", valign: "top",
+  });
+
+  // Thin vertical separator
+  s.addShape("line", {
+    x: 12.55, y: tabY + tabH + 0.1, w: 0, h: 0.5,
+    line: { color: "FFFFFF", width: 0.75 },
+  });
+
+  // "EBNER" / "STOLZ" stack — small caps, two lines
+  s.addText("EBNER", {
+    x: 12.62, y: tabY + tabH + 0.06, w: 0.7, h: 0.27,
+    fontFace: FONT_FAMILY, fontSize: 11, bold: true, color: "FFFFFF",
+    align: "left", valign: "top",
+  });
+  s.addText("STOLZ", {
+    x: 12.62, y: tabY + tabH + 0.32, w: 0.7, h: 0.27,
+    fontFace: FONT_FAMILY, fontSize: 11, bold: true, color: "FFFFFF",
+    align: "left", valign: "top",
+  });
+}
+
 async function buildSlide1Cover(pres: PptxGenJS, input: BuilderInput): Promise<void> {
   const s = pres.addSlide();
   buildCoverMosaic(s);
+  buildCoverLogo(s);
 
-  // RSM Ebner Stolz textmark (top-right, matches the original logo block)
-  s.addShape("rect", { x: 11.5, y: 0.35, w: 0.15, h: 0.18, fill: { color: "C0C0C0" }, line: { color: "C0C0C0" } });
-  s.addShape("rect", { x: 11.7, y: 0.35, w: 0.18, h: 0.18, fill: { color: RSM_GREEN }, line: { color: RSM_GREEN } });
-  s.addShape("rect", { x: 11.92, y: 0.35, w: 0.6, h: 0.18, fill: { color: BRAND_BLUE }, line: { color: BRAND_BLUE } });
-  s.addText("RSM", {
-    x: 11.5, y: 0.55, w: 1.5, h: 0.4,
-    fontFace: FONT_FAMILY, fontSize: 26, bold: true, color: "FFFFFF",
-  });
-  s.addText("EBNER\nSTOLZ", {
-    x: 12.05, y: 0.55, w: 1.0, h: 0.6,
-    fontFace: FONT_FAMILY, fontSize: 11, bold: true, color: "FFFFFF",
-    paraSpaceBefore: 0, paraSpaceAfter: 0,
-  });
-
-  // Headline
+  // Headline (regular weight, large) — sits in the upper-left third
   s.addText("Weekly Status Report", {
-    x: 0.7, y: 3.6, w: 8.5, h: 0.6,
-    fontFace: FONT_FAMILY, fontSize: 28, color: "FFFFFF",
+    x: 0.7, y: 3.4, w: 8.5, h: 0.7,
+    fontFace: FONT_FAMILY, fontSize: 36, color: "FFFFFF",
   });
 
-  // Project name
+  // Project name (medium)
   s.addText(input.project.name, {
-    x: 0.7, y: 4.2, w: 8.5, h: 0.5,
-    fontFace: FONT_FAMILY, fontSize: 18, color: "FFFFFF",
+    x: 0.7, y: 4.15, w: 8.5, h: 0.5,
+    fontFace: FONT_FAMILY, fontSize: 22, color: "FFFFFF",
   });
 
-  // Date / KW (smaller, below)
+  // Spacer + meta block (date + KW), both smaller
   s.addText(input.status.report_date, {
     x: 0.7, y: 4.95, w: 8.5, h: 0.3,
-    fontFace: FONT_FAMILY, fontSize: 12, color: "FFFFFF",
+    fontFace: FONT_FAMILY, fontSize: 13, color: "FFFFFF",
   });
   s.addText(`KW ${isoWeek(input.status.report_date)}`, {
     x: 0.7, y: 5.25, w: 8.5, h: 0.3,
-    fontFace: FONT_FAMILY, fontSize: 12, color: "FFFFFF",
+    fontFace: FONT_FAMILY, fontSize: 13, color: "FFFFFF",
   });
 }
 
 async function buildSlide2Timeline(pres: PptxGenJS, input: BuilderInput): Promise<void> {
   const s = pres.addSlide();
   strapline(s, input.customer_name);
-  pageTitle(s, "Project status - Timeline");
+  pageTitle(s, "Projektstatus – Zeitplan");
 
   const { rangeStart, rangeWeeks } = computeRange(input.phases, input.milestones);
 
-  // Layout — all in inches, all native pptx shapes (no rasterised image).
-  const CHART_X = 1.6;       // left edge after lane labels
-  const CHART_Y = 2.0;       // top of week-header line
-  const CHART_W = 11.4;      // width of chart area
-  const CHART_H = 4.6;       // height of chart area (incl. lanes)
-  const HEADER_H = 0.35;     // KW labels strip
-  const LANE_H = (CHART_H - HEADER_H) / PHASE_KEYS.length;
-  const cellW = CHART_W / Math.max(1, rangeWeeks);
+  // ── Chart geometry (inches) ──────────────────────────────────
+  const CHART_X = 0.6;
+  const CHART_Y = 2.2;
+  const CHART_W = 12.1;
+  const LABEL_COL_W = 2.0;     // "Arbeitssegmente" left column
+  const GRID_X = CHART_X + LABEL_COL_W;
+  const GRID_W = CHART_W - LABEL_COL_W;
 
+  const TOP_BAR_H = 0.35;      // cyan strip
+  const SECTION_BAR_H = 0.4;   // green "Zeitplan" header
+  const MONTH_BAR_H = 0.4;     // grey month-label row
+  const LANE_H = 0.45;
+  const N_LANES = PHASE_KEYS.length;
+
+  // ── Group weeks into months for the header strip ─────────────
+  type MonthSeg = { label: string; startCol: number; endCol: number };
+  const months: MonthSeg[] = [];
+  for (let i = 0; i < rangeWeeks; i++) {
+    const d = new Date(addWeeks(rangeStart, i) + "T00:00:00Z");
+    const label = d.toLocaleString("de-DE", { month: "long", timeZone: "UTC" });
+    const last = months[months.length - 1];
+    if (last && last.label === label) last.endCol = i;
+    else months.push({ label, startCol: i, endCol: i });
+  }
+  const cellW = GRID_W / Math.max(1, rangeWeeks);
   const xOfWeek = (mondayStr: string) =>
-    CHART_X + weekDiff(rangeStart, mondayStr) * cellW;
-  const laneTop = (i: number) => CHART_Y + HEADER_H + i * LANE_H;
+    GRID_X + weekDiff(rangeStart, mondayStr) * cellW;
 
-  // Background tint for lane rows (subtle banding)
-  for (let i = 0; i < PHASE_KEYS.length; i++) {
-    if (i % 2 === 0) {
-      s.addShape("rect", {
-        x: CHART_X, y: laneTop(i), w: CHART_W, h: LANE_H,
-        fill: { color: "F8FAFC" }, line: { color: "F8FAFC" },
-      });
-    }
-  }
-
-  // Week-header gridlines + KW labels
-  for (let i = 0; i <= rangeWeeks; i++) {
-    const x = CHART_X + i * cellW;
-    s.addShape("line", {
-      x, y: CHART_Y, w: 0, h: CHART_H,
-      line: { color: "E5E7EB", width: 0.5 },
-    });
-    if (i < rangeWeeks) {
-      s.addText(`KW ${isoWeek(addWeeks(rangeStart, i))}`, {
-        x: x, y: CHART_Y, w: cellW, h: HEADER_H,
-        fontFace: FONT_FAMILY, fontSize: 9, color: "6B7280",
-        align: "center", valign: "middle",
-      });
-    }
-  }
-
-  // Lane labels (left of chart)
-  PHASE_KEYS.forEach((k, i) => {
-    s.addText(PHASE_LABELS[k], {
-      x: 0.4, y: laneTop(i), w: CHART_X - 0.5, h: LANE_H,
-      fontFace: FONT_FAMILY, fontSize: 11, bold: true, color: TEXT_DARK,
-      align: "right", valign: "middle",
-    });
-    // Bottom border of each lane
-    s.addShape("line", {
-      x: CHART_X, y: laneTop(i) + LANE_H, w: CHART_W, h: 0,
-      line: { color: "F3F4F6", width: 0.5 },
-    });
+  // ── Cyan top strip ───────────────────────────────────────────
+  s.addShape("rect", {
+    x: CHART_X, y: CHART_Y, w: CHART_W, h: TOP_BAR_H,
+    fill: { color: BRAND_BLUE }, line: { color: BRAND_BLUE },
   });
 
-  // Phase bars
+  // ── Green "Zeitplan" section bar ─────────────────────────────
+  const sectionY = CHART_Y + TOP_BAR_H;
+  s.addShape("rect", {
+    x: CHART_X, y: sectionY, w: CHART_W, h: SECTION_BAR_H,
+    fill: { color: "8DC73F" }, line: { color: "8DC73F" },
+  });
+  s.addText("Zeitplan", {
+    x: CHART_X + 0.15, y: sectionY, w: 4, h: SECTION_BAR_H,
+    fontFace: FONT_FAMILY, fontSize: 16, bold: true, color: "FFFFFF",
+    valign: "middle",
+  });
+
+  // ── Grey month-header row ────────────────────────────────────
+  const monthY = sectionY + SECTION_BAR_H;
+  s.addShape("rect", {
+    x: CHART_X, y: monthY, w: CHART_W, h: MONTH_BAR_H,
+    fill: { color: "BFBFBF" }, line: { color: "BFBFBF" },
+  });
+  s.addText("Arbeitssegmente", {
+    x: CHART_X + 0.1, y: monthY, w: LABEL_COL_W - 0.1, h: MONTH_BAR_H,
+    fontFace: FONT_FAMILY, fontSize: 12, bold: true, color: "FFFFFF",
+    valign: "middle",
+  });
+  for (const m of months) {
+    const x = GRID_X + m.startCol * cellW;
+    const w = (m.endCol - m.startCol + 1) * cellW;
+    s.addText(m.label, {
+      x, y: monthY, w, h: MONTH_BAR_H,
+      fontFace: FONT_FAMILY, fontSize: 11, bold: true, color: "FFFFFF",
+      align: "center", valign: "middle",
+    });
+  }
+
+  // ── Lane labels + grid ───────────────────────────────────────
+  const laneTop = (i: number) => monthY + MONTH_BAR_H + i * LANE_H;
+
+  for (let i = 0; i < N_LANES; i++) {
+    // Bottom border per lane
+    s.addShape("line", {
+      x: CHART_X, y: laneTop(i) + LANE_H, w: CHART_W, h: 0,
+      line: { color: "BFBFBF", width: 0.5 },
+    });
+    // Label
+    const k = PHASE_KEYS[i];
+    s.addText(PPT_PHASE_LABELS_DE[k], {
+      x: CHART_X + 0.2, y: laneTop(i), w: LABEL_COL_W - 0.2, h: LANE_H,
+      fontFace: FONT_FAMILY, fontSize: 12, bold: true, color: TEXT_DARK,
+      align: "left", valign: "middle",
+    });
+  }
+
+  // Vertical separator between label column and grid
+  s.addShape("line", {
+    x: GRID_X, y: monthY, w: 0, h: MONTH_BAR_H + N_LANES * LANE_H,
+    line: { color: "BFBFBF", width: 0.5 },
+  });
+
+  // Vertical month-divider lines
+  for (const m of months) {
+    if (m.startCol === 0) continue;
+    const x = GRID_X + m.startCol * cellW;
+    s.addShape("line", {
+      x, y: monthY, w: 0, h: MONTH_BAR_H + N_LANES * LANE_H,
+      line: { color: "BFBFBF", width: 0.5 },
+    });
+  }
+
+  // ── Phase bars (single brand-blue, like the original) ────────
   for (const ph of input.phases) {
     const lane = PHASE_KEYS.indexOf(ph.phase_key);
     if (lane < 0) continue;
     const x = xOfWeek(ph.start_week);
     const w = (weekDiff(ph.start_week, ph.end_week) + 1) * cellW;
-    const yTop = laneTop(lane) + LANE_H * 0.18;
-    const h = LANE_H * 0.64;
-    const color = (PHASE_COLORS[ph.phase_key] ?? "#3B82F6").replace("#", "");
+    const yTop = laneTop(lane) + LANE_H * 0.22;
+    const h = LANE_H * 0.56;
     s.addShape("rect", {
       x, y: yTop, w, h,
-      fill: { color },
-      line: { color },
-      rectRadius: 0.05,
+      fill: { color: BRAND_BLUE }, line: { color: BRAND_BLUE },
     });
   }
 
-  // Milestones — small diamonds on the week-header strip
+  // ── Milestones ───────────────────────────────────────────────
+  // Go-Live = yellow 5-point star, others = orange diamond.
+  // Each milestone gets its name as a label above the marker.
+  const markerY = monthY - 0.05; // sits on top of the month row
   for (const m of input.milestones) {
-    const x = xOfWeek(m.due_date) + cellW / 2 - 0.1;
-    const y = CHART_Y - 0.18;
-    s.addShape("diamond", {
-      x, y, w: 0.2, h: 0.25,
-      fill: { color: "F59E0B" }, line: { color: "F59E0B" },
+    const cx = xOfWeek(m.due_date) + cellW / 2;
+    const isGoLive = m.type === "go-live";
+    const markerW = 0.32;
+    const markerH = 0.32;
+
+    if (isGoLive) {
+      s.addShape("star5", {
+        x: cx - markerW / 2, y: markerY, w: markerW, h: markerH,
+        fill: { color: "FFD600" }, line: { color: "C09700", width: 0.75 },
+      });
+    } else {
+      s.addShape("diamond", {
+        x: cx - markerW / 2, y: markerY + 0.03, w: markerW, h: markerH - 0.06,
+        fill: { color: "F59E0B" }, line: { color: "F59E0B" },
+      });
+    }
+
+    // Event name above the marker (rotated stays horizontal but small)
+    s.addText(m.name, {
+      x: cx - 1.2, y: markerY - 0.5, w: 2.4, h: 0.4,
+      fontFace: FONT_FAMILY, fontSize: 9, color: TEXT_DARK,
+      align: "center", valign: "bottom",
     });
   }
 
-  // Today marker — a vertical red dotted line at the current Monday
-  // Position: weekDiff between rangeStart and now
-  const todayMondayDelta = weekDiff(rangeStart, todayMonday());
-  if (todayMondayDelta >= 0 && todayMondayDelta <= rangeWeeks) {
-    const x = CHART_X + todayMondayDelta * cellW;
-    s.addShape("line", {
-      x, y: CHART_Y, w: 0, h: CHART_H,
-      line: { color: "EF4444", width: 1.25, dashType: "dash" },
+  // ── Today marker — big red up-arrow under the chart ──────────
+  const todayDelta = weekDiff(rangeStart, todayMonday());
+  if (todayDelta >= 0 && todayDelta <= rangeWeeks) {
+    const cx = GRID_X + (todayDelta + 0.5) * cellW;
+    const arrowW = 0.45;
+    const arrowH = 0.95;
+    const arrowY = monthY + MONTH_BAR_H + N_LANES * LANE_H + 0.2;
+    s.addShape("upArrow", {
+      x: cx - arrowW / 2, y: arrowY, w: arrowW, h: arrowH,
+      fill: { color: "EF4444" }, line: { color: "EF4444" },
     });
-  }
-
-  // Phase legend strip below the chart
-  const legendY = CHART_Y + CHART_H + 0.3;
-  let legendX = CHART_X;
-  for (const k of PHASE_KEYS) {
-    const color = PHASE_COLORS[k].replace("#", "");
-    s.addShape("rect", {
-      x: legendX, y: legendY, w: 0.18, h: 0.18,
-      fill: { color }, line: { color },
-    });
-    s.addText(PHASE_LABELS[k], {
-      x: legendX + 0.22, y: legendY - 0.04, w: 1.7, h: 0.3,
-      fontFace: FONT_FAMILY, fontSize: 10, color: TEXT_DARK,
-      valign: "middle",
-    });
-    legendX += 1.95;
   }
 
   pageFooter(s, 2);
@@ -347,9 +456,9 @@ async function buildSlide3Status(pres: PptxGenJS, input: BuilderInput): Promise<
 
   const rows: PptxGenJS.TableRow[] = [
     [
-      { text: "Area", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 12 } },
-      { text: "Notes", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 12 } },
-      { text: "Status", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 12, align: "center" } },
+      { text: "Area", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER } },
+      { text: "Notes", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER } },
+      { text: "Status", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER, align: "center" } },
     ],
   ];
   const labels = ["Overall", "Schedule", "Budget", "Scope", "Resources"];
@@ -362,8 +471,8 @@ async function buildSlide3Status(pres: PptxGenJS, input: BuilderInput): Promise<
   ];
   for (let i = 0; i < 5; i++) {
     rows.push([
-      { text: labels[i], options: { fontFace: FONT_FAMILY, fontSize: 12, color: TEXT_DARK, valign: "middle" } },
-      { text: notes[i], options: { fontFace: FONT_FAMILY, fontSize: 11, color: TEXT_DARK, valign: "middle" } },
+      { text: labels[i], options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY, color: TEXT_DARK, valign: "middle", bold: true } },
+      { text: notes[i], options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY, color: TEXT_DARK, valign: "middle" } },
       { text: "", options: { valign: "middle" } }, // image overlaid below
     ]);
   }
@@ -408,16 +517,16 @@ async function buildSlide4Bullets(pres: PptxGenJS, input: BuilderInput): Promise
 
   const rows: PptxGenJS.TableRow[] = [
     [
-      { text: "Week", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 12 } },
-      { text: "Activities", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 12 } },
+      { text: "Week", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER } },
+      { text: "Activities", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER } },
     ],
     [
-      { text: "Weekly activities", options: { fontFace: FONT_FAMILY, fontSize: 12, color: TEXT_DARK, valign: "middle", bold: true } },
-      { text: completedItems, options: { fontFace: FONT_FAMILY, fontSize: 11, color: TEXT_DARK, valign: "top" } },
+      { text: "Weekly activities", options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY, color: TEXT_DARK, valign: "middle", bold: true } },
+      { text: completedItems, options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY, color: TEXT_DARK, valign: "top" } },
     ],
     [
-      { text: "Upcoming activities", options: { fontFace: FONT_FAMILY, fontSize: 12, color: TEXT_DARK, valign: "middle", bold: true } },
-      { text: upcomingItems, options: { fontFace: FONT_FAMILY, fontSize: 11, color: TEXT_DARK, valign: "top" } },
+      { text: "Upcoming activities", options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY, color: TEXT_DARK, valign: "middle", bold: true } },
+      { text: upcomingItems, options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY, color: TEXT_DARK, valign: "top" } },
     ],
   ];
 
@@ -437,23 +546,23 @@ async function buildSlide5Activities(pres: PptxGenJS, input: BuilderInput): Prom
 
   const rows: PptxGenJS.TableRow[] = [
     [
-      { text: "Area", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 12 } },
-      { text: "Title", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 12 } },
-      { text: "State", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 12 } },
-      { text: "Assignee", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 12 } },
+      { text: "Area", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER } },
+      { text: "Title", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER } },
+      { text: "State", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER } },
+      { text: "Assignee", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER } },
     ],
   ];
   if (input.activities.length === 0) {
     rows.push([
-      { text: "Keine offenen Tasks/Bugs/Stories im verknüpften DevOps-Bereich.", options: { fontFace: FONT_FAMILY, fontSize: 11, color: "9CA3AF", italic: true, colspan: 4 } },
+      { text: "Keine offenen Tasks/Bugs/Stories im verknüpften DevOps-Bereich.", options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY, color: "9CA3AF", italic: true, colspan: 4 } },
     ]);
   } else {
     for (const a of input.activities) {
       rows.push([
-        { text: a.area, options: { fontFace: FONT_FAMILY, fontSize: 11, color: TEXT_DARK } },
-        { text: a.title, options: { fontFace: FONT_FAMILY, fontSize: 11, color: TEXT_DARK } },
-        { text: a.state, options: { fontFace: FONT_FAMILY, fontSize: 11, color: TEXT_DARK } },
-        { text: a.assignee, options: { fontFace: FONT_FAMILY, fontSize: 11, color: TEXT_DARK } },
+        { text: a.area, options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY, color: TEXT_DARK } },
+        { text: a.title, options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY, color: TEXT_DARK } },
+        { text: a.state, options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY, color: TEXT_DARK } },
+        { text: a.assignee, options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY, color: TEXT_DARK } },
       ]);
     }
   }
@@ -475,23 +584,23 @@ function decisionsTable(pres: PptxGenJS, slide: PptxGenJS.Slide, items: ProjectD
   const colW = showClosedAt ? [1.5, 3.5, 4.5, 1.5, 1.5] : [1.5, 3.0, 5.0, 1.5, 1.5];
 
   const rows: PptxGenJS.TableRow[] = [
-    headers.map((h) => ({ text: h, options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 11 } })),
+    headers.map((h) => ({ text: h, options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER } })),
   ];
   if (items.length === 0) {
     rows.push([
-      { text: "Keine Einträge.", options: { fontFace: FONT_FAMILY, fontSize: 11, color: "9CA3AF", italic: true, colspan: 5 } },
+      { text: "Keine Einträge.", options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY_SM, color: "9CA3AF", italic: true, colspan: 5 } },
     ]);
   } else {
     for (const d of items) {
       const lastCell = showClosedAt ? (d.closed_at ?? "—") : (d.due_date ?? "—");
       rows.push([
-        { text: String(d.ado_id ?? d.id), options: { fontFace: FONT_FAMILY, fontSize: 10, color: TEXT_DARK } },
-        { text: d.decision_text ?? "", options: { fontFace: FONT_FAMILY, fontSize: 10, color: TEXT_DARK } },
-        { text: d.details ?? "", options: { fontFace: FONT_FAMILY, fontSize: 10, color: TEXT_DARK } },
+        { text: String(d.ado_id ?? d.id), options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY_SM, color: TEXT_DARK } },
+        { text: d.decision_text ?? "", options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY_SM, color: TEXT_DARK } },
+        { text: d.details ?? "", options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY_SM, color: TEXT_DARK } },
         showClosedAt
-          ? { text: d.due_date ?? "—", options: { fontFace: FONT_FAMILY, fontSize: 10, color: TEXT_DARK } }
-          : { text: d.assignee_name ?? "—", options: { fontFace: FONT_FAMILY, fontSize: 10, color: TEXT_DARK } },
-        { text: lastCell, options: { fontFace: FONT_FAMILY, fontSize: 10, color: TEXT_DARK } },
+          ? { text: d.due_date ?? "—", options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY_SM, color: TEXT_DARK } }
+          : { text: d.assignee_name ?? "—", options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY_SM, color: TEXT_DARK } },
+        { text: lastCell, options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY_SM, color: TEXT_DARK } },
       ]);
     }
   }
@@ -527,26 +636,26 @@ async function buildSlide8Risks(pres: PptxGenJS, input: BuilderInput): Promise<v
 
   const rows: PptxGenJS.TableRow[] = [
     [
-      { text: "ADO ID", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 11 } },
-      { text: "Risk", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 11 } },
-      { text: "Details", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 11 } },
-      { text: "Owner", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 11 } },
-      { text: "Impact", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 11, align: "center" } },
+      { text: "ADO ID", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER } },
+      { text: "Risk", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER } },
+      { text: "Details", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER } },
+      { text: "Owner", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER } },
+      { text: "Impact", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER, align: "center" } },
     ],
   ];
   if (input.risksOpen.length === 0) {
     rows.push([
-      { text: "Keine offenen Risks.", options: { fontFace: FONT_FAMILY, fontSize: 11, color: "9CA3AF", italic: true, colspan: 5 } },
+      { text: "Keine offenen Risks.", options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY_SM, color: "9CA3AF", italic: true, colspan: 5 } },
     ]);
   } else {
     for (const r of input.risksOpen) {
       const impactColor = r.impact === "high" ? "EF4444" : r.impact === "medium" ? "EAB308" : "22C55E";
       rows.push([
-        { text: String(r.ado_id ?? r.id), options: { fontFace: FONT_FAMILY, fontSize: 10, color: TEXT_DARK } },
-        { text: r.risk_text ?? "", options: { fontFace: FONT_FAMILY, fontSize: 10, color: TEXT_DARK } },
-        { text: r.details ?? "", options: { fontFace: FONT_FAMILY, fontSize: 10, color: TEXT_DARK } },
-        { text: r.assignee_name ?? "—", options: { fontFace: FONT_FAMILY, fontSize: 10, color: TEXT_DARK } },
-        { text: r.impact ?? "—", options: { fontFace: FONT_FAMILY, fontSize: 10, bold: true, color: impactColor, align: "center" } },
+        { text: String(r.ado_id ?? r.id), options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY_SM, color: TEXT_DARK } },
+        { text: r.risk_text ?? "", options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY_SM, color: TEXT_DARK } },
+        { text: r.details ?? "", options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY_SM, color: TEXT_DARK } },
+        { text: r.assignee_name ?? "—", options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY_SM, color: TEXT_DARK } },
+        { text: r.impact ?? "—", options: { fontFace: FONT_FAMILY, fontSize: FS_TABLE_BODY_SM, bold: true, color: impactColor, align: "center" } },
       ]);
     }
   }
@@ -568,14 +677,14 @@ async function buildSlide9Budget(pres: PptxGenJS, input: BuilderInput): Promise<
 
   const rows: PptxGenJS.TableRow[] = [
     [
-      { text: "Total budget", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 12, align: "center" } },
-      { text: "Used to date", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 12, align: "center" } },
-      { text: "Remaining", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: 12, align: "center" } },
+      { text: "Total budget", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER, align: "center" } },
+      { text: "Used to date", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER, align: "center" } },
+      { text: "Remaining", options: { bold: true, color: "FFFFFF", fill: { color: BRAND_BLUE }, fontFace: FONT_FAMILY, fontSize: FS_TABLE_HEADER, align: "center" } },
     ],
     [
-      { text: fmtHours(input.budgetHoursTotal), options: { fontFace: FONT_FAMILY, fontSize: 18, color: TEXT_DARK, align: "center", valign: "middle" } },
-      { text: fmtHours(input.budgetHoursUsed), options: { fontFace: FONT_FAMILY, fontSize: 18, color: TEXT_DARK, align: "center", valign: "middle" } },
-      { text: fmtHours(input.budgetHoursRemaining), options: { fontFace: FONT_FAMILY, fontSize: 18, color: TEXT_DARK, align: "center", valign: "middle" } },
+      { text: fmtHours(input.budgetHoursTotal), options: { fontFace: FONT_FAMILY, fontSize: FS_KPI, color: TEXT_DARK, align: "center", valign: "middle" } },
+      { text: fmtHours(input.budgetHoursUsed), options: { fontFace: FONT_FAMILY, fontSize: FS_KPI, color: TEXT_DARK, align: "center", valign: "middle" } },
+      { text: fmtHours(input.budgetHoursRemaining), options: { fontFace: FONT_FAMILY, fontSize: FS_KPI, color: TEXT_DARK, align: "center", valign: "middle" } },
     ],
   ];
   s.addTable(rows, {
@@ -586,6 +695,55 @@ async function buildSlide9Budget(pres: PptxGenJS, input: BuilderInput): Promise<
   });
 
   pageFooter(s, 9);
+}
+
+// ──────────────────────────────────────────────────────────────
+// Disclaimer (Slide 10) — navy background, white legal copy block
+// at the bottom, identical wording to the original RSM template.
+// ──────────────────────────────────────────────────────────────
+
+const DISCLAIMER_TEXT =
+  "The RSM Ebner Stolz group companies are members of RSM network and trade as RSM. " +
+  "RSM is the trading name used by the members of the RSM network. " +
+  "Each member of the RSM network is an independent accounting and consulting firm " +
+  "each of which practices in its own right. The RSM network is not itself a separate " +
+  "legal entity of any description in any jurisdiction. The RSM network is administered " +
+  "by RSM International Limited, a company registered in England and Wales (company " +
+  "number 4040598) whose registered office is at 11 Old Jewry, London EC2R 8DU. The " +
+  "brand and trademark RSM and other intellectual property rights used by members of " +
+  "the network are owned by RSM International Association, an association governed by " +
+  "article 60 et seqq of the Civil Code of Switzerland whose seat is in Zug. This email " +
+  "is only intended for the person(s) to whom it is addressed and may contain " +
+  "confidential information. Unless stated to the contrary, any opinions or comments " +
+  "are personal to the writer and do not represent the official view of the company. " +
+  "If you have received this email in error, please notify the company immediately by " +
+  "reply email and then delete this message irretrievably from your system. Please do " +
+  "not copy this email or use it for any purposes or disclose its contents to any other " +
+  "person. Any person communicating with the company by email will be deemed to have " +
+  "accepted the risks associated with sending information by email being interception, " +
+  "amendment and loss as well as the consequences of incomplete or late delivery.";
+
+async function buildSlide10Disclaimer(pres: PptxGenJS): Promise<void> {
+  const s = pres.addSlide();
+  // Full-bleed navy background
+  s.addShape("rect", {
+    x: 0, y: 0, w: SLIDE_W, h: SLIDE_H,
+    fill: { color: NAVY_BG }, line: { color: NAVY_BG },
+  });
+
+  const year = new Date().getFullYear();
+
+  s.addText(
+    [
+      { text: DISCLAIMER_TEXT, options: { breakLine: true } },
+      { text: `© RSM International Association, ${year}`, options: {} },
+    ],
+    {
+      x: 0.4, y: 5.6, w: SLIDE_W - 0.8, h: 1.7,
+      fontFace: FONT_FAMILY, fontSize: FS_DISCLAIMER, color: "FFFFFF",
+      valign: "top", paraSpaceAfter: 2,
+    }
+  );
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -608,6 +766,7 @@ export async function buildPptx(input: BuilderInput): Promise<Buffer> {
   await buildSlide7ClosedDecisions(pres, input);
   await buildSlide8Risks(pres, input);
   await buildSlide9Budget(pres, input);
+  await buildSlide10Disclaimer(pres);
 
   // pptxgenjs returns the bytes via its `write` API.
   const arr = (await pres.write({ outputType: "nodebuffer" })) as Buffer;

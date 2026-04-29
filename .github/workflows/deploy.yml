@@ -194,3 +194,28 @@ jobs:
             sleep 5
           done
           echo "::warning::App did not respond within 3 min (may still be warming up)"
+
+      # Notify all active users about each PR that went live with this deploy.
+      # The endpoint diffs the last deployed SHA in DB against this one and
+      # writes a Foundry-summarised in-app notification per PR.
+      # continue-on-error: a notification glitch must never red-flag an
+      # otherwise successful production deploy.
+      - name: Send release notifications
+        continue-on-error: true
+        env:
+          RELEASE_NOTIFY_API_KEY: ${{ secrets.RELEASE_NOTIFY_API_KEY }}
+        run: |
+          if [ -z "$RELEASE_NOTIFY_API_KEY" ]; then
+            echo "::warning::RELEASE_NOTIFY_API_KEY secret not set — skipping release notifications"
+            exit 0
+          fi
+          URL="https://${{ env.PROD_APP }}.azurewebsites.net/api/notifications/release"
+          echo "POST $URL (sha=${{ github.sha }})"
+          HTTP_CODE=$(curl -sS -o /tmp/notify.out -w "%{http_code}" -X POST "$URL" \
+            -H "x-api-key: $RELEASE_NOTIFY_API_KEY" \
+            -H "content-type: application/json" \
+            --max-time 300 \
+            -d "{\"deployedSha\":\"${{ github.sha }}\"}")
+          echo "HTTP $HTTP_CODE"
+          cat /tmp/notify.out || true
+          [ "$HTTP_CODE" = "200" ] || exit 1

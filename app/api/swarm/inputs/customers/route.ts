@@ -33,6 +33,8 @@ export async function GET() {
         return NextResponse.json({ customers });
     } catch (error: any) {
         console.error('Failed to list customers for swarm picker:', error?.message);
-        return NextResponse.json({ customers: [] });
+        // Surface the message so the picker UI can show why the list is empty
+        // instead of a silent "Keine Einträge verfügbar."
+        return NextResponse.json({ customers: [], error: error?.message ?? 'Unknown error' });
     }
 }

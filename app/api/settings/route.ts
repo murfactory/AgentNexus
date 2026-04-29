@@ -7,7 +7,8 @@ import { hasPermission, type Role } from "@/shared/lib/auth/rbac";
 
 export const runtime = "nodejs";
 
-// Keys that can be saved from the UI
+// Keys that can be saved from the UI.
+// Model selection is no longer here — use /admin/tile-ai-settings instead.
 const SAVEABLE_KEYS = [
     'AGENT_DEFAULT_TEMPLATE',
     'AGENT_DEFAULT_CONTEXT',
@@ -20,13 +21,6 @@ const SAVEABLE_KEYS = [
     'AZURE_SEARCH_ENDPOINT',
     'AZURE_SEARCH_KEY',
     'AZURE_SEARCH_INDEX',
-    // Per-Schnittstelle Modell-Overrides (siehe shared/config/defaults.ts)
-    'MODEL_CHAT',
-    'MODEL_INTENT',
-    'MODEL_AGENT',
-    'MODEL_ANALYSIS',
-    'MODEL_BC_ANALYZER',
-    'MODEL_CODE',
     'GITHUB_TOKEN',
     'AUTH_GITHUB_ENTERPRISE_URL',
     'N8N_WEBHOOK_URL',

@@ -3,12 +3,12 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
-import { Loader2, Save, ShieldAlert } from "lucide-react";
+import { Loader2, Save, ShieldAlert, Sparkles } from "lucide-react";
+import { Link } from "@/i18n/navigation";
 import { TooltipProvider } from "@/shared/components/ui/tooltip";
 import { SettingInput } from "@/features/settings/components/setting-input";
 import { SettingSelect } from "@/features/settings/components/setting-select";
 import { SettingTextAreaWithFile } from "@/features/settings/components/setting-textarea-with-file";
-import { AVAILABLE_MODELS } from "@/shared/config/models";
 import { usePageTitle } from "@/shared/components/page-title";
 
 export function SettingsDashboard() {
@@ -87,6 +87,18 @@ export function SettingsDashboard() {
                         <p className="text-slate-400 mt-1">Manage API Keys, Endpoints, and Integrations.</p>
                     </div>
 
+                    {/* Info banner — model selection moved to Tile-AI-Settings */}
+                    <div className="flex items-start gap-3 border border-[#009cde]/30 bg-[#009cde]/5 px-4 py-3 text-sm">
+                        <Sparkles className="h-4 w-4 shrink-0 text-[#009cde] mt-0.5" />
+                        <p className="text-slate-300">
+                            Modell-Wahl pro Tile (z.B. Doc Generator vs. Dev Board) wird jetzt in{" "}
+                            <Link href="/admin/tile-ai-settings" className="text-[#009cde] hover:underline">
+                                Tile-KI-Einstellungen
+                            </Link>{" "}
+                            konfiguriert — nicht mehr hier. Diese Seite verwaltet nur Endpoints, Keys und Drittanbieter-Tokens.
+                        </p>
+                    </div>
+
                 {/* MASTER CONFIGURATION CARD */}
                 <Card className="bg-slate-900/50 border-slate-800">
                     <CardHeader>
@@ -103,17 +115,9 @@ export function SettingsDashboard() {
                                 <h3 className="text-lg font-semibold text-white flex items-center gap-2">
                                     <span className="text-cyan-500">1.</span> Agent Behavior
                                 </h3>
-                                <p className="text-sm text-slate-400">Default models and instructions for new sessions.</p>
+                                <p className="text-sm text-slate-400">Default instructions for new sessions. Modell-Wahl pro Tile lebt in <Link href="/admin/tile-ai-settings" className="text-[#009cde] hover:underline">Tile-KI-Einstellungen</Link>.</p>
                             </div>
 
-                            <SettingSelect
-                                label="Default AI Model"
-                                confKey="AGENT_DEFAULT_MODEL"
-                                options={AVAILABLE_MODELS}
-                                description="The default intelligence engine used for coding."
-                                tooltip="Alle Modelle in dieser Liste sind Deployments in solution-nexus-foundry-resource (West Europe, Data Zone EUR)."
-                                settings={settings} handleChange={handleChange}
-                            />
                             <SettingInput
                                 label="Default Template Repo"
                                 confKey="AGENT_DEFAULT_TEMPLATE"

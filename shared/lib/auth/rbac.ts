@@ -17,14 +17,14 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     developer: [
         { resource: "agents", actions: ["read", "execute"] },
         { resource: "code_write", actions: ["read", "write", "execute"] }, // Developers can write code
-        { resource: "knowledge_base", actions: ["read", "write"] },        // Can add to KB
-        { resource: "settings", actions: ["read"] }
+        { resource: "knowledge_base", actions: ["read", "write"] }         // Can add to KB
+        // settings: admin-only (contains API keys, endpoints, third-party tokens)
     ],
     viewer: [
         { resource: "agents", actions: ["read"] },
         { resource: "code_write", actions: ["read"] },
-        { resource: "knowledge_base", actions: ["read"] },
-        { resource: "settings", actions: ["read"] }
+        { resource: "knowledge_base", actions: ["read"] }
+        // settings: admin-only
     ]
 };
 

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateCompletion } from '@/shared/lib/ai/ai-service';
+import { resolveTileAiConfig } from '@/shared/lib/ai/tile-ai-config';
+import { TileAiDisabledError } from '@/shared/lib/ai/errors';
 import {
   getALDeveloperSystemPrompt,
   getConsultantSystemPrompt,
@@ -30,6 +32,10 @@ export async function POST(request: NextRequest) {
     if (!mode || !['consultant', 'proposal', 'code', 'refine'].includes(mode)) {
       return NextResponse.json({ error: "Invalid mode" }, { status: 400 });
     }
+
+    const tileCfg = await resolveTileAiConfig('al-app-factory');
+    if (!tileCfg.enabled) throw new TileAiDisabledError('al-app-factory');
+    const effectiveModel = tileCfg.modelIsExplicit ? tileCfg.model : (model ?? tileCfg.model);
 
     let systemPrompt = '';
     let responseFormat: 'text' | 'json_object' = 'text';
@@ -66,9 +72,14 @@ export async function POST(request: NextRequest) {
         systemPrompt = getALDeveloperSystemPrompt();
     }
 
+    // Tile-AI: admin's prompt fully replaces the per-mode prompt when set
+    if (tileCfg.systemPrompt) {
+      systemPrompt = tileCfg.systemPrompt;
+    }
+
     // Generate the completion
     const completion = await generateCompletion(
-      model,
+      effectiveModel,
       messages,
       systemPrompt,
       responseFormat // backend now supports this
@@ -92,8 +103,14 @@ export async function POST(request: NextRequest) {
       data: finalData,
     });
   } catch (error: any) {
+    if (error instanceof TileAiDisabledError) {
+      return NextResponse.json(
+        { success: false, error: error.message },
+        { status: 423 }
+      );
+    }
     console.error('Error in generation API:', error);
-    
+
     const errorMessage = error.message || 'Failed to generate response';
 
     return NextResponse.json(

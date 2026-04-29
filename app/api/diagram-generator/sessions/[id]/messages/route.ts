@@ -17,6 +17,8 @@ import {
     TITLE_GENERATION_PROMPT,
 } from "@/features/diagram-generator/lib/prompts";
 import { generateCompletion, getVercelAIModel } from "@/shared/lib/ai/ai-service";
+import { resolveTileAiConfig } from "@/shared/lib/ai/tile-ai-config";
+import { TileAiDisabledError } from "@/shared/lib/ai/errors";
 import { DEFAULT_CHAT_MODEL } from "@/shared/config/defaults";
 import { LEGACY_MODEL_ID } from "@/shared/config/models";
 import { msLearnTools } from "@/features/diagram-generator/lib/ms-learn-tool";
@@ -79,7 +81,18 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     // ReadableStream). Normalize anything not explicitly chosen down to the
     // current default deployment.
     const requested = body.model?.trim() || session.model || "";
-    const model = requested && requested !== LEGACY_MODEL_ID ? requested : DEFAULT_CHAT_MODEL;
+    const sessionModel = requested && requested !== LEGACY_MODEL_ID ? requested : DEFAULT_CHAT_MODEL;
+
+    // Tile-AI overrides take precedence — admin's choice for this tile wins
+    // over per-session and per-request models if set.
+    const tileCfg = await resolveTileAiConfig("diagram-generator");
+    if (!tileCfg.enabled) {
+        return NextResponse.json(
+            { error: new TileAiDisabledError("diagram-generator").message },
+            { status: 423 },
+        );
+    }
+    const model = tileCfg.modelIsExplicit ? tileCfg.model : sessionModel;
     const useMsLearn = body.useMsLearn === true;
 
     // 1. Save user message immediately
@@ -93,7 +106,9 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         ? "\n\nDu hast Zugriff auf zwei Tools für Microsoft-Learn-Dokumentation: `searchMicrosoftLearn(query, scope?)` und `fetchMicrosoftLearn(url)`. Wenn der User einen Microsoft-Produkt-Prozess beschreibt (Business Central, Dynamics 365, Azure, Power Platform, Visio, Office): rufe ZUERST `searchMicrosoftLearn` mit gut gewählten englischen Stichworten auf, lese ggf. einen Treffer mit `fetchMicrosoftLearn` nach, und nutze die offiziellen Begriffe/Schritte für das Diagramm. Begründe in der Prosa kurz woher die Schritte kommen."
         : "";
 
-    const systemPrompt = getDiagramSystemPrompt(session.current_code, body.typeHint) + msLearnHint;
+    // Tile-AI: admin's prompt fully replaces the per-session prompt assembly when set
+    const systemPrompt = tileCfg.systemPrompt
+        ?? (getDiagramSystemPrompt(session.current_code, body.typeHint) + msLearnHint);
 
     const chatMessages = history.map((m) => ({ role: m.role, content: m.content }));
 

@@ -1,7 +1,9 @@
 import { AzureChatOpenAI } from "@langchain/openai";
 import { SystemMessage, HumanMessage } from "@langchain/core/messages";
 import { buildMonitor } from "@/shared/lib/github/build-monitor";
-import { DEFAULT_AGENT_MODEL, TEMPERATURE_DEBUG, AZURE_OPENAI_API_VERSION } from '@/shared/config/defaults';
+import { TEMPERATURE_DEBUG, AZURE_OPENAI_API_VERSION } from '@/shared/config/defaults';
+import { resolveTileAiConfig } from '@/shared/lib/ai/tile-ai-config';
+import { TileAiDisabledError } from '@/shared/lib/ai/errors';
 
 interface CompilerError {
     code: string;
@@ -11,18 +13,6 @@ interface CompilerError {
 }
 
 export class DebugAgent {
-    private llm: AzureChatOpenAI;
-
-    constructor() {
-        this.llm = new AzureChatOpenAI({
-            azureOpenAIEndpoint: process.env.AZURE_OPENAI_ENDPOINT,
-            azureOpenAIApiKey: process.env.AZURE_OPENAI_API_KEY,
-            azureOpenAIApiDeploymentName: DEFAULT_AGENT_MODEL,
-            azureOpenAIApiVersion: AZURE_OPENAI_API_VERSION,
-            temperature: TEMPERATURE_DEBUG,
-        });
-    }
-
     /**
      * Analyzes build errors and attempts to generate a fix.
      */
@@ -32,6 +22,26 @@ export class DebugAgent {
         if (buildStatus.conclusion !== 'failure') {
             return { status: 'success', message: 'Build is green.' };
         }
+
+        // Tile-AI: resolve fresh on each call so admin changes take effect immediately.
+        // The DebugAgent shares the 'agents' tile config — same model/prompt scope as
+        // the LangGraph engine, since the user-facing concept is "Agent Squad".
+        const tileCfg = await resolveTileAiConfig('agents');
+        if (!tileCfg.enabled) throw new TileAiDisabledError('agents');
+
+        const llm = new AzureChatOpenAI({
+            azureOpenAIEndpoint: process.env.AZURE_OPENAI_ENDPOINT,
+            azureOpenAIApiKey: process.env.AZURE_OPENAI_API_KEY,
+            azureOpenAIApiDeploymentName: tileCfg.model,
+            azureOpenAIApiVersion: AZURE_OPENAI_API_VERSION,
+            // Debug-Agent always wants strict, deterministic output. The 'agents'
+            // tile temperature (intended for general chat) is too high — pin to
+            // TEMPERATURE_DEBUG regardless of admin setting.
+            temperature: TEMPERATURE_DEBUG,
+        });
+
+        const debugSystemPrompt = tileCfg.systemPrompt
+            ?? "You are an automated Debug Agent for AL.";
 
         const errors = this.parseErrors(buildStatus.errors);
         const fixes = [];
@@ -70,8 +80,8 @@ export class DebugAgent {
                 Return ONLY the fixed code snippet or a clear explanation if no snippet possible.
             `;
 
-            const response = await this.llm.invoke([
-                new SystemMessage("You are an automated Debug Agent for AL."),
+            const response = await llm.invoke([
+                new SystemMessage(debugSystemPrompt),
                 new HumanMessage(prompt)
             ]);
 
@@ -150,3 +160,4 @@ export class DebugAgent {
 }
 
 export const debugAgent = new DebugAgent();
+

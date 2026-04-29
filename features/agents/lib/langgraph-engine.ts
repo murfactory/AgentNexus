@@ -4,7 +4,9 @@ import { AzureChatOpenAI } from "@langchain/openai";
 import { AGENTS, AgentDefinition } from "./agent-definitions";
 import { getToolsForAgent, TOOL_REGISTRY } from "@/shared/lib/tools/registry";
 import { getCustomAgent } from "@/shared/lib/db/sql-client";
-import { DEFAULT_AGENT_MODEL, TEMPERATURE_AGENT, MAX_AGENT_ITERATIONS, AZURE_OPENAI_API_VERSION } from '@/shared/config/defaults';
+import { MAX_AGENT_ITERATIONS, AZURE_OPENAI_API_VERSION } from '@/shared/config/defaults';
+import { resolveTileAiConfig } from '@/shared/lib/ai/tile-ai-config';
+import { TileAiDisabledError } from '@/shared/lib/ai/errors';
 
 // --- State Definition ---
 export interface AgentState {
@@ -15,7 +17,6 @@ export interface AgentState {
 }
 
 // --- Configuration (from central defaults) ---
-const MODEL_NAME = DEFAULT_AGENT_MODEL;
 const MAX_ITERATIONS = MAX_AGENT_ITERATIONS;
 
 // --- Resolve agent definition (static or custom from DB) ---
@@ -102,20 +103,25 @@ async function dynamicAgentNode(state: AgentState): Promise<Partial<AgentState>>
         };
     }
 
+    // Tile-AI: admin can override model, prompt, temperature per agent
+    const tileCfg = await resolveTileAiConfig('agents');
+    if (!tileCfg.enabled) throw new TileAiDisabledError('agents');
+    const effectiveSystemPrompt = tileCfg.systemPrompt ?? agentDef.systemPrompt;
+
     const tools = getToolsForAgent(agentDef.tools);
     let model = new AzureChatOpenAI({
         azureOpenAIEndpoint: process.env.AZURE_OPENAI_ENDPOINT,
         azureOpenAIApiKey: process.env.AZURE_OPENAI_API_KEY,
-        azureOpenAIApiDeploymentName: MODEL_NAME,
+        azureOpenAIApiDeploymentName: tileCfg.model,
         azureOpenAIApiVersion: AZURE_OPENAI_API_VERSION,
-        temperature: TEMPERATURE_AGENT,
+        temperature: tileCfg.temperature,
     });
     if (tools.length > 0) {
         model = model.bindTools(tools) as any;
     }
 
     const response = await model.invoke([
-        new SystemMessage(agentDef.systemPrompt),
+        new SystemMessage(effectiveSystemPrompt),
         ...state.messages
     ]);
 
@@ -128,7 +134,7 @@ async function dynamicAgentNode(state: AgentState): Promise<Partial<AgentState>>
 
         // After tool execution, call model again with tool results for final answer
         const followUp = await model.invoke([
-            new SystemMessage(agentDef.systemPrompt),
+            new SystemMessage(effectiveSystemPrompt),
             ...state.messages,
             ...newMessages
         ]);

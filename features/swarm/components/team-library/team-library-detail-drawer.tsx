@@ -13,7 +13,13 @@ import '@xyflow/react/dist/style.css';
 
 import { nodeTypes } from '../flow-editor/nodes';
 import { edgeTypes } from '../flow-editor/edges';
-import type { FlowTemplate, AgentRole } from '@/features/swarm/lib/types-v2';
+import type {
+    FlowTemplate,
+    AgentRole,
+    InputSchema,
+    InputValues,
+} from '@/features/swarm/lib/types-v2';
+import { InputForm, isInputFormValid } from './input-form';
 
 /**
  * Migration 032 added icon_emoji to SwarmTeamTemplates;
@@ -26,7 +32,13 @@ type ExtendedTemplate = FlowTemplate & {
 export interface TeamLibraryDetailDrawerProps {
     template: FlowTemplate | null; // null = closed
     onClose: () => void;
-    onUseTemplate: (templateId: string, mission: string) => void;
+    /**
+     * M2b-1: payload is now `inputValues` (Record<string, string>).
+     * For schema-less templates the drawer falls back to a single
+     * `mission_text` textarea — same key the canonical payload uses,
+     * so the parent always reads `inputValues.mission_text`.
+     */
+    onUseTemplate: (templateId: string, inputValues: InputValues) => void;
 }
 
 const MIN_MISSION_LENGTH = 10;
@@ -46,11 +58,11 @@ export function TeamLibraryDetailDrawer({
     const [roles, setRoles] = useState<AgentRole[] | null>(null);
     const [rolesLoading, setRolesLoading] = useState(false);
     const [rolesError, setRolesError] = useState<string | null>(null);
-    const [mission, setMission] = useState('');
+    const [values, setValues] = useState<InputValues>({});
 
-    // Reset mission whenever a different template is opened.
+    // Reset input values whenever a different template is opened.
     useEffect(() => {
-        setMission('');
+        setValues({});
     }, [template?.id]);
 
     // Lazy-fetch roles the first time the drawer opens.
@@ -149,6 +161,38 @@ export function TeamLibraryDetailDrawer({
     const ext = template as ExtendedTemplate;
     const icon = ext.icon_emoji || '🤖';
     const nodeCount = template.flow_graph?.nodes?.length ?? 0;
+
+    // M2b-1: prefer the schema-driven form when the template provides one.
+    // Fallback to the legacy Mission-Textarea for hypothetical schema-less
+    // templates (Free-Form has a `mission_text:long_string` schema and will
+    // hit the form path).
+    const schema: InputSchema = (template.input_schema as InputSchema | null) ?? [];
+    const useFormPath = schema.length > 0;
+
+    // Compute submit-validity + a payload that always exposes
+    // `mission_text` so the parent can build the legacy `mission` field.
+    let canSubmit = false;
+    let submitLabel = 'Mit diesem Team starten';
+    let payload: InputValues = values;
+    if (useFormPath) {
+        canSubmit = isInputFormValid(schema, values);
+        // Materialize enum defaults at submit-time so the API receives them.
+        const materialized: InputValues = { ...values };
+        for (const f of schema) {
+            if (f.type === 'enum' && !materialized[f.key] && f.default) {
+                materialized[f.key] = f.default;
+            }
+        }
+        payload = materialized;
+        if (!canSubmit) submitLabel = 'Pflichtfelder ausfüllen';
+    } else {
+        const fallbackMission = (values.mission_text ?? '').trim();
+        canSubmit = fallbackMission.length >= MIN_MISSION_LENGTH;
+        submitLabel = canSubmit
+            ? 'Mit diesem Team starten'
+            : 'Mission eingeben (min. 10 Zeichen)';
+        payload = { ...values, mission_text: fallbackMission };
+    }
 
     return (
         <>
@@ -286,39 +330,43 @@ export function TeamLibraryDetailDrawer({
                     </section>
                 </div>
 
-                {/* Footer: mission input + launch button */}
+                {/* Footer: schema-driven form (or legacy mission textarea fallback) + launch button */}
                 <div className="px-5 py-4 border-t border-white/5 bg-[#0d1422] space-y-3">
-                    <div>
-                        <label
-                            htmlFor="team-library-mission"
-                            className="block text-xs font-bold uppercase tracking-widest text-slate-400 mb-1.5"
-                        >
-                            Mission
-                        </label>
-                        <textarea
-                            id="team-library-mission"
-                            value={mission}
-                            onChange={(e) => setMission(e.target.value)}
-                            rows={3}
-                            placeholder="Was soll das Team erreichen? z.B. 'Recherche zu Geschäftsmodell-Tipps für Mittelstand-IT-Dienstleister'"
-                            className="w-full px-3 py-2 rounded-lg text-sm bg-[#0B1120] border border-[#2d3136]
-                                text-slate-100 placeholder-slate-500
-                                focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/30
-                                resize-none"
-                        />
-                    </div>
+                    {useFormPath ? (
+                        <InputForm schema={schema} values={values} onChange={setValues} />
+                    ) : (
+                        <div>
+                            <label
+                                htmlFor="team-library-mission"
+                                className="block text-xs font-bold uppercase tracking-widest text-slate-400 mb-1.5"
+                            >
+                                Mission
+                            </label>
+                            <textarea
+                                id="team-library-mission"
+                                value={values.mission_text ?? ''}
+                                onChange={(e) =>
+                                    setValues((v) => ({ ...v, mission_text: e.target.value }))
+                                }
+                                rows={3}
+                                placeholder="Was soll das Team erreichen? z.B. 'Recherche zu Geschäftsmodell-Tipps für Mittelstand-IT-Dienstleister'"
+                                className="w-full px-3 py-2 rounded-lg text-sm bg-[#0B1120] border border-[#2d3136]
+                                    text-slate-100 placeholder-slate-500
+                                    focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/30
+                                    resize-none"
+                            />
+                        </div>
+                    )}
                     <button
-                        onClick={() => onUseTemplate(template.id, mission.trim())}
-                        disabled={mission.trim().length < MIN_MISSION_LENGTH}
+                        onClick={() => onUseTemplate(template.id, payload)}
+                        disabled={!canSubmit}
                         className="w-full px-4 py-3 rounded-lg text-sm font-semibold
                             text-white bg-gradient-to-r from-purple-600 to-cyan-600
                             hover:from-purple-500 hover:to-cyan-500
                             disabled:from-slate-700 disabled:to-slate-700 disabled:text-slate-500 disabled:cursor-not-allowed
                             transition-all shadow-lg shadow-purple-500/20 disabled:shadow-none"
                     >
-                        {mission.trim().length < MIN_MISSION_LENGTH
-                            ? 'Mission eingeben (min. 10 Zeichen)'
-                            : 'Mit diesem Team starten'}
+                        {submitLabel}
                     </button>
                 </div>
             </div>

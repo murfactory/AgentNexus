@@ -3,6 +3,7 @@
 import React from 'react';
 import { X, Sparkles } from 'lucide-react';
 import { TeamLibrary } from './team-library/team-library';
+import type { InputValues } from '@/features/swarm/lib/types-v2';
 
 interface TemplatePickerModalProps {
     open: boolean;
@@ -11,10 +12,10 @@ interface TemplatePickerModalProps {
      * Callback when the user picks a template card.
      * `id` is the SwarmTeamTemplates UUID; `null` no longer occurs from
      * the TeamLibrary path (kept permissive for backwards-compat).
-     * `mission` is the user's free-form mission text (>= 10 chars enforced
-     * in the drawer); empty string for the legacy null path.
+     * `inputValues` is the canonical payload from the drawer's <InputForm>
+     * (or, for schema-less templates, `{ mission_text: '<typed text>' }`).
      */
-    onPickPreset: (id: string | null, mission: string) => void;
+    onPickPreset: (id: string | null, inputValues: InputValues) => void;
     onStartBlank: () => void;
 }
 
@@ -69,7 +70,9 @@ export function TemplatePickerModal({
                 {/* Body — DB-driven TeamLibrary brings its own grid + tabs */}
                 <div className="overflow-y-auto max-h-[calc(85vh-64px-72px)] p-6">
                     <TeamLibrary
-                        onPickTemplate={(templateId, mission) => onPickPreset(templateId, mission)}
+                        onPickTemplate={(templateId, inputValues) =>
+                            onPickPreset(templateId, inputValues)
+                        }
                         onStartBlank={onStartBlank}
                     />
                 </div>

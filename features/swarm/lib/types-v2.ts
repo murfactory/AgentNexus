@@ -5,6 +5,17 @@
 // Does NOT import from V1 types — kept separate for clean migration.
 // =============================================
 
+// Re-export InputSchema types from V3 so legacy V2 importers stay clean
+// during the M2d type-cleanup. Single source of truth lives in types-v3.
+export type {
+    InputField,
+    InputFieldType,
+    InputSchema,
+    InputValues,
+} from './types-v3';
+
+import type { InputSchema } from './types-v3';
+
 // ---------------------
 // Literal / Enum Types
 // ---------------------
@@ -168,6 +179,8 @@ export interface FlowTemplate {
     template_version?: number;
     parent_template_id?: string | null;
     mcp_connection_ids?: string[];
+    /** V3 (M2b-1): JSON-schema for the input-form renderer. */
+    input_schema?: InputSchema | null;
     created_by: string | null;
     created_at: string;
     updated_at: string;
@@ -202,6 +215,8 @@ export interface SwarmWorkspaceV2 {
     flow_graph: FlowGraph | null;
     flow_state: FlowState | null;
     flow_template_id: string | null;
+    /** V3 (M2b-1): payload from the team-library drawer's <InputForm>. */
+    input_values?: Record<string, unknown> | null;
     effort_level: EffortLevel;
     max_spawnable_agents: number;
     max_iterations: number;

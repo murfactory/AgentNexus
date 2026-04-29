@@ -59,6 +59,7 @@ export async function POST(req: NextRequest) {
             model_id,
             template_id,
             flow_template_id,
+            input_values: input_values_in,
         } = await req.json() as {
             name?: string;
             mission?: string;
@@ -71,7 +72,14 @@ export async function POST(req: NextRequest) {
             model_id?: string;
             template_id?: string;
             flow_template_id?: string;
+            input_values?: Record<string, unknown>;
         };
+
+        // M2b-1: payload from <InputForm> in the team-library drawer. Persisted
+        // on the workspace so the engine (M2b-2 / M2c) can mission-template /
+        // tool-param-inject the values.
+        const inputValues: Record<string, unknown> =
+            input_values_in && typeof input_values_in === 'object' ? input_values_in : {};
 
         let name: string | undefined = name_in;
         let mission: string | undefined = mission_in;
@@ -178,6 +186,7 @@ export async function POST(req: NextRequest) {
             executionConfig: execution_config,
             gitRepoPath: git_repo_path,
             modelId,
+            inputValues,
         });
 
         // ── Load roles & skills in parallel ───────────
@@ -200,7 +209,7 @@ export async function POST(req: NextRequest) {
             mission,
             flowGraph: flow_graph,
             flowState,
-            inputValues: {},
+            inputValues,
             effortLevel,
             maxSpawnableAgents,
             maxIterations,

@@ -5,6 +5,7 @@ import type { SwarmWorkspace } from '@/features/swarm/lib/types';
 import { SWARM_ROLES } from '@/features/swarm/lib/types';
 import { Loader2, Plus, Trash2, Clock, Users, Zap } from 'lucide-react';
 import type { SwarmAgentRole } from '@/features/swarm/lib/types';
+import type { InputValues } from '@/features/swarm/lib/types-v2';
 import { TemplatePickerModal } from './template-picker-modal';
 
 const ROLE_PILL_STYLES: Record<SwarmAgentRole, string> = {
@@ -18,12 +19,12 @@ interface WorkspaceListProps {
     onSelect: (swarmId: string) => void;
     onNew: () => void;
     /**
-     * V3/M2a: id is now the SwarmTeamTemplates UUID (never null). The parent
-     * direct-launches via POST /api/swarm/v2 with template_id + mission and
-     * routes to the dashboard. Type stays permissive (string | null) for
+     * V3/M2b-1: id is now the SwarmTeamTemplates UUID (never null). The parent
+     * direct-launches via POST /api/swarm/v2 with template_id + input_values
+     * and routes to the dashboard. Type stays permissive (string | null) for
      * back-compat with the old Free-Form-via-null callsite.
      */
-    onPickPreset?: (preset: string | null, mission: string) => void;
+    onPickPreset?: (preset: string | null, inputValues: InputValues) => void;
     onManageRoles?: () => void;
     onManageSkills?: () => void;
 }
@@ -44,9 +45,9 @@ export function WorkspaceList({ onSelect, onNew, onPickPreset, onManageRoles, on
     const openPicker = () => setPickerOpen(true);
     const closePicker = () => setPickerOpen(false);
 
-    const handlePickPreset = (preset: string | null, mission: string) => {
+    const handlePickPreset = (preset: string | null, inputValues: InputValues) => {
         setPickerOpen(false);
-        onPickPreset?.(preset, mission);
+        onPickPreset?.(preset, inputValues);
     };
 
     const handleStartBlank = () => {

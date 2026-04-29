@@ -20,6 +20,7 @@ import type {
     ExecutionConfig,
     RolePermissions,
     Attachment,
+    InputSchema,
 } from '@/features/swarm/lib/types-v2';
 
 // =============================================
@@ -100,6 +101,8 @@ function mapFlowTemplate(row: any): FlowTemplate {
         template_version: row.template_version ?? 1,
         parent_template_id: row.parent_template_id ?? null,
         mcp_connection_ids: parseJson<string[]>(row.mcp_connection_ids, []),
+        // M2b-1: parse input_schema JSON so the form-renderer gets typed data.
+        input_schema: parseJson<InputSchema | null>(row.input_schema, null),
         created_by: row.created_by ?? null,
         created_at: row.created_at,
         updated_at: row.updated_at,
@@ -118,6 +121,8 @@ function mapWorkspaceV2(row: any): SwarmWorkspaceV2 {
         flow_graph: parseJson<FlowGraph | null>(row.flow_graph, null),
         flow_state: parseJson<FlowState | null>(row.flow_state, null),
         flow_template_id: row.template_id ?? row.flow_template_id ?? null,
+        // M2b-1: round-trip the input_values payload from the drawer.
+        input_values: parseJson<Record<string, unknown> | null>(row.input_values, null),
         effort_level: row.effort_level ?? 'standard',
         max_spawnable_agents: row.max_spawnable_agents ?? 10,
         max_iterations: row.max_iterations ?? 5,
@@ -809,6 +814,8 @@ export interface CreateSwarmWorkspaceV2Params {
     executionConfig?: ExecutionConfig;
     gitRepoPath?: string;
     modelId?: string;
+    /** M2b-1: payload from the team-library drawer's <InputForm>. */
+    inputValues?: Record<string, unknown>;
 }
 
 export async function createSwarmWorkspaceV2(
@@ -816,6 +823,10 @@ export async function createSwarmWorkspaceV2(
 ): Promise<SwarmWorkspaceV2> {
     const pool = await getPool();
     const settings = params.modelId ? JSON.stringify({ model_id: params.modelId }) : null;
+    const inputValuesJson =
+        params.inputValues && Object.keys(params.inputValues).length > 0
+            ? JSON.stringify(params.inputValues)
+            : null;
     const result = await pool.request()
         .input('userId', sql.NVarChar, params.userId)
         .input('name', sql.NVarChar, params.name)
@@ -829,12 +840,13 @@ export async function createSwarmWorkspaceV2(
         .input('gitRepoPath', sql.NVarChar, params.gitRepoPath ?? null)
         .input('settings', sql.NVarChar, settings)
         .input('engineVersion', sql.NVarChar, 'v3')
+        .input('inputValues', sql.NVarChar, inputValuesJson)
         .query(`
             INSERT INTO SwarmWorkspaces
-                (user_id, name, mission, flow_graph, template_id, effort_level, max_spawnable_agents, max_iterations, execution_config, git_repo_path, settings, engine_version)
+                (user_id, name, mission, flow_graph, template_id, effort_level, max_spawnable_agents, max_iterations, execution_config, git_repo_path, settings, engine_version, input_values)
             OUTPUT INSERTED.*
             VALUES
-                (@userId, @name, @mission, @flowGraph, @flowTemplateId, @effortLevel, @maxSpawnableAgents, @maxIterations, @executionConfig, @gitRepoPath, @settings, @engineVersion)
+                (@userId, @name, @mission, @flowGraph, @flowTemplateId, @effortLevel, @maxSpawnableAgents, @maxIterations, @executionConfig, @gitRepoPath, @settings, @engineVersion, @inputValues)
         `);
     return mapWorkspaceV2(result.recordset[0]);
 }

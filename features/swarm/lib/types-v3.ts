@@ -26,6 +26,40 @@ export type McpTransport = 'http' | 'sse' | 'stdio';
 export type McpAuthType = 'none' | 'bearer' | 'api_key';
 
 // ---------------------
+// Input-Schema Types (M2b-1)
+// ---------------------
+// Discriminated union of input fields driving the dynamic <InputForm> renderer
+// in the team-library detail-drawer. Picker-types (customer/repo/project/...)
+// land in M2b-2 with their own union variants.
+
+export type InputFieldType = 'text' | 'long_string' | 'date' | 'enum';
+
+export interface InputFieldBase {
+    /** referenced in input_values + mission_template */
+    key: string;
+    /** German UI label */
+    label: string;
+    /** optional helper text under the label */
+    description?: string;
+    /** default false */
+    required?: boolean;
+    placeholder?: string;
+}
+
+export type InputField =
+    | (InputFieldBase & { type: 'text' | 'long_string' | 'date' })
+    | (InputFieldBase & {
+          type: 'enum';
+          options: { value: string; label: string }[];
+          default?: string;
+      });
+
+export type InputSchema = InputField[];
+
+/** All values are strings in M2b-1; picker variants returning objects come in M2b-2. */
+export type InputValues = Record<string, string>;
+
+// ---------------------
 // RolePermissions, AgentRole, AgentSkill + SkillVersion
 // ---------------------
 

@@ -9,6 +9,7 @@ import { FlowEditor } from '@/features/swarm/components/flow-editor/flow-editor'
 import { RoleList } from '@/features/swarm/components/role-management';
 import { SkillList } from '@/features/swarm/components/skill-management';
 import { TileGuard } from '@/shared/components/tile-guard';
+import type { InputValues } from '@/features/swarm/lib/types-v2';
 
 type SwarmView = 'workspace-list' | 'setup-wizard' | 'flow-editor' | 'dashboard-v2' | 'role-management' | 'skill-management';
 
@@ -46,15 +47,22 @@ function SwarmCommandCenterInner() {
         setView('flow-editor');
     };
 
-    const handlePickTemplate = async (templateId: string, mission: string) => {
-        // V3/M2a: direct-launch — create workspace from the chosen team template
-        // and route straight to the dashboard. No flow-editor detour, no input
-        // form yet (that's M2b).
+    const handlePickTemplate = async (templateId: string, inputValues: InputValues) => {
+        // V3/M2b-1: direct-launch — create workspace from the chosen team template
+        // and route straight to the dashboard. The drawer renders an <InputForm>
+        // when the template defines an input_schema; mission_text becomes the
+        // legacy `mission` field for backwards-compat with the engine. The API
+        // falls back to "Mission für ${tpl.name}" when mission is empty.
+        const mission = inputValues.mission_text ?? '';
         try {
             const res = await fetch('/api/swarm/v2', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ template_id: templateId, mission }),
+                body: JSON.stringify({
+                    template_id: templateId,
+                    input_values: inputValues,
+                    mission,
+                }),
             });
             if (!res.ok) {
                 console.error('Failed to launch template', await res.text());
@@ -113,16 +121,16 @@ function SwarmCommandCenterInner() {
             <WorkspaceList
                 onSelect={handleOpenSwarm}
                 onNew={handleNewSwarm}
-                onPickPreset={(templateId, mission) => {
-                    // V3/M2a: TeamLibrary now always passes a UUID string + a
-                    // user-typed mission (>= 10 chars enforced in the drawer).
+                onPickPreset={(templateId, inputValues) => {
+                    // V3/M2b-1: TeamLibrary now always passes a UUID string + the
+                    // canonical input_values payload from the drawer's <InputForm>.
                     // Guard the legacy `null` case (Free-Form-via-null) by
                     // routing it back to the blank-canvas flow editor.
                     if (templateId === null) {
                         handleNewSwarm();
                         return;
                     }
-                    void handlePickTemplate(templateId, mission);
+                    void handlePickTemplate(templateId, inputValues);
                 }}
                 onManageRoles={() => setView('role-management')}
                 onManageSkills={() => setView('skill-management')}

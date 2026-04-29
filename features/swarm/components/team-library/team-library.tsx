@@ -2,12 +2,13 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, AlertCircle, RefreshCw } from 'lucide-react';
-import type { FlowTemplate } from '@/features/swarm/lib/types-v2';
+import type { FlowTemplate, InputValues } from '@/features/swarm/lib/types-v2';
 import { TeamLibraryCard } from './team-library-card';
 import { TeamLibraryDetailDrawer } from './team-library-detail-drawer';
 
 export interface TeamLibraryProps {
-    onPickTemplate: (templateId: string, mission: string) => void;
+    /** M2b-1: payload is now the full `inputValues` map. */
+    onPickTemplate: (templateId: string, inputValues: InputValues) => void;
     onStartBlank: () => void; // "Eigenes Flowchart" button at top-right
 }
 
@@ -72,9 +73,9 @@ export function TeamLibrary({ onPickTemplate, onStartBlank }: TeamLibraryProps) 
         setSelected(template);
     };
 
-    const handleUseTemplate = (templateId: string, mission: string) => {
+    const handleUseTemplate = (templateId: string, inputValues: InputValues) => {
         setSelected(null);
-        onPickTemplate(templateId, mission);
+        onPickTemplate(templateId, inputValues);
     };
 
     const handleRetry = () => {

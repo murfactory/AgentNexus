@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { requireAdmin } from '@/shared/lib/auth/admin-guard';
-import { isKnownTileKey } from '@/shared/config/tiles';
+import { isKnownTileKey } from '@/shared/lib/tiles/tile-registry';
 import { AVAILABLE_MODELS } from '@/shared/config/models';
 import {
     deleteTileAiSettings,

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { isKnownTileKey } from "@/shared/config/tiles";
+import { isKnownTileKey } from "@/shared/lib/tiles/tile-registry";
 import { resolveTileAiConfig } from "@/shared/lib/ai/tile-ai-config";
 
 export const runtime = "nodejs";

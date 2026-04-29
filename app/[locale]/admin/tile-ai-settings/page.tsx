@@ -5,7 +5,7 @@ import { useRouter } from "@/i18n/navigation";
 import { Loader2, Shield, Sparkles, Save, RotateCcw, Power } from "lucide-react";
 import { usePageTitle } from "@/shared/components/page-title";
 import { AVAILABLE_MODELS } from "@/shared/config/models";
-import type { TileMeta } from "@/shared/config/tiles";
+import type { TileDefinition } from "@/shared/lib/tiles/tile-registry";
 
 interface SettingsRow {
     tile_key: string;
@@ -19,7 +19,7 @@ interface SettingsRow {
     updated_at: string;
 }
 
-interface TileItem extends TileMeta {
+interface TileItem extends TileDefinition {
     settings: SettingsRow | null;
 }
 

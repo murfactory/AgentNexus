@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/shared/lib/auth/admin-guard';
 import { getAllTileAiSettings } from '@/shared/lib/db/tile-ai-settings-client';
-import { KNOWN_TILES } from '@/shared/config/tiles';
+import { TILES } from '@/shared/lib/tiles/tile-registry';
 
 export const runtime = 'nodejs';
 
@@ -18,7 +18,7 @@ export async function GET() {
     const rows = await getAllTileAiSettings();
     const byKey = new Map(rows.map((r) => [r.tile_key, r]));
 
-    const items = KNOWN_TILES.map((tile) => ({
+    const items = TILES.map((tile) => ({
         ...tile,
         settings: byKey.get(tile.key) ?? null,
     }));

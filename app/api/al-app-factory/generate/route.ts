@@ -82,7 +82,8 @@ export async function POST(request: NextRequest) {
       effectiveModel,
       messages,
       systemPrompt,
-      responseFormat // backend now supports this
+      responseFormat,
+      tileCfg.temperature,
     );
 
     // Clean JSON if needed (remove markdown)

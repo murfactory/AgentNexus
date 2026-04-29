@@ -97,7 +97,8 @@ Extract the structured data as specified.`;
         effectiveModel,
         [{ role: "user", content: userPrompt }],
         effectivePrompt,
-        "json_object"
+        "json_object",
+        tileCfg.temperature,
     );
 
     // Parse LLM output. Azure/OpenAI with response_format=json_object returns valid JSON.

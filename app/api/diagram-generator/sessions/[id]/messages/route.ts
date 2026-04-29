@@ -120,6 +120,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         messages: chatMessages as NonNullable<Parameters<typeof streamText>[0]["messages"]>,
         tools: useMsLearn ? msLearnTools : undefined,
         stopWhen: useMsLearn ? stepCountIs(6) : undefined,
+        ...(typeof tileCfg.temperature === "number" ? { temperature: tileCfg.temperature } : {}),
     });
 
     // 4. Wrap stream so we can persist after completion

@@ -172,6 +172,7 @@ async function runSingleAgent(
             tools,
             {
                 maxSteps,
+                temperature: tileCfg.temperature,
                 onStepFinish: async (step: any) => {
                     // Update agent's current_task with tool names from this step
                     const toolNames = step?.toolCalls

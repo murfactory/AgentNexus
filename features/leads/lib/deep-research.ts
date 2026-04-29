@@ -176,7 +176,8 @@ Extrahiere die strukturierten Daten.`;
         effectiveModel,
         [{ role: "user", content: extractPrompt }],
         effectiveExtractPrompt,
-        "json_object"
+        "json_object",
+        tileCfg.temperature,
     );
     let structured: DeepResearchPayload;
     try {
@@ -201,7 +202,8 @@ Schreibe das Sales-Research-Briefing.`;
         effectiveModel,
         [{ role: "user", content: narrativePrompt }],
         SYSTEM_PROMPT_NARRATIVE,
-        "text"
+        "text",
+        tileCfg.temperature,
     );
 
     return {

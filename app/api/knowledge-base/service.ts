@@ -249,6 +249,7 @@ export async function performDeepAnalysis(
           { role: "user", content: prompt },
         ],
         response_format: { type: "json_object" },
+        ...(typeof tileCfg.temperature === "number" ? { temperature: tileCfg.temperature } : {}),
       }),
     );
 
@@ -711,6 +712,7 @@ export async function indexContent(
                   },
                   { role: "user", content: contentToEmbed.slice(0, 15000) },
                 ],
+                ...(typeof tileCfg.temperature === "number" ? { temperature: tileCfg.temperature } : {}),
               }),
             );
 

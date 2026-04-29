@@ -86,12 +86,16 @@ export function getAIModel(modelId?: string) {
  *   set the SDK-level `responseFormat: { type: 'json' }` AND append a strict
  *   "JSON only" instruction to the system prompt — belt-and-suspenders so the
  *   downstream callers can trust `JSON.parse(result)` to succeed.
+ * @param temperature - Optional sampling temperature. `null`/`undefined` means
+ *   "use the model's default". Tile-AI callers pass `tileCfg.temperature` here
+ *   so the admin's per-tile slider actually reaches the model.
  */
 export async function generateCompletion(
   modelId: string,
   messages: AIMessage[],
   systemPrompt?: string,
-  responseFormat: 'text' | 'json_object' = 'text'
+  responseFormat: 'text' | 'json_object' = 'text',
+  temperature?: number | null
 ) {
   const model = buildAzureModel(modelId);
 
@@ -126,6 +130,7 @@ export async function generateCompletion(
   const result = await generateText({
     model,
     messages: allMessages.map(m => ({ role: m.role, content: toVercelContent(m.content) })) as any,
+    ...(typeof temperature === 'number' ? { temperature } : {}),
   });
 
   return result.text;
@@ -152,6 +157,7 @@ export async function generateCompletionWithTools(
     maxSteps?: number;
     onStepFinish?: (step: StepResult<ToolSet>) => void | Promise<void>;
     abortSignal?: AbortSignal;
+    temperature?: number | null;
   }
 ): Promise<{ text: string; steps: number; toolCalls: string[]; usage: { inputTokens: number; outputTokens: number; totalTokens: number } }> {
   const model = getVercelAIModel(modelId);
@@ -164,6 +170,7 @@ export async function generateCompletionWithTools(
     stopWhen: stepCountIs(options?.maxSteps ?? 15),
     onStepFinish: options?.onStepFinish as any,
     abortSignal: options?.abortSignal,
+    ...(typeof options?.temperature === 'number' ? { temperature: options.temperature } : {}),
   });
 
   const allToolCalls = result.steps

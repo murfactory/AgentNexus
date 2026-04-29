@@ -334,7 +334,8 @@ export async function analyzeWorkItemWithClaude(
             tileCfg.model,
             [{ role: 'user', content }],
             effectiveSystemPrompt,
-            'json_object'
+            'json_object',
+            tileCfg.temperature
         );
         let jsonStr = response.trim();
         if (jsonStr.startsWith('```')) {

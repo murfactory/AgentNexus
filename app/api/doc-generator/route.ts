@@ -160,7 +160,13 @@ export async function POST(request: NextRequest) {
 
         const messages = [{ role: "user" as const, content: userMessage }];
 
-        const completion = await generateCompletion(effectiveModel, messages, systemPrompt);
+        const completion = await generateCompletion(
+            effectiveModel,
+            messages,
+            systemPrompt,
+            'text',
+            tileCfg.temperature,
+        );
 
         return NextResponse.json({
             success: true,

@@ -81,6 +81,9 @@ export function DocGeneratorDashboard() {
     const [searchHint, setSearchHint] = useState("");
     const [showRegenerateForm, setShowRegenerateForm] = useState(false);
     const [usedSources, setUsedSources] = useState<UsedSource[]>([]);
+    // Captured at generate-time so the empty-state doesn't flicker when the user
+    // changes the picker after generating. 0 = no RAG ran for the visible result.
+    const [lastGenerateKnowledgeCount, setLastGenerateKnowledgeCount] = useState(0);
     const [showInlineUpload, setShowInlineUpload] = useState(false);
 
     const resultRef = useRef<HTMLDivElement>(null);
@@ -194,6 +197,7 @@ export function DocGeneratorDashboard() {
             if (data.success && data.document) {
                 setGeneratedDocument(data.document);
                 setUsedSources(data.usedSources ?? []);
+                setLastGenerateKnowledgeCount(totalKnowledge);
                 setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
             } else {
                 setError(data.error || "Fehler bei der Dokumentgenerierung");
@@ -603,6 +607,43 @@ export function DocGeneratorDashboard() {
                                         {generatedDocument}
                                     </ReactMarkdown>
                                 </div>
+
+                                {/* Empty-state: knowledge sources picked but RAG returned nothing */}
+                                {usedSources.length === 0 && lastGenerateKnowledgeCount > 0 && (
+                                    <div className="mt-8 rounded-lg border border-amber-700/40 bg-amber-950/20 p-4">
+                                        <h3 className="text-sm font-semibold text-amber-300">📚 Verwendete Quellen</h3>
+                                        <p className="text-xs text-amber-200/80 mt-1">
+                                            Keine relevanten Treffer in den ausgewählten Quellen für diese Generierung. Versuche
+                                            einen Suchhinweis oder einen höheren topK über „Mit erweiterter Suche neu generieren".
+                                        </p>
+                                        <button
+                                            onClick={() => setShowRegenerateForm((v) => !v)}
+                                            className="mt-2 text-xs text-cyan-400 hover:text-cyan-300 transition-colors"
+                                        >
+                                            {showRegenerateForm ? "Abbrechen" : "Mit erweiterter Suche neu generieren ▾"}
+                                        </button>
+                                        {showRegenerateForm && (
+                                            <div className="space-y-2 pt-2 mt-2 border-t border-amber-800/40">
+                                                <div>
+                                                    <label className="text-[10px] text-amber-200/70">Suchhinweis (optional)</label>
+                                                    <input
+                                                        value={searchHint}
+                                                        onChange={(e) => setSearchHint(e.target.value)}
+                                                        placeholder="z.B. 'Approval-Workflow', 'Posting-Setup'..."
+                                                        className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-white mt-1"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="text-[10px] text-amber-200/70">Treffer pro Quelle: {topK}</label>
+                                                    <input type="range" min={1} max={20} value={topK} onChange={(e) => setTopK(Number(e.target.value))} className="w-full" />
+                                                </div>
+                                                <button onClick={() => { setShowRegenerateForm(false); void handleGenerate(); }} className="w-full bg-cyan-600 hover:bg-cyan-500 text-white text-xs px-3 py-1.5 rounded">
+                                                    Neu generieren
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
 
                                 {/* Used Sources Panel */}
                                 {usedSources.length > 0 && (

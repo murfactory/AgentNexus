@@ -5,6 +5,8 @@ import { getBRDSystemPrompt, getSVDSystemPrompt } from "@/features/doc-generator
 import type { DocGeneratorRequest } from "@/features/doc-generator/lib/types";
 import { loadCustomerAccess } from "@/shared/lib/auth/customer-access";
 import { buildKnowledgeRagBlock } from "@/shared/lib/rag/knowledge-source-rag";
+import { getCustomerBySlug } from "@/shared/lib/db/customers-client";
+import { getTranscriptById } from "@/shared/lib/db/transcripts-client";
 
 /**
  * POST /api/doc-generator
@@ -111,6 +113,24 @@ export async function POST(request: NextRequest) {
             }
             if (context) queryParts.push(context.slice(0, 500));
             if (searchHint) queryParts.push(searchHint);
+
+            // Without other context, derive the query from picked source labels.
+            // Otherwise the embedding falls back to the literal docType ("brd document"),
+            // which barely matches any customer/transcript content via vector similarity
+            // → 0 hits → empty usedSources → UI hides the citation panel.
+            if (queryParts.length === 0) {
+                for (const slug of [...knowledgeSelection.customerHubs, ...knowledgeSelection.sharedHubs]) {
+                    const c = await getCustomerBySlug(slug);
+                    if (c?.name) queryParts.push(c.name);
+                }
+                for (const id of knowledgeSelection.transcriptIds) {
+                    const t = await getTranscriptById(id);
+                    if (t?.title) queryParts.push(t.title);
+                }
+                for (const f of knowledgeSelection.inlineFiles) {
+                    queryParts.push(f.name);
+                }
+            }
             const ragQuery = queryParts.join(" | ").slice(0, 500) || `${documentType} document`;
 
             try {

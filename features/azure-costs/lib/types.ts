@@ -1,6 +1,7 @@
 export interface CostRow {
     name: string;
     cost: number;
+    services?: CostRow[];
 }
 
 export interface MonthlyCostRow {

@@ -370,6 +370,20 @@ function buildSystemPrompt(
     prompt += '\nUse shared mailbox for 1:1 coordination, channels for persistent topic threads.\n';
     prompt += 'Channel updates are injected into your prompt each run (see CHANNEL UPDATES section below).\n';
 
+    // M2c: Append the user-supplied input_values as a structured context block
+    // so every agent (Lead + Sub-Agents) can see the typed inputs the user
+    // selected — including IDs (customer.id, repo.fullName, project.id) that
+    // the resolved mission string drops. The block is only rendered when the
+    // workspace was launched with non-empty input_values.
+    if (ctx.inputValues && Object.keys(ctx.inputValues).length > 0) {
+        prompt += '\n\n--- INPUT VALUES (vom Benutzer ausgewählt) ---\n';
+        prompt += 'Strukturierte Inputs aus dem Team-Library-Form. Nutze sie wenn du IDs/Slugs/Details brauchst:\n';
+        prompt += '```json\n';
+        prompt += JSON.stringify(ctx.inputValues, null, 2);
+        prompt += '\n```\n';
+        prompt += 'Beim Spawnen von Sub-Agenten kannst du relevante Felder aus diesem Block in deren spawn_reason/context weitergeben.\n';
+    }
+
     return prompt;
 }
 

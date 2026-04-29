@@ -142,7 +142,7 @@ export function OperatorConsole({ messages, agents, onSendMessage, focusedAgentI
                         Alle (Broadcast)
                     </button>
                     {agents.map(a => {
-                        const rc = ROLE_COLORS[a.role];
+                        const rc = ROLE_COLORS[a.role] ?? { bg: 'bg-slate-800/40', text: 'text-cyan-300', dot: 'bg-cyan-400', activeBg: 'bg-cyan-500/20', activeBorder: 'border-cyan-500/40' };
                         const isSelected = targetAgent === a.id;
                         const statusDot = STATUS_DOT[a.status] || 'bg-slate-500';
                         return (
@@ -246,11 +246,13 @@ export function OperatorConsole({ messages, agents, onSendMessage, focusedAgentI
             {/* Input area */}
             <div className="px-3 py-3 border-t border-white/5 bg-slate-950/50">
                 {/* Active target indicator */}
-                {targetAgent && targetAgentObj && (
-                    <div className={`flex items-center gap-2 mb-2 px-3 py-2 rounded-lg border
-                        ${ROLE_COLORS[targetAgentObj.role].activeBg} ${ROLE_COLORS[targetAgentObj.role].activeBorder}`}>
-                        <span className={`w-2 h-2 rounded-full ${ROLE_COLORS[targetAgentObj.role].dot}`} />
-                        <span className={`text-xs font-semibold ${ROLE_COLORS[targetAgentObj.role].text}`}>
+                {targetAgent && targetAgentObj && (() => {
+                    // V3-Fallback: V3-Agents haben role='agent' (nicht in V1-Map). Defaultet auf cyan-grau.
+                    const tc = ROLE_COLORS[targetAgentObj.role] ?? { bg: 'bg-slate-800/40', text: 'text-cyan-300', dot: 'bg-cyan-400', activeBg: 'bg-slate-800/40', activeBorder: 'border-slate-600/40' };
+                    return (
+                    <div className={`flex items-center gap-2 mb-2 px-3 py-2 rounded-lg border ${tc.activeBg} ${tc.activeBorder}`}>
+                        <span className={`w-2 h-2 rounded-full ${tc.dot}`} />
+                        <span className={`text-xs font-semibold ${tc.text}`}>
                             Direktnachricht an {targetAgentObj.agent_name}
                         </span>
                         <button
@@ -261,7 +263,8 @@ export function OperatorConsole({ messages, agents, onSendMessage, focusedAgentI
                             <X className="w-3.5 h-3.5" />
                         </button>
                     </div>
-                )}
+                    );
+                })()}
                 {!targetAgent && (
                     <div className="flex items-center gap-2 mb-2 px-3 py-2 rounded-lg bg-slate-800/30 border border-slate-700/40">
                         <Users className="w-3.5 h-3.5 text-slate-400" />

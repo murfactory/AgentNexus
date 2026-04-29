@@ -7,10 +7,8 @@ import remarkGfm from 'remark-gfm';
 /**
  * Shared dark-themed Markdown renderer for Swarm V3 Result-Panel and Agent-Detail-Drawer.
  *
- * Stylt jedes Element explizit, weil Tailwind v4 hier ohne @tailwindcss/typography
- * läuft — `prose-*`-Klassen wären No-Ops und der Browser-Default-Text ist schwarz
- * auf dem dunklen Panel-Hintergrund. Mit `components`-Mapping greifen die
- * Klassen direkt am Element, kein Plugin nötig.
+ * Tailwind v4 hier ohne @tailwindcss/typography → prose-* Klassen wären No-Ops.
+ * Stattdessen styled `components` jedes Element explizit.
  */
 const components: Components = {
     h1: ({ children, ...props }) => (
@@ -47,16 +45,11 @@ const components: Components = {
         <a href={href} className="text-cyan-300 hover:text-cyan-200 underline-offset-2 hover:underline" target="_blank" rel="noreferrer" {...props}>{children}</a>
     ),
     code: ({ children, className, ...props }) => {
-        // ReactMarkdown emits inline code without `className`, block code with language-* class.
         const isBlock = typeof className === 'string' && className.startsWith('language-');
         if (isBlock) {
-            return (
-                <code className={`${className ?? ''} text-cyan-200 text-sm font-mono`} {...props}>{children}</code>
-            );
+            return <code className={`${className ?? ''} text-cyan-200 text-sm font-mono`} {...props}>{children}</code>;
         }
-        return (
-            <code className="bg-slate-800/70 text-cyan-300 px-1.5 py-0.5 rounded text-sm font-mono" {...props}>{children}</code>
-        );
+        return <code className="bg-slate-800/70 text-cyan-300 px-1.5 py-0.5 rounded text-sm font-mono" {...props}>{children}</code>;
     },
     pre: ({ children, ...props }) => (
         <pre className="bg-slate-900/80 border border-white/10 rounded-lg p-4 my-4 overflow-x-auto custom-scrollbar" {...props}>{children}</pre>

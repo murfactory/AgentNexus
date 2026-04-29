@@ -159,6 +159,10 @@ export function SwarmDashboardV2({ swarmId, onBack }: SwarmDashboardV2Props) {
     const [consoleWidth, setConsoleWidth] = useState(520);
     const [isResizing, setIsResizing] = useState(false);
     const [focusedAgentId, setFocusedAgentId] = useState<string | null>(null);
+    /** Separat vom focusedAgentId, damit das Auswählen eines Message-Targets in der
+     *  Operator-Console NICHT den Detail-Drawer aufmacht. Drawer öffnet nur bei
+     *  expliziter Detail-Aktion (Klick auf Agent im Graph oder im Bottom-Strip). */
+    const [detailAgentId, setDetailAgentId] = useState<string | null>(null);
     const [viewMode, setViewMode] = useState<ViewMode>('graph');
     const resizeRef = useRef<HTMLDivElement>(null);
 
@@ -221,7 +225,10 @@ export function SwarmDashboardV2({ swarmId, onBack }: SwarmDashboardV2Props) {
     };
 
     const handleAgentClick = (agent: SwarmAgent) => {
-        setFocusedAgentId(prev => prev === agent.id ? null : agent.id);
+        // Klick auf Agent-Icon (Graph oder Bottom-Strip): Drawer öffnen + Highlight setzen.
+        // Operator-Console-Target (focusedAgentId via onFocusAgent) bleibt davon unberührt.
+        setDetailAgentId(agent.id);
+        setFocusedAgentId(agent.id);
     };
 
     // Compute derived stats
@@ -408,7 +415,10 @@ export function SwarmDashboardV2({ swarmId, onBack }: SwarmDashboardV2Props) {
                                         return (
                                             <button
                                                 key={a.id}
-                                                onClick={() => setFocusedAgentId(prev => prev === a.id ? null : a.id)}
+                                                onClick={() => {
+                                                    setDetailAgentId(a.id);
+                                                    setFocusedAgentId(prev => prev === a.id ? null : a.id);
+                                                }}
                                                 className={`shrink-0 flex items-center gap-2 px-3 py-2 rounded-lg border transition-all text-left
                                                     ${isFocused
                                                         ? 'bg-white/5 border-cyan-500/30 shadow-lg shadow-cyan-900/10'
@@ -500,10 +510,10 @@ export function SwarmDashboardV2({ swarmId, onBack }: SwarmDashboardV2Props) {
             {/* Bottom: Live Activity Feed */}
             <LiveActivityFeed messages={v1Messages} />
 
-            {/* V3: Agent-Detail-Drawer — öffnet bei focusedAgentId */}
+            {/* V3: Agent-Detail-Drawer — öffnet nur bei expliziter Detail-Aktion (nicht bei Target-Wahl) */}
             <AgentDetailDrawer
-                agent={focusedAgentId ? (v1Agents.find(a => a.id === focusedAgentId) ?? null) : null}
-                onClose={() => setFocusedAgentId(null)}
+                agent={detailAgentId ? (v1Agents.find(a => a.id === detailAgentId) ?? null) : null}
+                onClose={() => setDetailAgentId(null)}
             />
         </div>
     );

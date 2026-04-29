@@ -81,6 +81,7 @@
     "react-dom": "19.2.3",
     "react-markdown": "^10.1.0",
     "react-tsparticles": "^2.12.2",
+    "recharts": "^3.8.1",
     "remark-gfm": "^4.0.1",
     "restify": "^11.1.0",
     "simple-git": "^3.36.0",

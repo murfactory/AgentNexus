@@ -91,6 +91,56 @@ async function fetchMtdByDimension(
     return { rows, currency, total };
 }
 
+async function fetchMtdByResourceGroupWithServices(
+    subscriptionId: string
+): Promise<MtdByDimensionResult> {
+    const resp = await queryCostManagement(subscriptionId, {
+        type: "ActualCost",
+        timeframe: "MonthToDate",
+        dataset: {
+            granularity: "None",
+            aggregation: { totalCost: { name: "Cost", function: "Sum" } },
+            grouping: [
+                { type: "Dimension", name: "ResourceGroupName" },
+                { type: "Dimension", name: "ServiceName" },
+            ],
+        },
+    });
+
+    const cols = resp.properties.columns.map((c) => c.name);
+    const costIdx = cols.indexOf("Cost");
+    const currencyIdx = cols.indexOf("Currency");
+    const rgIdx = cols.indexOf("ResourceGroupName");
+    const serviceIdx = cols.indexOf("ServiceName");
+
+    const currency = (resp.properties.rows[0]?.[currencyIdx] as string) || "EUR";
+
+    const rgMap = new Map<string, CostRow>();
+
+    for (const r of resp.properties.rows) {
+        const rgName = (r[rgIdx] as string) || "(none)";
+        const serviceName = (r[serviceIdx] as string) || "Unknown";
+        const cost = Number(r[costIdx]) || 0;
+
+        if (!rgMap.has(rgName)) {
+            rgMap.set(rgName, { name: rgName, cost: 0, services: [] });
+        }
+        
+        const rg = rgMap.get(rgName)!;
+        rg.cost += cost;
+        rg.services!.push({ name: serviceName, cost });
+    }
+
+    const rows = Array.from(rgMap.values()).sort((a, b) => b.cost - a.cost);
+    for (const row of rows) {
+        row.services!.sort((a, b) => b.cost - a.cost);
+    }
+    
+    const total = rows.reduce((sum, r) => sum + r.cost, 0);
+
+    return { rows, currency, total };
+}
+
 async function fetchPreviousMonthByService(
     subscriptionId: string
 ): Promise<{ rows: CostRow[]; currency: string; total: number }> {
@@ -158,7 +208,7 @@ export async function fetchAllCostData(): Promise<RawCostFetchResult> {
     const subscriptionId = getSubscriptionId();
     const [byService, byRg, prevMonth, monthly] = await Promise.all([
         fetchMtdByDimension(subscriptionId, "ServiceName"),
-        fetchMtdByDimension(subscriptionId, "ResourceGroupName"),
+        fetchMtdByResourceGroupWithServices(subscriptionId),
         fetchPreviousMonthByService(subscriptionId),
         fetchMonthlyTrend(subscriptionId),
     ]);

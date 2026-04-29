@@ -473,7 +473,8 @@ export async function getFlowTemplates(userId?: string): Promise<FlowTemplate[]>
 
 /**
  * V3-aware fetch.
- * - scope='system' → user_id IS NULL (system seeds, e.g. Free-Form from Migration 032)
+ * - scope='system' → user_id IN ('system', NULL) (system seeds — Migration 032
+ *   uses literal 'system'; future seeds may use NULL — both signal "system-owned")
  * - scope='user'   → user_id = @userId (caller's own custom templates)
  * - scope='all'    → both, system first
  */
@@ -483,24 +484,25 @@ export async function getTeamTemplates(opts: {
 }): Promise<FlowTemplate[]> {
     const pool = await getPool();
     const req = pool.request();
+    const SYSTEM_FILTER = "(user_id IS NULL OR user_id = 'system')";
     let where: string;
     if (opts.scope === 'system') {
-        where = 'user_id IS NULL';
+        where = SYSTEM_FILTER;
     } else if (opts.scope === 'user') {
         if (!opts.userId) return [];
         req.input('userId', sql.NVarChar, opts.userId);
         where = 'user_id = @userId';
     } else {
         if (!opts.userId) {
-            where = 'user_id IS NULL';
+            where = SYSTEM_FILTER;
         } else {
             req.input('userId', sql.NVarChar, opts.userId);
-            where = '(user_id IS NULL OR user_id = @userId)';
+            where = `(${SYSTEM_FILTER} OR user_id = @userId)`;
         }
     }
     const result = await req.query(
         `SELECT * FROM SwarmTeamTemplates WHERE ${where}
-         ORDER BY CASE WHEN user_id IS NULL THEN 0 ELSE 1 END, name ASC`
+         ORDER BY CASE WHEN user_id IS NULL OR user_id = 'system' THEN 0 ELSE 1 END, name ASC`
     );
     return result.recordset.map(mapFlowTemplate);
 }

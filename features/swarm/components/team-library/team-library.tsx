@@ -57,9 +57,11 @@ export function TeamLibrary({ onPickTemplate, onStartBlank }: TeamLibraryProps) 
 
     const { systemTemplates, userTemplates } = useMemo(() => {
         const list = templates ?? [];
+        // System-owned: user_id is NULL or the literal 'system' (Migration 032 seed format)
+        const isSystem = (t: FlowTemplate) => t.user_id === null || t.user_id === 'system';
         return {
-            systemTemplates: list.filter((t) => t.user_id === null),
-            userTemplates: list.filter((t) => t.user_id !== null),
+            systemTemplates: list.filter(isSystem),
+            userTemplates: list.filter((t) => !isSystem(t)),
         };
     }, [templates]);
 

@@ -1,5 +1,7 @@
 import { generateCompletion } from "@/shared/lib/ai/ai-service";
 import { getModelFor } from "@/shared/config/defaults";
+import { resolveTileAiConfig } from "@/shared/lib/ai/tile-ai-config";
+import { TileAiDisabledError } from "@/shared/lib/ai/errors";
 import type { LeadDetail } from "./types";
 
 const SYSTEM_PROMPT_EXTRACT = `You are a B2B sales researcher for RSM Ebner Stolz, a German audit/consulting firm focused on Microsoft Dynamics 365 Business Central (ERP) projects for German mid-market companies.
@@ -123,6 +125,14 @@ export async function deepResearchLead(
     lead: Pick<LeadDetail, "company_name" | "website" | "industry" | "notes_md" | "contacts">,
     modelId: string = getModelFor('leads')
 ): Promise<DeepResearchResult> {
+    const tileCfg = await resolveTileAiConfig('leads');
+    if (!tileCfg.enabled) throw new TileAiDisabledError('leads');
+    const effectiveModel = tileCfg.modelIsExplicit ? tileCfg.model : modelId;
+    // Note: leads has TWO prompts (extract + narrative). When admin sets a single
+    // tile prompt, we use it for the structured-extraction step (the more
+    // sensitive of the two). Narrative keeps its dedicated default prompt.
+    const effectiveExtractPrompt = tileCfg.systemPrompt ?? SYSTEM_PROMPT_EXTRACT;
+
     const { company_name, website, industry, notes_md, contacts } = lead;
     const host = website ? new URL(website).hostname : null;
 
@@ -163,9 +173,9 @@ ${allSnippets || "(keine Ergebnisse)"}
 Extrahiere die strukturierten Daten.`;
 
     const structuredRaw = await generateCompletion(
-        modelId,
+        effectiveModel,
         [{ role: "user", content: extractPrompt }],
-        SYSTEM_PROMPT_EXTRACT,
+        effectiveExtractPrompt,
         "json_object"
     );
     let structured: DeepResearchPayload;
@@ -188,7 +198,7 @@ ${allSnippets.slice(0, 6000)}
 Schreibe das Sales-Research-Briefing.`;
 
     const narrative_md = await generateCompletion(
-        modelId,
+        effectiveModel,
         [{ role: "user", content: narrativePrompt }],
         SYSTEM_PROMPT_NARRATIVE,
         "text"

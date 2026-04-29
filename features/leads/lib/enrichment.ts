@@ -1,5 +1,7 @@
 import { generateCompletion } from "@/shared/lib/ai/ai-service";
 import { getModelFor } from "@/shared/config/defaults";
+import { resolveTileAiConfig } from "@/shared/lib/ai/tile-ai-config";
+import { TileAiDisabledError } from "@/shared/lib/ai/errors";
 
 const SYSTEM_PROMPT = `You are a B2B sales researcher for RSM Ebner Stolz, a German audit/consulting firm.
 Your job: extract structured company facts from web search results.
@@ -66,6 +68,11 @@ export async function enrichCompany(
     currentWebsite: string | null = null,
     modelId: string = getModelFor('leads')
 ): Promise<EnrichmentPayload> {
+    const tileCfg = await resolveTileAiConfig('leads');
+    if (!tileCfg.enabled) throw new TileAiDisabledError('leads');
+    const effectiveModel = tileCfg.modelIsExplicit ? tileCfg.model : modelId;
+    const effectivePrompt = tileCfg.systemPrompt ?? SYSTEM_PROMPT;
+
     // Step 1: Web search — keep query short and specific.
     const query = currentWebsite
         ? `${companyName} ${new URL(currentWebsite).hostname} Branche Mitarbeiter`
@@ -87,9 +94,9 @@ ${snippets || "(no results)"}
 Extract the structured data as specified.`;
 
     const raw = await generateCompletion(
-        modelId,
+        effectiveModel,
         [{ role: "user", content: userPrompt }],
-        SYSTEM_PROMPT,
+        effectivePrompt,
         "json_object"
     );
 

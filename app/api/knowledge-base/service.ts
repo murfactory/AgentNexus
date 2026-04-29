@@ -29,6 +29,8 @@ import fs from "fs";
 import pLimit from "p-limit";
 
 import { DEFAULT_EMBEDDING_MODEL, DEFAULT_ANALYSIS_MODEL, AZURE_OPENAI_API_VERSION } from '@/shared/config/defaults';
+import { resolveTileAiConfig } from '@/shared/lib/ai/tile-ai-config';
+import { TileAiDisabledError } from '@/shared/lib/ai/errors';
 
 // Configuration
 const SEARCH_ENDPOINT = process.env.AZURE_SEARCH_ENDPOINT!;
@@ -210,6 +212,11 @@ export async function performDeepAnalysis(
   searchKeywords: string[];
   relatedObjects: string[];
 }> {
+  const tileCfg = await resolveTileAiConfig('knowledge');
+  if (!tileCfg.enabled) throw new TileAiDisabledError('knowledge');
+  const analysisModel = tileCfg.modelIsExplicit ? tileCfg.model : ANALYSIS_DEPLOYMENT;
+  const systemMessage = tileCfg.systemPrompt ?? "Respond in JSON.";
+
   try {
     const prompt = `You are a Principal BC Architect. Analyze this AL file for a High-End RAG system.
         Filename: ${filename}
@@ -236,9 +243,9 @@ export async function performDeepAnalysis(
 
     const res = await withRetry(() =>
       client.chat.completions.create({
-        model: ANALYSIS_DEPLOYMENT,
+        model: analysisModel,
         messages: [
-          { role: "system", content: "Respond in JSON." },
+          { role: "system", content: systemMessage },
           { role: "user", content: prompt },
         ],
         response_format: { type: "json_object" },
@@ -248,7 +255,7 @@ export async function performDeepAnalysis(
     const contentTokens = Math.ceil(
       (res.choices[0].message.content || "").length / 4,
     );
-    await trackUsage(ANALYSIS_DEPLOYMENT, estimatedTokens + contentTokens);
+    await trackUsage(analysisModel, estimatedTokens + contentTokens);
 
     const json = JSON.parse(res.choices[0].message.content || "{}");
     return {
@@ -358,6 +365,10 @@ export async function indexContent(
   sendLog: (msg: string, status?: "processing" | "success" | "error") => void,
   searchClient: SearchClient<any>,
 ) {
+  const tileCfg = await resolveTileAiConfig('knowledge');
+  if (!tileCfg.enabled) throw new TileAiDisabledError('knowledge');
+  const summaryModel = tileCfg.modelIsExplicit ? tileCfg.model : ANALYSIS_DEPLOYMENT;
+
   const openai = new AzureOpenAI({
     apiKey: AZURE_OPENAI_KEY,
     endpoint: AZURE_OPENAI_ENDPOINT,
@@ -691,7 +702,7 @@ export async function indexContent(
 
             const summaryRes = await withRetry(() =>
               openai.chat.completions.create({
-                model: ANALYSIS_DEPLOYMENT,
+                model: summaryModel,
                 messages: [
                   {
                     role: "system",
@@ -704,7 +715,7 @@ export async function indexContent(
             );
 
             await trackUsage(
-              ANALYSIS_DEPLOYMENT,
+              summaryModel,
               estTokens +
                 Math.ceil(
                   (summaryRes.choices[0].message.content || "").length / 4,

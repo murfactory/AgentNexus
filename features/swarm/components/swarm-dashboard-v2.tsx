@@ -222,7 +222,11 @@ export function SwarmDashboardV2({ swarmId, onBack }: SwarmDashboardV2Props) {
     const handlePauseResume = async () => {
         if (!workspace) return;
         const action = workspace.status === 'running' ? 'pause' : 'resume';
-        await fetch(`/api/swarm/${swarmId}/${action}`, { method: 'POST' });
+        const res = await fetch(`/api/swarm/v2/${swarmId}/${action}`, { method: 'POST' });
+        if (!res.ok) {
+            const body = await res.json().catch(() => ({}));
+            console.error(`[swarm] ${action} failed:`, body?.error ?? res.statusText);
+        }
     };
 
     const handleAgentClick = (agent: SwarmAgent) => {

@@ -13,6 +13,16 @@ const nextConfig: NextConfig = {
     'mssql',
     'mermaid',
   ],
+  // Bundle the RSM Ebner Stolz logo asset into every projektplaner API
+  // route — pptx-builder reads it at runtime via fs.readFileSync to embed
+  // the official wordmark on the cover slide. Without this, the standalone
+  // build leaves the PNG behind in the source tree and fs.readFileSync
+  // throws ENOENT in production.
+  outputFileTracingIncludes: {
+    '/api/projektplaner/**': [
+      './features/projektplaner/lib/export/assets/**',
+    ],
+  },
   experimental: {
     serverActions: {
       bodySizeLimit: '1gb',

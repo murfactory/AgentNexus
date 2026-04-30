@@ -1,3 +1,5 @@
+import path from "node:path";
+import fs from "node:fs";
 import PptxGenJS from "pptxgenjs";
 import type {
   Project,
@@ -144,7 +146,12 @@ function ampelColor(s: TrafficLight): string {
 const NAVY_BG = "001E40";        // dark navy
 const NAVY_BLOCK = "0099CC";     // brand-blue blocks
 const NAVY_BLOCK_DIM = "0080AC"; // slightly darker block for variation
-const RSM_GREEN = "8DC73F";       // small green accent square in the logo
+const RSM_GREEN = "8DC73F";       // RSM brand green (Zeitplan section bar)
+
+// Logo no-fly zone — top-right rectangle reserved for the RSM Ebner Stolz
+// wordmark. The mosaic must not paint into this area, otherwise blue tiles
+// bleed into the logo and ruin readability.
+const LOGO_ZONE = { x: 10.9, y: 0.0, w: SLIDE_W - 10.9, h: 1.4 };
 
 function buildCoverMosaic(s: PptxGenJS.Slide): void {
   // Fill entire slide with navy background
@@ -168,6 +175,14 @@ function buildCoverMosaic(s: PptxGenJS.Slide): void {
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
+      const tileX = c * tile;
+      const tileY = r * tile;
+      // Skip the logo no-fly zone in the top-right corner
+      if (
+        tileX + tile > LOGO_ZONE.x &&
+        tileY < LOGO_ZONE.y + LOGO_ZONE.h
+      ) continue;
+
       const colNorm = c / cols; // 0 left -> 1 right
       const rowNorm = r / rows; // 0 top -> 1 bottom
       // Diagonal sum: 0 top-left .. 2 bottom-right.
@@ -185,8 +200,8 @@ function buildCoverMosaic(s: PptxGenJS.Slide): void {
         variant < 0.92 ? NAVY_BLOCK_DIM :
         "00B5E2"; // brighter cyan accent
       s.addShape("rect", {
-        x: c * tile,
-        y: r * tile,
+        x: tileX,
+        y: tileY,
         w: tile - 0.02,
         h: tile - 0.02,
         fill: { color },
@@ -196,44 +211,29 @@ function buildCoverMosaic(s: PptxGenJS.Slide): void {
   }
 }
 
+// Lazy-loaded base64 cache for the official RSM Ebner Stolz wordmark PNG.
+// Asset lives at features/projektplaner/lib/export/assets/, bundled into
+// the standalone build via outputFileTracingIncludes in next.config.ts.
+let _logoBase64Cache: string | null = null;
+function getLogoBase64(): string {
+  if (_logoBase64Cache) return _logoBase64Cache;
+  const p = path.join(
+    process.cwd(),
+    "features/projektplaner/lib/export/assets/rsm-es-logo-standard-white.png",
+  );
+  _logoBase64Cache = fs.readFileSync(p).toString("base64");
+  return _logoBase64Cache;
+}
+
 function buildCoverLogo(s: PptxGenJS.Slide): void {
-  // Three color tabs (silver / green / brand blue) above the wordmark,
-  // matching the RSM Ebner Stolz brand header.
-  const tabY = 0.4;
-  const tabW = 0.22;
-  const tabH = 0.16;
-  const tabGap = 0.05;
-  const tabsX = 11.55;
-  s.addShape("rect", { x: tabsX, y: tabY, w: tabW, h: tabH,
-    fill: { color: "B8B8B8" }, line: { color: "B8B8B8" } });
-  s.addShape("rect", { x: tabsX + tabW + tabGap, y: tabY, w: tabW, h: tabH,
-    fill: { color: RSM_GREEN }, line: { color: RSM_GREEN } });
-  s.addShape("rect", { x: tabsX + 2 * (tabW + tabGap), y: tabY, w: tabW, h: tabH,
-    fill: { color: BRAND_BLUE }, line: { color: BRAND_BLUE } });
-
-  // "RSM" wordmark — big, bold, white
-  s.addText("RSM", {
-    x: 11.45, y: tabY + tabH + 0.06, w: 1.05, h: 0.55,
-    fontFace: FONT_FAMILY, fontSize: 28, bold: true, color: "FFFFFF",
-    align: "left", valign: "top",
-  });
-
-  // Thin vertical separator
-  s.addShape("line", {
-    x: 12.55, y: tabY + tabH + 0.1, w: 0, h: 0.5,
-    line: { color: "FFFFFF", width: 0.75 },
-  });
-
-  // "EBNER" / "STOLZ" stack — small caps, two lines
-  s.addText("EBNER", {
-    x: 12.62, y: tabY + tabH + 0.06, w: 0.7, h: 0.27,
-    fontFace: FONT_FAMILY, fontSize: 11, bold: true, color: "FFFFFF",
-    align: "left", valign: "top",
-  });
-  s.addText("STOLZ", {
-    x: 12.62, y: tabY + tabH + 0.32, w: 0.7, h: 0.27,
-    fontFace: FONT_FAMILY, fontSize: 11, bold: true, color: "FFFFFF",
-    align: "left", valign: "top",
+  // Embed the official RSM Ebner Stolz logo (white-on-transparent PNG)
+  // in the top-right corner. The PNG sits crisply on the navy cover and
+  // replaces the previous algorithmic recreation (color tabs + RSM
+  // textbox + EBNER/STOLZ stack), which always rendered at the wrong
+  // proportions and occasionally wrapped in PowerPoint.
+  s.addImage({
+    data: `data:image/png;base64,${getLogoBase64()}`,
+    x: 10.85, y: 0.4, w: 2.4, h: 0.92,
   });
 }
 
@@ -310,7 +310,7 @@ async function buildSlide2Timeline(pres: PptxGenJS, input: BuilderInput): Promis
   const sectionY = CHART_Y + TOP_BAR_H;
   s.addShape("rect", {
     x: CHART_X, y: sectionY, w: CHART_W, h: SECTION_BAR_H,
-    fill: { color: "8DC73F" }, line: { color: "8DC73F" },
+    fill: { color: RSM_GREEN }, line: { color: RSM_GREEN },
   });
   s.addText("Zeitplan", {
     x: CHART_X + 0.15, y: sectionY, w: 4, h: SECTION_BAR_H,

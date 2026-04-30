@@ -74,6 +74,37 @@ export const webReadTool = tool({
 // 2. FILE SYSTEM OPERATIONS
 // ═══════════════════════════════════════════════
 
+/**
+ * Resolve a tool-supplied file path against the configured sandbox root.
+ *
+ * Without the env-var, behavior is unchanged (path.resolve falls back to
+ * process.cwd() — historically the App-Service root). Setting
+ * `SWARM_SANDBOX_ROOT=/tmp/swarm-sandbox` on the App Service contains all
+ * agent-driven file IO inside that directory and rejects any path that
+ * tries to escape via `..`.
+ *
+ * Returns the absolute on-disk path. Throws `Error('Sandbox path traversal …')`
+ * if the resolved path is outside the sandbox.
+ */
+function resolveAgentPath(input: string): string {
+    const sandbox = process.env.SWARM_SANDBOX_ROOT;
+    if (!sandbox) return path.resolve(input);
+
+    const sandboxAbs = path.resolve(sandbox);
+    const candidate = path.isAbsolute(input)
+        ? path.resolve(input)
+        : path.resolve(sandboxAbs, input);
+
+    // Defense against `../`-style traversal once the sandbox is configured.
+    const rel = path.relative(sandboxAbs, candidate);
+    if (rel.startsWith('..') || path.isAbsolute(rel)) {
+        throw new Error(
+            `Sandbox path traversal blocked: "${input}" resolves outside SWARM_SANDBOX_ROOT (${sandboxAbs}).`,
+        );
+    }
+    return candidate;
+}
+
 const fileReadSchema = z.object({
     filePath: z.string().describe('Absolute or relative path to the file'),
 });
@@ -82,7 +113,7 @@ export const fileReadTool = tool({
     description: 'Read the content of a file from the local filesystem. Use this to examine existing code, configurations, or documents.',
     inputSchema: zodSchema(fileReadSchema),
     execute: async ({ filePath }: z.infer<typeof fileReadSchema>) => {
-        const resolvedPath = path.resolve(filePath);
+        const resolvedPath = resolveAgentPath(filePath);
         const stat = await fs.stat(resolvedPath);
         if (stat.size > 500_000) {
             return `Error: File is too large (${(stat.size / 1024).toFixed(0)} KB). Read a specific section instead.`;
@@ -101,7 +132,7 @@ export const fileWriteTool = tool({
     description: 'Write content to a file on the local filesystem. Creates parent directories if they do not exist. Use this to create new files or overwrite existing ones.',
     inputSchema: zodSchema(fileWriteSchema),
     execute: async ({ filePath, content }: z.infer<typeof fileWriteSchema>) => {
-        const resolvedPath = path.resolve(filePath);
+        const resolvedPath = resolveAgentPath(filePath);
         await fs.mkdir(path.dirname(resolvedPath), { recursive: true });
         await fs.writeFile(resolvedPath, content, 'utf-8');
         const stat = await fs.stat(resolvedPath);
@@ -118,7 +149,7 @@ export const listFilesTool = tool({
     description: 'List files and directories at a given path. Returns names with type indicators (/ for directories).',
     inputSchema: zodSchema(listFilesSchema),
     execute: async ({ dirPath, recursive }: z.infer<typeof listFilesSchema>) => {
-        const resolvedPath = path.resolve(dirPath);
+        const resolvedPath = resolveAgentPath(dirPath);
         const entries: string[] = [];
 
         async function walk(dir: string, prefix: string) {
@@ -149,7 +180,7 @@ export const searchFilesTool = tool({
     description: 'Search for a text pattern in files within a directory. Returns matching lines with file paths and line numbers. Like grep.',
     inputSchema: zodSchema(searchFilesSchema),
     execute: async ({ dirPath, pattern, fileGlob }: z.infer<typeof searchFilesSchema>) => {
-        const resolvedPath = path.resolve(dirPath);
+        const resolvedPath = resolveAgentPath(dirPath);
         const regex = new RegExp(pattern, 'gi');
         const results: string[] = [];
         const globExt = fileGlob && fileGlob !== '*'
@@ -314,7 +345,7 @@ export const generatePdfTool = tool({
 </body>
 </html>`;
 
-        const resolvedOutput = path.resolve(outputPath);
+        const resolvedOutput = resolveAgentPath(outputPath);
         await fs.mkdir(path.dirname(resolvedOutput), { recursive: true });
 
         const browser = await puppeteer.default.launch({
@@ -355,7 +386,7 @@ export const generateMarkdownTool = tool({
     description: 'Save a Markdown document to disk and also return the content inline. Use this when you need to create documentation, reports, or notes that don\'t need PDF formatting. The content is returned in the tool result so it appears in the agent\'s output and the operator console.',
     inputSchema: zodSchema(generateMarkdownSchema),
     execute: async ({ content, outputPath }: z.infer<typeof generateMarkdownSchema>) => {
-        const resolvedPath = path.resolve(outputPath);
+        const resolvedPath = resolveAgentPath(outputPath);
         await fs.mkdir(path.dirname(resolvedPath), { recursive: true });
         await fs.writeFile(resolvedPath, content, 'utf-8');
         // V3: return content inline so it lands in agent.last_output and is visible in UI.

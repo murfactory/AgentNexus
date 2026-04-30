@@ -11,6 +11,7 @@ import { TaskBoard } from './task-board';
 import { ControlLayer } from './control-layer';
 import { ExecutionLayer } from './execution-layer';
 import { DashboardRightPanel } from './dashboard-right-panel';
+import { QuestionBanner } from './question-banner';
 import type { SwarmAgentV2, EffortLevel } from '@/features/swarm/lib/types-v2';
 import type { SwarmAgent, SwarmAgentRole, SwarmMessage, SwarmTask } from '@/features/swarm/lib/types';
 import { ArrowLeft, Pause, Play, Wifi, WifiOff, Clock, Zap, Home, LayoutGrid, Network, RefreshCw, Download } from 'lucide-react';
@@ -384,6 +385,14 @@ export function SwarmDashboardV2({ swarmId, onBack }: SwarmDashboardV2Props) {
                     )}
                 </div>
             </div>
+
+            {/* M3c: Prominent banner whenever an agent called message_user
+                with urgency='question' (sets agent.status='blocked'). */}
+            <QuestionBanner
+                agents={agents}
+                messages={messages}
+                onJumpToConsole={(agentId) => setFocusedAgentId(agentId)}
+            />
 
             {/* Main content */}
             <div className="flex-1 flex overflow-hidden">

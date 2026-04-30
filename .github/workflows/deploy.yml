@@ -50,19 +50,23 @@ jobs:
         if: steps.node-modules-cache.outputs.cache-hit != 'true'
         run: npm install --prefer-offline --no-audit --no-fund --ignore-scripts
 
-      # Cache Next.js build artifacts. Restore always, save only on main so
-      # feature-branch builds skip the ~28s post-cache write. Key falls back
-      # gracefully: exact source hash → same package-lock → any previous
-      # nextjs cache. Scope limited to source dirs so hashing stays fast.
+      # Cache Next.js build artifacts. Key includes ALL source-file types
+      # that can affect the standalone bundle: TS/TSX/JS/JSX, JSON config,
+      # SQL migrations (read at runtime by /api/migrate from the standalone
+      # bundle), and the workflow itself.
+      #
+      # NO partial restore-keys: a partial cache-restore plus an incremental
+      # build can produce a standalone bundle that's missing routes or files
+      # added since the cached build (root-cause of the M3a #241 + caps-bump
+      # #243 incidents — POST routes invisible after deploy until cache-bust).
+      # Better to pay one full ~70s rebuild on cache miss than to ship a
+      # silently-stale bundle.
       - name: Restore Next.js build cache
         id: nextjs-cache
         uses: actions/cache/restore@v4
         with:
           path: .next/cache
-          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('app/**/*.{ts,tsx,js,jsx}', 'features/**/*.{ts,tsx,js,jsx}', 'shared/**/*.{ts,tsx,js,jsx}', 'next.config.*', 'tsconfig.json') }}
-          restore-keys: |
-            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
-            nextjs-${{ runner.os }}-
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('app/**/*.{ts,tsx,js,jsx}', 'features/**/*.{ts,tsx,js,jsx}', 'shared/**/*.{ts,tsx,js,jsx}', 'next.config.*', 'tsconfig.json', 'shared/lib/db/migrations/**/*.sql', '.github/workflows/deploy.yml') }}
 
       - name: Build
         run: npm run build

@@ -186,3 +186,194 @@ export async function spawnAgentRow(args: {
         allowed_spawn_role_ids: parseJson(row.allowed_spawn_role_ids, null),
     } as SwarmAgent;
 }
+
+// =============================================
+// SwarmMcpConnections — Admin CRUD + lookups
+// =============================================
+
+/** Map a raw DB row from SwarmMcpConnections to the McpConnection type. */
+function mapMcpConnection(row: any): McpConnection {
+    return {
+        id: String(row.id).toLowerCase(),
+        name: row.name,
+        description: row.description ?? null,
+        transport: row.transport,
+        endpoint: row.endpoint ?? null,
+        command: row.command ?? null,
+        auth_type: row.auth_type,
+        auth_secret_ref: row.auth_secret_ref ?? null,
+        icon_emoji: row.icon_emoji ?? null,
+        is_enabled: !!row.is_enabled,
+        is_system: !!row.is_system,
+        created_at: row.created_at instanceof Date
+            ? row.created_at.toISOString()
+            : String(row.created_at ?? ''),
+        updated_at: row.updated_at instanceof Date
+            ? row.updated_at.toISOString()
+            : String(row.updated_at ?? ''),
+    };
+}
+
+/** List all MCP-Connections, ordered by name. */
+export async function listMcpConnections(): Promise<McpConnection[]> {
+    const pool = await getPool();
+    const r = await pool.request().query(`
+        SELECT id, name, description, transport, endpoint, command,
+               auth_type, auth_secret_ref, icon_emoji,
+               is_enabled, is_system, created_at, updated_at
+          FROM SwarmMcpConnections
+         ORDER BY name ASC
+    `);
+    return r.recordset.map(mapMcpConnection);
+}
+
+/** Fetch one MCP-Connection by id, or null if not found. */
+export async function getMcpConnection(id: string): Promise<McpConnection | null> {
+    const pool = await getPool();
+    const r = await pool.request()
+        .input('id', sql.UniqueIdentifier, id)
+        .query(`
+            SELECT id, name, description, transport, endpoint, command,
+                   auth_type, auth_secret_ref, icon_emoji,
+                   is_enabled, is_system, created_at, updated_at
+              FROM SwarmMcpConnections
+             WHERE id = @id
+        `);
+    if (r.recordset.length === 0) return null;
+    return mapMcpConnection(r.recordset[0]);
+}
+
+/**
+ * Fetch multiple MCP-Connections by id-array. Order of result is unspecified;
+ * unknown ids are silently skipped. Empty input returns an empty array.
+ */
+export async function getMcpConnectionsByIds(ids: string[]): Promise<McpConnection[]> {
+    const cleanIds = ids.filter(Boolean);
+    if (cleanIds.length === 0) return [];
+
+    const pool = await getPool();
+    const req = pool.request();
+    const placeholders: string[] = [];
+    cleanIds.forEach((id, i) => {
+        const key = `id${i}`;
+        req.input(key, sql.UniqueIdentifier, id);
+        placeholders.push(`@${key}`);
+    });
+    const r = await req.query(`
+        SELECT id, name, description, transport, endpoint, command,
+               auth_type, auth_secret_ref, icon_emoji,
+               is_enabled, is_system, created_at, updated_at
+          FROM SwarmMcpConnections
+         WHERE id IN (${placeholders.join(', ')})
+    `);
+    return r.recordset.map(mapMcpConnection);
+}
+
+export interface CreateMcpConnectionInput {
+    name: string;
+    description?: string | null;
+    transport: 'http' | 'sse' | 'stdio';
+    endpoint?: string | null;
+    command?: string | null;
+    auth_type: 'none' | 'bearer' | 'api_key';
+    auth_secret_ref?: string | null;
+    icon_emoji?: string | null;
+    is_enabled?: boolean;
+    is_system?: boolean;
+}
+
+/** Insert a new MCP-Connection row and return it. */
+export async function createMcpConnection(
+    input: CreateMcpConnectionInput,
+): Promise<McpConnection> {
+    const pool = await getPool();
+    const r = await pool.request()
+        .input('name', sql.NVarChar, input.name)
+        .input('description', sql.NVarChar, input.description ?? null)
+        .input('transport', sql.NVarChar, input.transport)
+        .input('endpoint', sql.NVarChar, input.endpoint ?? null)
+        .input('command', sql.NVarChar, input.command ?? null)
+        .input('auth_type', sql.NVarChar, input.auth_type)
+        .input('auth_secret_ref', sql.NVarChar, input.auth_secret_ref ?? null)
+        .input('icon_emoji', sql.NVarChar, input.icon_emoji ?? null)
+        .input('is_enabled', sql.Bit, input.is_enabled !== false ? 1 : 0)
+        .input('is_system', sql.Bit, input.is_system ? 1 : 0)
+        .query(`
+            INSERT INTO SwarmMcpConnections
+                (name, description, transport, endpoint, command,
+                 auth_type, auth_secret_ref, icon_emoji, is_enabled, is_system)
+            OUTPUT INSERTED.*
+            VALUES (@name, @description, @transport, @endpoint, @command,
+                    @auth_type, @auth_secret_ref, @icon_emoji, @is_enabled, @is_system);
+        `);
+    return mapMcpConnection(r.recordset[0]);
+}
+
+export type UpdateMcpConnectionInput = Partial<CreateMcpConnectionInput>;
+
+/**
+ * Patch a subset of fields on an existing MCP-Connection.
+ * Returns the updated row or null if the id is unknown.
+ */
+export async function updateMcpConnection(
+    id: string,
+    patch: UpdateMcpConnectionInput,
+): Promise<McpConnection | null> {
+    const sets: string[] = [];
+    const pool = await getPool();
+    const req = pool.request().input('id', sql.UniqueIdentifier, id);
+
+    const addStr = (col: string, val: string | null | undefined) => {
+        if (val !== undefined) {
+            req.input(col, sql.NVarChar, val);
+            sets.push(`${col} = @${col}`);
+        }
+    };
+
+    addStr('name', patch.name);
+    addStr('description', patch.description ?? null);
+    addStr('transport', patch.transport);
+    addStr('endpoint', patch.endpoint ?? null);
+    addStr('command', patch.command ?? null);
+    addStr('auth_type', patch.auth_type);
+    addStr('auth_secret_ref', patch.auth_secret_ref ?? null);
+    addStr('icon_emoji', patch.icon_emoji ?? null);
+
+    if (patch.is_enabled !== undefined) {
+        req.input('is_enabled', sql.Bit, patch.is_enabled ? 1 : 0);
+        sets.push('is_enabled = @is_enabled');
+    }
+    // is_system is intentionally NOT patchable via this helper — system rows
+    // are set only by migrations.
+
+    if (sets.length === 0) {
+        // Nothing to update — just return the current row.
+        return getMcpConnection(id);
+    }
+
+    sets.push('updated_at = GETUTCDATE()');
+    const r = await req.query(`
+        UPDATE SwarmMcpConnections
+           SET ${sets.join(', ')}
+         OUTPUT INSERTED.*
+         WHERE id = @id
+    `);
+    if (r.recordset.length === 0) return null;
+    return mapMcpConnection(r.recordset[0]);
+}
+
+/**
+ * Delete an MCP-Connection by id. Returns true if a row was removed.
+ * Refuses to delete `is_system = 1` rows (use a migration instead).
+ */
+export async function deleteMcpConnection(id: string): Promise<boolean> {
+    const pool = await getPool();
+    const r = await pool.request()
+        .input('id', sql.UniqueIdentifier, id)
+        .query(`
+            DELETE FROM SwarmMcpConnections
+             OUTPUT DELETED.id
+             WHERE id = @id AND ISNULL(is_system, 0) = 0
+        `);
+    return r.recordset.length > 0;
+}

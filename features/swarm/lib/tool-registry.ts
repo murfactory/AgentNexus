@@ -22,6 +22,7 @@ import { createSwarmTools } from '@/shared/lib/tools/swarm-tools';
 import { createSwarmV2Tools } from '@/shared/lib/tools/swarm-v2-tools';
 import { getPool } from '@/shared/lib/db/sql-client';
 import { addSwarmMessageV2 } from '@/shared/lib/db/swarm-v2-client';
+import { getMcpConnectionsByIds } from '@/shared/lib/db/swarm-v3-client';
 import type {
     SwarmExecutionContext,
     SwarmAgent,
@@ -30,6 +31,7 @@ import type {
 } from './types-v3';
 import { createSpawnAgentTool } from './spawn-tool';
 import { createMessageUserTool, createMessageLeadTool } from './messaging-tools';
+import { connectMcp, type ConnectedMcp } from './mcp-bridge';
 
 // =============================================
 // MASTER TOOL REGISTRY
@@ -163,6 +165,17 @@ function createSetEffortLevelTool(
 // =============================================
 
 /**
+ * Result of buildToolsForAgent — the assembled `ToolSet` plus a `dispose()`
+ * hook that the caller MUST invoke once the agent run finishes (success or
+ * failure). `dispose` closes any MCP-Connections that were opened to load
+ * external tools.
+ */
+export interface BuiltAgentTools {
+    tools: ToolSet;
+    dispose: () => Promise<void>;
+}
+
+/**
  * Build the complete tool set for an agent based on its role, skills,
  * and node-level permissions.
  *
@@ -170,13 +183,15 @@ function createSetEffortLevelTool(
  * 2. Filter the master registry to include only allowed tools
  * 3. Always add swarm coordination tools
  * 4. Conditionally add reset_context, spawn_agents, set_effort_level
+ * 5. M3b-1: load MCP-tools for role.mcp_connection_ids ∪ skill.additional_mcp_ids
+ *    and merge them into the tool-set with name-prefix `<connection-slug>.`.
  */
-export function buildToolsForAgent(
+export async function buildToolsForAgent(
     ctx: SwarmExecutionContext,
     agent: SwarmAgent,
     role: AgentRole,
     node: FlowNode
-): ToolSet {
+): Promise<BuiltAgentTools> {
     // --- 1. Collect allowed tool IDs ---
     const allowedIds = new Set<string>(role.tool_ids);
 
@@ -239,5 +254,44 @@ export function buildToolsForAgent(
         tools.set_effort_level = createSetEffortLevelTool(ctx, agent);
     }
 
-    return tools;
+    // --- 5. M3b-1: load MCP-tools for role + skill connection-ids ----------
+    // Role-level connection-ids are merged with each assigned skill's
+    // additional_mcp_ids, then deduped by id. A failed connect for one
+    // server doesn't break the others — we just emit a warning and skip it.
+    const mcpHandles: ConnectedMcp[] = [];
+    const mcpIdSet = new Set<string>(role.mcp_connection_ids ?? []);
+    for (const skillId of agent.skill_ids) {
+        const skill = ctx.skills.find((s) => s.id === skillId);
+        if (skill?.additional_mcp_ids) {
+            for (const mid of skill.additional_mcp_ids) mcpIdSet.add(mid);
+        }
+    }
+    const mcpIds = Array.from(mcpIdSet).filter(Boolean);
+
+    if (mcpIds.length > 0) {
+        const conns = await getMcpConnectionsByIds(mcpIds);
+        const enabled = conns.filter(c => c.is_enabled);
+        const settled = await Promise.allSettled(enabled.map(connectMcp));
+        for (let i = 0; i < settled.length; i++) {
+            const r = settled[i];
+            if (r.status === 'fulfilled') {
+                Object.assign(tools, r.value.tools);
+                mcpHandles.push(r.value);
+            } else {
+                const cName = enabled[i]?.name ?? '?';
+                const reason = r.reason instanceof Error ? r.reason.message : String(r.reason);
+                console.warn(`[mcp-bridge] connect to "${cName}" failed:`, reason);
+                addSwarmMessageV2(ctx.swarmId, agent.id, null, 'warn',
+                    `MCP-Connection "${cName}" konnte nicht aufgebaut werden: ${reason}`,
+                ).catch(() => { /* best-effort */ });
+            }
+        }
+    }
+
+    return {
+        tools,
+        dispose: async () => {
+            await Promise.allSettled(mcpHandles.map(h => h.close()));
+        },
+    };
 }

@@ -108,8 +108,9 @@ async function runSingleAgent(
     // Admin's tile-prompt fully replaces the per-role/per-skill assembly when set.
     const systemPrompt = tileCfg.systemPrompt ?? buildSystemPrompt(ctx, role, skills, agent);
 
-    // ── 4. Build tools ────────────────────────────
-    const tools = buildToolsForAgent(ctx, agent, role, node);
+    // ── 4. Build tools (incl. MCP-Tools, async since M3b-1) ─────────
+    const built = await buildToolsForAgent(ctx, agent, role, node);
+    const tools = built.tools;
 
     // ── 5. Load channel context (messages from subscribed channels) ──
     const channelContext = await loadChannelContext(agent.id);
@@ -251,6 +252,13 @@ async function runSingleAgent(
         );
 
         throw error;
+    } finally {
+        // Always tear down any MCP-Connections we opened during tool-build,
+        // success or failure. M3b-1 uses per-run connection lifetime — a pool
+        // shared across runs is V4 polish.
+        await built.dispose().catch((err) => {
+            console.warn('[agent-executor] MCP dispose failed:', err?.message);
+        });
     }
 }
 

@@ -143,6 +143,51 @@ export class AzureDevOpsService {
         });
     }
 
+    /**
+     * Find existing Test Case work items in `projectId` under `areaPath` whose
+     * System.Title matches any of `titles`. Returns a Map<title, id>. Used for
+     * idempotency — if a title already exists, we skip the create.
+     *
+     * Implementation note: WIQL "IN" clause is supported but each title must
+     * be single-quote-escaped (DevOps quirk: SQL'-style escaping = double the
+     * apostrophe). We chunk to 50 titles per query to keep WIQL under the
+     * 32k char limit.
+     */
+    async findTestCaseIdsByTitles(
+        projectId: string,
+        areaPath: string,
+        titles: string[],
+    ): Promise<Map<string, number>> {
+        const out = new Map<string, number>();
+        if (titles.length === 0) return out;
+        const chunks: string[][] = [];
+        for (let i = 0; i < titles.length; i += 50) chunks.push(titles.slice(i, i + 50));
+
+        for (const chunk of chunks) {
+            const inList = chunk.map((t) => `'${t.replace(/'/g, "''")}'`).join(", ");
+            const wiql = {
+                query: `SELECT [System.Id], [System.Title] FROM WorkItems
+                        WHERE [System.WorkItemType] = 'Test Case'
+                          AND [System.AreaPath] UNDER '${areaPath.replace(/'/g, "''")}'
+                          AND [System.Title] IN (${inList})`,
+            };
+            const queryRes = await this.fetch(
+                `${projectId}/_apis/wit/wiql?api-version=${ADO_API_VERSION}`,
+                { method: "POST", body: JSON.stringify(wiql) },
+            ) as { workItems?: { id: number }[] };
+            const ids = (queryRes.workItems ?? []).map((w) => w.id);
+            if (ids.length === 0) continue;
+            // Get titles back so we can map id → title
+            const detail = await this.fetch(
+                `${projectId}/_apis/wit/workitems?ids=${ids.join(",")}&fields=System.Id,System.Title&api-version=${ADO_API_VERSION}`,
+            ) as { value: { id: number; fields: { "System.Title": string } }[] };
+            for (const item of detail.value) {
+                out.set(item.fields["System.Title"], item.id);
+            }
+        }
+        return out;
+    }
+
     async getUsers(): Promise<{ descriptor: string, displayName: string, mailAddress: string, origin?: string }[]> {
         // Using vssps.dev.azure.com for Graph
         // The base URL for Graph is different: https://vssps.dev.azure.com/{organization}/_apis/graph/users

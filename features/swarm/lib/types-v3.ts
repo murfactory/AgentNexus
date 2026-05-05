@@ -23,7 +23,7 @@ export type CodeLanguage = 'python' | 'javascript' | 'shell';
 export type SkillVersionStatus = 'proposed' | 'active' | 'archived' | 'rejected';
 export type SkillVersionSource = 'manual' | 'ai_proposal' | 'user_correction';
 export type McpTransport = 'http' | 'sse' | 'stdio';
-export type McpAuthType = 'none' | 'bearer' | 'api_key';
+export type McpAuthType = 'none' | 'bearer' | 'api_key' | 'github_app';
 
 // ---------------------
 // Input-Schema Types (M2b-1 / M2b-2)

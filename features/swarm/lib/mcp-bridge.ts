@@ -110,8 +110,84 @@ async function buildAuthHeaders(conn: McpConnection): Promise<Record<string, str
         headers.Authorization = `Bearer ${await resolveSecretRef(conn.auth_secret_ref)}`;
     } else if (conn.auth_type === 'api_key' && conn.auth_secret_ref) {
         headers['X-API-Key'] = await resolveSecretRef(conn.auth_secret_ref);
+    } else if (conn.auth_type === 'github_app') {
+        headers.Authorization = `Bearer ${await getGitHubInstallationToken()}`;
     }
     return headers;
+}
+
+// ---------------------------------------------------------------------------
+// GitHub App Auth (M3b-3)
+// ---------------------------------------------------------------------------
+//
+// Flow:
+// 1. Fetch app-id + install-id + private-key from Key Vault.
+// 2. Sign a JWT (RS256) with iat=now-60s, exp=now+9min, iss=app-id.
+// 3. POST /app/installations/<install-id>/access_tokens with the JWT as Bearer.
+//    Receive {token, expires_at}.
+// 4. Cache the installation-token in-process. Refresh when <2min remain.
+//
+// Conventionally the secrets are named `github-mcp-app-id`,
+// `github-mcp-install-id`, `github-mcp-private-key` in Key Vault.
+
+import { SignJWT, importPKCS8 } from 'jose';
+import { getKeyVaultSecret } from '@/shared/lib/azure/key-vault';
+
+interface CachedInstallToken {
+    token: string;
+    expiresAt: number; // ms epoch
+}
+
+let cachedInstallToken: CachedInstallToken | null = null;
+const TOKEN_REFRESH_MARGIN_MS = 2 * 60 * 1000; // refresh 2 min before expiry
+
+async function getGitHubInstallationToken(): Promise<string> {
+    const now = Date.now();
+    if (cachedInstallToken && cachedInstallToken.expiresAt - now > TOKEN_REFRESH_MARGIN_MS) {
+        return cachedInstallToken.token;
+    }
+
+    const [appId, installId, privateKeyPem] = await Promise.all([
+        getKeyVaultSecret('github-mcp-app-id'),
+        getKeyVaultSecret('github-mcp-install-id'),
+        getKeyVaultSecret('github-mcp-private-key'),
+    ]);
+
+    if (!appId || !installId || !privateKeyPem) {
+        throw new Error('GitHub App credentials missing in Key Vault (expected github-mcp-app-id / install-id / private-key).');
+    }
+
+    // Sign the App-JWT.
+    const privateKey = await importPKCS8(privateKeyPem.trim(), 'RS256');
+    const nowSec = Math.floor(now / 1000);
+    const appJwt = await new SignJWT({})
+        .setProtectedHeader({ alg: 'RS256' })
+        .setIssuer(appId.trim())
+        .setIssuedAt(nowSec - 60)
+        .setExpirationTime(nowSec + 9 * 60)
+        .sign(privateKey);
+
+    // Exchange for an installation-access-token.
+    const res = await fetch(`https://api.github.com/app/installations/${encodeURIComponent(installId.trim())}/access_tokens`, {
+        method: 'POST',
+        headers: {
+            Authorization: `Bearer ${appJwt}`,
+            Accept: 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28',
+        },
+    });
+
+    if (!res.ok) {
+        const body = await res.text();
+        throw new Error(`GitHub App token exchange failed: ${res.status} — ${body.slice(0, 300)}`);
+    }
+
+    const data = await res.json() as { token: string; expires_at: string };
+    cachedInstallToken = {
+        token: data.token,
+        expiresAt: new Date(data.expires_at).getTime(),
+    };
+    return data.token;
 }
 
 async function buildTransport(

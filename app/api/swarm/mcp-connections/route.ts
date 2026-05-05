@@ -53,9 +53,9 @@ export async function POST(req: NextRequest) {
             { status: 400 },
         );
     }
-    if (!['none', 'bearer', 'api_key'].includes(body.auth_type)) {
+    if (!['none', 'bearer', 'api_key', 'github_app'].includes(body.auth_type)) {
         return NextResponse.json(
-            { error: 'Feld "auth_type" muss none | bearer | api_key sein.' },
+            { error: 'Feld "auth_type" muss none | bearer | api_key | github_app sein.' },
             { status: 400 },
         );
     }

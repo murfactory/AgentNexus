@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
             category: body.category ?? null,
             prompt_snippet: body.prompt_snippet,
             additional_tool_ids: body.additional_tool_ids ?? [],
+            additional_mcp_ids: body.additional_mcp_ids ?? [],
             default_attachments: body.default_attachments ?? [],
             compatible_role_ids: body.compatible_role_ids ?? null,
             is_published: body.is_published ?? false,

@@ -39,6 +39,7 @@ export async function POST(req: NextRequest) {
             description: body.description ?? null,
             system_prompt: body.system_prompt,
             tool_ids: body.tool_ids ?? [],
+            mcp_connection_ids: body.mcp_connection_ids ?? [],
             icon_url: body.icon_url ?? null,
             icon_emoji: body.icon_emoji ?? null,
             color: body.color ?? 'slate',

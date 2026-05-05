@@ -51,6 +51,8 @@ export interface AgentRole {
     description: string | null;
     system_prompt: string;
     tool_ids: string[];
+    /** V3 (M3b-2): MCP-Connections, deren Tools dieser Rolle verfügbar sein sollen. */
+    mcp_connection_ids?: string[];
     icon_url: string | null;
     icon_emoji: string | null;
     color: string;
@@ -78,6 +80,8 @@ export interface AgentSkill {
     category: string | null;
     prompt_snippet: string;
     additional_tool_ids: string[];
+    /** V3 (M3b-2): zusätzliche MCP-Connections, die mit dieser Skill aktiviert werden. */
+    additional_mcp_ids?: string[];
     default_attachments: Attachment[];
     compatible_role_ids: string[] | null;
     is_published: boolean;

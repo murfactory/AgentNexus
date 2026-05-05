@@ -8,7 +8,9 @@ import {
     Loader2,
     Eye,
     Shield,
+    Plug,
 } from 'lucide-react';
+import { McpMultiSelect } from '@/features/swarm/components/mcp-multi-select';
 
 // =============================================
 // Constants
@@ -103,6 +105,7 @@ export function RoleEditor({ role, onSave, onCancel }: RoleEditorProps) {
     const [color, setColor] = useState(role?.color ?? 'slate');
     const [systemPrompt, setSystemPrompt] = useState(role?.system_prompt ?? '');
     const [toolIds, setToolIds] = useState<string[]>(role?.tool_ids ?? []);
+    const [mcpConnectionIds, setMcpConnectionIds] = useState<string[]>(role?.mcp_connection_ids ?? []);
     const [permissions, setPermissions] = useState<RolePermissions>(
         role?.permissions ?? {
             can_spawn_agents: false,
@@ -154,6 +157,7 @@ export function RoleEditor({ role, onSave, onCancel }: RoleEditorProps) {
             gradient,
             system_prompt: systemPrompt.trim(),
             tool_ids: toolIds,
+            mcp_connection_ids: mcpConnectionIds,
             permissions,
         };
 
@@ -422,6 +426,28 @@ export function RoleEditor({ role, onSave, onCancel }: RoleEditorProps) {
                                     </div>
                                 ))}
                             </div>
+                        </section>
+
+                        {/* --- MCPs (V3 / M3b-2) --- */}
+                        <section className="bg-[#1a1d21] border border-[#2d3136] rounded-xl p-6">
+                            <div className="flex items-center justify-between mb-2">
+                                <h2 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
+                                    <Plug className="w-4 h-4 text-cyan-400" />
+                                    MCPs
+                                </h2>
+                                <span className="text-[10px] text-slate-500">
+                                    {mcpConnectionIds.length} ausgewaehlt
+                                </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 mb-4">
+                                Welche MCP-Server soll diese Rolle nutzen koennen? Tools werden mit dem
+                                Connection-Namen-Prefix verfuegbar (z.B. <code className="text-cyan-400/70">github.list_issues</code>).
+                            </p>
+                            <McpMultiSelect
+                                value={mcpConnectionIds}
+                                onChange={setMcpConnectionIds}
+                                disabled={isSystem}
+                            />
                         </section>
 
                         {/* --- Permissions --- */}

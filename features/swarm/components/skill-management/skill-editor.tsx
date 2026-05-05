@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import type { AgentSkill, AgentRole } from '@/features/swarm/lib/types-v2';
-import { ArrowLeft, Save, Loader2, Info } from 'lucide-react';
+import { ArrowLeft, Save, Loader2, Info, Plug } from 'lucide-react';
+import { McpMultiSelect } from '@/features/swarm/components/mcp-multi-select';
 
 // ---------------------
 // Tool Groups
@@ -84,6 +85,9 @@ export function SkillEditor({ skill, onSave, onCancel }: SkillEditorProps) {
     const [additionalToolIds, setAdditionalToolIds] = useState<string[]>(
         skill?.additional_tool_ids ?? []
     );
+    const [additionalMcpIds, setAdditionalMcpIds] = useState<string[]>(
+        skill?.additional_mcp_ids ?? []
+    );
     const [compatibleWithAll, setCompatibleWithAll] = useState(
         skill?.compatible_role_ids === null || skill?.compatible_role_ids === undefined
     );
@@ -150,6 +154,7 @@ export function SkillEditor({ skill, onSave, onCancel }: SkillEditorProps) {
             category: category.trim() || null,
             prompt_snippet: promptSnippet,
             additional_tool_ids: additionalToolIds,
+            additional_mcp_ids: additionalMcpIds,
             compatible_role_ids: compatibleWithAll ? null : selectedRoleIds,
             is_published: skill?.is_published ?? false,
         };
@@ -405,6 +410,29 @@ export function SkillEditor({ skill, onSave, onCancel }: SkillEditorProps) {
                                     </div>
                                 </div>
                             ))}
+                        </div>
+                    </div>
+
+                    {/* ========================= */}
+                    {/* Additional MCPs (V3 / M3b-2) */}
+                    {/* ========================= */}
+                    <div>
+                        <label className="block text-xs font-medium text-slate-400 mb-2 flex items-center gap-2">
+                            <Plug className="w-3.5 h-3.5 text-cyan-400" />
+                            Zusaetzliche MCPs
+                            <span className="text-[10px] text-slate-500">
+                                ({additionalMcpIds.length} ausgewaehlt)
+                            </span>
+                        </label>
+                        <p className="text-[11px] text-slate-500 mb-3">
+                            Diese MCPs werden zur Verfuegung gestellt, sobald diese Skill aktiv ist
+                            (additiv zu den Role-MCPs).
+                        </p>
+                        <div className="bg-[#1a1d21] border border-[#2d3136] rounded-xl p-4">
+                            <McpMultiSelect
+                                value={additionalMcpIds}
+                                onChange={setAdditionalMcpIds}
+                            />
                         </div>
                     </div>
 

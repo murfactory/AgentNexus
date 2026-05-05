@@ -49,6 +49,8 @@ function mapRole(row: any): AgentRole {
         description: row.description,
         system_prompt: row.system_prompt ?? '',
         tool_ids: parseJson<string[]>(row.tool_ids, []),
+        // V3 (M3b-2): SwarmAgentRoles.mcp_connection_ids holds a JSON array.
+        mcp_connection_ids: parseJson<string[]>(row.mcp_connection_ids, []),
         icon_url: row.icon_url ?? null,
         icon_emoji: row.icon_emoji ?? null,
         color: row.color ?? '#6366F1',
@@ -76,6 +78,8 @@ function mapSkill(row: any): AgentSkill {
         category: row.category ?? null,
         prompt_snippet: row.prompt_snippet ?? '',
         additional_tool_ids: parseJson<string[]>(row.additional_tool_ids, []),
+        // V3 (M3b-2): SwarmAgentSkills.additional_mcp_ids holds a JSON array.
+        additional_mcp_ids: parseJson<string[]>(row.additional_mcp_ids, []),
         default_attachments: parseJson<Attachment[]>(row.default_attachments, []),
         compatible_role_ids: parseJson<string[] | null>(row.compatible_role_ids, null),
         is_published: !!row.is_published,
@@ -274,6 +278,7 @@ export async function createAgentRole(
         .input('description', sql.NVarChar, role.description)
         .input('systemPrompt', sql.NVarChar, role.system_prompt)
         .input('toolIds', sql.NVarChar, JSON.stringify(role.tool_ids))
+        .input('mcpConnectionIds', sql.NVarChar, JSON.stringify(role.mcp_connection_ids ?? []))
         .input('iconUrl', sql.NVarChar, role.icon_url)
         .input('iconEmoji', sql.NVarChar, role.icon_emoji)
         .input('color', sql.NVarChar, role.color)
@@ -284,10 +289,10 @@ export async function createAgentRole(
         .input('createdBy', sql.NVarChar, role.created_by)
         .query(`
             INSERT INTO SwarmAgentRoles
-                (user_id, name, description, system_prompt, tool_ids, icon_url, icon_emoji, color, gradient, permissions, is_system, is_published, created_by)
+                (user_id, name, description, system_prompt, tool_ids, mcp_connection_ids, icon_url, icon_emoji, color, gradient, permissions, is_system, is_published, created_by)
             OUTPUT INSERTED.*
             VALUES
-                (@userId, @name, @description, @systemPrompt, @toolIds, @iconUrl, @iconEmoji, @color, @gradient, @permissions, @isSystem, @isPublished, @createdBy)
+                (@userId, @name, @description, @systemPrompt, @toolIds, @mcpConnectionIds, @iconUrl, @iconEmoji, @color, @gradient, @permissions, @isSystem, @isPublished, @createdBy)
         `);
     return mapRole(result.recordset[0]);
 }
@@ -315,6 +320,10 @@ export async function updateAgentRole(
     if (updates.tool_ids !== undefined) {
         request.input('toolIds', sql.NVarChar, JSON.stringify(updates.tool_ids));
         setClauses.push('tool_ids = @toolIds');
+    }
+    if (updates.mcp_connection_ids !== undefined) {
+        request.input('mcpConnectionIds', sql.NVarChar, JSON.stringify(updates.mcp_connection_ids));
+        setClauses.push('mcp_connection_ids = @mcpConnectionIds');
     }
     if (updates.icon_url !== undefined) {
         request.input('iconUrl', sql.NVarChar, updates.icon_url);
@@ -393,16 +402,17 @@ export async function createAgentSkill(
         .input('category', sql.NVarChar, skill.category)
         .input('promptSnippet', sql.NVarChar, skill.prompt_snippet)
         .input('additionalToolIds', sql.NVarChar, JSON.stringify(skill.additional_tool_ids))
+        .input('additionalMcpIds', sql.NVarChar, JSON.stringify(skill.additional_mcp_ids ?? []))
         .input('defaultAttachments', sql.NVarChar, JSON.stringify(skill.default_attachments))
         .input('compatibleRoleIds', sql.NVarChar, skill.compatible_role_ids ? JSON.stringify(skill.compatible_role_ids) : null)
         .input('isPublished', sql.Bit, skill.is_published ? 1 : 0)
         .input('createdBy', sql.NVarChar, skill.created_by)
         .query(`
             INSERT INTO SwarmAgentSkills
-                (user_id, name, description, category, prompt_snippet, additional_tool_ids, default_attachments, compatible_role_ids, is_published, created_by)
+                (user_id, name, description, category, prompt_snippet, additional_tool_ids, additional_mcp_ids, default_attachments, compatible_role_ids, is_published, created_by)
             OUTPUT INSERTED.*
             VALUES
-                (@userId, @name, @description, @category, @promptSnippet, @additionalToolIds, @defaultAttachments, @compatibleRoleIds, @isPublished, @createdBy)
+                (@userId, @name, @description, @category, @promptSnippet, @additionalToolIds, @additionalMcpIds, @defaultAttachments, @compatibleRoleIds, @isPublished, @createdBy)
         `);
     return mapSkill(result.recordset[0]);
 }
@@ -434,6 +444,10 @@ export async function updateAgentSkill(
     if (updates.additional_tool_ids !== undefined) {
         request.input('additionalToolIds', sql.NVarChar, JSON.stringify(updates.additional_tool_ids));
         setClauses.push('additional_tool_ids = @additionalToolIds');
+    }
+    if (updates.additional_mcp_ids !== undefined) {
+        request.input('additionalMcpIds', sql.NVarChar, JSON.stringify(updates.additional_mcp_ids));
+        setClauses.push('additional_mcp_ids = @additionalMcpIds');
     }
     if (updates.default_attachments !== undefined) {
         request.input('defaultAttachments', sql.NVarChar, JSON.stringify(updates.default_attachments));

@@ -275,7 +275,7 @@ export interface CreateMcpConnectionInput {
     transport: 'http' | 'sse' | 'stdio';
     endpoint?: string | null;
     command?: string | null;
-    auth_type: 'none' | 'bearer' | 'api_key';
+    auth_type: 'none' | 'bearer' | 'api_key' | 'github_app';
     auth_secret_ref?: string | null;
     icon_emoji?: string | null;
     is_enabled?: boolean;

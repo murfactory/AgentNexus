@@ -131,7 +131,23 @@ async function buildAuthHeaders(conn: McpConnection): Promise<Record<string, str
 // `github-mcp-install-id`, `github-mcp-private-key` in Key Vault.
 
 import { SignJWT, importPKCS8 } from 'jose';
+import { createPrivateKey } from 'node:crypto';
 import { getKeyVaultSecret } from '@/shared/lib/azure/key-vault';
+
+/**
+ * GitHub generiert App-Private-Keys im PKCS#1-Format
+ * (`-----BEGIN RSA PRIVATE KEY-----`), `jose.importPKCS8()` will aber das
+ * neuere PKCS#8-Format (`-----BEGIN PRIVATE KEY-----`). Konvertiere on-the-fly.
+ */
+function ensurePkcs8(pem: string): string {
+    const trimmed = pem.trim();
+    if (trimmed.includes('BEGIN PRIVATE KEY')) return trimmed;          // already PKCS#8
+    if (trimmed.includes('BEGIN RSA PRIVATE KEY')) {
+        const key = createPrivateKey({ key: trimmed, format: 'pem' });
+        return key.export({ type: 'pkcs8', format: 'pem' }) as string;
+    }
+    throw new Error('Private-Key hat weder PKCS#1- noch PKCS#8-Header.');
+}
 
 interface CachedInstallToken {
     token: string;
@@ -158,7 +174,7 @@ async function getGitHubInstallationToken(): Promise<string> {
     }
 
     // Sign the App-JWT.
-    const privateKey = await importPKCS8(privateKeyPem.trim(), 'RS256');
+    const privateKey = await importPKCS8(ensurePkcs8(privateKeyPem), 'RS256');
     const nowSec = Math.floor(now / 1000);
     const appJwt = await new SignJWT({})
         .setProtectedHeader({ alg: 'RS256' })

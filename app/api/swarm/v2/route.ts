@@ -10,6 +10,7 @@ import {
 import { getSwarmWorkspaces } from '@/shared/lib/db/swarm-client';
 import { runSwarmV3, initializeFlowState } from '@/features/swarm/lib/engine-v3';
 import { resolveMissionTemplate } from '@/features/swarm/lib/mission-resolver';
+import { getModelFor } from '@/shared/config/defaults';
 import type {
     FlowGraph,
     EffortLevel,
@@ -88,7 +89,12 @@ export async function POST(req: NextRequest) {
         let effortLevel: EffortLevel = effort_level ?? 'standard';
         let maxSpawnableAgents = max_spawnable_agents ?? 5;
         let maxIterations = max_iterations ?? 3;
-        let modelId = model_id ?? 'default';
+        // Direct-Launch (TeamLibrary) sendet kein model_id — vorher hier 'default'
+        // als string-literal das Foundry nicht kennt. Jetzt: getModelFor('agent') ist
+        // der env-/code-default (gpt-5.4-1 auf Prod). tile-ai-config (resolveTileAiConfig)
+        // wird im agent-executor sowieso nochmal drüber gelegt — Admin kann den Wert
+        // dort dauerhaft überschreiben ohne dass dieser code-pfad ihn überschreibt.
+        let modelId = model_id ?? getModelFor('agent');
 
         // ── V3/M2a: resolve template_id (accept both legacy field names) ──
         // Direct-launch from the TeamLibrary card sends only { template_id }.

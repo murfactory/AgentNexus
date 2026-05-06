@@ -518,6 +518,7 @@ export function SwarmDashboardV2({ swarmId, onBack }: SwarmDashboardV2Props) {
                 resultSummary={workspace.result_summary}
                 finishedAt={workspace.finished_at}
                 workspaceName={workspace.name}
+                swarmId={swarmId}
             />
 
             {/* Bottom: Live Activity Feed */}

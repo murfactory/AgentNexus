@@ -184,7 +184,11 @@ async function getGitHubInstallationToken(): Promise<string> {
         .sign(privateKey);
 
     // Exchange for an installation-access-token.
-    const res = await fetch(`https://api.github.com/app/installations/${encodeURIComponent(installId.trim())}/access_tokens`, {
+    // GitHub.com → 'https://api.github.com'.
+    // GHE.com data-residency tenants (z.B. RSM auf rsm-es-microsoft.ghe.com)
+    // brauchen 'https://api.<subdomain>.ghe.com'. Konfigurierbar via env.
+    const apiBase = (process.env.GITHUB_API_BASE_URL ?? 'https://api.github.com').replace(/\/$/, '');
+    const res = await fetch(`${apiBase}/app/installations/${encodeURIComponent(installId.trim())}/access_tokens`, {
         method: 'POST',
         headers: {
             Authorization: `Bearer ${appJwt}`,

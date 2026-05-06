@@ -1,6 +1,6 @@
 "use client";
 
-import { TrendingUp } from "lucide-react";
+import { TrendingUp, ArrowUpRight, ArrowDownRight, Minus } from "lucide-react";
 import { formatMoney, formatMonth } from "../lib/format";
 import type { CostOverview } from "../lib/types";
 
@@ -9,6 +9,8 @@ interface ForecastMonth {
     amount: number;
     basis: string;
     isCurrent: boolean;
+    deltaPct: number | null; // change vs. previous month in sequence
+    previousLabel: string;
 }
 
 function computeForecast(overview: CostOverview): ForecastMonth[] {
@@ -22,36 +24,71 @@ function computeForecast(overview: CostOverview): ForecastMonth[] {
     const currentProjected =
         dayOfMonth > 0 ? (overview.mtd.total / dayOfMonth) * daysInMonth : overview.mtd.total;
 
-    // Last 3 completed months (exclude current MTD entry which is last in the trend array)
-    const completedMonths = overview.monthlyTrend.slice(0, -1).slice(-3);
-    const baseline =
-        completedMonths.length > 0
-            ? completedMonths.reduce((sum, m) => sum + m.cost, 0) / completedMonths.length
-            : currentProjected;
+    // Last completed month (drop the final MTD entry from the trend)
+    const completedMonths = overview.monthlyTrend.slice(0, -1);
+    const lastCompleted = completedMonths.length > 0 ? completedMonths[completedMonths.length - 1] : null;
+    const lastCompletedLabel = lastCompleted ? formatMonth(lastCompleted.month) : "Vormonat";
 
     const results: ForecastMonth[] = [];
 
-    // Current month projected
+    // Current month — projected from MTD
     const currentMonthStr = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
+    const currentDelta =
+        lastCompleted && lastCompleted.cost > 0
+            ? ((currentProjected - lastCompleted.cost) / lastCompleted.cost) * 100
+            : null;
     results.push({
         month: currentMonthStr,
         amount: currentProjected,
         basis: `Hochrechnung (Tag ${dayOfMonth} / ${daysInMonth})`,
         isCurrent: true,
+        deltaPct: currentDelta,
+        previousLabel: lastCompletedLabel,
     });
 
-    // Next 2 months based on trailing average
+    // Next 2 months — run-rate of current month carries forward
     for (let i = 1; i <= 2; i++) {
         const forecastDate = new Date(Date.UTC(year, month + i, 1));
+        const prev = results[results.length - 1];
+        const delta = prev.amount > 0 ? ((currentProjected - prev.amount) / prev.amount) * 100 : 0;
         results.push({
             month: forecastDate.toISOString().slice(0, 10),
-            amount: baseline,
-            basis: `auf Basis der letzten ${completedMonths.length} Monate`,
+            amount: currentProjected,
+            basis: "Run-Rate aktueller Monat",
             isCurrent: false,
+            deltaPct: delta,
+            previousLabel: formatMonth(prev.month),
         });
     }
 
     return results;
+}
+
+function DeltaBadge({ pct, label }: { pct: number | null; label: string }) {
+    if (pct === null) {
+        return null;
+    }
+    const isFlat = Math.abs(pct) < 0.5;
+    const isUp = pct > 0;
+    const Icon = isFlat ? Minus : isUp ? ArrowUpRight : ArrowDownRight;
+    const color = isFlat
+        ? "text-slate-300 bg-slate-800/60 border-slate-700/60"
+        : isUp
+        ? "text-amber-300 bg-amber-950/40 border-amber-900/60"
+        : "text-emerald-300 bg-emerald-950/40 border-emerald-900/60";
+    const sign = isFlat ? "±" : isUp ? "+" : "";
+    return (
+        <span
+            className={`inline-flex items-center gap-1 px-2 py-0.5 border text-[11px] font-medium ${color}`}
+            title={`vs. ${label}`}
+        >
+            <Icon className="w-3 h-3" />
+            <span className="tabular-nums">
+                {sign}
+                {pct.toFixed(1)} %
+            </span>
+        </span>
+    );
 }
 
 interface Props {
@@ -69,8 +106,8 @@ export function ForecastCard({ overview }: Props) {
                 <h3 className="text-sm font-semibold text-white">Forecast — nächste 3 Monate</h3>
             </div>
             <p className="text-xs text-slate-500 mb-5">
-                Aktueller Monat: lineare Hochrechnung auf Basis MTD &middot; Folgemonate: Ø der
-                letzten abgeschlossenen Monate
+                Aktueller Monat: lineare Hochrechnung auf Basis MTD &middot; Folgemonate: Run-Rate
+                des aktuellen Monats fortgeschrieben &middot; Δ in % jeweils zum Vormonat
             </p>
 
             <div className="grid grid-cols-3 gap-4">
@@ -85,11 +122,14 @@ export function ForecastCard({ overview }: Props) {
                                     : "border-slate-800/60 bg-slate-800/20"
                             }`}
                         >
-                            <div className="text-xs text-slate-400 mb-1">
-                                {formatMonth(item.month)}
-                                {item.isCurrent && (
-                                    <span className="ml-2 text-[#009cde]">lfd. Monat</span>
-                                )}
+                            <div className="flex items-center justify-between mb-1 gap-2">
+                                <div className="text-xs text-slate-400 truncate">
+                                    {formatMonth(item.month)}
+                                    {item.isCurrent && (
+                                        <span className="ml-2 text-[#009cde]">lfd. Monat</span>
+                                    )}
+                                </div>
+                                <DeltaBadge pct={item.deltaPct} label={item.previousLabel} />
                             </div>
                             <div className="text-2xl font-bold text-white tabular-nums">
                                 {formatMoney(item.amount, overview.currency)}

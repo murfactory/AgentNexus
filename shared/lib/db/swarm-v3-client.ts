@@ -3,6 +3,8 @@ import { getPool } from './sql-client';
 import type {
     AgentSkill,
     AgentSkillVersion,
+    SkillVersion,
+    SkillVersionSource,
     TeamTemplate,
     SwarmAgent,
     SwarmMessage,
@@ -376,4 +378,469 @@ export async function deleteMcpConnection(id: string): Promise<boolean> {
              WHERE id = @id AND ISNULL(is_system, 0) = 0
         `);
     return r.recordset.length > 0;
+}
+
+// =============================================
+// SwarmAgentSkillVersions — M4-1 Skill-Learning-Loop
+// =============================================
+
+/** Map a raw SwarmAgentSkillVersions row to the SkillVersion type. */
+function mapSkillVersion(row: any): SkillVersion {
+    return {
+        id: String(row.id).toLowerCase(),
+        skill_id: String(row.skill_id).toLowerCase(),
+        version_number: Number(row.version_number),
+        prompt_snippet: row.prompt_snippet ?? '',
+        additional_tool_ids: parseJson<string[]>(row.additional_tool_ids, []),
+        status: row.status,
+        source: row.source,
+        source_swarm_id: row.source_swarm_id ? String(row.source_swarm_id).toLowerCase() : null,
+        diff_explanation: row.diff_explanation ?? null,
+        signal_summary: row.signal_summary ?? null,
+        confidence: row.confidence !== null && row.confidence !== undefined ? Number(row.confidence) : null,
+        approved_by: row.approved_by ?? null,
+        approved_at: row.approved_at instanceof Date
+            ? row.approved_at.toISOString()
+            : (row.approved_at ? String(row.approved_at) : null),
+        created_at: row.created_at instanceof Date
+            ? row.created_at.toISOString()
+            : String(row.created_at ?? ''),
+        skill_name: row.skill_name ?? undefined,
+        current_active_snippet: row.current_active_snippet ?? undefined,
+    };
+}
+
+/**
+ * List all skill-versions in `proposed` status owned by `userId`
+ * (joined via SwarmAgentSkills.user_id). Includes the skill name and the
+ * currently active prompt_snippet so the inbox can render a diff card
+ * without a second round-trip.
+ */
+export async function listProposedSkillVersionsForUser(
+    userId: string,
+): Promise<SkillVersion[]> {
+    const pool = await getPool();
+    const r = await pool.request()
+        .input('uid', sql.NVarChar, userId)
+        .query(`
+            SELECT v.id, v.skill_id, v.version_number, v.prompt_snippet,
+                   v.additional_tool_ids, v.status, v.source, v.source_swarm_id,
+                   v.diff_explanation, v.signal_summary, v.confidence,
+                   v.approved_by, v.approved_at, v.created_at,
+                   s.name AS skill_name,
+                   av.prompt_snippet AS current_active_snippet
+              FROM SwarmAgentSkillVersions v
+              JOIN SwarmAgentSkills s ON s.id = v.skill_id
+              LEFT JOIN SwarmAgentSkillVersions av ON av.id = s.active_version_id
+             WHERE s.user_id = @uid
+               AND v.status = 'proposed'
+             ORDER BY v.created_at DESC
+        `);
+    return r.recordset.map(mapSkillVersion);
+}
+
+/**
+ * Fetch one skill-version by id. Joins the parent skill name and the
+ * currently active prompt_snippet for the diff view. Returns null if
+ * the id is unknown.
+ */
+export async function getSkillVersion(id: string): Promise<SkillVersion | null> {
+    const pool = await getPool();
+    const r = await pool.request()
+        .input('id', sql.UniqueIdentifier, id)
+        .query(`
+            SELECT v.id, v.skill_id, v.version_number, v.prompt_snippet,
+                   v.additional_tool_ids, v.status, v.source, v.source_swarm_id,
+                   v.diff_explanation, v.signal_summary, v.confidence,
+                   v.approved_by, v.approved_at, v.created_at,
+                   s.name AS skill_name,
+                   av.prompt_snippet AS current_active_snippet
+              FROM SwarmAgentSkillVersions v
+              JOIN SwarmAgentSkills s ON s.id = v.skill_id
+              LEFT JOIN SwarmAgentSkillVersions av ON av.id = s.active_version_id
+             WHERE v.id = @id
+        `);
+    if (r.recordset.length === 0) return null;
+    return mapSkillVersion(r.recordset[0]);
+}
+
+/**
+ * Owner-check helper: returns the user_id that owns `skill_id` (the
+ * parent of `versionId`), or null if the version does not exist.
+ */
+export async function getSkillVersionOwner(versionId: string): Promise<string | null> {
+    const pool = await getPool();
+    const r = await pool.request()
+        .input('id', sql.UniqueIdentifier, versionId)
+        .query(`
+            SELECT s.user_id
+              FROM SwarmAgentSkillVersions v
+              JOIN SwarmAgentSkills s ON s.id = v.skill_id
+             WHERE v.id = @id
+        `);
+    if (r.recordset.length === 0) return null;
+    return r.recordset[0].user_id ?? null;
+}
+
+/**
+ * Returns the currently active SkillVersion for a skill (the row pointed
+ * to by SwarmAgentSkills.active_version_id), or null on corrupted/missing
+ * data. Used by learning-capture to render the "old" snippet for the LLM.
+ */
+export async function getActiveSkillVersion(skillId: string): Promise<SkillVersion | null> {
+    const pool = await getPool();
+    const r = await pool.request()
+        .input('id', sql.UniqueIdentifier, skillId)
+        .query(`
+            SELECT v.id, v.skill_id, v.version_number, v.prompt_snippet,
+                   v.additional_tool_ids, v.status, v.source, v.source_swarm_id,
+                   v.diff_explanation, v.signal_summary, v.confidence,
+                   v.approved_by, v.approved_at, v.created_at,
+                   s.name AS skill_name
+              FROM SwarmAgentSkills s
+              JOIN SwarmAgentSkillVersions v ON v.id = s.active_version_id
+             WHERE s.id = @id
+        `);
+    if (r.recordset.length === 0) return null;
+    return mapSkillVersion(r.recordset[0]);
+}
+
+/** True when this skill already has an open `proposed` version. */
+export async function hasOpenProposal(skillId: string): Promise<boolean> {
+    const pool = await getPool();
+    const r = await pool.request()
+        .input('id', sql.UniqueIdentifier, skillId)
+        .query(`
+            SELECT 1 AS hit
+              FROM SwarmAgentSkillVersions
+             WHERE skill_id = @id AND status = 'proposed'
+        `);
+    return r.recordset.length > 0;
+}
+
+/**
+ * Latest `approved_at` of any rejected version for this skill, or null
+ * if no reject has ever happened. Drives the 7-day cool-off in the
+ * learning-capture hook (no proposals while a recent reject is in scope).
+ */
+export async function getRecentRejectedAt(skillId: string): Promise<Date | null> {
+    const pool = await getPool();
+    const r = await pool.request()
+        .input('id', sql.UniqueIdentifier, skillId)
+        .query(`
+            SELECT TOP 1 approved_at
+              FROM SwarmAgentSkillVersions
+             WHERE skill_id = @id AND status = 'rejected'
+             ORDER BY approved_at DESC
+        `);
+    if (r.recordset.length === 0) return null;
+    const v = r.recordset[0].approved_at;
+    if (!v) return null;
+    return v instanceof Date ? v : new Date(v);
+}
+
+export interface InsertProposedSkillVersionInput {
+    skillId: string;
+    promptSnippet: string;
+    additionalToolIds: string[];
+    source: SkillVersionSource;
+    sourceSwarmId: string | null;
+    diffExplanation: string | null;
+    signalSummary: string | null;
+    confidence: number | null;
+}
+
+/**
+ * Insert a new SkillVersion in `proposed` status. The version_number is
+ * the current `MAX(version_number)+1` for the parent skill (defaults to 1
+ * when no rows exist, although the migration backfills v1 for every
+ * skill). Returns the inserted row.
+ */
+export async function insertProposedSkillVersion(
+    input: InsertProposedSkillVersionInput,
+): Promise<SkillVersion> {
+    const pool = await getPool();
+    const r = await pool.request()
+        .input('skillId', sql.UniqueIdentifier, input.skillId)
+        .input('snippet', sql.NVarChar, input.promptSnippet)
+        .input('tools', sql.NVarChar, JSON.stringify(input.additionalToolIds ?? []))
+        .input('source', sql.NVarChar, input.source)
+        .input('swarmId', sql.UniqueIdentifier, input.sourceSwarmId)
+        .input('diff', sql.NVarChar, input.diffExplanation)
+        .input('summary', sql.NVarChar, input.signalSummary)
+        .input('conf', sql.Decimal(3, 2), input.confidence)
+        .query(`
+            DECLARE @nextVersion INT = (
+                SELECT ISNULL(MAX(version_number), 0) + 1
+                  FROM SwarmAgentSkillVersions
+                 WHERE skill_id = @skillId
+            );
+            INSERT INTO SwarmAgentSkillVersions
+                (skill_id, version_number, prompt_snippet, additional_tool_ids,
+                 status, source, source_swarm_id,
+                 diff_explanation, signal_summary, confidence)
+            OUTPUT INSERTED.*
+            VALUES (@skillId, @nextVersion, @snippet, @tools,
+                    'proposed', @source, @swarmId,
+                    @diff, @summary, @conf);
+        `);
+    return mapSkillVersion(r.recordset[0]);
+}
+
+/**
+ * Transactionally promote a `proposed` version to `active`:
+ *  - target row → status='active', approved_by/approved_at set
+ *  - currently active row (if any) → status='archived'
+ *  - parent skill → active_version_id pointer + total_versions counter
+ *  - parent skill → last_learned_at = now
+ * Either all writes succeed or none. Optionally overwrites the proposal
+ * `prompt_snippet` with a user-edited snippet (Edit-and-Accept flow).
+ *
+ * Returns the new active SkillVersion, or null when the id is unknown
+ * or already in a non-`proposed` state.
+ */
+export async function acceptSkillVersion(
+    id: string,
+    userId: string,
+    editedSnippet?: string,
+): Promise<SkillVersion | null> {
+    const pool = await getPool();
+    const tx = new sql.Transaction(pool);
+    await tx.begin();
+    try {
+        // 1. Lock the target row + verify it is still in `proposed` status.
+        //    The UPDLOCK + HOLDLOCK hint prevents two concurrent accepts
+        //    from racing past this guard.
+        const target = await new sql.Request(tx)
+            .input('id', sql.UniqueIdentifier, id)
+            .query(`
+                SELECT skill_id, status, prompt_snippet
+                  FROM SwarmAgentSkillVersions WITH (UPDLOCK, HOLDLOCK)
+                 WHERE id = @id
+            `);
+        if (target.recordset.length === 0 || target.recordset[0].status !== 'proposed') {
+            await tx.rollback();
+            return null;
+        }
+        const skillId = target.recordset[0].skill_id;
+
+        // 2. Optionally overwrite the snippet with an edited version
+        //    BEFORE flipping status to `active`.
+        if (typeof editedSnippet === 'string' && editedSnippet.length > 0) {
+            await new sql.Request(tx)
+                .input('id', sql.UniqueIdentifier, id)
+                .input('snippet', sql.NVarChar, editedSnippet)
+                .query(`
+                    UPDATE SwarmAgentSkillVersions
+                       SET prompt_snippet = @snippet
+                     WHERE id = @id
+                `);
+        }
+
+        // 3. Archive the currently active version (if any).
+        await new sql.Request(tx)
+            .input('skillId', sql.UniqueIdentifier, skillId)
+            .query(`
+                UPDATE v
+                   SET v.status = 'archived'
+                  FROM SwarmAgentSkillVersions v
+                  JOIN SwarmAgentSkills s ON s.id = v.skill_id
+                 WHERE v.skill_id = @skillId
+                   AND v.id = s.active_version_id
+                   AND v.status = 'active'
+            `);
+
+        // 4. Promote the proposal to active.
+        await new sql.Request(tx)
+            .input('id', sql.UniqueIdentifier, id)
+            .input('uid', sql.NVarChar, userId)
+            .query(`
+                UPDATE SwarmAgentSkillVersions
+                   SET status = 'active',
+                       approved_by = @uid,
+                       approved_at = GETUTCDATE()
+                 WHERE id = @id
+            `);
+
+        // 5. Update the parent skill pointer + counters.
+        await new sql.Request(tx)
+            .input('id', sql.UniqueIdentifier, id)
+            .input('skillId', sql.UniqueIdentifier, skillId)
+            .query(`
+                UPDATE SwarmAgentSkills
+                   SET active_version_id = @id,
+                       total_versions = (
+                           SELECT COUNT(*) FROM SwarmAgentSkillVersions
+                            WHERE skill_id = @skillId AND status <> 'rejected'
+                       ),
+                       last_learned_at = GETUTCDATE(),
+                       updated_at      = GETUTCDATE()
+                 WHERE id = @skillId
+            `);
+
+        // 6. Read back the now-active version (joined for the response).
+        const out = await new sql.Request(tx)
+            .input('id', sql.UniqueIdentifier, id)
+            .query(`
+                SELECT v.id, v.skill_id, v.version_number, v.prompt_snippet,
+                       v.additional_tool_ids, v.status, v.source,
+                       v.source_swarm_id, v.diff_explanation, v.signal_summary,
+                       v.confidence, v.approved_by, v.approved_at, v.created_at,
+                       s.name AS skill_name
+                  FROM SwarmAgentSkillVersions v
+                  JOIN SwarmAgentSkills s ON s.id = v.skill_id
+                 WHERE v.id = @id
+            `);
+        await tx.commit();
+        return out.recordset.length === 0 ? null : mapSkillVersion(out.recordset[0]);
+    } catch (err) {
+        try { await tx.rollback(); } catch { /* ignore */ }
+        throw err;
+    }
+}
+
+export interface SkillSignals {
+    /** Reviewer-Notes: messages from reviewer-role agents with severity warn|err. */
+    reviewerNotes: string[];
+    /** Worker-Outputs: SwarmAgents.last_output of agents that had this skill_id assigned. */
+    workerOutputs: string[];
+    /** User-Corrections: ALL operator-messages of the swarm. The Foundry-Call decides relevance. */
+    userCorrections: string[];
+    /** Run-Summary: workspace.result_summary. */
+    runSummary: string;
+}
+
+/**
+ * Collect signals for a single skill from a finished swarm run. The
+ * heuristic is intentionally permissive: we hand the raw operator
+ * messages (regardless of skill mention) to the Foundry-Call and let it
+ * pick what's relevant. Skill-name-keyword matching turned out too
+ * brittle with German chats and free-form skill names.
+ */
+export async function getSkillSignals(
+    swarmId: string,
+    skillId: string,
+): Promise<SkillSignals> {
+    const pool = await getPool();
+
+    // 1. Reviewer-notes — messages from agents whose role.name matches "reviewer*"
+    //    with severity warn|err. The role.name match is case-insensitive and
+    //    covers built-in `reviewer` plus user-defined "Code Reviewer" etc.
+    const reviewerRes = await pool.request()
+        .input('sid', sql.UniqueIdentifier, swarmId)
+        .query(`
+            SELECT m.content
+              FROM SwarmMessages m
+              JOIN SwarmAgents a       ON a.id = m.from_agent_id
+              JOIN SwarmAgentRoles r   ON r.id = a.role_id
+             WHERE m.swarm_id = @sid
+               AND m.severity IN ('warn', 'err')
+               AND LOWER(r.name) LIKE '%reviewer%'
+             ORDER BY m.created_at ASC
+        `);
+    const reviewerNotes = reviewerRes.recordset.map((r: any) => String(r.content ?? ''));
+
+    // 2. Worker-outputs — SwarmAgents.last_output of agents that had skillId
+    //    in their skill_ids JSON array. Filter in JS to avoid SQL JSON-search
+    //    portability issues.
+    const agentsRes = await pool.request()
+        .input('sid', sql.UniqueIdentifier, swarmId)
+        .query(`
+            SELECT skill_ids, last_output
+              FROM SwarmAgents
+             WHERE swarm_id = @sid
+               AND last_output IS NOT NULL
+        `);
+    const lcSkillId = skillId.toLowerCase();
+    const workerOutputs: string[] = [];
+    for (const row of agentsRes.recordset) {
+        const ids = parseJson<string[]>(row.skill_ids, []);
+        if (ids.some(id => String(id).toLowerCase() === lcSkillId)) {
+            const out = String(row.last_output ?? '').trim();
+            if (out.length > 0) workerOutputs.push(out);
+        }
+    }
+
+    // 3. User-corrections — ALL operator-messages (from_user_id IS NOT NULL),
+    //    no skill-name filter. Foundry-Call decides relevance.
+    const userRes = await pool.request()
+        .input('sid', sql.UniqueIdentifier, swarmId)
+        .query(`
+            SELECT content
+              FROM SwarmMessages
+             WHERE swarm_id = @sid
+               AND from_user_id IS NOT NULL
+             ORDER BY created_at ASC
+        `);
+    const userCorrections = userRes.recordset.map((r: any) => String(r.content ?? ''));
+
+    // 4. Run-summary — workspace.result_summary
+    const wsRes = await pool.request()
+        .input('sid', sql.UniqueIdentifier, swarmId)
+        .query(`
+            SELECT result_summary
+              FROM SwarmWorkspaces
+             WHERE id = @sid
+        `);
+    const runSummary = String(wsRes.recordset[0]?.result_summary ?? '');
+
+    return { reviewerNotes, workerOutputs, userCorrections, runSummary };
+}
+
+/**
+ * Transactionally reject a `proposed` version. Sets status='rejected',
+ * approved_by/approved_at — `approved_at` doubles as the cool-off anchor
+ * (no new proposals for COOLDOWN_DAYS). The `active_version_id` pointer
+ * stays unchanged. Returns the updated row, or null when the id is
+ * unknown or already in a non-`proposed` state.
+ */
+export async function rejectSkillVersion(
+    id: string,
+    userId: string,
+): Promise<SkillVersion | null> {
+    const pool = await getPool();
+    const tx = new sql.Transaction(pool);
+    await tx.begin();
+    try {
+        const target = await new sql.Request(tx)
+            .input('id', sql.UniqueIdentifier, id)
+            .query(`
+                SELECT status
+                  FROM SwarmAgentSkillVersions WITH (UPDLOCK, HOLDLOCK)
+                 WHERE id = @id
+            `);
+        if (target.recordset.length === 0 || target.recordset[0].status !== 'proposed') {
+            await tx.rollback();
+            return null;
+        }
+
+        await new sql.Request(tx)
+            .input('id', sql.UniqueIdentifier, id)
+            .input('uid', sql.NVarChar, userId)
+            .query(`
+                UPDATE SwarmAgentSkillVersions
+                   SET status = 'rejected',
+                       approved_by = @uid,
+                       approved_at = GETUTCDATE()
+                 WHERE id = @id
+            `);
+
+        const out = await new sql.Request(tx)
+            .input('id', sql.UniqueIdentifier, id)
+            .query(`
+                SELECT v.id, v.skill_id, v.version_number, v.prompt_snippet,
+                       v.additional_tool_ids, v.status, v.source,
+                       v.source_swarm_id, v.diff_explanation, v.signal_summary,
+                       v.confidence, v.approved_by, v.approved_at, v.created_at,
+                       s.name AS skill_name
+                  FROM SwarmAgentSkillVersions v
+                  JOIN SwarmAgentSkills s ON s.id = v.skill_id
+                 WHERE v.id = @id
+            `);
+        await tx.commit();
+        return out.recordset.length === 0 ? null : mapSkillVersion(out.recordset[0]);
+    } catch (err) {
+        try { await tx.rollback(); } catch { /* ignore */ }
+        throw err;
+    }
 }

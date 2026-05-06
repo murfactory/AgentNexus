@@ -174,6 +174,33 @@ export interface AgentSkillVersion {
     created_at: string;
 }
 
+/**
+ * M4-1 SkillVersion: Approval-Inbox-friendly shape used by the
+ * skill-learning-loop. Mirrors the DB row 1:1 (no array-coercion on
+ * `signal_summary` — it is a free-text string written by the
+ * learning-capture LLM, not a list).
+ */
+export interface SkillVersion {
+    id: string;
+    skill_id: string;
+    version_number: number;
+    prompt_snippet: string;
+    additional_tool_ids: string[];
+    status: SkillVersionStatus;
+    source: SkillVersionSource;
+    source_swarm_id: string | null;
+    diff_explanation: string | null;
+    signal_summary: string | null;
+    confidence: number | null;
+    approved_by: string | null;
+    approved_at: string | null;
+    created_at: string;
+    /** Joined: parent skill name (for the inbox card label). */
+    skill_name?: string;
+    /** Joined: currently active prompt_snippet (for the diff view). */
+    current_active_snippet?: string | null;
+}
+
 // ---------------------
 // FlowNode, FlowEdge, FlowGraph, FlowState (V3-erweitert)
 // ---------------------

@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
 import type { SwarmWorkspace } from '@/features/swarm/lib/types';
 import { SWARM_ROLES } from '@/features/swarm/lib/types';
-import { Loader2, Plus, Trash2, Clock, Users, Zap } from 'lucide-react';
+import { Loader2, Plus, Trash2, Clock, Users, Zap, Sparkles } from 'lucide-react';
 import type { SwarmAgentRole } from '@/features/swarm/lib/types';
 import type { InputValues } from '@/features/swarm/lib/types-v2';
 import { TemplatePickerModal } from './template-picker-modal';
@@ -38,6 +39,9 @@ const STATUS_STYLES: Record<string, { bg: string; text: string; dot: string }> =
 };
 
 export function WorkspaceList({ onSelect, onNew, onPickPreset, onManageRoles, onManageSkills }: WorkspaceListProps) {
+    const router = useRouter();
+    const params = useParams<{ locale?: string }>();
+    const locale = params?.locale ?? 'de';
     const [workspaces, setWorkspaces] = useState<(SwarmWorkspace & { agent_count?: number; task_count?: number })[]>([]);
     const [loading, setLoading] = useState(true);
     const [pickerOpen, setPickerOpen] = useState(false);
@@ -143,6 +147,18 @@ export function WorkspaceList({ onSelect, onNew, onPickPreset, onManageRoles, on
                                 Skills
                             </button>
                         )}
+                        <button
+                            onClick={() => router.push(`/${locale}/swarm/skill-learnings`)}
+                            className="flex items-center gap-2 px-4 py-2.5 rounded-xl
+                                bg-slate-800/50 hover:bg-slate-700/50
+                                text-slate-400 hover:text-white text-sm
+                                border border-white/5 hover:border-white/10
+                                transition-all duration-200"
+                            title="Skill-Learnings — KI-Vorschläge zur Akzeptanz"
+                        >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            Skill-Learnings
+                        </button>
                         <button
                             onClick={openPicker}
                             className="flex items-center gap-2 px-5 py-2.5 rounded-xl

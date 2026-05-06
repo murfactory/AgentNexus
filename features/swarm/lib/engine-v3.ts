@@ -36,6 +36,7 @@ import type {
 } from './types-v3';
 import { getUserSkillsWithActiveVersion } from '@/shared/lib/db/swarm-v3-client';
 import { runAgentNode } from './agent-executor';
+import { captureLearnings } from './learning-capture';
 
 // =============================================
 // CONSTANTS
@@ -575,6 +576,14 @@ export async function runSwarmV3(ctx: SwarmExecutionContext): Promise<void> {
         // V3: Bell-Notification an den User
         await notifySwarmDone(ctx, 'completed', finalSummary).catch(err => {
             console.warn('[EngineV3] notifySwarmDone failed:', err?.message);
+        });
+
+        // M4-1: Skill-Learning-Hook (fire-and-forget). MUST NOT block the
+        // run-completion path — Foundry timeouts here are silent. Wrap in
+        // .catch so an unhandled rejection from the inner Foundry call
+        // never propagates up and crashes the engine process.
+        captureLearnings(ctx).catch(err => {
+            console.warn('[EngineV3] captureLearnings background hook failed:', err?.message ?? err);
         });
 
     } catch (error: any) {

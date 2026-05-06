@@ -84,13 +84,13 @@ export function FromCsvTab() {
                         </p>
                         <div className="grid grid-cols-2 gap-3">
                             <input
-                                placeholder="Project-ID"
+                                placeholder="Projekt-Name oder GUID (z.B. test jonas 7)"
                                 value={previewProjectId}
                                 onChange={(e) => setPreviewProjectId(e.target.value)}
                                 className="rounded border border-[#2d3136] bg-[#111827] px-2 py-1.5 text-xs text-white"
                             />
                             <input
-                                placeholder="Area-Path z.B. ProjectName\\Finance"
+                                placeholder="Area-Path z.B. test jonas 7"
                                 value={previewAreaPath}
                                 onChange={(e) => setPreviewAreaPath(e.target.value)}
                                 className="rounded border border-[#2d3136] bg-[#111827] px-2 py-1.5 text-xs text-white"

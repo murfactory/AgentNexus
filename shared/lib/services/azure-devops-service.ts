@@ -171,15 +171,19 @@ export class AzureDevOpsService {
                           AND [System.AreaPath] UNDER '${areaPath.replace(/'/g, "''")}'
                           AND [System.Title] IN (${inList})`,
             };
+            // URL-encode projectId so plain project names with spaces work
+            // (e.g. "test jonas 7"). DevOps WIQL accepts both name and GUID;
+            // GUIDs round-trip through encodeURIComponent unchanged.
+            const projectSegment = encodeURIComponent(projectId);
             const queryRes = await this.fetch(
-                `${projectId}/_apis/wit/wiql?api-version=${ADO_API_VERSION}`,
+                `${projectSegment}/_apis/wit/wiql?api-version=${ADO_API_VERSION}`,
                 { method: "POST", body: JSON.stringify(wiql) },
             ) as { workItems?: { id: number }[] };
             const ids = (queryRes.workItems ?? []).map((w) => w.id);
             if (ids.length === 0) continue;
             // Get titles back so we can map id → title
             const detail = await this.fetch(
-                `${projectId}/_apis/wit/workitems?ids=${ids.join(",")}&fields=System.Id,System.Title&api-version=${ADO_API_VERSION}`,
+                `${projectSegment}/_apis/wit/workitems?ids=${ids.join(",")}&fields=System.Id,System.Title&api-version=${ADO_API_VERSION}`,
             ) as { value: { id: number; fields: { "System.Title": string } }[] };
             for (const item of detail.value) {
                 out.set(item.fields["System.Title"], item.id);

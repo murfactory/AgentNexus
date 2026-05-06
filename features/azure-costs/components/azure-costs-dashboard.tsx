@@ -9,6 +9,7 @@ import { MonthlyTrendChart } from "./monthly-trend-chart";
 import { ServiceDonut } from "./service-donut";
 import { ResourceGroupTable } from "./rg-table";
 import { ThresholdsCard } from "./thresholds-card";
+import { ForecastCard } from "./forecast-card";
 import { formatDateTime } from "../lib/format";
 import type { CostOverview } from "../lib/types";
 
@@ -167,6 +168,8 @@ export function AzureCostsDashboard() {
                             total={overview.mtd.total}
                         />
                     </div>
+
+                    <ForecastCard overview={overview} />
 
                     <ThresholdsCard currencyLabel={overview.currency === "EUR" ? "€" : overview.currency} />
 

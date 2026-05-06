@@ -13,7 +13,7 @@ export function ResourceGroupTable({ rows, currency, total }: Props) {
     return (
         <div className="border border-slate-800 bg-slate-900/40 p-5">
             <h3 className="text-sm font-semibold text-white mb-4">Aktueller Monat nach Resource Group</h3>
-            <div className="overflow-x-auto">
+            <div>
                 <table className="w-full text-sm">
                     <thead>
                         <tr className="text-left text-xs uppercase tracking-wide text-slate-500 border-b border-slate-800">

@@ -266,6 +266,18 @@ export async function buildToolsForAgent(
             for (const mid of skill.additional_mcp_ids) mcpIdSet.add(mid);
         }
     }
+    // M3b-Fix: Sub-Agents (vom Lead-Coord gespawnt) haben oft eine generische
+    // Worker-Role ohne eigene MCP-Connections, brauchen aber die Tools die der
+    // Lead nutzt — sonst sagt z.B. ein Builder "habe keine GitHub-Tools",
+    // obwohl der Lead ihn genau dafür gespawnt hat. Lead-MCP-IDs werden hier
+    // additiv ans mcpIdSet gehängt für jeden Nicht-Lead-Agent.
+    if (ctx.leadAgentId && agent.id !== ctx.leadAgentId) {
+        const leadAgent = ctx.agents.find(a => a.id === ctx.leadAgentId);
+        const leadRole = leadAgent ? ctx.roles.find(r => r.id === leadAgent.role_id) : null;
+        if (leadRole?.mcp_connection_ids) {
+            for (const mid of leadRole.mcp_connection_ids) mcpIdSet.add(mid);
+        }
+    }
     const mcpIds = Array.from(mcpIdSet).filter(Boolean);
 
     if (mcpIds.length > 0) {

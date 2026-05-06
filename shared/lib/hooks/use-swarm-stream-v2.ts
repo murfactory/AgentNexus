@@ -206,14 +206,30 @@ export function useSwarmStreamV2(swarmId: string | null) {
         };
     }, [swarmId, connectSSE]);
 
+    /**
+     * V3-aware operator-to-agent message:
+     * - kein toAgentId, kein channelId → 'broadcast' (alle Agents sehen es)
+     * - channelId gesetzt              → 'channel' (nur Subscriber)
+     * - toAgentId gesetzt              → 'direct' (nur dieser Agent)
+     *
+     * Hits /api/swarm/v2/[id]/operator-message (V3-Route die target_type +
+     * from_user_id korrekt setzt). Die alte V1-Route /api/swarm/{id}/message
+     * liess beide Felder NULL, V3-Engine-Reader filterte sie weg → die Operator-
+     * Messages kamen bei Agents nie an.
+     */
     const sendMessage = useCallback(async (content: string, toAgentId?: string, channelId?: string) => {
         if (!swarmId) return;
+        const targetType = channelId ? 'channel' : toAgentId ? 'direct' : 'broadcast';
         try {
-            await fetch(`/api/swarm/${swarmId}/message`, {
+            const res = await fetch(`/api/swarm/v2/${swarmId}/operator-message`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ content, toAgentId, channelId }),
+                body: JSON.stringify({ content, targetType, toAgentId, channelId }),
             });
+            if (!res.ok) {
+                const body = await res.json().catch(() => ({}));
+                console.error('Failed to send operator message:', body?.error ?? res.statusText);
+            }
         } catch (error) {
             console.error('Failed to send swarm message:', error);
         }

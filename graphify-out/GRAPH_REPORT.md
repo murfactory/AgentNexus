@@ -5,7 +5,7 @@
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2822 nodes · 4576 edges · 76 communities detected
+- 2822 nodes · 4575 edges · 74 communities detected
 - Extraction: 68% EXTRACTED · 32% INFERRED · 0% AMBIGUOUS · INFERRED: 1449 edges (avg confidence: 0.8)
 - Token cost: 0 input · 0 output
 
@@ -62,30 +62,28 @@
 - [[_COMMUNITY_Community 51|Community 51]]
 - [[_COMMUNITY_Community 52|Community 52]]
 - [[_COMMUNITY_Community 53|Community 53]]
-- [[_COMMUNITY_Community 54|Community 54]]
+- [[_COMMUNITY_Community 55|Community 55]]
 - [[_COMMUNITY_Community 56|Community 56]]
-- [[_COMMUNITY_Community 57|Community 57]]
-- [[_COMMUNITY_Community 59|Community 59]]
+- [[_COMMUNITY_Community 58|Community 58]]
+- [[_COMMUNITY_Community 60|Community 60]]
 - [[_COMMUNITY_Community 61|Community 61]]
 - [[_COMMUNITY_Community 62|Community 62]]
-- [[_COMMUNITY_Community 63|Community 63]]
-- [[_COMMUNITY_Community 66|Community 66]]
+- [[_COMMUNITY_Community 65|Community 65]]
+- [[_COMMUNITY_Community 68|Community 68]]
 - [[_COMMUNITY_Community 69|Community 69]]
 - [[_COMMUNITY_Community 70|Community 70]]
 - [[_COMMUNITY_Community 71|Community 71]]
-- [[_COMMUNITY_Community 72|Community 72]]
-- [[_COMMUNITY_Community 75|Community 75]]
-- [[_COMMUNITY_Community 77|Community 77]]
+- [[_COMMUNITY_Community 74|Community 74]]
+- [[_COMMUNITY_Community 80|Community 80]]
 - [[_COMMUNITY_Community 81|Community 81]]
-- [[_COMMUNITY_Community 82|Community 82]]
-- [[_COMMUNITY_Community 95|Community 95]]
+- [[_COMMUNITY_Community 94|Community 94]]
+- [[_COMMUNITY_Community 184|Community 184]]
 - [[_COMMUNITY_Community 185|Community 185]]
-- [[_COMMUNITY_Community 186|Community 186]]
+- [[_COMMUNITY_Community 310|Community 310]]
 - [[_COMMUNITY_Community 311|Community 311]]
 - [[_COMMUNITY_Community 312|Community 312]]
 - [[_COMMUNITY_Community 313|Community 313]]
 - [[_COMMUNITY_Community 314|Community 314]]
-- [[_COMMUNITY_Community 315|Community 315]]
 
 ## God Nodes (most connected - your core abstractions)
 1. `POST()` - 328 edges
@@ -126,35 +124,35 @@
 
 ### Community 0 - "Community 0"
 Cohesion: 0.01
-Nodes (148): requireAdmin(), fail(), ok(), computeNextRun(), validateCron(), canAccessCustomer(), loadCustomerAccess(), requireCustomerAccess() (+140 more)
+Nodes (168): requireAdmin(), fail(), ok(), buildClaudePrompt(), buildReviewPrompt(), createPullRequest(), runAutomation(), runClaudeCode() (+160 more)
 
 ### Community 1 - "Community 1"
 Cohesion: 0.01
 Nodes (166): del(), delGroup(), patchHours(), submit(), loadOverview(), AzureDevOpsService, walk(), handleCancel() (+158 more)
 
 ### Community 2 - "Community 2"
-Cohesion: 0.01
-Nodes (236): canDeleteLead(), canEditLead(), canSeeLead(), computeOverbookings(), computeWeeklyUsage(), createAssignment(), deleteAllocation(), deleteAssignmentGroup() (+228 more)
+Cohesion: 0.02
+Nodes (226): computeOverbookings(), computeWeeklyUsage(), createAssignment(), deleteAllocation(), deleteAssignmentGroup(), getAllocation(), getAssignmentGroupHeader(), listAllocations() (+218 more)
 
 ### Community 3 - "Community 3"
 Cohesion: 0.03
-Nodes (73): askHandler(), writeAuditLog(), withAudit(), fetchAllCostData(), fetchMonthlyTrend(), fetchMtdByDimension(), fetchMtdByResourceGroupWithServices(), fetchPreviousMonthByService() (+65 more)
+Nodes (83): buildContainerGroupName(), buildStartupScript(), calculateCost(), checkCostLimits(), createAciClient(), executeCode(), getAzureConfig(), getContainerImage() (+75 more)
 
 ### Community 4 - "Community 4"
+Cohesion: 0.04
+Nodes (71): buildSystemPrompt(), buildUserPrompt(), loadChannelContext(), parseSupervisorResult(), resolveRole(), resolveSkills(), runAgentNode(), runSingleAgent() (+63 more)
+
+### Community 5 - "Community 5"
 Cohesion: 0.03
 Nodes (86): AI-Service Cleanup (remove OpenAI/Z.ai/Anthropic paths), DevOps & Project Module, claude-code-service.ts Deletion, Dev Board Worker Foundry-Umbau Open Question, GPT-5.4 Foundry with gpt-4o fallback, Epicâ†’Featureâ†’Requirementâ†’Taskâ†’Test Case Hierarchy, streamProposal API + Stream UI, Document Extractor (PDF/DOCX/PPTX/MD/Image) (+78 more)
 
-### Community 5 - "Community 5"
-Cohesion: 0.04
-Nodes (62): buildResultSummaryV3(), evaluateCondition(), findReadyNodes(), formatRuntime(), initializeFlowState(), isSwarmPaused(), notifySwarmDone(), processCompletedNode() (+54 more)
-
 ### Community 6 - "Community 6"
-Cohesion: 0.03
-Nodes (74): Agent Factory (Workflow Builder), Agent Squad (7 Agents), AL-App Factory Feature, Dev Board Kanban, Inconsistent language (DE labels + EN code), Knowledge Base (RAG), RSM Solution Nexus â€” App Analysis, Settings Page (5 Areas) (+66 more)
+Cohesion: 0.04
+Nodes (43): requireCustomerIndices(), handlePush(), handleAddSkill(), handleLabelChange(), handleRemoveSkill(), handleToggleTool(), update(), updateConfig() (+35 more)
 
 ### Community 7 - "Community 7"
-Cohesion: 0.05
-Nodes (55): enrichChunk(), formatPageFieldsForIndex(), formatTableFieldsForIndex(), parseALFile(), parseAppJson(), chunkCodeFile(), extractBraceFunctions(), extractFunctions() (+47 more)
+Cohesion: 0.03
+Nodes (74): Agent Factory (Workflow Builder), Agent Squad (7 Agents), AL-App Factory Feature, Dev Board Kanban, Inconsistent language (DE labels + EN code), Knowledge Base (RAG), RSM Solution Nexus â€” App Analysis, Settings Page (5 Areas) (+66 more)
 
 ### Community 8 - "Community 8"
 Cohesion: 0.03
@@ -162,47 +160,47 @@ Nodes (66): ADO Custom WIT 'Decision', ADO Inherited Process (RSM Projektplaner)
 
 ### Community 9 - "Community 9"
 Cohesion: 0.04
-Nodes (39): requireCustomerIndices(), handlePush(), handleAddSkill(), handleLabelChange(), handleRemoveSkill(), handleToggleTool(), update(), updateConfig() (+31 more)
-
-### Community 10 - "Community 10"
-Cohesion: 0.05
-Nodes (61): buildContainerGroupName(), buildStartupScript(), calculateCost(), checkCostLimits(), createAciClient(), executeCode(), getAzureConfig(), getContainerImage() (+53 more)
-
-### Community 11 - "Community 11"
-Cohesion: 0.04
 Nodes (63): TranscriptDetail component, TranscriptsOverview, Doc-RAG Kundenhub M2 Plan, /de/knowledge/transcripts subpage, TranscriptCard list-row component, transcripts-api.ts client wrapper, TranscriptUploadDialog component, KnowledgeSourceChips (+55 more)
 
-### Community 12 - "Community 12"
+### Community 10 - "Community 10"
 Cohesion: 0.07
 Nodes (50): extractDecision(), extractPlan(), runClaude(), safeJsonParse(), checkoutMainFresh(), commitAll(), configureIdentity(), createBranchFromMain() (+42 more)
+
+### Community 11 - "Community 11"
+Cohesion: 0.06
+Nodes (48): enrichChunk(), formatPageFieldsForIndex(), formatTableFieldsForIndex(), parseALFile(), parseAppJson(), chunkCodeFile(), extractBraceFunctions(), extractFunctions() (+40 more)
+
+### Community 12 - "Community 12"
+Cohesion: 0.05
+Nodes (29): addContact(), removeContact(), saveContact(), remove(), toggleEnabled(), triggerSync(), load(), extractExcelText() (+21 more)
 
 ### Community 13 - "Community 13"
 Cohesion: 0.09
 Nodes (39): renderAmpelDot(), formatWeekOption(), weekFromClientX(), buildCoverLogo(), buildCoverMosaic(), buildPptx(), buildSlide10Disclaimer(), buildSlide1Cover() (+31 more)
 
 ### Community 14 - "Community 14"
-Cohesion: 0.08
-Nodes (40): client(), deleteBlob(), getDownloadUrl(), uploadBuffer(), adaptDecisionForPpt(), adaptRiskForPpt(), adoUrl(), categorize() (+32 more)
+Cohesion: 0.07
+Nodes (44): client(), deleteBlob(), getDownloadUrl(), uploadBuffer(), adaptDecisionForPpt(), adaptRiskForPpt(), adoUrl(), categorize() (+36 more)
 
 ### Community 15 - "Community 15"
-Cohesion: 0.06
-Nodes (18): addContact(), removeContact(), saveContact(), remove(), toggleEnabled(), triggerSync(), load(), extractExcelText() (+10 more)
-
-### Community 16 - "Community 16"
 Cohesion: 0.08
 Nodes (10): loadBlueprintFromRepo(), buildIdRegistryFromBlueprint(), migrateBlueprint(), BuildMonitor, DebugAgent, createALRepo(), GitHubService, parseALCodeToFiles() (+2 more)
 
-### Community 17 - "Community 17"
+### Community 16 - "Community 16"
 Cohesion: 0.08
 Nodes (20): async(), onToggleShare(), buildAutoFixPrompt(), checkMermaidParse(), onSend(), sendMessage(), remove(), copyPngToClipboard() (+12 more)
 
-### Community 18 - "Community 18"
+### Community 17 - "Community 17"
 Cohesion: 0.08
 Nodes (21): AICodingAgent, buildAzureModel(), generateCompletion(), generateCompletionWithTools(), getAIModel(), getVercelAIModel(), deepResearchLead(), normalize() (+13 more)
 
-### Community 19 - "Community 19"
+### Community 18 - "Community 18"
 Cohesion: 0.07
 Nodes (31): Auto Customer-Profile Generation, Auto-Summary Chunk with Score Boost, Azure Foundry Structured JSON Extraction, Removal of Claude/Z.ai/OpenAI-direct Providers, Customers Table + Per-Customer Index, Doc-RAG Kundenhub Transcript M1 Plan, enrichCompany Helper, EU Data Boundary Compliance Rationale (+23 more)
+
+### Community 19 - "Community 19"
+Cohesion: 0.13
+Nodes (23): canDeleteLead(), canEditLead(), canSeeLead(), createContact(), deleteContact(), listContacts(), requireLeadAccess(), rowToContact() (+15 more)
 
 ### Community 20 - "Community 20"
 Cohesion: 0.09
@@ -289,142 +287,134 @@ Cohesion: 0.4
 Nodes (2): handleLaunch(), handlePickTemplate()
 
 ### Community 43 - "Community 43"
-Cohesion: 0.47
-Nodes (3): addField(), removeField(), updateGroup()
-
-### Community 44 - "Community 44"
 Cohesion: 0.33
 Nodes (1): formatMoney()
 
-### Community 45 - "Community 45"
+### Community 44 - "Community 44"
 Cohesion: 0.33
 Nodes (3): detectColumnMapping(), handlePreview(), onCsvParsed()
 
-### Community 46 - "Community 46"
+### Community 45 - "Community 45"
 Cohesion: 0.47
 Nodes (3): accept(), handleDrop(), pasteFromClipboard()
 
-### Community 47 - "Community 47"
+### Community 46 - "Community 46"
 Cohesion: 0.33
 Nodes (3): authenticateAndBuildContext(), AuthError, getAllowedCustomerSlugs()
 
-### Community 48 - "Community 48"
+### Community 47 - "Community 47"
 Cohesion: 0.4
 Nodes (2): DevOpsService, getAzDevConnection()
 
-### Community 49 - "Community 49"
+### Community 48 - "Community 48"
 Cohesion: 0.33
 Nodes (6): Admin-Managed Template Library, Diagram Generator Spec, Doc Generator Canvas Spec, Mermaid Chat-Driven Iteration, Mermaid Export PNG 2x / SVG / Clipboard, Pixel-Perfect .docx Template Export
 
-### Community 50 - "Community 50"
+### Community 49 - "Community 49"
 Cohesion: 0.33
 Nodes (6): Blueprint idRegistry, Migration 026 AlFactorySessions, Milestone Persistence, Milestone Reliability + Tests, Milestone UX-Polish, AL App Factory Rund Machen Design
 
-### Community 51 - "Community 51"
+### Community 50 - "Community 50"
 Cohesion: 0.5
 Nodes (2): handleKeyDown(), handleSend()
 
-### Community 52 - "Community 52"
+### Community 51 - "Community 51"
 Cohesion: 0.7
 Nodes (4): ensureMigrationsTable(), getExecutedMigrations(), markMigrationExecuted(), runMigrations()
 
-### Community 53 - "Community 53"
+### Community 52 - "Community 52"
 Cohesion: 0.4
 Nodes (5): Submit creates GHE issue with screenshot, Plan: Feedback Widget, Feedback Submit Creates GHE Issue, Feedback Auto-Fix Runner M1 Plan, Systemd Service on Azure VM
 
-### Community 54 - "Community 54"
+### Community 53 - "Community 53"
 Cohesion: 0.4
 Nodes (5): Plan: Doc Generator M1 Foundation, VARBINARY(MAX) vs Blob Storage MVP Rationale, docxtemplater placeholder auto-detection, Admin-managed Word template library (.docx), Rationale: VARBINARY(MAX) over Blob for templates
 
-### Community 56 - "Community 56"
+### Community 55 - "Community 55"
 Cohesion: 0.67
 Nodes (2): buildMermaid(), RelationDiagram()
 
-### Community 57 - "Community 57"
+### Community 56 - "Community 56"
 Cohesion: 0.67
 Nodes (2): makeTable(), simpleBlueprintWith()
 
-### Community 59 - "Community 59"
+### Community 58 - "Community 58"
 Cohesion: 0.5
 Nodes (2): StageBadge(), stageByNum()
 
-### Community 61 - "Community 61"
+### Community 60 - "Community 60"
 Cohesion: 0.5
 Nodes (2): ResourcePlannerShell(), usePlannerState()
 
-### Community 62 - "Community 62"
+### Community 61 - "Community 61"
 Cohesion: 0.67
 Nodes (2): allocationColor(), hashColor()
 
-### Community 63 - "Community 63"
+### Community 62 - "Community 62"
 Cohesion: 0.67
 Nodes (2): handleKeyDown(), handleSend()
 
-### Community 66 - "Community 66"
+### Community 65 - "Community 65"
 Cohesion: 0.83
 Nodes (3): main(), pickDatabase(), splitBatches()
 
-### Community 69 - "Community 69"
+### Community 68 - "Community 68"
 Cohesion: 0.5
 Nodes (4): Reuse webSearchTool + generateCompletion Rationale, INT user_id (not NVARCHAR) Rationale, Leads Tile M1 Base CRM Plan, Leads Tile M2 Enrichment Plan
 
-### Community 70 - "Community 70"
+### Community 69 - "Community 69"
 Cohesion: 0.5
 Nodes (4): DevOps From Document Plan, Multi-File Extractor (PDF/DOCX/PPTX/MD/Image), streamObject + Zod Schema Workflow, Work Item Hierarchy (Epicâ†’Featureâ†’Requirementâ†’Taskâ†’TestCase)
 
-### Community 71 - "Community 71"
+### Community 70 - "Community 70"
 Cohesion: 0.5
 Nodes (4): usePageTitle Hook, Plural URL Convention, Consistent Top-Bar Design, TopBar Component
 
-### Community 72 - "Community 72"
+### Community 71 - "Community 71"
 Cohesion: 0.67
 Nodes (1): QueryAgent
 
-### Community 75 - "Community 75"
+### Community 74 - "Community 74"
 Cohesion: 1.0
 Nodes (2): blueprintWithTable(), emptyBlueprint()
 
-### Community 77 - "Community 77"
-Cohesion: 1.0
-Nodes (2): computeForecast(), ForecastCard()
-
-### Community 81 - "Community 81"
+### Community 80 - "Community 80"
 Cohesion: 1.0
 Nodes (2): updateAt(), updateColumns()
 
-### Community 82 - "Community 82"
+### Community 81 - "Community 81"
 Cohesion: 0.67
 Nodes (1): RelationshipExtractor
 
-### Community 95 - "Community 95"
+### Community 94 - "Community 94"
 Cohesion: 0.67
 Nodes (3): Consistent Top-Bar & Page-Layout Contract, URL Plural Convention (Lists + Details), usePageTitle Hook + PageTitle Provider
 
-### Community 185 - "Community 185"
+### Community 184 - "Community 184"
 Cohesion: 1.0
 Nodes (2): Resource Planner Plan, Stub-Mode Before Migration 024 Rationale
 
-### Community 186 - "Community 186"
+### Community 185 - "Community 185"
 Cohesion: 1.0
 Nodes (2): AL-App Factory Restructure Spec, Feature Directory Naming Convention
 
-### Community 311 - "Community 311"
+### Community 310 - "Community 310"
 Cohesion: 1.0
 Nodes (1): Next.js Bootstrap README
 
-### Community 312 - "Community 312"
+### Community 311 - "Community 311"
 Cohesion: 1.0
 Nodes (1): Hardcoded user-1 in agents/sessions
 
-### Community 313 - "Community 313"
+### Community 312 - "Community 312"
 Cohesion: 1.0
 Nodes (1): No test suite exists
 
-### Community 314 - "Community 314"
+### Community 313 - "Community 313"
 Cohesion: 1.0
 Nodes (1): README â€” Next.js bootstrap notes
 
-### Community 315 - "Community 315"
+### Community 314 - "Community 314"
 Cohesion: 1.0
 Nodes (1): MeetingTranscript type
 
@@ -439,55 +429,53 @@ Nodes (1): MeetingTranscript type
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
 - **Thin community `Community 42`** (6 nodes): `page.tsx`, `handleBack()`, `handleLaunch()`, `handleNewSwarm()`, `handleOpenSwarm()`, `handlePickTemplate()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 44`** (6 nodes): `format.ts`, `colorFor()`, `formatDateTime()`, `formatMoney()`, `formatMonth()`, `topNWithRest()`
+- **Thin community `Community 43`** (6 nodes): `format.ts`, `colorFor()`, `formatDateTime()`, `formatMoney()`, `formatMonth()`, `topNWithRest()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 48`** (6 nodes): `DevOpsService`, `.constructor()`, `.createWorkItem()`, `.getWorkItem()`, `getAzDevConnection()`, `devops-service.ts`
+- **Thin community `Community 47`** (6 nodes): `DevOpsService`, `.constructor()`, `.createWorkItem()`, `.getWorkItem()`, `getAzDevConnection()`, `devops-service.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 51`** (5 nodes): `operator-console.tsx`, `formatTime()`, `handleKeyDown()`, `handleSend()`, `selectTarget()`
+- **Thin community `Community 50`** (5 nodes): `operator-console.tsx`, `formatTime()`, `handleKeyDown()`, `handleSend()`, `selectTarget()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 56`** (4 nodes): `relation-diagram.tsx`, `buildMermaid()`, `mermaidSafe()`, `RelationDiagram()`
+- **Thin community `Community 55`** (4 nodes): `relation-diagram.tsx`, `buildMermaid()`, `mermaidSafe()`, `RelationDiagram()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 57`** (4 nodes): `makeField()`, `makeTable()`, `simpleBlueprintWith()`, `al-generator.test.ts`
+- **Thin community `Community 56`** (4 nodes): `makeField()`, `makeTable()`, `simpleBlueprintWith()`, `al-generator.test.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 59`** (4 nodes): `stage-badge.tsx`, `stages.ts`, `StageBadge()`, `stageByNum()`
+- **Thin community `Community 58`** (4 nodes): `stage-badge.tsx`, `stages.ts`, `StageBadge()`, `stageByNum()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 61`** (4 nodes): `resource-planner-shell.tsx`, `use-planner-state.ts`, `ResourcePlannerShell()`, `usePlannerState()`
+- **Thin community `Community 60`** (4 nodes): `resource-planner-shell.tsx`, `use-planner-state.ts`, `ResourcePlannerShell()`, `usePlannerState()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 62`** (4 nodes): `allocationColor()`, `allocationLabel()`, `hashColor()`, `colors.ts`
+- **Thin community `Community 61`** (4 nodes): `allocationColor()`, `allocationLabel()`, `hashColor()`, `colors.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 63`** (4 nodes): `formatTime()`, `handleKeyDown()`, `handleSend()`, `channels-panel.tsx`
+- **Thin community `Community 62`** (4 nodes): `formatTime()`, `handleKeyDown()`, `handleSend()`, `channels-panel.tsx`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 72`** (3 nodes): `query-agent.ts`, `QueryAgent`, `.interpret()`
+- **Thin community `Community 71`** (3 nodes): `query-agent.ts`, `QueryAgent`, `.interpret()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 75`** (3 nodes): `blueprintWithTable()`, `emptyBlueprint()`, `blueprint-migration.test.ts`
+- **Thin community `Community 74`** (3 nodes): `blueprintWithTable()`, `emptyBlueprint()`, `blueprint-migration.test.ts`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 77`** (3 nodes): `forecast-card.tsx`, `computeForecast()`, `ForecastCard()`
+- **Thin community `Community 80`** (3 nodes): `placeholder-editor.tsx`, `updateAt()`, `updateColumns()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 81`** (3 nodes): `placeholder-editor.tsx`, `updateAt()`, `updateColumns()`
+- **Thin community `Community 81`** (3 nodes): `relationship-extractor.ts`, `RelationshipExtractor`, `.extractRelationships()`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 82`** (3 nodes): `relationship-extractor.ts`, `RelationshipExtractor`, `.extractRelationships()`
+- **Thin community `Community 184`** (2 nodes): `Resource Planner Plan`, `Stub-Mode Before Migration 024 Rationale`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 185`** (2 nodes): `Resource Planner Plan`, `Stub-Mode Before Migration 024 Rationale`
+- **Thin community `Community 185`** (2 nodes): `AL-App Factory Restructure Spec`, `Feature Directory Naming Convention`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 186`** (2 nodes): `AL-App Factory Restructure Spec`, `Feature Directory Naming Convention`
+- **Thin community `Community 310`** (1 nodes): `Next.js Bootstrap README`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 311`** (1 nodes): `Next.js Bootstrap README`
+- **Thin community `Community 311`** (1 nodes): `Hardcoded user-1 in agents/sessions`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 312`** (1 nodes): `Hardcoded user-1 in agents/sessions`
+- **Thin community `Community 312`** (1 nodes): `No test suite exists`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 313`** (1 nodes): `No test suite exists`
+- **Thin community `Community 313`** (1 nodes): `README â€” Next.js bootstrap notes`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 314`** (1 nodes): `README â€” Next.js bootstrap notes`
-  Too small to be a meaningful cluster - may be noise or needs more connections extracted.
-- **Thin community `Community 315`** (1 nodes): `MeetingTranscript type`
+- **Thin community `Community 314`** (1 nodes): `MeetingTranscript type`
   Too small to be a meaningful cluster - may be noise or needs more connections extracted.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `POST()` connect `Community 0` to `Community 1`, `Community 2`, `Community 3`, `Community 5`, `Community 7`, `Community 8`, `Community 9`, `Community 10`, `Community 13`, `Community 14`, `Community 16`, `Community 17`, `Community 18`, `Community 48`, `Community 25`, `Community 27`?**
+- **Why does `POST()` connect `Community 0` to `Community 1`, `Community 2`, `Community 3`, `Community 4`, `Community 6`, `Community 8`, `Community 11`, `Community 12`, `Community 13`, `Community 14`, `Community 15`, `Community 16`, `Community 17`, `Community 47`, `Community 19`, `Community 25`, `Community 27`?**
   _High betweenness centrality (0.263) - this node is a cross-community bridge._
-- **Why does `GET()` connect `Community 0` to `Community 1`, `Community 2`, `Community 3`, `Community 5`, `Community 7`, `Community 8`, `Community 9`, `Community 10`, `Community 14`, `Community 15`, `Community 16`, `Community 27`?**
+- **Why does `GET()` connect `Community 0` to `Community 1`, `Community 2`, `Community 3`, `Community 4`, `Community 6`, `Community 8`, `Community 11`, `Community 12`, `Community 14`, `Community 15`, `Community 19`, `Community 27`?**
   _High betweenness centrality (0.087) - this node is a cross-community bridge._
 - **Are the 193 inferred relationships involving `POST()` (e.g. with `requireTileAccess()` and `createAgentGraph()`) actually correct?**
   _`POST()` has 193 INFERRED edges - model-reasoned connections that need verification._

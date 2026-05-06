@@ -46,7 +46,7 @@ function computeForecast(overview: CostOverview): ForecastMonth[] {
         results.push({
             month: forecastDate.toISOString().slice(0, 10),
             amount: baseline,
-            basis: `Ø letzte ${completedMonths.length} Monate`,
+            basis: `auf Basis der letzten ${completedMonths.length} Monate`,
             isCurrent: false,
         });
     }

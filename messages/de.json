@@ -78,6 +78,11 @@
             "description": "ERP-Projektplan mit 5 Phasen + PPT-Weekly-Status-Export.",
             "cta": "Projekte planen"
         },
+        "projektscoping": {
+            "title": "Neues Projekt",
+            "description": "Pre-Sale-Scoping eines BC/D365-Kundenprojekts (Excel-Ersatz)",
+            "cta": "Projekt anlegen"
+        },
         "leads": {
             "title": "Leads",
             "description": "Neue Projekte auf dem Radar — Kontakte, Status, Notizen und KI-gestützte Recherche für den Vertrieb.",
@@ -433,6 +438,76 @@
             "enrichButton": "Daten aus Internet anreichern",
             "enrichedAt": "Angereichert am {date}",
             "saveContact": "Kontakt speichern"
+        }
+    },
+    "Projektscoping": {
+        "tileLabel": "Neues Projekt",
+        "pageTitle": "Projekte",
+        "createButton": "+ Neues Projekt",
+        "createDialog": {
+            "title": "Neues Projekt anlegen",
+            "name": "Projektname",
+            "description": "Beschreibung (optional)",
+            "region": "Region",
+            "regionUS": "US",
+            "regionDE": "DE",
+            "submit": "Anlegen",
+            "cancel": "Abbrechen"
+        },
+        "list": {
+            "empty": "Noch keine Projekte angelegt.",
+            "updated": "Aktualisiert",
+            "status": {
+                "draft": "Entwurf",
+                "in_review": "In Review",
+                "won": "Gewonnen",
+                "lost": "Verloren",
+                "archived": "Archiviert"
+            }
+        },
+        "detail": {
+            "counterTemplate": "{inScope} von {total} Items in Scope",
+            "archiveButton": "Projekt archivieren",
+            "archiveConfirm": "Projekt wirklich archivieren?",
+            "inScope": "In Scope",
+            "integration": "Integration",
+            "standardWorkflow": "Std. Workflow",
+            "comments": "Kommentar",
+            "commentPlaceholder": "Kommentar zu diesem Item…",
+            "deprecated": "(deaktiviert)"
+        },
+        "admin": {
+            "pageTitle": "Scope-Catalog",
+            "regionUS": "US-Katalog",
+            "regionDE": "DE-Katalog",
+            "tabGroups": "Gruppen",
+            "tabSections": "Sektionen",
+            "tabItems": "Items",
+            "showInactive": "Inaktive anzeigen",
+            "newGroup": "+ Neue Gruppe",
+            "newSection": "+ Neue Sektion",
+            "newItem": "+ Neues Item",
+            "active": "Aktiv",
+            "actions": "Aktionen",
+            "edit": "Bearbeiten",
+            "softDelete": "Deaktivieren",
+            "restore": "Reaktivieren",
+            "form": {
+                "code": "Code (z.B. order-to-cash)",
+                "name": "Name",
+                "description": "Beschreibung",
+                "multiplier": "Multiplier",
+                "defaultMultiplier": "Default Multiplier",
+                "defaultInScope": "Default: In Scope",
+                "sortOrder": "Sortier-Reihenfolge",
+                "section": "Sektion",
+                "save": "Speichern"
+            }
+        },
+        "toast": {
+            "saved": "Gespeichert",
+            "saveFailed": "Speichern fehlgeschlagen",
+            "archived": "Archiviert"
         }
     }
 }

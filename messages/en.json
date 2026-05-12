@@ -78,6 +78,11 @@
             "description": "ERP project plan with 5 phases + PPT weekly status export.",
             "cta": "Plan projects"
         },
+        "projektscoping": {
+            "title": "New Project",
+            "description": "Pre-sale scoping of a BC/D365 customer project (Excel replacement)",
+            "cta": "Create project"
+        },
         "leads": {
             "title": "Leads",
             "description": "New projects on the radar — contacts, status, notes and AI-powered research for your sales team.",
@@ -433,6 +438,76 @@
             "enrichButton": "Enrich from web",
             "enrichedAt": "Enriched on {date}",
             "saveContact": "Save contact"
+        }
+    },
+    "Projektscoping": {
+        "tileLabel": "New Project",
+        "pageTitle": "Projects",
+        "createButton": "+ New Project",
+        "createDialog": {
+            "title": "Create New Project",
+            "name": "Project Name",
+            "description": "Description (optional)",
+            "region": "Region",
+            "regionUS": "US",
+            "regionDE": "DE",
+            "submit": "Create",
+            "cancel": "Cancel"
+        },
+        "list": {
+            "empty": "No projects yet.",
+            "updated": "Updated",
+            "status": {
+                "draft": "Draft",
+                "in_review": "In Review",
+                "won": "Won",
+                "lost": "Lost",
+                "archived": "Archived"
+            }
+        },
+        "detail": {
+            "counterTemplate": "{inScope} of {total} items in scope",
+            "archiveButton": "Archive project",
+            "archiveConfirm": "Really archive this project?",
+            "inScope": "In Scope",
+            "integration": "Integration",
+            "standardWorkflow": "Std. Workflow",
+            "comments": "Comment",
+            "commentPlaceholder": "Comment on this item…",
+            "deprecated": "(inactive)"
+        },
+        "admin": {
+            "pageTitle": "Scope Catalog",
+            "regionUS": "US Catalog",
+            "regionDE": "DE Catalog",
+            "tabGroups": "Groups",
+            "tabSections": "Sections",
+            "tabItems": "Items",
+            "showInactive": "Show inactive",
+            "newGroup": "+ New group",
+            "newSection": "+ New section",
+            "newItem": "+ New item",
+            "active": "Active",
+            "actions": "Actions",
+            "edit": "Edit",
+            "softDelete": "Deactivate",
+            "restore": "Reactivate",
+            "form": {
+                "code": "Code (e.g. order-to-cash)",
+                "name": "Name",
+                "description": "Description",
+                "multiplier": "Multiplier",
+                "defaultMultiplier": "Default Multiplier",
+                "defaultInScope": "Default: In Scope",
+                "sortOrder": "Sort order",
+                "section": "Section",
+                "save": "Save"
+            }
+        },
+        "toast": {
+            "saved": "Saved",
+            "saveFailed": "Save failed",
+            "archived": "Archived"
         }
     }
 }

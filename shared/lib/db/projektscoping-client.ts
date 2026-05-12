@@ -1,0 +1,556 @@
+import sql from 'mssql';
+import { getPool } from './sql-client';
+
+// =============================================
+// TYPES
+// =============================================
+
+export interface ScopeCatalogGroupRow {
+    id: number;
+    region: 'US' | 'DE';
+    code: string;
+    name: string;
+    sort_order: number;
+    is_active: boolean;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface ScopeCatalogSectionRow {
+    id: number;
+    group_id: number;
+    code: string;
+    name: string;
+    sort_order: number;
+    default_multiplier: number;
+    is_active: boolean;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface ScopeCatalogItemRow {
+    id: number;
+    section_id: number;
+    code: string;
+    name: string;
+    description: string | null;
+    multiplier: number;
+    default_in_scope: boolean;
+    is_active: boolean;
+    sort_order: number;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface ScopingProjectRow {
+    id: number;          // ScopingProjects.id (INT)
+    project_id: string;  // Projects.id (UUID string)
+    region: 'US' | 'DE';
+    status: 'draft' | 'in_review' | 'won' | 'lost' | 'archived';
+    created_by: string;  // user email; on ScopingProjects, NOT on Projects
+    created_at: string;
+    updated_at: string;
+}
+
+export interface ScopingProjectListRow extends ScopingProjectRow {
+    name: string;               // joined from Projects.name
+    description: string | null; // joined from Projects.description
+}
+
+export interface ScopingProjectItemRow {
+    id: number;
+    scoping_project_id: number;
+    catalog_item_id: number;
+    in_scope: boolean;
+    integration: boolean;
+    standard_workflow: boolean;
+    comments: string | null;
+    updated_at: string;
+}
+
+// =============================================
+// CATALOG — GROUPS
+// =============================================
+
+export async function getCatalogTree(
+    region: 'US' | 'DE',
+    includeInactive: boolean = false,
+): Promise<{
+    groups: ScopeCatalogGroupRow[];
+    sections: ScopeCatalogSectionRow[];
+    items: ScopeCatalogItemRow[];
+}> {
+    const pool = await getPool();
+    const activeFilter = includeInactive ? '' : 'AND is_active = 1';
+
+    const groupsResult = await pool.request()
+        .input('region', sql.NVarChar(8), region)
+        .query<ScopeCatalogGroupRow>(`
+            SELECT * FROM ScopeCatalogGroups
+            WHERE region = @region ${activeFilter}
+            ORDER BY sort_order ASC, id ASC
+        `);
+
+    const sectionsResult = await pool.request()
+        .input('region', sql.NVarChar(8), region)
+        .query<ScopeCatalogSectionRow>(`
+            SELECT s.*
+            FROM ScopeCatalogSections s
+            INNER JOIN ScopeCatalogGroups g ON g.id = s.group_id
+            WHERE g.region = @region
+              ${includeInactive ? '' : 'AND s.is_active = 1'}
+            ORDER BY s.sort_order ASC, s.id ASC
+        `);
+
+    const itemsResult = await pool.request()
+        .input('region', sql.NVarChar(8), region)
+        .query<ScopeCatalogItemRow>(`
+            SELECT i.*
+            FROM ScopeCatalogItems i
+            INNER JOIN ScopeCatalogSections s ON s.id = i.section_id
+            INNER JOIN ScopeCatalogGroups g ON g.id = s.group_id
+            WHERE g.region = @region
+              ${includeInactive ? '' : 'AND i.is_active = 1'}
+            ORDER BY i.sort_order ASC, i.id ASC
+        `);
+
+    return {
+        groups: groupsResult.recordset,
+        sections: sectionsResult.recordset,
+        items: itemsResult.recordset,
+    };
+}
+
+export async function createCatalogGroup(input: {
+    region: 'US' | 'DE';
+    code: string;
+    name: string;
+    sort_order: number;
+}): Promise<ScopeCatalogGroupRow> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('region', sql.NVarChar(8), input.region)
+        .input('code', sql.NVarChar(64), input.code)
+        .input('name', sql.NVarChar(255), input.name)
+        .input('sort_order', sql.Int, input.sort_order)
+        .query<ScopeCatalogGroupRow>(`
+            INSERT INTO ScopeCatalogGroups (region, code, name, sort_order)
+            OUTPUT INSERTED.*
+            VALUES (@region, @code, @name, @sort_order)
+        `);
+    return result.recordset[0];
+}
+
+export async function updateCatalogGroup(
+    id: number,
+    patch: Partial<Pick<ScopeCatalogGroupRow, 'code' | 'name' | 'sort_order' | 'is_active'>>,
+): Promise<ScopeCatalogGroupRow | null> {
+    const setClauses: string[] = ['updated_at = SYSUTCDATETIME()'];
+    const pool = await getPool();
+    const req = pool.request().input('id', sql.Int, id);
+
+    if (patch.code !== undefined) {
+        req.input('code', sql.NVarChar(64), patch.code);
+        setClauses.push('code = @code');
+    }
+    if (patch.name !== undefined) {
+        req.input('name', sql.NVarChar(255), patch.name);
+        setClauses.push('name = @name');
+    }
+    if (patch.sort_order !== undefined) {
+        req.input('sort_order', sql.Int, patch.sort_order);
+        setClauses.push('sort_order = @sort_order');
+    }
+    if (patch.is_active !== undefined) {
+        req.input('is_active', sql.Bit, patch.is_active ? 1 : 0);
+        setClauses.push('is_active = @is_active');
+    }
+
+    // Only updated_at clause — no real patch provided
+    if (setClauses.length === 1) return null;
+
+    const result = await req.query<ScopeCatalogGroupRow>(`
+        UPDATE ScopeCatalogGroups
+        SET ${setClauses.join(', ')}
+        OUTPUT INSERTED.*
+        WHERE id = @id
+    `);
+    return result.recordset[0] ?? null;
+}
+
+export async function softDeleteCatalogGroup(id: number): Promise<void> {
+    await updateCatalogGroup(id, { is_active: false });
+}
+
+// =============================================
+// CATALOG — SECTIONS
+// =============================================
+
+export async function createCatalogSection(input: {
+    group_id: number;
+    code: string;
+    name: string;
+    sort_order: number;
+    default_multiplier: number;
+}): Promise<ScopeCatalogSectionRow> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('group_id', sql.Int, input.group_id)
+        .input('code', sql.NVarChar(64), input.code)
+        .input('name', sql.NVarChar(255), input.name)
+        .input('sort_order', sql.Int, input.sort_order)
+        .input('default_multiplier', sql.Decimal(6, 3), input.default_multiplier)
+        .query<ScopeCatalogSectionRow>(`
+            INSERT INTO ScopeCatalogSections (group_id, code, name, sort_order, default_multiplier)
+            OUTPUT INSERTED.*
+            VALUES (@group_id, @code, @name, @sort_order, @default_multiplier)
+        `);
+    return result.recordset[0];
+}
+
+export async function updateCatalogSection(
+    id: number,
+    patch: Partial<Pick<ScopeCatalogSectionRow, 'code' | 'name' | 'sort_order' | 'default_multiplier' | 'is_active'>>,
+): Promise<ScopeCatalogSectionRow | null> {
+    const setClauses: string[] = ['updated_at = SYSUTCDATETIME()'];
+    const pool = await getPool();
+    const req = pool.request().input('id', sql.Int, id);
+
+    if (patch.code !== undefined) {
+        req.input('code', sql.NVarChar(64), patch.code);
+        setClauses.push('code = @code');
+    }
+    if (patch.name !== undefined) {
+        req.input('name', sql.NVarChar(255), patch.name);
+        setClauses.push('name = @name');
+    }
+    if (patch.sort_order !== undefined) {
+        req.input('sort_order', sql.Int, patch.sort_order);
+        setClauses.push('sort_order = @sort_order');
+    }
+    if (patch.default_multiplier !== undefined) {
+        req.input('default_multiplier', sql.Decimal(6, 3), patch.default_multiplier);
+        setClauses.push('default_multiplier = @default_multiplier');
+    }
+    if (patch.is_active !== undefined) {
+        req.input('is_active', sql.Bit, patch.is_active ? 1 : 0);
+        setClauses.push('is_active = @is_active');
+    }
+
+    if (setClauses.length === 1) return null;
+
+    const result = await req.query<ScopeCatalogSectionRow>(`
+        UPDATE ScopeCatalogSections
+        SET ${setClauses.join(', ')}
+        OUTPUT INSERTED.*
+        WHERE id = @id
+    `);
+    return result.recordset[0] ?? null;
+}
+
+export async function softDeleteCatalogSection(id: number): Promise<void> {
+    await updateCatalogSection(id, { is_active: false });
+}
+
+// =============================================
+// CATALOG — ITEMS
+// =============================================
+
+export async function createCatalogItem(input: {
+    section_id: number;
+    code: string;
+    name: string;
+    description: string | null;
+    multiplier: number;
+    default_in_scope: boolean;
+    sort_order: number;
+}): Promise<ScopeCatalogItemRow> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .input('section_id', sql.Int, input.section_id)
+        .input('code', sql.NVarChar(64), input.code)
+        .input('name', sql.NVarChar(255), input.name)
+        .input('description', sql.NVarChar(sql.MAX), input.description)
+        .input('multiplier', sql.Decimal(6, 3), input.multiplier)
+        .input('default_in_scope', sql.Bit, input.default_in_scope ? 1 : 0)
+        .input('sort_order', sql.Int, input.sort_order)
+        .query<ScopeCatalogItemRow>(`
+            INSERT INTO ScopeCatalogItems (section_id, code, name, description, multiplier, default_in_scope, sort_order)
+            OUTPUT INSERTED.*
+            VALUES (@section_id, @code, @name, @description, @multiplier, @default_in_scope, @sort_order)
+        `);
+    return result.recordset[0];
+}
+
+export async function updateCatalogItem(
+    id: number,
+    patch: Partial<Pick<ScopeCatalogItemRow, 'code' | 'name' | 'description' | 'multiplier' | 'default_in_scope' | 'sort_order' | 'is_active' | 'section_id'>>,
+): Promise<ScopeCatalogItemRow | null> {
+    const setClauses: string[] = ['updated_at = SYSUTCDATETIME()'];
+    const pool = await getPool();
+    const req = pool.request().input('id', sql.Int, id);
+
+    if (patch.code !== undefined) {
+        req.input('code', sql.NVarChar(64), patch.code);
+        setClauses.push('code = @code');
+    }
+    if (patch.name !== undefined) {
+        req.input('name', sql.NVarChar(255), patch.name);
+        setClauses.push('name = @name');
+    }
+    if (patch.description !== undefined) {
+        req.input('description', sql.NVarChar(sql.MAX), patch.description);
+        setClauses.push('description = @description');
+    }
+    if (patch.multiplier !== undefined) {
+        req.input('multiplier', sql.Decimal(6, 3), patch.multiplier);
+        setClauses.push('multiplier = @multiplier');
+    }
+    if (patch.default_in_scope !== undefined) {
+        req.input('default_in_scope', sql.Bit, patch.default_in_scope ? 1 : 0);
+        setClauses.push('default_in_scope = @default_in_scope');
+    }
+    if (patch.sort_order !== undefined) {
+        req.input('sort_order', sql.Int, patch.sort_order);
+        setClauses.push('sort_order = @sort_order');
+    }
+    if (patch.is_active !== undefined) {
+        req.input('is_active', sql.Bit, patch.is_active ? 1 : 0);
+        setClauses.push('is_active = @is_active');
+    }
+    if (patch.section_id !== undefined) {
+        req.input('section_id', sql.Int, patch.section_id);
+        setClauses.push('section_id = @section_id');
+    }
+
+    if (setClauses.length === 1) return null;
+
+    const result = await req.query<ScopeCatalogItemRow>(`
+        UPDATE ScopeCatalogItems
+        SET ${setClauses.join(', ')}
+        OUTPUT INSERTED.*
+        WHERE id = @id
+    `);
+    return result.recordset[0] ?? null;
+}
+
+export async function softDeleteCatalogItem(id: number): Promise<void> {
+    await updateCatalogItem(id, { is_active: false });
+}
+
+// =============================================
+// SCOPING PROJECTS
+// =============================================
+
+export async function listScopingProjects(): Promise<ScopingProjectListRow[]> {
+    const pool = await getPool();
+    const result = await pool.request()
+        .query<ScopingProjectListRow>(`
+            SELECT sp.*, p.name, p.description
+            FROM ScopingProjects sp
+            INNER JOIN Projects p ON p.id = sp.project_id
+            WHERE sp.status <> 'archived'
+            ORDER BY sp.updated_at DESC
+        `);
+    return result.recordset;
+}
+
+export async function createScopingProject(input: {
+    name: string;
+    description: string | null;
+    region: 'US' | 'DE';
+    created_by: string;
+}): Promise<ScopingProjectListRow> {
+    const pool = await getPool();
+    const tx = pool.transaction();
+    await tx.begin();
+    try {
+        // Step 1: INSERT into Projects; id is generated by DEFAULT NEWID()
+        const pResult = await tx.request()
+            .input('name', sql.NVarChar(200), input.name)
+            .input('description', sql.NVarChar(1000), input.description)
+            .query<{ id: string; name: string; description: string | null }>(`
+                INSERT INTO Projects (name, description, status)
+                OUTPUT INSERTED.id, INSERTED.name, INSERTED.description
+                VALUES (@name, @description, 'planned')
+            `);
+        const pRow = pResult.recordset[0];
+
+        // Step 2: INSERT into ScopingProjects using the captured UUID
+        const spResult = await tx.request()
+            .input('project_id', sql.UniqueIdentifier, pRow.id)
+            .input('region', sql.NVarChar(8), input.region)
+            .input('created_by', sql.NVarChar(255), input.created_by)
+            .query<ScopingProjectRow>(`
+                INSERT INTO ScopingProjects (project_id, region, created_by)
+                OUTPUT INSERTED.*
+                VALUES (@project_id, @region, @created_by)
+            `);
+        const spRow = spResult.recordset[0];
+
+        await tx.commit();
+
+        return {
+            ...spRow,
+            name: pRow.name,
+            description: pRow.description,
+        };
+    } catch (err) {
+        await tx.rollback();
+        throw err;
+    }
+}
+
+export async function getScopingProject(id: number): Promise<{
+    project: ScopingProjectListRow;
+    items: ScopingProjectItemRow[];
+} | null> {
+    const pool = await getPool();
+
+    const headerResult = await pool.request()
+        .input('id', sql.Int, id)
+        .query<ScopingProjectListRow>(`
+            SELECT sp.*, p.name, p.description
+            FROM ScopingProjects sp
+            INNER JOIN Projects p ON p.id = sp.project_id
+            WHERE sp.id = @id
+        `);
+
+    if (!headerResult.recordset[0]) return null;
+
+    const itemsResult = await pool.request()
+        .input('id', sql.Int, id)
+        .query<ScopingProjectItemRow>(`
+            SELECT * FROM ScopingProjectItems
+            WHERE scoping_project_id = @id
+        `);
+
+    return {
+        project: headerResult.recordset[0],
+        items: itemsResult.recordset,
+    };
+}
+
+export async function updateScopingProjectHeader(
+    id: number,
+    patch: { name?: string; status?: ScopingProjectRow['status'] },
+): Promise<void> {
+    const pool = await getPool();
+    const tx = pool.transaction();
+    await tx.begin();
+    try {
+        if (patch.name !== undefined) {
+            await tx.request()
+                .input('id', sql.Int, id)
+                .input('name', sql.NVarChar(200), patch.name)
+                .query(`
+                    UPDATE Projects
+                    SET name = @name, updated_at = SYSUTCDATETIME()
+                    WHERE id = (SELECT project_id FROM ScopingProjects WHERE id = @id)
+                `);
+        }
+        if (patch.status !== undefined) {
+            await tx.request()
+                .input('id', sql.Int, id)
+                .input('status', sql.NVarChar(32), patch.status)
+                .query(`
+                    UPDATE ScopingProjects
+                    SET status = @status, updated_at = SYSUTCDATETIME()
+                    WHERE id = @id
+                `);
+        }
+        await tx.commit();
+    } catch (err) {
+        await tx.rollback();
+        throw err;
+    }
+}
+
+export async function archiveScopingProject(id: number): Promise<void> {
+    await updateScopingProjectHeader(id, { status: 'archived' });
+}
+
+// =============================================
+// SCOPING PROJECT ITEMS
+// =============================================
+
+export async function upsertScopingProjectItem(input: {
+    scoping_project_id: number;
+    catalog_item_id: number;
+    in_scope?: boolean;
+    integration?: boolean;
+    standard_workflow?: boolean;
+    comments?: string | null;
+}): Promise<ScopingProjectItemRow> {
+    const pool = await getPool();
+    const commentsProvided = input.comments !== undefined;
+
+    // Build two separate MERGE strings: one that updates comments, one that preserves existing.
+    // This avoids over-writing existing comments when the caller did not provide the field.
+    if (commentsProvided) {
+        const result = await pool.request()
+            .input('scoping_project_id', sql.Int, input.scoping_project_id)
+            .input('catalog_item_id', sql.Int, input.catalog_item_id)
+            .input('in_scope', sql.Bit, input.in_scope !== undefined ? (input.in_scope ? 1 : 0) : null)
+            .input('integration', sql.Bit, input.integration !== undefined ? (input.integration ? 1 : 0) : null)
+            .input('standard_workflow', sql.Bit, input.standard_workflow !== undefined ? (input.standard_workflow ? 1 : 0) : null)
+            .input('comments', sql.NVarChar(sql.MAX), input.comments ?? null)
+            .query<ScopingProjectItemRow>(`
+                MERGE ScopingProjectItems AS target
+                USING (SELECT @scoping_project_id AS scoping_project_id, @catalog_item_id AS catalog_item_id) AS source
+                ON target.scoping_project_id = source.scoping_project_id
+                   AND target.catalog_item_id = source.catalog_item_id
+                WHEN MATCHED THEN
+                    UPDATE SET
+                        in_scope          = COALESCE(@in_scope, target.in_scope),
+                        integration       = COALESCE(@integration, target.integration),
+                        standard_workflow = COALESCE(@standard_workflow, target.standard_workflow),
+                        comments          = @comments,
+                        updated_at        = SYSUTCDATETIME()
+                WHEN NOT MATCHED THEN
+                    INSERT (scoping_project_id, catalog_item_id, in_scope, integration, standard_workflow, comments)
+                    VALUES (
+                        @scoping_project_id,
+                        @catalog_item_id,
+                        COALESCE(@in_scope, 0),
+                        COALESCE(@integration, 0),
+                        COALESCE(@standard_workflow, 0),
+                        @comments
+                    )
+                OUTPUT INSERTED.*;
+            `);
+        return result.recordset[0];
+    } else {
+        // comments NOT provided — preserve the existing value in the MATCHED branch
+        const result = await pool.request()
+            .input('scoping_project_id', sql.Int, input.scoping_project_id)
+            .input('catalog_item_id', sql.Int, input.catalog_item_id)
+            .input('in_scope', sql.Bit, input.in_scope !== undefined ? (input.in_scope ? 1 : 0) : null)
+            .input('integration', sql.Bit, input.integration !== undefined ? (input.integration ? 1 : 0) : null)
+            .input('standard_workflow', sql.Bit, input.standard_workflow !== undefined ? (input.standard_workflow ? 1 : 0) : null)
+            .query<ScopingProjectItemRow>(`
+                MERGE ScopingProjectItems AS target
+                USING (SELECT @scoping_project_id AS scoping_project_id, @catalog_item_id AS catalog_item_id) AS source
+                ON target.scoping_project_id = source.scoping_project_id
+                   AND target.catalog_item_id = source.catalog_item_id
+                WHEN MATCHED THEN
+                    UPDATE SET
+                        in_scope          = COALESCE(@in_scope, target.in_scope),
+                        integration       = COALESCE(@integration, target.integration),
+                        standard_workflow = COALESCE(@standard_workflow, target.standard_workflow),
+                        updated_at        = SYSUTCDATETIME()
+                WHEN NOT MATCHED THEN
+                    INSERT (scoping_project_id, catalog_item_id, in_scope, integration, standard_workflow, comments)
+                    VALUES (
+                        @scoping_project_id,
+                        @catalog_item_id,
+                        COALESCE(@in_scope, 0),
+                        COALESCE(@integration, 0),
+                        COALESCE(@standard_workflow, 0),
+                        NULL
+                    )
+                OUTPUT INSERTED.*;
+            `);
+        return result.recordset[0];
+    }
+}

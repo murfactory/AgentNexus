@@ -1,0 +1,52 @@
+'use client';
+import { useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import type { ScopeTreeNode, ScopeItemState, CatalogItem } from '../lib/types';
+import { ScopeItemRow } from './scope-item-row';
+
+type ScopedItem = CatalogItem & { state: ScopeItemState };
+
+export function ScopeGroupAccordion({
+    group,
+    onItemPatch,
+}: {
+    group: ScopeTreeNode;
+    onItemPatch: (id: number, patch: Partial<Omit<ScopeItemState, 'deprecated'>>) => Promise<void>;
+}) {
+    const [open, setOpen] = useState(false);
+    const itemsAll = group.sections.flatMap(s => s.items);
+    const inScope = itemsAll.filter(i => i.state.in_scope).length;
+
+    return (
+        <div className="rounded border border-[#2d3136] bg-[#1a1d21]">
+            <button
+                onClick={() => setOpen(o => !o)}
+                className="flex w-full items-center gap-2 px-4 py-3 text-left text-white hover:bg-[#22262b]"
+            >
+                {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                <span className="font-medium">{group.name}</span>
+                <span className="ml-auto text-xs text-zinc-400">
+                    [{inScope}/{itemsAll.length} in Scope]
+                </span>
+            </button>
+            {open && (
+                <div className="border-t border-[#2d3136] px-4 py-3 space-y-4">
+                    {group.sections.map(s => (
+                        <div key={s.id}>
+                            <h3 className="mb-2 text-sm font-medium text-zinc-300">{s.name}</h3>
+                            <div className="divide-y divide-[#22262b]">
+                                {(s.items as ScopedItem[]).map(it => (
+                                    <ScopeItemRow
+                                        key={it.id}
+                                        item={it}
+                                        onPatch={p => onItemPatch(it.id, p)}
+                                    />
+                                ))}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}

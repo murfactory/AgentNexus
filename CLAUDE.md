@@ -43,7 +43,7 @@ Gilt auch für kleine Fixes — prod bleibt sonst zurück. Vor dem Prod-Deploy g
 | Knowledge Base | `features/knowledge/` | `/knowledge` | RAG-basierte Wissensdatenbank |
 | Doc Generator | `features/doc-generator/` | `/doc-generator` | BRD/SVD Dokument-Generator |
 | Agents | `features/agents/` | `/agents` | LangGraph Agent Sessions |
-| Workspace | `features/workspace/` | `/workspace` | Workspace/Tenant-Verwaltung |
+| Workspace | `features/workspace/` | `/workspace` | Persönliches Dashboard: Todos & Notes (per-User, visibility `personal`/`shared`), geteilte Kundenprojekte (Tabelle `Projects` — UUID-PK, seit Migration 029 vereinheitlicht mit Projektplaner/Resource-Planner), Work Packages, Time-Tracking, Team & Capacity. Kein Multi-Tenant-Boundary. |
 | Resource Planner | `features/resource-planner/` | `/resource-planner` | Wöchentliche Ressourcen-Allokation (Gantt) für Manager und PMs |
 | Projektplaner | `features/projektplaner/` | `/projektplaner` | ERP-Projektplan mit 5 Phasen + PPT-Weekly-Status-Export |
 

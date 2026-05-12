@@ -1,0 +1,72 @@
+import { z } from 'zod';
+
+export const RegionSchema = z.enum(['US', 'DE']);
+export const StatusSchema = z.enum(['draft', 'in_review', 'won', 'lost', 'archived']);
+
+export const CreateProjectInput = z.object({
+    name: z.string().min(1).max(200),
+    description: z.string().max(1000).nullable().optional(),
+    region: RegionSchema,
+});
+
+export const UpdateProjectHeaderInput = z.object({
+    name: z.string().min(1).max(200).optional(),
+    status: StatusSchema.optional(),
+}).refine(v => v.name !== undefined || v.status !== undefined, { message: 'no fields to update' });
+
+export const UpdateProjectItemInput = z.object({
+    in_scope: z.boolean().optional(),
+    integration: z.boolean().optional(),
+    standard_workflow: z.boolean().optional(),
+    comments: z.string().nullable().optional(),
+}).refine(v => Object.values(v).some(x => x !== undefined), { message: 'no fields to update' });
+
+const CodeRegex = /^[a-z0-9-]+$/;
+
+export const CreateCatalogGroupInput = z.object({
+    region: RegionSchema,
+    code: z.string().min(1).max(64).regex(CodeRegex),
+    name: z.string().min(1).max(255),
+    sort_order: z.number().int().min(0).default(0),
+});
+export const UpdateCatalogGroupInput = z.object({
+    code: z.string().min(1).max(64).regex(CodeRegex).optional(),
+    name: z.string().min(1).max(255).optional(),
+    sort_order: z.number().int().min(0).optional(),
+    is_active: z.boolean().optional(),
+});
+
+export const CreateCatalogSectionInput = z.object({
+    group_id: z.number().int().positive(),
+    code: z.string().min(1).max(64).regex(CodeRegex),
+    name: z.string().min(1).max(255),
+    sort_order: z.number().int().min(0).default(0),
+    default_multiplier: z.number().min(0).max(10).default(0),
+});
+export const UpdateCatalogSectionInput = z.object({
+    code: z.string().min(1).max(64).regex(CodeRegex).optional(),
+    name: z.string().min(1).max(255).optional(),
+    sort_order: z.number().int().min(0).optional(),
+    default_multiplier: z.number().min(0).max(10).optional(),
+    is_active: z.boolean().optional(),
+});
+
+export const CreateCatalogItemInput = z.object({
+    section_id: z.number().int().positive(),
+    code: z.string().min(1).max(64).regex(CodeRegex),
+    name: z.string().min(1).max(255),
+    description: z.string().nullable().optional(),
+    multiplier: z.number().min(0).max(10),
+    default_in_scope: z.boolean().default(false),
+    sort_order: z.number().int().min(0).default(0),
+});
+export const UpdateCatalogItemInput = z.object({
+    code: z.string().min(1).max(64).regex(CodeRegex).optional(),
+    name: z.string().min(1).max(255).optional(),
+    description: z.string().nullable().optional(),
+    multiplier: z.number().min(0).max(10).optional(),
+    default_in_scope: z.boolean().optional(),
+    sort_order: z.number().int().min(0).optional(),
+    is_active: z.boolean().optional(),
+    section_id: z.number().int().positive().optional(),
+});

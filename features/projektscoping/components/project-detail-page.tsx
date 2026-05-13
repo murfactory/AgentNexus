@@ -99,9 +99,13 @@ export function ProjectDetailPage({ projectId }: { projectId: number }) {
             complexity_entity_type?: number;
         }) => {
             setProject(prev => (prev ? { ...prev, ...patch } as ProjectListItem : prev));
-            await projectsApi.patchHeader(projectId, patch);
+            try {
+                await projectsApi.patchHeader(projectId, patch);
+            } catch {
+                await load();
+            }
         },
-        [projectId],
+        [projectId, load],
     );
 
     const onArchive = useCallback(async () => {

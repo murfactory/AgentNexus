@@ -70,9 +70,8 @@ export function BudgetPanelInputs({
         return () => clearTimeout(timer);
     }, [entityType, initial.complexity_entity_type, onCommit]);
 
-    const composite = (
-        parseFloat(companies) * parseFloat(industry) * parseFloat(entityType)
-    ).toFixed(2);
+    const compositeNum = parseFloat(companies) * parseFloat(industry) * parseFloat(entityType);
+    const composite = Number.isFinite(compositeNum) ? compositeNum.toFixed(2) : '—';
 
     const inputCls = 'w-20 rounded bg-[#2d3136] px-2 py-1 text-right text-sm text-white disabled:opacity-50';
 
@@ -96,15 +95,15 @@ export function BudgetPanelInputs({
             <div className="my-2 text-xs uppercase text-zinc-500">{t('complexity')}</div>
             <div className="mb-1 flex items-center justify-between">
                 <span className="text-zinc-400">{t('companies')}</span>
-                <input type="number" step="0.1" value={companies} disabled={disabled} onChange={e => setCompanies(e.target.value)} className={inputCls} />
+                <input type="number" step="0.1" min="0.01" value={companies} disabled={disabled} onChange={e => setCompanies(e.target.value)} className={inputCls} />
             </div>
             <div className="mb-1 flex items-center justify-between">
                 <span className="text-zinc-400">{t('industry')}</span>
-                <input type="number" step="0.1" value={industry} disabled={disabled} onChange={e => setIndustry(e.target.value)} className={inputCls} />
+                <input type="number" step="0.1" min="0.01" value={industry} disabled={disabled} onChange={e => setIndustry(e.target.value)} className={inputCls} />
             </div>
             <div className="mb-1 flex items-center justify-between">
                 <span className="text-zinc-400">{t('entityType')}</span>
-                <input type="number" step="0.1" value={entityType} disabled={disabled} onChange={e => setEntityType(e.target.value)} className={inputCls} />
+                <input type="number" step="0.1" min="0.01" value={entityType} disabled={disabled} onChange={e => setEntityType(e.target.value)} className={inputCls} />
             </div>
             <div className="mb-2 flex items-center justify-between text-xs text-zinc-500">
                 <span>{t('composite')}</span>

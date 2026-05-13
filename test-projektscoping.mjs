@@ -85,8 +85,9 @@ try {
 
     // -- 2. List page renders --
     console.log('\n[2] List page renders (regression: was blank before #270)');
-    await page.goto(`${baseUrl}/de/projektscoping`, { waitUntil: 'networkidle', timeout: 15000 });
-    await page.waitForTimeout(1500);
+    // Use domcontentloaded — networkidle is too strict on the SPA and occasionally times out.
+    await page.goto(`${baseUrl}/de/projektscoping`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForTimeout(2500);
     const createBtn = await page.$('button:has-text("Neues Projekt")');
     check('"Neues Projekt" button present', createBtn !== null);
     await page.screenshot({ path: 'screenshots/projektscoping-list.png', fullPage: true });
@@ -114,7 +115,8 @@ try {
         if (usRadio) await usRadio.click();
         await page.click('button[type="submit"]');
         await page.waitForURL(/\/projektscoping\/\d+/, { timeout: 10000 }).catch(() => {});
-        await page.waitForTimeout(2000);
+        // Wait for the detail page to fully render — counter is the first non-loading element.
+        await page.waitForSelector('text=/von \\d+ Items/', { timeout: 15000 }).catch(() => {});
         detailUrl = page.url();
         check('navigated to detail page', /\/projektscoping\/\d+/.test(detailUrl), `url: ${detailUrl}`);
         await page.screenshot({ path: 'screenshots/projektscoping-detail.png', fullPage: true });

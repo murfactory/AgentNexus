@@ -89,6 +89,7 @@ export function ChatInterface({ sessionId, initialSession, initialMessages, isOw
     const terminalRef = useRef<HTMLDivElement>(null);
     const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const titleRef = useRef<string>(initialSession.title);
+    const pendingRetryRef = useRef<string | null>(null);
 
     useEffect(() => {
         if (!proposal || !isOwner) return;
@@ -142,18 +143,27 @@ export function ChatInterface({ sessionId, initialSession, initialMessages, isOw
     function scrollToChat() { if (chatScrollRef.current) chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight; }
     function scrollToTerminal() { if (terminalRef.current) terminalRef.current.scrollTop = terminalRef.current.scrollHeight; }
 
-    async function handleSendMessage(e?: React.FormEvent) {
+    async function handleSendMessage(e?: React.FormEvent, retryOverride?: string) {
         e?.preventDefault();
-        if (!input.trim() || isLoading || !isOwner) return;
-        const userMessage = input.trim();
-        setInput("");
-        setMessages(prev => [...prev, { role: "user", content: userMessage }]);
-        void appendToDb("user", userMessage);
+        if (isLoading || !isOwner) return;
+        const isRetry = retryOverride !== undefined;
+        const userMessage = isRetry ? retryOverride : input.trim();
+        if (!userMessage) return;
+
+        const messagesWithUser = isRetry
+            ? messages
+            : [...messages, { role: "user" as const, content: userMessage }];
+
+        if (!isRetry) {
+            setInput("");
+            setMessages(messagesWithUser);
+            void appendToDb("user", userMessage);
+        }
         setIsLoading(true);
 
         try {
             const generateBody: any = {
-                messages: [...messages, { role: "user", content: userMessage }],
+                messages: messagesWithUser,
                 model: config.model,
             };
             if (mode === "extend" && proposal) {
@@ -198,10 +208,12 @@ export function ChatInterface({ sessionId, initialSession, initialMessages, isOw
             }
             setMessages(prev => [...prev, reply]);
             void appendToDb("assistant", reply.content);
+            pendingRetryRef.current = null;
         } catch (err: any) {
             console.error(err);
             const code = (err?.code && (Object.values(ErrorCode) as string[]).includes(err.code)) ? err.code as ErrorCode : "INTERNAL_ERROR";
             setChatError({ code, message: err?.message });
+            pendingRetryRef.current = userMessage;
         } finally {
             setIsLoading(false);
         }
@@ -422,8 +434,13 @@ export function ChatInterface({ sessionId, initialSession, initialMessages, isOw
                                     code={chatError.code}
                                     message={chatError.message}
                                     onRetry={() => {
+                                        const retryMsg = pendingRetryRef.current;
                                         setChatError(null);
-                                        if (input.trim()) void handleSendMessage();
+                                        if (retryMsg) {
+                                            void handleSendMessage(undefined, retryMsg);
+                                        } else if (input.trim()) {
+                                            void handleSendMessage();
+                                        }
                                     }}
                                 />
                             </div>

@@ -160,10 +160,32 @@ try {
             await firstCheckbox.click();
             await page.waitForTimeout(800);
             const bodyText = await page.locator('body').innerText();
-            const matchTotal = bodyText.match(/Total[\s\S]{0,40}?[$€]([\d.,]+)/);
-            check('budget total appears after toggle',
-                  matchTotal !== null,
-                  matchTotal ? `Total: ${matchTotal[1]}` : 'no Total pattern matched');
+
+            // Parse Subtotal and Total as ($ or €) + numeric value + optional "k" suffix.
+            // The formatter renders >=1000 as "$1.6k", <1000 as "$847".
+            function parseAmount(re) {
+                const m = bodyText.match(re);
+                if (!m) return null;
+                const num = parseFloat(m[1].replace(',', '.'));
+                return m[2] === 'k' ? num * 1000 : num;
+            }
+            const subtotal = parseAmount(/Subtotal[\s\S]{0,60}?[$€]([\d.,]+)(k?)/);
+            const total = parseAmount(/(?:^|[\s\n])Total[\s\S]{0,40}?[$€]([\d.,]+)(k?)/);
+
+            check('budget total appears after toggle', total !== null,
+                total !== null ? `Total: ${total}` : 'no Total pattern matched');
+
+            if (subtotal !== null && total !== null && subtotal > 0) {
+                // Excel-parity: total = subtotal × (1 + admin_fee_pct) with default 0.05.
+                // Allow ±2 % drift because of the "$1.6k" 1-decimal rounding.
+                const ratio = total / subtotal;
+                const ok = ratio >= 1.03 && ratio <= 1.07;
+                check('total ≈ subtotal × 1.05 (admin fee math)', ok,
+                    `subtotal=${subtotal} total=${total} ratio=${ratio.toFixed(3)}`);
+            } else {
+                check('total ≈ subtotal × 1.05 (admin fee math)', false,
+                    `parse: subtotal=${subtotal} total=${total}`);
+            }
         } else {
             check('first checkbox present', false, 'no checkbox found in accordion');
         }

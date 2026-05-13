@@ -18,6 +18,12 @@ export function SectionAdjustmentInput({
     const t = useTranslations('Projektscoping.budget');
     const [value, setValue] = useState(initialValue.toString());
 
+    // Sync local input back to initialValue when parent resets state (e.g. on failed PATCH → load()).
+    // Without this, a server rollback leaves the stale typed value visible to the user.
+    useEffect(() => {
+        setValue(initialValue.toString());
+    }, [initialValue]);
+
     // Debounced commit
     useEffect(() => {
         const parsed = parseFloat(value);

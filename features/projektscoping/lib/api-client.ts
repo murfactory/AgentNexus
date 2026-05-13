@@ -1,7 +1,33 @@
 import type {
     ProjectListItem, ScopeItemState, Region, ProjectStatus,
     CatalogGroup, CatalogSection, CatalogItem,
+    ScopeLicenseCatalog, ScopingProjectLicense, LicenseBillingCycle,
 } from './types';
+
+export type CreateLicenseBody =
+    | {
+        kind: 'catalog';
+        catalog_license_id: number;
+        qty: number;
+        unit_price_override?: number | null;
+        comments?: string | null;
+    }
+    | {
+        kind: 'custom';
+        custom_name: string;
+        qty: number;
+        unit_price_override: number;
+        billing_cycle: LicenseBillingCycle;
+        comments?: string | null;
+    };
+
+export type UpdateLicenseBody = {
+    qty?: number;
+    unit_price_override?: number | null;
+    billing_cycle?: LicenseBillingCycle;
+    custom_name?: string;
+    comments?: string | null;
+};
 
 async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
     const res = await fetch(url, {
@@ -27,6 +53,7 @@ interface ProjectDetailResponse {
         catalog_section_id: number;
         adjustment: number;
     }>;
+    licenses: ScopingProjectLicense[];
 }
 
 export const projectsApi = {
@@ -142,4 +169,36 @@ export const catalogApi = {
         }),
     softDeleteItem: (id: number) =>
         jsonFetch<{ ok: true }>(`/api/projektscoping/catalog/items/${id}`, { method: 'DELETE' }),
+};
+
+export const licensesApi = {
+    listCatalog: async (): Promise<{ licenses: ScopeLicenseCatalog[] }> => {
+        const r = await fetch('/api/projektscoping/license-catalog');
+        if (!r.ok) throw new Error('catalog_fetch_failed');
+        return r.json();
+    },
+    create: async (projectId: number, input: CreateLicenseBody): Promise<{ license: ScopingProjectLicense }> => {
+        const r = await fetch(`/api/projektscoping/projects/${projectId}/licenses`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(input),
+        });
+        if (!r.ok) throw new Error('create_failed');
+        return r.json();
+    },
+    patch: async (projectId: number, lineId: number, patch: UpdateLicenseBody): Promise<{ license: ScopingProjectLicense }> => {
+        const r = await fetch(`/api/projektscoping/projects/${projectId}/licenses/${lineId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(patch),
+        });
+        if (!r.ok) throw new Error('patch_failed');
+        return r.json();
+    },
+    delete: async (projectId: number, lineId: number): Promise<void> => {
+        const r = await fetch(`/api/projektscoping/projects/${projectId}/licenses/${lineId}`, {
+            method: 'DELETE',
+        });
+        if (!r.ok) throw new Error('delete_failed');
+    },
 };

@@ -2,22 +2,27 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { usePageTitle } from '@/shared/components/page-title';
-import { projectsApi, catalogApi } from '../lib/api-client';
+import { projectsApi, catalogApi, licensesApi } from '../lib/api-client';
+import type { CreateLicenseBody, UpdateLicenseBody } from '../lib/api-client';
 import { mergeCatalogWithState } from '../lib/catalog-merge';
+import { computeLicensingTotals } from '../lib/licensing';
 import type {
     CatalogItem, ProjectListItem, ProjectStatus, ScopeItemState, ScopeTreeNode,
+    ScopingProjectLicense,
 } from '../lib/types';
 
 type ScopedItem = CatalogItem & { state: ScopeItemState };
 import { ProjectHeader } from './project-header';
 import { ScopeGroupAccordion } from './scope-group-accordion';
 import { BudgetPanel } from './budget-panel';
+import { LicenseSection } from './license-section';
 
 export function ProjectDetailPage({ projectId }: { projectId: number }) {
     const t = useTranslations('Projektscoping.detail');
     const [project, setProject] = useState<ProjectListItem | null>(null);
     const [tree, setTree] = useState<ScopeTreeNode[]>([]);
     const [sectionAdjustments, setSectionAdjustments] = useState<Map<number, number>>(new Map());
+    const [licenses, setLicenses] = useState<ScopingProjectLicense[]>([]);
     const [loading, setLoading] = useState(true);
     const [showAllRegions, setShowAllRegions] = useState(false);
 
@@ -38,6 +43,7 @@ export function ProjectDetailPage({ projectId }: { projectId: number }) {
             setProject(detail.project);
             setTree(merged);
             setSectionAdjustments(adj);
+            setLicenses(detail.licenses ?? []);
         } finally {
             setLoading(false);
         }
@@ -120,6 +126,62 @@ export function ProjectDetailPage({ projectId }: { projectId: number }) {
         await load();
     }, [projectId, load, t]);
 
+    const licensingTotals = useMemo(
+        () =>
+            computeLicensingTotals(
+                licenses.map(l => ({
+                    id: l.id,
+                    catalog_unit_price: l.catalog_unit_price,
+                    catalog_name: l.catalog_name,
+                    custom_name: l.custom_name,
+                    unit_price_override: l.unit_price_override,
+                    qty: l.qty,
+                    billing_cycle: l.billing_cycle,
+                })),
+                project?.region ?? 'US',
+            ),
+        [licenses, project?.region],
+    );
+
+    const addLicense = useCallback(
+        async (body: CreateLicenseBody) => {
+            try {
+                await licensesApi.create(projectId, body);
+            } finally {
+                await load();
+            }
+        },
+        [projectId, load],
+    );
+
+    const patchLicense = useCallback(
+        async (lineId: number, patch: UpdateLicenseBody) => {
+            setLicenses(prev =>
+                prev.map(l =>
+                    l.id === lineId ? ({ ...l, ...patch } as ScopingProjectLicense) : l,
+                ),
+            );
+            try {
+                await licensesApi.patch(projectId, lineId, patch);
+            } catch {
+                await load();
+            }
+        },
+        [projectId, load],
+    );
+
+    const deleteLicense = useCallback(
+        async (lineId: number) => {
+            setLicenses(prev => prev.filter(l => l.id !== lineId));
+            try {
+                await licensesApi.delete(projectId, lineId);
+            } catch {
+                await load();
+            }
+        },
+        [projectId, load],
+    );
+
     const counts = useMemo(() => {
         const all = tree.flatMap(g => g.sections.flatMap(s => s.items));
         return { inScope: all.filter(i => i.state.in_scope).length, total: all.length };
@@ -174,11 +236,22 @@ export function ProjectDetailPage({ projectId }: { projectId: number }) {
                         />
                     ))}
                 </div>
+                <LicenseSection
+                    licenses={licenses}
+                    totals={licensingTotals}
+                    region={project.region}
+                    disabled={isArchived}
+                    onAdd={addLicense}
+                    onPatch={patchLicense}
+                    onDelete={deleteLicense}
+                />
             </div>
             <BudgetPanel
                 project={project}
                 tree={tree}
                 sectionAdjustments={sectionAdjustments}
+                licenses={licenses}
+                licensingTotals={licensingTotals}
                 disabled={isArchived}
                 onProjectPatch={onHeaderPatch}
             />

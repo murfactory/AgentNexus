@@ -1,14 +1,18 @@
 'use client';
 import { useTranslations } from 'next-intl';
-import type { ProjectListItem, ScopeTreeNode } from '../lib/types';
+import type { ProjectListItem, ScopeTreeNode, ScopingProjectLicense } from '../lib/types';
+import type { LicensingTotals } from '../lib/licensing';
 import { computeBudget } from '../lib/budget';
 import { BudgetPanelInputs } from './budget-panel-inputs';
 import { BudgetPanelSections } from './budget-panel-sections';
+import { BudgetPanelLicensing } from './budget-panel-licensing';
 
 interface BudgetPanelProps {
     project: ProjectListItem;
     tree: ScopeTreeNode[];
     sectionAdjustments: Map<number, number>;
+    licenses: ScopingProjectLicense[];
+    licensingTotals: LicensingTotals;
     disabled?: boolean;
     onProjectPatch: (patch: {
         day_rate?: number | null;
@@ -23,6 +27,8 @@ export function BudgetPanel({
     project,
     tree,
     sectionAdjustments,
+    licenses: _licenses,
+    licensingTotals,
     disabled,
     onProjectPatch,
 }: BudgetPanelProps) {
@@ -56,6 +62,11 @@ export function BudgetPanel({
                 onCommit={onProjectPatch}
             />
             <BudgetPanelSections result={result} region={project.region} />
+            <BudgetPanelLicensing
+                totals={licensingTotals}
+                implementationTotal={result.total_cost}
+                region={project.region}
+            />
         </aside>
     );
 }

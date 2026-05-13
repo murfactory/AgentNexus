@@ -81,3 +81,31 @@ export const UpdateCatalogItemInput = z.object({
     section_id: z.number().int().positive().optional(),
     applicable_regions: ApplicableRegionsSchema.optional(),
 });
+
+export const BillingCycle = z.enum(['monthly', 'one_time']);
+
+export const CreateLicenseInput = z.discriminatedUnion('kind', [
+    z.object({
+        kind: z.literal('catalog'),
+        catalog_license_id: z.number().int().positive(),
+        qty: z.number().int().min(0).max(99999),
+        unit_price_override: z.number().min(0).max(999999.99).nullable().optional(),
+        comments: z.string().max(500).nullable().optional(),
+    }),
+    z.object({
+        kind: z.literal('custom'),
+        custom_name: z.string().min(1).max(200),
+        qty: z.number().int().min(0).max(99999),
+        unit_price_override: z.number().min(0).max(999999.99),
+        billing_cycle: BillingCycle,
+        comments: z.string().max(500).nullable().optional(),
+    }),
+]);
+
+export const UpdateLicenseInput = z.object({
+    qty: z.number().int().min(0).max(99999).optional(),
+    unit_price_override: z.number().min(0).max(999999.99).nullable().optional(),
+    billing_cycle: BillingCycle.optional(),
+    custom_name: z.string().min(1).max(200).optional(),
+    comments: z.string().max(500).nullable().optional(),
+});

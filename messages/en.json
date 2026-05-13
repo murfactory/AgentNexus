@@ -543,6 +543,45 @@
             "total": "Total",
             "adjustment": "Adj",
             "adjustmentLabel": "Adjustment for this section (days)"
+        },
+        "licensing": {
+            "title": "Licenses",
+            "empty": "No licenses — add some",
+            "addFromCatalog": "+ From catalog",
+            "addCustom": "+ Custom line",
+            "summary": "{n} rows · {yearly}/year + {oneTime} one-time",
+            "summaryEmpty": "0 rows",
+            "table": {
+                "name": "License",
+                "qty": "Qty",
+                "price": "Price",
+                "cycle": "Cycle",
+                "total": "Total",
+                "actions": ""
+            },
+            "cycle": {
+                "monthly": "monthly",
+                "one_time": "one-time"
+            },
+            "delete": "Delete row",
+            "deleteConfirm": "Really delete this license row?",
+            "overrideHint": "(override)",
+            "customLabel": "Custom",
+            "rightPanel": {
+                "title": "Licenses",
+                "monthly": "monthly",
+                "annual": "annual (×12)",
+                "oneTime": "one-time",
+                "year1": "Year-1 license",
+                "grandTotal": "Implementation + licenses",
+                "grandTotalLabel": "Year-1 total"
+            },
+            "picker": {
+                "title": "Pick license from catalog",
+                "search": "Search …",
+                "cancel": "Cancel",
+                "empty": "No licenses available"
+            }
         }
     }
 }

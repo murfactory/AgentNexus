@@ -51,6 +51,32 @@ export interface CatalogItem {
     applicable_regions: 'US' | 'DE' | 'US,DE';
 }
 
+export type LicenseBillingCycle = 'monthly' | 'one_time';
+
+export type ScopeLicenseCatalog = {
+    id: number;
+    code: string;
+    name: string;
+    unit_price: number;
+    billing_cycle: LicenseBillingCycle;
+    description: string | null;
+    sort_order: number;
+    is_active: boolean;
+};
+
+export type ScopingProjectLicense = {
+    id: number;
+    catalog_license_id: number | null;
+    catalog_name: string | null;
+    catalog_unit_price: number | null;
+    custom_name: string | null;
+    qty: number;
+    unit_price_override: number | null;
+    billing_cycle: LicenseBillingCycle;
+    comments: string | null;
+    sort_order: number;
+};
+
 export interface ScopeItemState {
     in_scope: boolean;
     integration: boolean;

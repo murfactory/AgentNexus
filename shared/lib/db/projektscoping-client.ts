@@ -81,6 +81,34 @@ export interface ScopingProjectSectionRow {
     updated_at: string;
 }
 
+export interface ScopeLicenseCatalogRow {
+    id: number;
+    code: string;
+    name: string;
+    unit_price: number;
+    billing_cycle: 'monthly' | 'one_time';
+    description: string | null;
+    sort_order: number;
+    is_active: boolean;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface ScopingProjectLicenseRow {
+    id: number;
+    scoping_project_id: number;
+    catalog_license_id: number | null;
+    catalog_name: string | null;        // joined from ScopeLicenseCatalog
+    catalog_unit_price: number | null;  // joined from ScopeLicenseCatalog
+    custom_name: string | null;
+    qty: number;
+    unit_price_override: number | null;
+    billing_cycle: 'monthly' | 'one_time';
+    comments: string | null;
+    sort_order: number;
+    updated_at: string;
+}
+
 // =============================================
 // CATALOG — GROUPS
 // =============================================
@@ -427,6 +455,7 @@ export async function getScopingProject(id: number): Promise<{
     project: ScopingProjectListRow;
     items: ScopingProjectItemRow[];
     sections: ScopingProjectSectionRow[];
+    licenses: ScopingProjectLicenseRow[];
 } | null> {
     const pool = await getPool();
 
@@ -441,24 +470,39 @@ export async function getScopingProject(id: number): Promise<{
 
     if (!headerResult.recordset[0]) return null;
 
-    const itemsResult = await pool.request()
-        .input('id', sql.Int, id)
-        .query<ScopingProjectItemRow>(`
-            SELECT * FROM ScopingProjectItems
-            WHERE scoping_project_id = @id
-        `);
-
-    const sectionsResult = await pool.request()
-        .input('id', sql.Int, id)
-        .query<ScopingProjectSectionRow>(`
-            SELECT * FROM ScopingProjectSections
-            WHERE scoping_project_id = @id
-        `);
+    const [itemsResult, sectionsResult, licensesResult] = await Promise.all([
+        pool.request()
+            .input('id', sql.Int, id)
+            .query<ScopingProjectItemRow>(`
+                SELECT * FROM ScopingProjectItems
+                WHERE scoping_project_id = @id
+            `),
+        pool.request()
+            .input('id', sql.Int, id)
+            .query<ScopingProjectSectionRow>(`
+                SELECT * FROM ScopingProjectSections
+                WHERE scoping_project_id = @id
+            `),
+        pool.request()
+            .input('id', sql.Int, id)
+            .query<ScopingProjectLicenseRow>(`
+                SELECT
+                    spl.id, spl.scoping_project_id, spl.catalog_license_id,
+                    lc.name AS catalog_name, lc.unit_price AS catalog_unit_price,
+                    spl.custom_name, spl.qty, spl.unit_price_override,
+                    spl.billing_cycle, spl.comments, spl.sort_order, spl.updated_at
+                FROM ScopingProjectLicenses spl
+                LEFT JOIN ScopeLicenseCatalog lc ON lc.id = spl.catalog_license_id
+                WHERE spl.scoping_project_id = @id
+                ORDER BY spl.sort_order, spl.id
+            `),
+    ]);
 
     return {
         project: headerResult.recordset[0],
         items: itemsResult.recordset,
         sections: sectionsResult.recordset,
+        licenses: licensesResult.recordset,
     };
 }
 
@@ -566,6 +610,132 @@ export async function upsertScopingProjectSection(input: {
               INSERT (scoping_project_id, catalog_section_id, adjustment)
               VALUES (src.sp_id, src.cs_id, src.adj);
         `);
+}
+
+// =============================================
+// SCOPING PROJECT ITEMS
+// =============================================
+
+// =============================================
+// LICENSE CATALOG
+// =============================================
+
+export async function listLicenseCatalog(): Promise<ScopeLicenseCatalogRow[]> {
+    const pool = await getPool();
+    const r = await pool.request().query<ScopeLicenseCatalogRow>(`
+        SELECT id, code, name, unit_price, billing_cycle, description, sort_order, is_active, created_at, updated_at
+        FROM ScopeLicenseCatalog
+        WHERE is_active = 1
+        ORDER BY sort_order, id
+    `);
+    return r.recordset;
+}
+
+// =============================================
+// SCOPING PROJECT LICENSES
+// =============================================
+
+export async function listScopingProjectLicenses(projectId: number): Promise<ScopingProjectLicenseRow[]> {
+    const pool = await getPool();
+    const r = await pool.request()
+        .input('pid', sql.Int, projectId)
+        .query<ScopingProjectLicenseRow>(`
+            SELECT
+                spl.id, spl.scoping_project_id, spl.catalog_license_id,
+                lc.name AS catalog_name, lc.unit_price AS catalog_unit_price,
+                spl.custom_name, spl.qty, spl.unit_price_override,
+                spl.billing_cycle, spl.comments, spl.sort_order, spl.updated_at
+            FROM ScopingProjectLicenses spl
+            LEFT JOIN ScopeLicenseCatalog lc ON lc.id = spl.catalog_license_id
+            WHERE spl.scoping_project_id = @pid
+            ORDER BY spl.sort_order, spl.id
+        `);
+    return r.recordset;
+}
+
+export async function insertScopingProjectLicense(
+    projectId: number,
+    input: {
+        catalog_license_id: number | null;
+        custom_name: string | null;
+        qty: number;
+        unit_price_override: number | null;
+        billing_cycle: 'monthly' | 'one_time';
+        comments: string | null;
+    },
+): Promise<number> {
+    const pool = await getPool();
+    const r = await pool.request()
+        .input('pid', sql.Int, projectId)
+        .input('catalogId', sql.Int, input.catalog_license_id)
+        .input('customName', sql.NVarChar(200), input.custom_name)
+        .input('qty', sql.Int, input.qty)
+        .input('override', sql.Decimal(10, 2), input.unit_price_override)
+        .input('cycle', sql.NVarChar(16), input.billing_cycle)
+        .input('comments', sql.NVarChar(500), input.comments)
+        .query<{ id: number }>(`
+            INSERT INTO ScopingProjectLicenses
+                (scoping_project_id, catalog_license_id, custom_name, qty, unit_price_override, billing_cycle, comments, sort_order)
+            OUTPUT INSERTED.id AS id
+            VALUES
+                (@pid, @catalogId, @customName, @qty, @override, @cycle, @comments,
+                 COALESCE((SELECT MAX(sort_order) + 10 FROM ScopingProjectLicenses WHERE scoping_project_id = @pid), 0));
+        `);
+    return Number(r.recordset[0].id);
+}
+
+export async function updateScopingProjectLicense(
+    projectId: number,
+    lineId: number,
+    patch: {
+        qty?: number;
+        unit_price_override?: number | null;
+        billing_cycle?: 'monthly' | 'one_time';
+        custom_name?: string;
+        comments?: string | null;
+    },
+): Promise<void> {
+    const pool = await getPool();
+    const setClauses: string[] = [];
+    const req = pool.request()
+        .input('pid', sql.Int, projectId)
+        .input('lid', sql.Int, lineId);
+
+    if (patch.qty !== undefined) { setClauses.push('qty = @qty'); req.input('qty', sql.Int, patch.qty); }
+    if (patch.unit_price_override !== undefined) {
+        if (patch.unit_price_override === null) {
+            setClauses.push('unit_price_override = NULL');
+        } else {
+            setClauses.push('unit_price_override = @override');
+            req.input('override', sql.Decimal(10, 2), patch.unit_price_override);
+        }
+    }
+    if (patch.billing_cycle !== undefined) { setClauses.push('billing_cycle = @cycle'); req.input('cycle', sql.NVarChar(16), patch.billing_cycle); }
+    if (patch.custom_name !== undefined) { setClauses.push('custom_name = @customName'); req.input('customName', sql.NVarChar(200), patch.custom_name); }
+    if (patch.comments !== undefined) {
+        if (patch.comments === null) {
+            setClauses.push('comments = NULL');
+        } else {
+            setClauses.push('comments = @comments');
+            req.input('comments', sql.NVarChar(500), patch.comments);
+        }
+    }
+    if (setClauses.length === 0) return;
+    setClauses.push('updated_at = SYSUTCDATETIME()');
+
+    await req.query(`
+        UPDATE ScopingProjectLicenses
+        SET ${setClauses.join(', ')}
+        WHERE id = @lid AND scoping_project_id = @pid
+    `);
+}
+
+export async function deleteScopingProjectLicense(projectId: number, lineId: number): Promise<void> {
+    const pool = await getPool();
+    await pool.request()
+        .input('pid', sql.Int, projectId)
+        .input('lid', sql.Int, lineId)
+        .query(`DELETE FROM ScopingProjectLicenses WHERE id = @lid AND scoping_project_id = @pid`);
 }
 
 // =============================================

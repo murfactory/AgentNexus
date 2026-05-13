@@ -543,6 +543,45 @@
             "total": "Total",
             "adjustment": "Adj",
             "adjustmentLabel": "Adjustment für diese Section (Tage)"
+        },
+        "licensing": {
+            "title": "Lizenzen",
+            "empty": "Keine Lizenzen — füge welche hinzu",
+            "addFromCatalog": "+ Aus Katalog",
+            "addCustom": "+ Custom-Zeile",
+            "summary": "{n} Zeilen · {yearly} jährlich + {oneTime} einmalig",
+            "summaryEmpty": "0 Zeilen",
+            "table": {
+                "name": "Lizenz",
+                "qty": "Menge",
+                "price": "Preis",
+                "cycle": "Zyklus",
+                "total": "Total",
+                "actions": ""
+            },
+            "cycle": {
+                "monthly": "monatlich",
+                "one_time": "einmalig"
+            },
+            "delete": "Zeile löschen",
+            "deleteConfirm": "Diese Lizenz-Zeile wirklich löschen?",
+            "overrideHint": "(override)",
+            "customLabel": "Custom",
+            "rightPanel": {
+                "title": "Lizenzen",
+                "monthly": "monatlich",
+                "annual": "jährlich (×12)",
+                "oneTime": "einmalig",
+                "year1": "Year-1 Lizenz",
+                "grandTotal": "Implementation + Lizenzen",
+                "grandTotalLabel": "Year-1 Gesamt"
+            },
+            "picker": {
+                "title": "Lizenz aus Katalog wählen",
+                "search": "Suchen …",
+                "cancel": "Abbrechen",
+                "empty": "Keine Lizenzen verfügbar"
+            }
         }
     }
 }

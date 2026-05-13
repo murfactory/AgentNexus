@@ -195,6 +195,40 @@ try {
         check('budget panel renders', false, 'no detail page to inspect');
     }
 
+    // -- 7. Add catalog license + verify Year-1 right-panel --
+    console.log('\n[7] Add license from catalog + verify Year-1 total');
+    if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {
+        // Click "+ Aus Katalog"
+        const fromCatalogBtn = await page.$('button:has-text("Aus Katalog")');
+        if (fromCatalogBtn) {
+            await fromCatalogBtn.click();
+            await page.waitForTimeout(800);
+            // Picker should be open — click first license row (data-license-pick attr)
+            const firstLicense = await page.$('[data-license-pick]');
+            if (firstLicense) {
+                await firstLicense.click();
+                await page.waitForTimeout(2000); // let API POST + load() + state settle
+
+                const bodyText = await page.locator('body').innerText();
+                const year1Match = bodyText.match(/Year-1\s*Lizenz[\s\S]{0,60}?[$€]([\d.,]+)(k?)/i);
+                check('Year-1 Lizenz appears in right panel', year1Match !== null,
+                    year1Match ? `matched: "${year1Match[0]}"` : 'no Year-1 pattern matched on detail page');
+
+                if (year1Match) {
+                    const num = parseFloat(year1Match[1].replace(',', '.'));
+                    const total = year1Match[2] === 'k' ? num * 1000 : num;
+                    check('Year-1 Lizenz > 0', total > 0, `parsed: ${total}`);
+                }
+            } else {
+                check('catalog picker shows first license', false, 'picker opened but no [data-license-pick] element');
+            }
+        } else {
+            check('"+ Aus Katalog" button present', false, 'button not found on detail page');
+        }
+    } else {
+        check('license add prerequisites met', false, 'no detail page');
+    }
+
     // -- 6. Cleanup: archive the smoke project --
     console.log('\n[6] Archive smoke project (cleanup)');
     if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {

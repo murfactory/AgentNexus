@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Plus, Trash2, CheckCircle2, Circle, Calendar, Users, User, Filter } from "lucide-react";
+import { Plus, Trash2, CheckCircle2, Circle, Calendar, Users, User, Filter, AlertCircle } from "lucide-react";
 import { UpcomingMilestonesSection } from "@/features/workspace/components/upcoming-milestones-section";
 
 interface Todo {
@@ -24,6 +24,8 @@ export function TodosPanel() {
     const [visibility, setVisibility] = useState<"personal" | "shared">("personal");
     const [filter, setFilter] = useState<VisibilityFilter>("all");
     const [loading, setLoading] = useState(true);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
     const fetchTodos = useCallback(async () => {
         try {
@@ -42,14 +44,36 @@ export function TodosPanel() {
     useEffect(() => { fetchTodos(); }, [fetchTodos]);
 
     const addTodo = async () => {
-        if (!newTodo.trim()) return;
-        await fetch("/api/workspace/todos", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ title: newTodo, dueDate, visibility }),
-        });
-        setNewTodo("");
-        fetchTodos();
+        if (!newTodo.trim() || isSubmitting) return;
+        setIsSubmitting(true);
+        setErrorMessage(null);
+        try {
+            const res = await fetch("/api/workspace/todos", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ title: newTodo, dueDate, visibility }),
+            });
+            if (!res.ok) {
+                const detail = await res
+                    .json()
+                    .then((j) => j?.error || j?.detail)
+                    .catch(() => null);
+                setErrorMessage(
+                    detail
+                        ? `Aufgabe konnte nicht angelegt werden: ${detail}`
+                        : `Aufgabe konnte nicht angelegt werden (HTTP ${res.status}).`,
+                );
+                return;
+            }
+            setNewTodo("");
+            fetchTodos();
+        } catch (e) {
+            setErrorMessage(
+                e instanceof Error ? e.message : "Aufgabe konnte nicht angelegt werden.",
+            );
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     const toggleTodo = async (id: number, completed: boolean) => {
@@ -97,30 +121,51 @@ export function TodosPanel() {
                         onChange={(e) => setNewTodo(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && addTodo()}
                         placeholder="Neue Aufgabe..."
-                        className="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500/50 transition-colors"
+                        disabled={isSubmitting}
+                        className="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500/50 transition-colors disabled:opacity-60"
                     />
                     <input
                         type="date"
                         value={dueDate}
                         onChange={(e) => setDueDate(e.target.value)}
-                        className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500/50"
+                        disabled={isSubmitting}
+                        className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500/50 disabled:opacity-60"
                     />
                     <select
                         value={visibility}
                         onChange={(e) => setVisibility(e.target.value as "personal" | "shared")}
-                        className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500/50"
+                        disabled={isSubmitting}
+                        className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500/50 disabled:opacity-60"
                     >
                         <option value="personal">🔒 Persönlich</option>
                         <option value="shared">👥 Geteilt</option>
                     </select>
                     <button
                         onClick={addTodo}
-                        className="bg-amber-500 hover:bg-amber-400 text-black font-medium rounded-lg px-4 py-2.5 text-sm flex items-center gap-2 transition-colors"
+                        disabled={isSubmitting || !newTodo.trim()}
+                        className="bg-amber-500 hover:bg-amber-400 text-black font-medium rounded-lg px-4 py-2.5 text-sm flex items-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-amber-500"
                     >
                         <Plus className="h-4 w-4" />
-                        Hinzufügen
+                        {isSubmitting ? "Speichern..." : "Hinzufügen"}
                     </button>
                 </div>
+                {errorMessage && (
+                    <div
+                        role="alert"
+                        className="mt-3 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300"
+                    >
+                        <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                        <span className="flex-1">{errorMessage}</span>
+                        <button
+                            type="button"
+                            onClick={() => setErrorMessage(null)}
+                            className="text-red-400/70 hover:text-red-300 text-xs font-medium uppercase tracking-wider"
+                            aria-label="Fehlermeldung schließen"
+                        >
+                            Schließen
+                        </button>
+                    </div>
+                )}
             </div>
 
             {/* Filter */}

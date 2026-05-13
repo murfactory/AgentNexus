@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { getTodos, addTodo, toggleTodo, updateTodo, deleteTodo } from "@/shared/lib/db/workspace-client";
+import { sanitizeDbError } from "@/shared/lib/db/sql-client";
 
 export const runtime = "nodejs";
 
@@ -13,9 +14,8 @@ export async function GET(req: NextRequest) {
         const todos = await getTodos(session.user.email, includeShared);
         return NextResponse.json(todos);
     } catch (err: any) {
-        console.error("[API /todos GET]", err.message);
-        const status = err.message?.includes("configuration missing") ? 503 : 500;
-        return NextResponse.json({ error: "Failed to load todos", detail: err.message }, { status });
+        const { error, status } = sanitizeDbError(err);
+        return NextResponse.json({ error }, { status });
     }
 }
 
@@ -30,8 +30,8 @@ export async function POST(req: NextRequest) {
         const todo = await addTodo(session.user.email, title, dueDate, visibility, projectId);
         return NextResponse.json(todo, { status: 201 });
     } catch (err: any) {
-        console.error("[API /todos POST]", err.message);
-        return NextResponse.json({ error: "Failed to create todo", detail: err.message }, { status: 500 });
+        const { error, status } = sanitizeDbError(err);
+        return NextResponse.json({ error }, { status });
     }
 }
 
@@ -44,14 +44,14 @@ export async function PATCH(req: NextRequest) {
         if (!id) return NextResponse.json({ error: "ID required" }, { status: 400 });
 
         if (completed !== undefined) {
-            await toggleTodo(id, completed);
+            await toggleTodo(id, completed, session.user.email);
         } else if (title !== undefined) {
-            await updateTodo(id, title, dueDate, visibility);
+            await updateTodo(id, title, dueDate, visibility, session.user.email);
         }
         return NextResponse.json({ ok: true });
     } catch (err: any) {
-        console.error("[API /todos PATCH]", err.message);
-        return NextResponse.json({ error: "Failed to update todo", detail: err.message }, { status: 500 });
+        const { error, status } = sanitizeDbError(err);
+        return NextResponse.json({ error }, { status });
     }
 }
 
@@ -66,7 +66,7 @@ export async function DELETE(req: NextRequest) {
         await deleteTodo(id, session.user.email);
         return NextResponse.json({ ok: true });
     } catch (err: any) {
-        console.error("[API /todos DELETE]", err.message);
-        return NextResponse.json({ error: "Failed to delete todo", detail: err.message }, { status: 500 });
+        const { error, status } = sanitizeDbError(err);
+        return NextResponse.json({ error }, { status });
     }
 }

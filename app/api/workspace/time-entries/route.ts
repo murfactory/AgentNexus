@@ -9,6 +9,7 @@ import {
     updateTimeEntry,
     deleteTimeEntry,
 } from "@/shared/lib/db/workspace-client";
+import { sanitizeDbError } from "@/shared/lib/db/sql-client";
 
 export const runtime = "nodejs";
 
@@ -29,9 +30,8 @@ export async function GET(req: NextRequest) {
 
         return NextResponse.json(entries);
     } catch (err: any) {
-        console.error("[API /time-entries GET]", err.message);
-        const status = err.message?.includes("configuration missing") ? 503 : 500;
-        return NextResponse.json({ error: "Failed to load time entries", detail: err.message }, { status });
+        const { error, status } = sanitizeDbError(err);
+        return NextResponse.json({ error }, { status });
     }
 }
 
@@ -70,8 +70,8 @@ export async function POST(req: NextRequest) {
 
         return NextResponse.json({ error: "Invalid action" }, { status: 400 });
     } catch (err: any) {
-        console.error("[API /time-entries POST]", err.message);
-        return NextResponse.json({ error: "Failed to process time entry", detail: err.message }, { status: 500 });
+        const { error, status } = sanitizeDbError(err);
+        return NextResponse.json({ error }, { status });
     }
 }
 
@@ -86,8 +86,8 @@ export async function PATCH(req: NextRequest) {
         await updateTimeEntry(id, session.user.email, description, ons, internalNote, hauptleistung);
         return NextResponse.json({ ok: true });
     } catch (err: any) {
-        console.error("[API /time-entries PATCH]", err.message);
-        return NextResponse.json({ error: "Failed to update time entry", detail: err.message }, { status: 500 });
+        const { error, status } = sanitizeDbError(err);
+        return NextResponse.json({ error }, { status });
     }
 }
 
@@ -102,7 +102,7 @@ export async function DELETE(req: NextRequest) {
         await deleteTimeEntry(id, session.user.email);
         return NextResponse.json({ ok: true });
     } catch (err: any) {
-        console.error("[API /time-entries DELETE]", err.message);
-        return NextResponse.json({ error: "Failed to delete time entry", detail: err.message }, { status: 500 });
+        const { error, status } = sanitizeDbError(err);
+        return NextResponse.json({ error }, { status });
     }
 }

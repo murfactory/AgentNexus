@@ -47,9 +47,13 @@ export async function getPool(): Promise<sql.ConnectionPool> {
 }
 
 /**
- * Get a pool with RLS session context set.
- * This ensures Row-Level Security filters data for the given user.
- * Call this instead of getPool() in API routes.
+ * @deprecated Race-prone — `sp_set_session_context` may land on a different
+ * pool connection than the subsequent query, so RLS predicates evaluate against
+ * a NULL `user_email` and BLOCK PREDICATE INSERTs fail. Use `withRlsContext()`
+ * which binds both calls to one connection via a transaction.
+ *
+ * Kept temporarily for backward compat — no callers should remain after the
+ * workspace RLS fix.
  */
 export async function getPoolWithContext(userEmail: string): Promise<sql.ConnectionPool> {
     const p = await getPool();
@@ -57,6 +61,79 @@ export async function getPoolWithContext(userEmail: string): Promise<sql.Connect
         .input('email', sql.NVarChar, userEmail)
         .query("EXEC sp_set_session_context @key = N'user_email', @value = @email");
     return p;
+}
+
+/**
+ * Run `fn` with `SESSION_CONTEXT(N'user_email')` set on the SAME physical
+ * connection — required for Row-Level Security predicates (see migration 004).
+ *
+ * Implementation: wraps the work in a `sql.Transaction`. All requests created
+ * via the `req()` factory share the transaction's single connection, so
+ * `sp_set_session_context` and any user query are guaranteed to land together
+ * on one connection. Without this, the singleton pool can put the
+ * `sp_set_session_context` call and the subsequent INSERT on different
+ * connections, leaving `SESSION_CONTEXT('user_email') = NULL` for the INSERT,
+ * which causes Azure SQL's BLOCK PREDICATE to reject the row.
+ *
+ * Use this for any read/write against tables that have an RLS policy
+ * (WorkspaceTodos, WorkspaceNotes, WorkspaceTimeEntries).
+ *
+ * The `req()` factory returns a fresh `sql.Request` bound to the transaction
+ * each call — important because mssql forbids reusing a Request for multiple
+ * `.query()` calls within the same transaction.
+ *
+ * Throws on error — callers decide how to translate (or use `withDb` for the
+ * sanitized wrapper).
+ */
+export async function withRlsContext<T>(
+    userEmail: string,
+    fn: (req: () => sql.Request) => Promise<T>
+): Promise<T> {
+    const pool = await getPool();
+    const tx = new sql.Transaction(pool);
+    await tx.begin();
+    try {
+        await new sql.Request(tx)
+            .input('email', sql.NVarChar, userEmail)
+            .query("EXEC sp_set_session_context @key = N'user_email', @value = @email");
+        const result = await fn(() => new sql.Request(tx));
+        await tx.commit();
+        return result;
+    } catch (err) {
+        try { await tx.rollback(); } catch { /* rollback may fail if tx already aborted */ }
+        throw err;
+    }
+}
+
+/**
+ * Map a thrown DB error onto a `{ error, status }` shape that is safe to send
+ * to the browser. Hides raw SQL/Azure error text (which can leak schema or
+ * predicate logic — see audit F3) while still giving a useful hint for the
+ * common cases.
+ *
+ * Logs the original message via `console.error('[DB Error]', ...)` so server
+ * operators can still debug.
+ */
+export function sanitizeDbError(err: any): { error: string; status: number } {
+    const message: string = err?.message || 'Unknown database error';
+    console.error('[DB Error]', message);
+
+    if (message.includes('configuration missing')) {
+        return { error: 'Datenbank ist nicht konfiguriert. Bitte Administrator kontaktieren.', status: 503 };
+    }
+    if (message.includes('connection') || message.includes('ECONNREFUSED') || message.includes('ETIMEOUT')) {
+        return { error: 'Datenbank-Verbindung fehlgeschlagen. Bitte später erneut versuchen.', status: 503 };
+    }
+    // Azure SQL RLS BLOCK PREDICATE violation — surface as a permission error
+    // (HTTP 403) without leaking the predicate / table name in the response.
+    if (
+        message.includes('block predicate') ||
+        err?.number === 297 ||
+        (err?.code === 'EREQUEST' && message.toLowerCase().includes('block'))
+    ) {
+        return { error: 'Du hast keine Berechtigung für diese Aktion.', status: 403 };
+    }
+    return { error: 'Datenbankfehler — bitte später erneut versuchen.', status: 500 };
 }
 
 /**
@@ -72,15 +149,7 @@ export async function withDb<T>(
         const data = await fn(p);
         return { data };
     } catch (err: any) {
-        const message = err?.message || 'Unknown database error';
-        console.error('[DB Error]', message);
-        if (message.includes('configuration missing')) {
-            return { error: 'Database not configured. Contact your administrator.', status: 503 };
-        }
-        if (message.includes('connection') || message.includes('ECONNREFUSED') || message.includes('ETIMEOUT')) {
-            return { error: 'Database connection failed. Please try again later.', status: 503 };
-        }
-        return { error: message, status: 500 };
+        return sanitizeDbError(err);
     }
 }
 

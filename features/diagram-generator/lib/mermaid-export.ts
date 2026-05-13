@@ -2,8 +2,37 @@
 
 import mermaid from "mermaid";
 import { ensureMermaidInitialized } from "./mermaid-init";
+import { rsmMermaidPalette, rsmThemeVariables, rsmThemeCss, RSM_FONT_FAMILY, type RsmPaletteMode } from "./rsm-palette";
 
 export type ExportBackground = "dark" | "transparent" | "light";
+
+/**
+ * Build front-matter that re-themes a mermaid source for export in the RSM
+ * corporate palette. Applied to every export (dark, light, transparent) so
+ * the SVG/PNG output matches the in-app preview and any diagram authored
+ * without explicit colours stays on-brand.
+ */
+function rsmFrontMatter(mode: RsmPaletteMode): string {
+    const themeVars = rsmThemeVariables(mode);
+    const themeVarBlock = Object.entries(themeVars)
+        .map(([k, v]) => `    ${k}: '${v}'`)
+        .join("\n");
+    const themeCss = rsmThemeCss(mode).replace(/'/g, "''");
+    // fontFamily contains single quotes ('Prelo Book', etc.), so wrap it in
+    // YAML double quotes and escape any embedded double quotes (none today,
+    // but keep it correct for future families).
+    const fontFamilyYaml = `"${RSM_FONT_FAMILY.replace(/"/g, '\\"')}"`;
+    return `---
+config:
+  theme: base
+  themeCSS: '${themeCss}'
+  themeVariables:
+${themeVarBlock}
+    fontFamily: ${fontFamilyYaml}
+    fontSize: '16px'
+---
+`;
+}
 
 function slugify(input: string): string {
     return input
@@ -25,14 +54,16 @@ function triggerDownload(blob: Blob, filename: string) {
 }
 
 /**
- * Re-render mermaid for export. For "light" we inject front-matter to switch
- * to the light theme per-render, leaving the preview's dark theme untouched.
+ * Re-render mermaid for export in the RSM corporate palette. We always
+ * prepend a front-matter block — even for "dark" — so SVG/PNG renders
+ * line up with the in-app preview and don't drift back to mermaid's
+ * built-in dark theme. If the user authored their own front-matter
+ * already, we leave the source untouched.
  */
 async function renderSvgForExport(code: string, bg: ExportBackground): Promise<SVGSVGElement> {
     ensureMermaidInitialized();
-    const effectiveCode = bg === "light"
-        ? `---\nconfig:\n  theme: default\n  themeVariables:\n    fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif'\n---\n${code}`
-        : code;
+    const hasUserFrontMatter = /^\s*---\s*\n/.test(code);
+    const effectiveCode = hasUserFrontMatter ? code : `${rsmFrontMatter(bg)}${code}`;
 
     const tempId = `mermaid-export-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const { svg: svgString } = await mermaid.render(tempId, effectiveCode);
@@ -79,7 +110,7 @@ function prepareSvgForExport(svgEl: SVGSVGElement, bg: ExportBackground): { svg:
         rect.setAttribute("y", "0");
         rect.setAttribute("width", "100%");
         rect.setAttribute("height", "100%");
-        rect.setAttribute("fill", bg === "dark" ? "#0B1120" : "#ffffff");
+        rect.setAttribute("fill", rsmMermaidPalette(bg).bg);
         clone.insertBefore(rect, clone.firstChild);
     }
 

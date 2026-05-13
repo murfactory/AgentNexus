@@ -179,8 +179,11 @@ try {
             // The archive confirm uses window.confirm — accept it.
             page.once('dialog', d => d.accept());
             await archiveBtn.click();
-            await page.waitForURL(/\/projektscoping\/?$/, { timeout: 10000 }).catch(() => {});
-            check('archived and returned to list', /\/projektscoping\/?$/.test(page.url()),
+            // After archive, the page stays on the detail view but the action button
+            // flips to "Projekt wiederherstellen" (unarchive). That's the success signal.
+            await page.waitForSelector('button:has-text("Projekt wiederherstellen")', { timeout: 10000 }).catch(() => {});
+            const unarchiveBtn = await page.$('button:has-text("Projekt wiederherstellen")');
+            check('archived (unarchive button visible)', unarchiveBtn !== null,
                 `url: ${page.url()}`);
         } else {
             console.log('  SKIP  archive button not found — leaving project in list');

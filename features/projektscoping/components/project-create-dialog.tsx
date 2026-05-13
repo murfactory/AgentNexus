@@ -79,6 +79,8 @@ export function ProjectCreateDialog({
                         <label className="flex items-center gap-1.5 text-white">
                             <input
                                 type="radio"
+                                name="region"
+                                value="DE"
                                 checked={region === 'DE'}
                                 onChange={() => setRegion('DE')}
                             />{' '}
@@ -87,6 +89,8 @@ export function ProjectCreateDialog({
                         <label className="flex items-center gap-1.5 text-white">
                             <input
                                 type="radio"
+                                name="region"
+                                value="US"
                                 checked={region === 'US'}
                                 onChange={() => setRegion('US')}
                             />{' '}

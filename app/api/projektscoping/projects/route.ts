@@ -9,7 +9,7 @@ export async function GET() {
     if (denied) return denied;
 
     const projects = await listScopingProjects();
-    return NextResponse.json(projects);
+    return NextResponse.json({ projects });
 }
 
 export async function POST(req: NextRequest) {

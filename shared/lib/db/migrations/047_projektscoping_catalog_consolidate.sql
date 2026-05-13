@@ -102,11 +102,19 @@ GO
 IF EXISTS (SELECT 1 FROM sys.objects WHERE name = 'UQ_ScopeCatalogGroups_region_code' AND type = 'UQ')
     ALTER TABLE ScopeCatalogGroups DROP CONSTRAINT UQ_ScopeCatalogGroups_region_code;
 
+-- Drop the region-based index that blocks the column DROP
+IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ScopeCatalogGroups_region_active' AND object_id = OBJECT_ID('dbo.ScopeCatalogGroups'))
+    DROP INDEX IX_ScopeCatalogGroups_region_active ON ScopeCatalogGroups;
+
 IF COL_LENGTH('dbo.ScopeCatalogGroups', 'region') IS NOT NULL
     ALTER TABLE ScopeCatalogGroups DROP COLUMN region;
 
 IF NOT EXISTS (SELECT 1 FROM sys.objects WHERE name = 'UQ_ScopeCatalogGroups_code' AND type = 'UQ')
     ALTER TABLE ScopeCatalogGroups ADD CONSTRAINT UQ_ScopeCatalogGroups_code UNIQUE (code);
+
+-- Re-create the active-flag index without the now-dropped region column
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ScopeCatalogGroups_active' AND object_id = OBJECT_ID('dbo.ScopeCatalogGroups'))
+    CREATE INDEX IX_ScopeCatalogGroups_active ON ScopeCatalogGroups(is_active);
 GO
 
 -- =============================================

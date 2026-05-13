@@ -443,7 +443,7 @@
     "Projektscoping": {
         "tileLabel": "New Project",
         "pageTitle": "Projects",
-        "createButton": "+ New Project",
+        "createButton": "New Project",
         "createDialog": {
             "title": "Create New Project",
             "name": "Project Name",

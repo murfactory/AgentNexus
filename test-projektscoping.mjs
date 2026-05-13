@@ -1,58 +1,174 @@
+// Projektscoping smoke test.
+//
+// Usage:
+//   node test-projektscoping.mjs                     # local, default password
+//   node test-projektscoping.mjs <baseUrl>           # other env (e.g. prod)
+//   node test-projektscoping.mjs <baseUrl> <pw>      # custom test-account password
+//
+// Exits 0 on full pass, 1 on any assertion failure. Designed to be run
+// autonomously by an agent — every step prints PASS/FAIL with context.
+//
+// What it verifies:
+//   1. Login with the test account works
+//   2. /de/projektscoping renders (no blank-page regression)
+//   3. The "Neues Projekt" button text has no leading "+" (was a double-plus bug)
+//   4. Creating a US project navigates to the detail page
+//   5. The detail counter shows "von 149" (US catalog seed completeness)
+//   6. The created project gets archived again to keep the list clean
+
 import { chromium } from 'playwright';
+
+const baseUrl = process.argv[2] || 'http://localhost:3000';
+const password = process.argv[3] || 'NexusTest2026!';
+const EXPECTED_US_ITEMS = 149;
+
+const failures = [];
+function check(label, cond, detail = '') {
+    if (cond) {
+        console.log(`  PASS  ${label}`);
+    } else {
+        console.log(`  FAIL  ${label}${detail ? ` — ${detail}` : ''}`);
+        failures.push(label);
+    }
+}
+
+console.log(`Projektscoping smoke test → ${baseUrl}`);
 
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 const page = await context.newPage();
 
-const baseUrl = process.argv[2] || 'http://localhost:3000';
-const password = process.argv[3] || 'NexusTest2026!';
+try {
+    // -- 1. Login --
+    console.log('\n[1] Login');
+    await page.goto(`${baseUrl}/api/auth/signin`, { waitUntil: 'networkidle', timeout: 30000 });
 
-console.log(`Testing Projektscoping against: ${baseUrl}`);
+    const localEmailInput = await page.$('input[name="email"]');
+    if (localEmailInput) {
+        console.log('  -> using local credentials provider');
+        await page.fill('input[name="email"]', 'test@rsm-nexus.dev');
+        await page.fill('input[name="password"]', password);
+        await page.click('button:has-text("Sign in with Test Account")');
+    } else {
+        console.log('  -> using Microsoft Entra ID provider');
+        const entraBtn = await page.$('button:has-text("Sign in with Microsoft Entra ID")');
+        if (entraBtn) {
+            await entraBtn.click();
+        } else {
+            await page.click('form[action*="microsoft-entra-id"] button');
+        }
+        
+        // Wait for microsoft login page
+        await page.waitForURL('**/login.microsoftonline.com/**', { timeout: 15000 });
+        
+        // Fill email
+        await page.waitForSelector('input[name="loginfmt"]', { state: 'visible', timeout: 15000 });
+        await page.fill('input[name="loginfmt"]', 'test@rsm-nexus.dev');
+        await page.click('input[type="submit"]');
 
-// --- Login ---
-await page.goto(`${baseUrl}/api/auth/signin`, { waitUntil: 'networkidle', timeout: 30000 });
-await page.fill('input[name="email"]', 'test@rsm-nexus.dev');
-await page.fill('input[name="password"]', password);
-await page.click('button:has-text("Sign in with Test Account")');
-await page.waitForURL('**/de**', { timeout: 15000 }).catch(() => {});
-await page.waitForTimeout(2000);
-console.log(`✓ Logged in → ${page.url()}`);
+        // Fill password
+        await page.waitForSelector('input[name="passwd"]', { state: 'visible', timeout: 15000 });
+        await page.fill('input[name="passwd"]', password);
+        await page.click('input[type="submit"]');
 
-// --- 1. Dashboard ---
-await page.goto(`${baseUrl}/de`, { waitUntil: 'networkidle', timeout: 15000 });
-await page.waitForTimeout(2000);
-await page.screenshot({ path: 'screenshots/projektscoping-dashboard.png', fullPage: true });
-console.log('✓ screenshots/projektscoping-dashboard.png');
+        // Handle "Stay signed in?" prompt (click No / idBtn_Back)
+        try {
+            const staySignedInBtn = await page.waitForSelector('input[id="idBtn_Back"]', { state: 'visible', timeout: 5000 });
+            if (staySignedInBtn) await staySignedInBtn.click();
+        } catch (e) {
+            // Prompt might not appear
+        }
+    }
+    await page.waitForURL('**/de**', { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    check('logged in', !page.url().includes('/api/auth/signin'), `current url: ${page.url()}`);
 
-// --- 2. Liste ---
-await page.goto(`${baseUrl}/de/projektscoping`, { waitUntil: 'networkidle', timeout: 15000 });
-await page.waitForTimeout(2000);
-await page.screenshot({ path: 'screenshots/projektscoping-list.png', fullPage: true });
-console.log('✓ screenshots/projektscoping-list.png');
+    // -- 2. List page renders --
+    console.log('\n[2] List page renders (regression: was blank before #270)');
+    await page.goto(`${baseUrl}/de/projektscoping`, { waitUntil: 'networkidle', timeout: 15000 });
+    await page.waitForTimeout(1500);
+    const createBtn = await page.$('button:has-text("Neues Projekt")');
+    check('"Neues Projekt" button present', createBtn !== null);
+    await page.screenshot({ path: 'screenshots/projektscoping-list.png', fullPage: true });
 
-// --- 3. Admin Catalog (Test-Account has admin role per CLAUDE.md) ---
-await page.goto(`${baseUrl}/de/settings/scope-catalog`, { waitUntil: 'networkidle', timeout: 15000 });
-await page.waitForTimeout(2000);
-await page.screenshot({ path: 'screenshots/projektscoping-admin-catalog.png', fullPage: true });
-console.log('✓ screenshots/projektscoping-admin-catalog.png');
+    // -- 3. Button text has no leading "+" --
+    console.log('\n[3] Button text does not contain literal "+"');
+    if (createBtn) {
+        const txt = (await createBtn.textContent() || '').trim();
+        check('button text === "Neues Projekt"', txt === 'Neues Projekt', `actual: "${txt}"`);
+    } else {
+        check('button text === "Neues Projekt"', false, 'button not found');
+    }
 
-// --- 4. Create a smoke-test project, then visit detail ---
-await page.goto(`${baseUrl}/de/projektscoping`, { waitUntil: 'networkidle', timeout: 15000 });
-await page.waitForTimeout(1000);
-const createBtn = await page.$('button:has-text("Neues Projekt")');
-if (createBtn) {
-  await createBtn.click();
-  await page.waitForTimeout(500);
-  await page.fill('input[maxlength="200"]', `Smoke Test ${new Date().toISOString().slice(0, 19)}`);
-  await page.click('button[type="submit"]');
-  // Dialog closes, we navigate to detail
-  await page.waitForURL(/\/projektscoping\/\d+/, { timeout: 10000 }).catch(() => {});
-  await page.waitForTimeout(2000);
-  await page.screenshot({ path: 'screenshots/projektscoping-detail.png', fullPage: true });
-  console.log('✓ screenshots/projektscoping-detail.png');
-} else {
-  console.log('✗ Create button not found on list page — skipping detail test');
+    // -- 4. Open create dialog and submit --
+    console.log('\n[4] Create US project');
+    let detailUrl = null;
+    if (createBtn) {
+        await createBtn.click();
+        await page.waitForTimeout(500);
+        const projectName = `Smoke ${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}`;
+        await page.fill('input[maxlength="200"]', projectName);
+        // Region defaults to US in the dialog — only assert if the radio/select needs a click.
+        // Look for an explicit US selector if present:
+        const usRadio = await page.$('input[type="radio"][value="US"]');
+        if (usRadio) await usRadio.click();
+        await page.click('button[type="submit"]');
+        await page.waitForURL(/\/projektscoping\/\d+/, { timeout: 10000 }).catch(() => {});
+        await page.waitForTimeout(2000);
+        detailUrl = page.url();
+        check('navigated to detail page', /\/projektscoping\/\d+/.test(detailUrl), `url: ${detailUrl}`);
+        await page.screenshot({ path: 'screenshots/projektscoping-detail.png', fullPage: true });
+    } else {
+        check('navigated to detail page', false, 'create button missing — cannot create');
+    }
+
+    // -- 5. Catalog completeness: 149 US items --
+    console.log(`\n[5] US catalog shows ${EXPECTED_US_ITEMS} items`);
+    if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {
+        const bodyText = await page.locator('body').innerText();
+        const counterMatch = bodyText.match(/von\s+(\d+)\s+Items/i);
+        if (counterMatch) {
+            const total = Number(counterMatch[1]);
+            check(`counter shows "von ${EXPECTED_US_ITEMS} Items"`, total === EXPECTED_US_ITEMS,
+                `found: "von ${total} Items"`);
+        } else {
+            check(`counter shows "von ${EXPECTED_US_ITEMS} Items"`, false,
+                'no "von N Items" pattern found on detail page');
+        }
+    } else {
+        check(`counter shows "von ${EXPECTED_US_ITEMS} Items"`, false, 'no detail page to inspect');
+    }
+
+    // -- 6. Cleanup: archive the smoke project --
+    console.log('\n[6] Archive smoke project (cleanup)');
+    if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {
+        const archiveBtn = await page.$('button:has-text("Projekt archivieren")');
+        if (archiveBtn) {
+            // The archive confirm uses window.confirm — accept it.
+            page.once('dialog', d => d.accept());
+            await archiveBtn.click();
+            await page.waitForURL(/\/projektscoping\/?$/, { timeout: 10000 }).catch(() => {});
+            check('archived and returned to list', /\/projektscoping\/?$/.test(page.url()),
+                `url: ${page.url()}`);
+        } else {
+            console.log('  SKIP  archive button not found — leaving project in list');
+        }
+    } else {
+        console.log('  SKIP  no detail page to archive from');
+    }
+} catch (err) {
+    console.log(`\n  FAIL  uncaught error: ${err.message}`);
+    failures.push(`uncaught: ${err.message}`);
+} finally {
+    await browser.close();
 }
 
-await browser.close();
-console.log('Done.');
+console.log('\n' + '='.repeat(50));
+if (failures.length === 0) {
+    console.log(`PASS  all assertions green (${baseUrl})`);
+    process.exit(0);
+} else {
+    console.log(`FAIL  ${failures.length} assertion(s):`);
+    for (const f of failures) console.log(`  - ${f}`);
+    process.exit(1);
+}

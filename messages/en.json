@@ -527,6 +527,22 @@
             "saved": "Saved",
             "saveFailed": "Save failed",
             "archived": "Archived"
+        },
+        "budget": {
+            "title": "Budget",
+            "dayRate": "Day Rate",
+            "dayRatePlaceholder": "Enter day rate",
+            "complexity": "Complexity",
+            "companies": "Companies",
+            "industry": "Industry",
+            "entityType": "Entity Type",
+            "composite": "Composite",
+            "adminFee": "Admin Fee",
+            "sections": "Sections",
+            "subtotal": "Subtotal",
+            "total": "Total",
+            "adjustment": "Adj",
+            "adjustmentLabel": "Adjustment for this section (days)"
         }
     }
 }

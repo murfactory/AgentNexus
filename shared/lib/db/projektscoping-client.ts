@@ -50,6 +50,11 @@ export interface ScopingProjectRow {
     created_by: string;  // user email; on ScopingProjects, NOT on Projects
     created_at: string;
     updated_at: string;
+    day_rate: number | null;
+    admin_fee_pct: number;
+    complexity_companies: number;
+    complexity_industry: number;
+    complexity_entity_type: number;
 }
 
 export interface ScopingProjectListRow extends ScopingProjectRow {
@@ -65,6 +70,14 @@ export interface ScopingProjectItemRow {
     integration: boolean;
     standard_workflow: boolean;
     comments: string | null;
+    updated_at: string;
+}
+
+export interface ScopingProjectSectionRow {
+    id: number;
+    scoping_project_id: number;
+    catalog_section_id: number;
+    adjustment: number;
     updated_at: string;
 }
 
@@ -413,6 +426,7 @@ export async function createScopingProject(input: {
 export async function getScopingProject(id: number): Promise<{
     project: ScopingProjectListRow;
     items: ScopingProjectItemRow[];
+    sections: ScopingProjectSectionRow[];
 } | null> {
     const pool = await getPool();
 
@@ -434,15 +448,31 @@ export async function getScopingProject(id: number): Promise<{
             WHERE scoping_project_id = @id
         `);
 
+    const sectionsResult = await pool.request()
+        .input('id', sql.Int, id)
+        .query<ScopingProjectSectionRow>(`
+            SELECT * FROM ScopingProjectSections
+            WHERE scoping_project_id = @id
+        `);
+
     return {
         project: headerResult.recordset[0],
         items: itemsResult.recordset,
+        sections: sectionsResult.recordset,
     };
 }
 
 export async function updateScopingProjectHeader(
     id: number,
-    patch: { name?: string; status?: ScopingProjectRow['status'] },
+    patch: {
+        name?: string;
+        status?: 'draft' | 'in_review' | 'won' | 'lost' | 'archived';
+        day_rate?: number | null;
+        admin_fee_pct?: number;
+        complexity_companies?: number;
+        complexity_industry?: number;
+        complexity_entity_type?: number;
+    },
 ): Promise<void> {
     const pool = await getPool();
     const tx = pool.transaction();
@@ -458,16 +488,48 @@ export async function updateScopingProjectHeader(
                     WHERE id = (SELECT project_id FROM ScopingProjects WHERE id = @id)
                 `);
         }
+
+        const setClauses: string[] = ['updated_at = SYSUTCDATETIME()'];
+        const req = tx.request().input('id', sql.Int, id);
+
         if (patch.status !== undefined) {
-            await tx.request()
-                .input('id', sql.Int, id)
-                .input('status', sql.NVarChar(32), patch.status)
-                .query(`
-                    UPDATE ScopingProjects
-                    SET status = @status, updated_at = SYSUTCDATETIME()
-                    WHERE id = @id
-                `);
+            req.input('status', sql.NVarChar(32), patch.status);
+            setClauses.push('status = @status');
         }
+        if (patch.day_rate !== undefined) {
+            if (patch.day_rate === null) {
+                setClauses.push('day_rate = NULL');
+            } else {
+                req.input('day_rate', sql.Decimal(10, 2), patch.day_rate);
+                setClauses.push('day_rate = @day_rate');
+            }
+        }
+        if (patch.admin_fee_pct !== undefined) {
+            req.input('admin_fee_pct', sql.Decimal(5, 4), patch.admin_fee_pct);
+            setClauses.push('admin_fee_pct = @admin_fee_pct');
+        }
+        if (patch.complexity_companies !== undefined) {
+            req.input('complexity_companies', sql.Decimal(6, 3), patch.complexity_companies);
+            setClauses.push('complexity_companies = @complexity_companies');
+        }
+        if (patch.complexity_industry !== undefined) {
+            req.input('complexity_industry', sql.Decimal(6, 3), patch.complexity_industry);
+            setClauses.push('complexity_industry = @complexity_industry');
+        }
+        if (patch.complexity_entity_type !== undefined) {
+            req.input('complexity_entity_type', sql.Decimal(6, 3), patch.complexity_entity_type);
+            setClauses.push('complexity_entity_type = @complexity_entity_type');
+        }
+
+        // Only run the ScopingProjects UPDATE if at least one column besides updated_at was provided
+        if (setClauses.length > 1) {
+            await req.query(`
+                UPDATE ScopingProjects
+                SET ${setClauses.join(', ')}
+                WHERE id = @id
+            `);
+        }
+
         await tx.commit();
     } catch (err) {
         await tx.rollback();
@@ -477,6 +539,33 @@ export async function updateScopingProjectHeader(
 
 export async function archiveScopingProject(id: number): Promise<void> {
     await updateScopingProjectHeader(id, { status: 'archived' });
+}
+
+// =============================================
+// SCOPING PROJECT SECTIONS
+// =============================================
+
+export async function upsertScopingProjectSection(input: {
+    scoping_project_id: number;
+    catalog_section_id: number;
+    adjustment: number;
+}): Promise<void> {
+    const pool = await getPool();
+    await pool.request()
+        .input('sp_id', sql.Int, input.scoping_project_id)
+        .input('cs_id', sql.Int, input.catalog_section_id)
+        .input('adjustment', sql.Decimal(6, 2), input.adjustment)
+        .query(`
+            MERGE INTO ScopingProjectSections AS tgt
+            USING (VALUES (@sp_id, @cs_id, @adjustment)) AS src(sp_id, cs_id, adj)
+              ON tgt.scoping_project_id = src.sp_id
+             AND tgt.catalog_section_id = src.cs_id
+            WHEN MATCHED THEN
+              UPDATE SET adjustment = src.adj, updated_at = SYSUTCDATETIME()
+            WHEN NOT MATCHED THEN
+              INSERT (scoping_project_id, catalog_section_id, adjustment)
+              VALUES (src.sp_id, src.cs_id, src.adj);
+        `);
 }
 
 // =============================================

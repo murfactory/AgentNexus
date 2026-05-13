@@ -13,7 +13,16 @@ export const CreateProjectInput = z.object({
 export const UpdateProjectHeaderInput = z.object({
     name: z.string().min(1).max(200).optional(),
     status: StatusSchema.optional(),
-}).refine(v => v.name !== undefined || v.status !== undefined, { message: 'no fields to update' });
+    day_rate: z.number().min(0).max(100000).nullable().optional(),
+    admin_fee_pct: z.number().min(0).max(1).optional(),
+    complexity_companies: z.number().min(0.01).max(99).optional(),
+    complexity_industry: z.number().min(0.01).max(99).optional(),
+    complexity_entity_type: z.number().min(0.01).max(99).optional(),
+}).refine(v => Object.values(v).some(x => x !== undefined), { message: 'no fields to update' });
+
+export const UpdateProjectSectionInput = z.object({
+    adjustment: z.number().min(-999.99).max(999.99),
+});
 
 export const UpdateProjectItemInput = z.object({
     in_scope: z.boolean().optional(),

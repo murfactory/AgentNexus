@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { ScopeTreeNode, ScopeItemState, CatalogItem } from '../lib/types';
 import { ScopeItemRow } from './scope-item-row';
+import { SectionAdjustmentInput } from './section-adjustment-input';
 
 type ScopedItem = CatalogItem & { state: ScopeItemState };
 
@@ -10,10 +11,16 @@ export function ScopeGroupAccordion({
     group,
     onItemPatch,
     projectRegion,
+    sectionAdjustments,
+    onSectionAdjustmentChange,
+    disabled,
 }: {
     group: ScopeTreeNode;
     onItemPatch: (id: number, patch: Partial<Omit<ScopeItemState, 'deprecated'>>) => Promise<void>;
     projectRegion: 'US' | 'DE';
+    sectionAdjustments: Map<number, number>;
+    onSectionAdjustmentChange: (sectionId: number, value: number) => void;
+    disabled?: boolean;
 }) {
     const [open, setOpen] = useState(false);
     const itemsAll = group.sections.flatMap(s => s.items);
@@ -43,18 +50,36 @@ export function ScopeGroupAccordion({
                             : null;
                         if (singleItem) {
                             return (
-                                <div key={s.id} className="divide-y divide-[#22262b]">
-                                    <ScopeItemRow
-                                        item={{ ...singleItem, name: s.name }}
-                                        onPatch={p => onItemPatch(singleItem.id, p)}
-                                        projectRegion={projectRegion}
-                                    />
+                                <div key={s.id}>
+                                    <div className="mb-1 flex justify-end">
+                                        <SectionAdjustmentInput
+                                            sectionId={s.id}
+                                            initialValue={sectionAdjustments.get(s.id) ?? 0}
+                                            disabled={disabled}
+                                            onCommit={onSectionAdjustmentChange}
+                                        />
+                                    </div>
+                                    <div className="divide-y divide-[#22262b]">
+                                        <ScopeItemRow
+                                            item={{ ...singleItem, name: s.name }}
+                                            onPatch={p => onItemPatch(singleItem.id, p)}
+                                            projectRegion={projectRegion}
+                                        />
+                                    </div>
                                 </div>
                             );
                         }
                         return (
                             <div key={s.id}>
-                                <h3 className="mb-2 text-sm font-medium text-zinc-300">{s.name}</h3>
+                                <div className="mb-2 flex items-center justify-between">
+                                    <h3 className="text-sm font-medium text-zinc-300">{s.name}</h3>
+                                    <SectionAdjustmentInput
+                                        sectionId={s.id}
+                                        initialValue={sectionAdjustments.get(s.id) ?? 0}
+                                        disabled={disabled}
+                                        onCommit={onSectionAdjustmentChange}
+                                    />
+                                </div>
                                 <div className="divide-y divide-[#22262b]">
                                     {(s.items as ScopedItem[]).map(it => (
                                         <ScopeItemRow

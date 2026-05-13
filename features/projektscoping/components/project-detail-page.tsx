@@ -11,11 +11,13 @@ import type {
 type ScopedItem = CatalogItem & { state: ScopeItemState };
 import { ProjectHeader } from './project-header';
 import { ScopeGroupAccordion } from './scope-group-accordion';
+import { BudgetPanel } from './budget-panel';
 
 export function ProjectDetailPage({ projectId }: { projectId: number }) {
     const t = useTranslations('Projektscoping.detail');
     const [project, setProject] = useState<ProjectListItem | null>(null);
     const [tree, setTree] = useState<ScopeTreeNode[]>([]);
+    const [sectionAdjustments, setSectionAdjustments] = useState<Map<number, number>>(new Map());
     const [loading, setLoading] = useState(true);
     const [showAllRegions, setShowAllRegions] = useState(false);
 
@@ -29,8 +31,13 @@ export function ProjectDetailPage({ projectId }: { projectId: number }) {
                 { groups: flat.groups, sections: flat.sections, items: flat.items },
                 detail.items,
             );
+            const adj = new Map<number, number>();
+            for (const s of detail.sections ?? []) {
+                adj.set(s.catalog_section_id, s.adjustment);
+            }
             setProject(detail.project);
             setTree(merged);
+            setSectionAdjustments(adj);
         } finally {
             setLoading(false);
         }
@@ -65,12 +72,36 @@ export function ProjectDetailPage({ projectId }: { projectId: number }) {
         [projectId, load],
     );
 
-    const onHeaderPatch = useCallback(
-        async (patch: { name?: string; status?: ProjectStatus }) => {
-            await projectsApi.patchHeader(projectId, patch);
-            await load();
+    const onSectionAdjustmentChange = useCallback(
+        async (catalogSectionId: number, adjustment: number) => {
+            setSectionAdjustments(prev => {
+                const next = new Map(prev);
+                next.set(catalogSectionId, adjustment);
+                return next;
+            });
+            try {
+                await projectsApi.patchSection(projectId, catalogSectionId, { adjustment });
+            } catch {
+                await load();
+            }
         },
         [projectId, load],
+    );
+
+    const onHeaderPatch = useCallback(
+        async (patch: {
+            name?: string;
+            status?: ProjectStatus;
+            day_rate?: number | null;
+            admin_fee_pct?: number;
+            complexity_companies?: number;
+            complexity_industry?: number;
+            complexity_entity_type?: number;
+        }) => {
+            setProject(prev => (prev ? { ...prev, ...patch } as ProjectListItem : prev));
+            await projectsApi.patchHeader(projectId, patch);
+        },
+        [projectId],
     );
 
     const onArchive = useCallback(async () => {
@@ -94,45 +125,59 @@ export function ProjectDetailPage({ projectId }: { projectId: number }) {
         return <div className="p-6 text-zinc-400">…</div>;
     }
 
+    const isArchived = project.status === 'archived';
+
     return (
-        <div className="p-6 space-y-4">
-            <ProjectHeader project={project} onPatch={onHeaderPatch} />
-            <div className="flex items-center gap-3 text-sm text-zinc-400">
-                <span>{t('counterTemplate', { inScope: counts.inScope, total: counts.total })}</span>
-                <label className="ml-4 flex items-center gap-1.5 text-xs text-zinc-400">
-                    <input
-                        type="checkbox"
-                        checked={showAllRegions}
-                        onChange={e => setShowAllRegions(e.target.checked)}
-                    />
-                    {t('showAllRegions')}
-                </label>
-                {project.status === 'archived' ? (
-                    <button
-                        onClick={onUnarchive}
-                        className="ml-auto text-xs text-emerald-400 hover:underline"
-                    >
-                        {t('unarchiveButton')}
-                    </button>
-                ) : (
-                    <button
-                        onClick={onArchive}
-                        className="ml-auto text-xs text-amber-400 hover:underline"
-                    >
-                        {t('archiveButton')}
-                    </button>
-                )}
+        <div className="grid grid-cols-1 gap-4 p-6 lg:grid-cols-[1fr_320px]">
+            <div className="space-y-4">
+                <ProjectHeader project={project} onPatch={onHeaderPatch} />
+                <div className="flex items-center gap-3 text-sm text-zinc-400">
+                    <span>{t('counterTemplate', { inScope: counts.inScope, total: counts.total })}</span>
+                    <label className="ml-4 flex items-center gap-1.5 text-xs text-zinc-400">
+                        <input
+                            type="checkbox"
+                            checked={showAllRegions}
+                            onChange={e => setShowAllRegions(e.target.checked)}
+                        />
+                        {t('showAllRegions')}
+                    </label>
+                    {project.status === 'archived' ? (
+                        <button
+                            onClick={onUnarchive}
+                            className="ml-auto text-xs text-emerald-400 hover:underline"
+                        >
+                            {t('unarchiveButton')}
+                        </button>
+                    ) : (
+                        <button
+                            onClick={onArchive}
+                            className="ml-auto text-xs text-amber-400 hover:underline"
+                        >
+                            {t('archiveButton')}
+                        </button>
+                    )}
+                </div>
+                <div className="space-y-2">
+                    {tree.map(g => (
+                        <ScopeGroupAccordion
+                            key={g.id}
+                            group={g}
+                            onItemPatch={onItemPatch}
+                            projectRegion={project.region}
+                            sectionAdjustments={sectionAdjustments}
+                            onSectionAdjustmentChange={onSectionAdjustmentChange}
+                            disabled={isArchived}
+                        />
+                    ))}
+                </div>
             </div>
-            <div className="space-y-2">
-                {tree.map(g => (
-                    <ScopeGroupAccordion
-                        key={g.id}
-                        group={g}
-                        onItemPatch={onItemPatch}
-                        projectRegion={project.region}
-                    />
-                ))}
-            </div>
+            <BudgetPanel
+                project={project}
+                tree={tree}
+                sectionAdjustments={sectionAdjustments}
+                disabled={isArchived}
+                onProjectPatch={onHeaderPatch}
+            />
         </div>
     );
 }

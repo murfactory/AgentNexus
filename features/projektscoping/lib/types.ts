@@ -11,6 +11,11 @@ export interface ProjectListItem {
     created_at: string;
     updated_at: string;
     project_id: string;          // Projects.id (UUID)
+    day_rate: number | null;
+    admin_fee_pct: number;
+    complexity_companies: number;
+    complexity_industry: number;
+    complexity_entity_type: number;
 }
 
 export interface CatalogGroup {

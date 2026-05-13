@@ -23,6 +23,10 @@ interface ProjectDetailResponse {
         standard_workflow: boolean;
         comments: string | null;
     }>;
+    sections: Array<{
+        catalog_section_id: number;
+        adjustment: number;
+    }>;
 }
 
 export const projectsApi = {
@@ -37,13 +41,29 @@ export const projectsApi = {
         }),
     detail: (id: number) =>
         jsonFetch<ProjectDetailResponse>(`/api/projektscoping/projects/${id}`),
-    patchHeader: (id: number, patch: { name?: string; status?: ProjectStatus }) =>
+    patchHeader: (
+        id: number,
+        patch: {
+            name?: string;
+            status?: ProjectStatus;
+            day_rate?: number | null;
+            admin_fee_pct?: number;
+            complexity_companies?: number;
+            complexity_industry?: number;
+            complexity_entity_type?: number;
+        },
+    ) =>
         jsonFetch<{ ok: true }>(`/api/projektscoping/projects/${id}`, {
             method: 'PATCH',
             body: JSON.stringify(patch),
         }),
     archive: (id: number) =>
         jsonFetch<{ ok: true }>(`/api/projektscoping/projects/${id}`, { method: 'DELETE' }),
+    patchSection: (projectId: number, catalogSectionId: number, patch: { adjustment: number }) =>
+        jsonFetch<{ ok: true }>(
+            `/api/projektscoping/projects/${projectId}/sections/${catalogSectionId}`,
+            { method: 'PATCH', body: JSON.stringify(patch) },
+        ),
     patchItem: (
         projectId: number,
         catalogItemId: number,

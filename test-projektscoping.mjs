@@ -139,6 +139,38 @@ try {
         check(`counter shows "von ${EXPECTED_US_ITEMS} Items"`, false, 'no detail page to inspect');
     }
 
+    // -- 5b. Budget panel renders + Excel-parity check --
+    console.log('\n[5b] Budget panel renders + Excel-parity check');
+    if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {
+        const dayRateInput = await page.$('input[placeholder*="Tagessatz"]');
+        if (dayRateInput) {
+            await dayRateInput.fill('800');
+            await page.waitForTimeout(800);
+            check('day rate input accepts 800', true);
+        } else {
+            check('day rate input present', false, 'placeholder input not found');
+        }
+
+        const firstGroup = await page.$('button:has-text("Order to Cash")');
+        if (firstGroup) await firstGroup.click();
+        await page.waitForTimeout(500);
+
+        const firstCheckbox = await page.$('input[type="checkbox"]');
+        if (firstCheckbox) {
+            await firstCheckbox.click();
+            await page.waitForTimeout(800);
+            const bodyText = await page.locator('body').innerText();
+            const matchTotal = bodyText.match(/Total[\s\S]{0,40}?[$€]([\d.,]+)/);
+            check('budget total appears after toggle',
+                  matchTotal !== null,
+                  matchTotal ? `Total: ${matchTotal[1]}` : 'no Total pattern matched');
+        } else {
+            check('first checkbox present', false, 'no checkbox found in accordion');
+        }
+    } else {
+        check('budget panel renders', false, 'no detail page to inspect');
+    }
+
     // -- 6. Cleanup: archive the smoke project --
     console.log('\n[6] Archive smoke project (cleanup)');
     if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {

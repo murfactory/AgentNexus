@@ -7,7 +7,6 @@ import { getPool } from './sql-client';
 
 export interface ScopeCatalogGroupRow {
     id: number;
-    region: 'US' | 'DE';
     code: string;
     name: string;
     sort_order: number;
@@ -38,6 +37,7 @@ export interface ScopeCatalogItemRow {
     default_in_scope: boolean;
     is_active: boolean;
     sort_order: number;
+    applicable_regions: 'US' | 'DE' | 'US,DE';
     created_at: string;
     updated_at: string;
 }
@@ -75,33 +75,32 @@ export interface ScopingProjectItemRow {
 export async function getCatalogTree(
     region: 'US' | 'DE',
     includeInactive: boolean = false,
+    includeAllRegions: boolean = false,
 ): Promise<{
     groups: ScopeCatalogGroupRow[];
     sections: ScopeCatalogSectionRow[];
     items: ScopeCatalogItemRow[];
 }> {
     const pool = await getPool();
-    const activeFilter = includeInactive ? '' : 'AND is_active = 1';
 
     const groupsResult = await pool.request()
-        .input('region', sql.NVarChar(8), region)
         .query<ScopeCatalogGroupRow>(`
             SELECT * FROM ScopeCatalogGroups
-            WHERE region = @region ${activeFilter}
+            WHERE 1=1 ${includeInactive ? '' : 'AND is_active = 1'}
             ORDER BY sort_order ASC, id ASC
         `);
 
     const sectionsResult = await pool.request()
-        .input('region', sql.NVarChar(8), region)
         .query<ScopeCatalogSectionRow>(`
             SELECT s.*
             FROM ScopeCatalogSections s
             INNER JOIN ScopeCatalogGroups g ON g.id = s.group_id
-            WHERE g.region = @region
+            WHERE 1=1
               ${includeInactive ? '' : 'AND s.is_active = 1'}
             ORDER BY s.sort_order ASC, s.id ASC
         `);
 
+    const regionClause = includeAllRegions ? '' : `AND i.applicable_regions LIKE '%' + @region + '%'`;
     const itemsResult = await pool.request()
         .input('region', sql.NVarChar(8), region)
         .query<ScopeCatalogItemRow>(`
@@ -109,8 +108,9 @@ export async function getCatalogTree(
             FROM ScopeCatalogItems i
             INNER JOIN ScopeCatalogSections s ON s.id = i.section_id
             INNER JOIN ScopeCatalogGroups g ON g.id = s.group_id
-            WHERE g.region = @region
+            WHERE 1=1
               ${includeInactive ? '' : 'AND i.is_active = 1'}
+              ${regionClause}
             ORDER BY i.sort_order ASC, i.id ASC
         `);
 
@@ -122,21 +122,19 @@ export async function getCatalogTree(
 }
 
 export async function createCatalogGroup(input: {
-    region: 'US' | 'DE';
     code: string;
     name: string;
     sort_order: number;
 }): Promise<ScopeCatalogGroupRow> {
     const pool = await getPool();
     const result = await pool.request()
-        .input('region', sql.NVarChar(8), input.region)
         .input('code', sql.NVarChar(64), input.code)
         .input('name', sql.NVarChar(255), input.name)
         .input('sort_order', sql.Int, input.sort_order)
         .query<ScopeCatalogGroupRow>(`
-            INSERT INTO ScopeCatalogGroups (region, code, name, sort_order)
+            INSERT INTO ScopeCatalogGroups (code, name, sort_order)
             OUTPUT INSERTED.*
-            VALUES (@region, @code, @name, @sort_order)
+            VALUES (@code, @name, @sort_order)
         `);
     return result.recordset[0];
 }
@@ -264,6 +262,7 @@ export async function createCatalogItem(input: {
     multiplier: number;
     default_in_scope: boolean;
     sort_order: number;
+    applicable_regions: 'US' | 'DE' | 'US,DE';
 }): Promise<ScopeCatalogItemRow> {
     const pool = await getPool();
     const result = await pool.request()
@@ -274,17 +273,18 @@ export async function createCatalogItem(input: {
         .input('multiplier', sql.Decimal(6, 3), input.multiplier)
         .input('default_in_scope', sql.Bit, input.default_in_scope ? 1 : 0)
         .input('sort_order', sql.Int, input.sort_order)
+        .input('applicable_regions', sql.NVarChar(16), input.applicable_regions)
         .query<ScopeCatalogItemRow>(`
-            INSERT INTO ScopeCatalogItems (section_id, code, name, description, multiplier, default_in_scope, sort_order)
+            INSERT INTO ScopeCatalogItems (section_id, code, name, description, multiplier, default_in_scope, sort_order, applicable_regions)
             OUTPUT INSERTED.*
-            VALUES (@section_id, @code, @name, @description, @multiplier, @default_in_scope, @sort_order)
+            VALUES (@section_id, @code, @name, @description, @multiplier, @default_in_scope, @sort_order, @applicable_regions)
         `);
     return result.recordset[0];
 }
 
 export async function updateCatalogItem(
     id: number,
-    patch: Partial<Pick<ScopeCatalogItemRow, 'code' | 'name' | 'description' | 'multiplier' | 'default_in_scope' | 'sort_order' | 'is_active' | 'section_id'>>,
+    patch: Partial<Pick<ScopeCatalogItemRow, 'code' | 'name' | 'description' | 'multiplier' | 'default_in_scope' | 'sort_order' | 'is_active' | 'section_id' | 'applicable_regions'>>,
 ): Promise<ScopeCatalogItemRow | null> {
     const setClauses: string[] = ['updated_at = SYSUTCDATETIME()'];
     const pool = await getPool();
@@ -321,6 +321,10 @@ export async function updateCatalogItem(
     if (patch.section_id !== undefined) {
         req.input('section_id', sql.Int, patch.section_id);
         setClauses.push('section_id = @section_id');
+    }
+    if (patch.applicable_regions !== undefined) {
+        req.input('applicable_regions', sql.NVarChar(16), patch.applicable_regions);
+        setClauses.push('applicable_regions = @applicable_regions');
     }
 
     if (setClauses.length === 1) return null;

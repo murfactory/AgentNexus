@@ -479,7 +479,9 @@
             "standardWorkflow": "Std. Workflow",
             "comments": "Comment",
             "commentPlaceholder": "Comment on this item…",
-            "deprecated": "(inactive)"
+            "deprecated": "(inactive)",
+            "showAllRegions": "Show all items",
+            "otherRegionBadge": "other region"
         },
         "admin": {
             "pageTitle": "Scope Catalog",
@@ -507,6 +509,18 @@
                 "sortOrder": "Sort order",
                 "section": "Section",
                 "save": "Save"
+            },
+            "applicableRegions": {
+                "label": "Applicable region",
+                "us": "US",
+                "de": "DE"
+            },
+            "regionFilter": {
+                "label": "Region",
+                "all": "All",
+                "us": "US",
+                "de": "DE",
+                "universal": "Universal"
             }
         },
         "toast": {

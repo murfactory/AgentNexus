@@ -2,24 +2,24 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { catalogApi } from '../../lib/api-client';
-import type { CatalogGroup, Region } from '../../lib/types';
+import type { CatalogGroup } from '../../lib/types';
 
 interface Props {
-    region: Region;
     showInactive: boolean;
     refreshKey: number;
     onChanged: () => void;
 }
 
-export function CatalogGroupsTab({ region, showInactive, refreshKey, onChanged }: Props) {
+export function CatalogGroupsTab({ showInactive, refreshKey, onChanged }: Props) {
     const t = useTranslations('Projektscoping.admin');
     const [groups, setGroups] = useState<Array<Omit<CatalogGroup, 'sections'>>>([]);
 
     useEffect(() => {
-        void catalogApi.tree(region, showInactive).then(flat => {
+        // 'US' arg ignored due to includeAllRegions=true — groups are universal in Phase 1.5.
+        void catalogApi.tree('US', showInactive, true).then(flat => {
             setGroups(flat.groups);
         });
-    }, [region, showInactive, refreshKey]);
+    }, [showInactive, refreshKey]);
 
     return (
         <div className="space-y-3">

@@ -56,13 +56,15 @@ export const projectsApi = {
 };
 
 export const catalogApi = {
-    tree: (region: Region, includeInactive = false) =>
+    tree: (region: Region, includeInactive = false, includeAllRegions = false) =>
         jsonFetch<{
             groups: Array<Omit<CatalogGroup, 'sections'>>;
             sections: Array<Omit<CatalogSection, 'items'>>;
             items: CatalogItem[];
         }>(
-            `/api/projektscoping/catalog?region=${region}${includeInactive ? '&includeInactive=true' : ''}`,
+            `/api/projektscoping/catalog?region=${region}` +
+            (includeInactive ? '&includeInactive=true' : '') +
+            (includeAllRegions ? '&includeAllRegions=true' : ''),
         ),
     createGroup: (b: { region: Region; code: string; name: string; sort_order: number }) =>
         jsonFetch<{ group: CatalogGroup }>('/api/projektscoping/catalog/groups', {
@@ -111,6 +113,7 @@ export const catalogApi = {
         b: Partial<{
             code: string; name: string; description: string | null; multiplier: number;
             default_in_scope: boolean; sort_order: number; is_active: boolean; section_id: number;
+            applicable_regions: 'US' | 'DE' | 'US,DE';
         }>,
     ) =>
         jsonFetch<{ item: CatalogItem }>(`/api/projektscoping/catalog/items/${id}`, {

@@ -3,16 +3,17 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { catalogApi } from '../../lib/api-client';
-import type { CatalogGroup, CatalogSection, CatalogItem, Region } from '../../lib/types';
+import type { CatalogGroup, CatalogSection, CatalogItem } from '../../lib/types';
+import type { RegionFilter } from './catalog-overview';
 
 interface Props {
-    region: Region;
+    regionFilter: RegionFilter;
     showInactive: boolean;
     refreshKey: number;
     onChanged: () => void;
 }
 
-export function CatalogItemsTab({ region, showInactive, refreshKey, onChanged }: Props) {
+export function CatalogItemsTab({ regionFilter, showInactive, refreshKey, onChanged }: Props) {
     const t = useTranslations('Projektscoping.admin');
     const [groups, setGroups] = useState<Array<Omit<CatalogGroup, 'sections'>>>([]);
     const [sections, setSections] = useState<Array<Omit<CatalogSection, 'items'>>>([]);
@@ -21,12 +22,13 @@ export function CatalogItemsTab({ region, showInactive, refreshKey, onChanged }:
     const [sectionFilter, setSectionFilter] = useState<number | 'all'>('all');
 
     useEffect(() => {
-        void catalogApi.tree(region, showInactive).then(flat => {
+        // 'US' arg is ignored due to includeAllRegions=true — Admin sees everything.
+        void catalogApi.tree('US', showInactive, true).then(flat => {
             setGroups(flat.groups);
             setSections(flat.sections);
             setItems(flat.items);
         });
-    }, [region, showInactive, refreshKey]);
+    }, [showInactive, refreshKey]);
 
     const sectionsInGroup = useMemo(
         () => (groupFilter === 'all' ? sections : sections.filter(s => s.group_id === groupFilter)),
@@ -35,6 +37,12 @@ export function CatalogItemsTab({ region, showInactive, refreshKey, onChanged }:
 
     const filteredItems = useMemo(() => {
         let result = items;
+        // Region filter (client-side, since includeAllRegions=true returns all).
+        result = result.filter(it => {
+            if (regionFilter === 'all') return true;
+            if (regionFilter === 'universal') return it.applicable_regions === 'US,DE';
+            return it.applicable_regions.includes(regionFilter);
+        });
         if (sectionFilter !== 'all') {
             result = result.filter(i => i.section_id === sectionFilter);
         } else if (groupFilter !== 'all') {
@@ -42,7 +50,7 @@ export function CatalogItemsTab({ region, showInactive, refreshKey, onChanged }:
             result = result.filter(i => sectionIds.has(i.section_id));
         }
         return result;
-    }, [items, groupFilter, sectionFilter, sectionsInGroup]);
+    }, [items, regionFilter, groupFilter, sectionFilter, sectionsInGroup]);
 
     return (
         <div className="space-y-3">

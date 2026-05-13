@@ -6,9 +6,11 @@ import { ScopeCommentPopover } from './scope-comment-popover';
 export function ScopeItemRow({
     item,
     onPatch,
+    projectRegion,
 }: {
     item: CatalogItem & { state: ScopeItemState };
     onPatch: (p: Partial<Omit<ScopeItemState, 'deprecated'>>) => void;
+    projectRegion: 'US' | 'DE';
 }) {
     const t = useTranslations('Projektscoping.detail');
     return (
@@ -17,6 +19,9 @@ export function ScopeItemRow({
                 {item.name}
                 {item.state.deprecated && (
                     <span className="ml-2 text-xs text-amber-500">{t('deprecated')}</span>
+                )}
+                {!item.applicable_regions.includes(projectRegion) && (
+                    <span className="ml-2 text-xs text-blue-400">{t('otherRegionBadge')}</span>
                 )}
             </span>
             <label className="flex items-center gap-1.5 text-zinc-300">

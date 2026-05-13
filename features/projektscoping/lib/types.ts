@@ -43,6 +43,7 @@ export interface CatalogItem {
     default_in_scope: boolean;
     is_active: boolean;
     sort_order: number;
+    applicable_regions: 'US' | 'DE' | 'US,DE';
 }
 
 export interface ScopeItemState {

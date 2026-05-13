@@ -9,9 +9,11 @@ type ScopedItem = CatalogItem & { state: ScopeItemState };
 export function ScopeGroupAccordion({
     group,
     onItemPatch,
+    projectRegion,
 }: {
     group: ScopeTreeNode;
     onItemPatch: (id: number, patch: Partial<Omit<ScopeItemState, 'deprecated'>>) => Promise<void>;
+    projectRegion: 'US' | 'DE';
 }) {
     const [open, setOpen] = useState(false);
     const itemsAll = group.sections.flatMap(s => s.items);
@@ -45,6 +47,7 @@ export function ScopeGroupAccordion({
                                     <ScopeItemRow
                                         item={{ ...singleItem, name: s.name }}
                                         onPatch={p => onItemPatch(singleItem.id, p)}
+                                        projectRegion={projectRegion}
                                     />
                                 </div>
                             );
@@ -58,6 +61,7 @@ export function ScopeGroupAccordion({
                                             key={it.id}
                                             item={it}
                                             onPatch={p => onItemPatch(it.id, p)}
+                                            projectRegion={projectRegion}
                                         />
                                     ))}
                                 </div>

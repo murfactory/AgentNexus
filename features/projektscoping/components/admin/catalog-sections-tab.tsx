@@ -2,27 +2,27 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { catalogApi } from '../../lib/api-client';
-import type { CatalogGroup, CatalogSection, Region } from '../../lib/types';
+import type { CatalogGroup, CatalogSection } from '../../lib/types';
 
 interface Props {
-    region: Region;
     showInactive: boolean;
     refreshKey: number;
     onChanged: () => void;
 }
 
-export function CatalogSectionsTab({ region, showInactive, refreshKey, onChanged }: Props) {
+export function CatalogSectionsTab({ showInactive, refreshKey, onChanged }: Props) {
     const t = useTranslations('Projektscoping.admin');
     const [groups, setGroups] = useState<Array<Omit<CatalogGroup, 'sections'>>>([]);
     const [sections, setSections] = useState<Array<Omit<CatalogSection, 'items'>>>([]);
     const [groupFilter, setGroupFilter] = useState<number | 'all'>('all');
 
     useEffect(() => {
-        void catalogApi.tree(region, showInactive).then(flat => {
+        // 'US' arg ignored due to includeAllRegions=true — sections are universal in Phase 1.5.
+        void catalogApi.tree('US', showInactive, true).then(flat => {
             setGroups(flat.groups);
             setSections(flat.sections);
         });
-    }, [region, showInactive, refreshKey]);
+    }, [showInactive, refreshKey]);
 
     const filteredSections = useMemo(
         () => (groupFilter === 'all' ? sections : sections.filter(s => s.group_id === groupFilter)),

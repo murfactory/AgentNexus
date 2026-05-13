@@ -17,13 +17,14 @@ export function ProjectDetailPage({ projectId }: { projectId: number }) {
     const [project, setProject] = useState<ProjectListItem | null>(null);
     const [tree, setTree] = useState<ScopeTreeNode[]>([]);
     const [loading, setLoading] = useState(true);
+    const [showAllRegions, setShowAllRegions] = useState(false);
 
     usePageTitle(project?.name ?? '…');
 
     const load = useCallback(async () => {
         try {
             const detail = await projectsApi.detail(projectId);
-            const flat = await catalogApi.tree(detail.project.region);
+            const flat = await catalogApi.tree(detail.project.region, false, showAllRegions);
             const merged = mergeCatalogWithState(
                 { groups: flat.groups, sections: flat.sections, items: flat.items },
                 detail.items,
@@ -33,7 +34,7 @@ export function ProjectDetailPage({ projectId }: { projectId: number }) {
         } finally {
             setLoading(false);
         }
-    }, [projectId]);
+    }, [projectId, showAllRegions]);
 
     useEffect(() => {
         void load();
@@ -98,6 +99,14 @@ export function ProjectDetailPage({ projectId }: { projectId: number }) {
             <ProjectHeader project={project} onPatch={onHeaderPatch} />
             <div className="flex items-center gap-3 text-sm text-zinc-400">
                 <span>{t('counterTemplate', { inScope: counts.inScope, total: counts.total })}</span>
+                <label className="ml-4 flex items-center gap-1.5 text-xs text-zinc-400">
+                    <input
+                        type="checkbox"
+                        checked={showAllRegions}
+                        onChange={e => setShowAllRegions(e.target.checked)}
+                    />
+                    {t('showAllRegions')}
+                </label>
                 {project.status === 'archived' ? (
                     <button
                         onClick={onUnarchive}
@@ -116,7 +125,12 @@ export function ProjectDetailPage({ projectId }: { projectId: number }) {
             </div>
             <div className="space-y-2">
                 {tree.map(g => (
-                    <ScopeGroupAccordion key={g.id} group={g} onItemPatch={onItemPatch} />
+                    <ScopeGroupAccordion
+                        key={g.id}
+                        group={g}
+                        onItemPatch={onItemPatch}
+                        projectRegion={project.region}
+                    />
                 ))}
             </div>
         </div>

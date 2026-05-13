@@ -11,6 +11,7 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: 'region must be US or DE' }, { status: 400 });
     }
     const includeInactive = req.nextUrl.searchParams.get('includeInactive') === 'true';
-    const tree = await getCatalogTree(region, includeInactive);
+    const includeAllRegions = req.nextUrl.searchParams.get('includeAllRegions') === 'true';
+    const tree = await getCatalogTree(region, includeInactive, includeAllRegions);
     return NextResponse.json(tree);
 }

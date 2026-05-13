@@ -55,3 +55,6 @@ scripts/out/
 # local-only: cost.json (per-machine token spend) and cache/ (rebuilt locally, can be large)
 graphify-out/cost.json
 graphify-out/cache/
+
+# brainstorm companion mockups
+.superpowers/

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const RegionSchema = z.enum(['US', 'DE']);
+export const ApplicableRegionsSchema = z.enum(['US', 'DE', 'US,DE']);
 export const StatusSchema = z.enum(['draft', 'in_review', 'won', 'lost', 'archived']);
 
 export const CreateProjectInput = z.object({
@@ -24,7 +25,6 @@ export const UpdateProjectItemInput = z.object({
 const CodeRegex = /^[a-z0-9-]+$/;
 
 export const CreateCatalogGroupInput = z.object({
-    region: RegionSchema,
     code: z.string().min(1).max(128).regex(CodeRegex),
     name: z.string().min(1).max(255),
     sort_order: z.number().int().min(0).default(0),
@@ -59,6 +59,7 @@ export const CreateCatalogItemInput = z.object({
     multiplier: z.number().min(0).max(10),
     default_in_scope: z.boolean().default(false),
     sort_order: z.number().int().min(0).default(0),
+    applicable_regions: ApplicableRegionsSchema.default('US,DE'),
 });
 export const UpdateCatalogItemInput = z.object({
     code: z.string().min(1).max(128).regex(CodeRegex).optional(),
@@ -69,4 +70,5 @@ export const UpdateCatalogItemInput = z.object({
     sort_order: z.number().int().min(0).optional(),
     is_active: z.boolean().optional(),
     section_id: z.number().int().positive().optional(),
+    applicable_regions: ApplicableRegionsSchema.optional(),
 });

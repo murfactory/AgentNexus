@@ -13,14 +13,24 @@ export function CatalogItemForm({
     sections: Array<Omit<CatalogSection, 'items'>>;
 }) {
     const t = useTranslations('Projektscoping.admin.form');
+    const tAdmin = useTranslations('Projektscoping.admin');
     const router = useRouter();
     const [form, setForm] = useState(item);
+    const [appliesUS, setAppliesUS] = useState(item?.applicable_regions?.includes('US') ?? true);
+    const [appliesDE, setAppliesDE] = useState(item?.applicable_regions?.includes('DE') ?? true);
     const [busy, setBusy] = useState(false);
+
+    const noRegion = !appliesUS && !appliesDE;
 
     async function save(e: React.FormEvent) {
         e.preventDefault();
+        if (noRegion) return;
         setBusy(true);
         try {
+            const applicable_regions: 'US' | 'DE' | 'US,DE' =
+                appliesUS && appliesDE ? 'US,DE' :
+                appliesUS ? 'US' :
+                appliesDE ? 'DE' : 'US,DE';   // safety fallback, save-button is disabled when both off
             await catalogApi.patchItem(item.id, {
                 name: form.name,
                 description: form.description,
@@ -29,6 +39,7 @@ export function CatalogItemForm({
                 default_in_scope: form.default_in_scope,
                 is_active: form.is_active,
                 sort_order: form.sort_order,
+                applicable_regions,
             });
             router.push('/settings/scope-catalog');
         } finally {
@@ -109,9 +120,37 @@ export function CatalogItemForm({
                     className={inputCls}
                 />
             </label>
+            <div className="mb-3">
+                <label className="block text-sm font-medium text-zinc-300 mb-1">
+                    {tAdmin('applicableRegions.label')}
+                </label>
+                <div className="flex gap-4">
+                    <label className="flex items-center gap-2 text-sm text-zinc-300">
+                        <input
+                            type="checkbox"
+                            checked={appliesUS}
+                            onChange={e => setAppliesUS(e.target.checked)}
+                        />
+                        {tAdmin('applicableRegions.us')}
+                    </label>
+                    <label className="flex items-center gap-2 text-sm text-zinc-300">
+                        <input
+                            type="checkbox"
+                            checked={appliesDE}
+                            onChange={e => setAppliesDE(e.target.checked)}
+                        />
+                        {tAdmin('applicableRegions.de')}
+                    </label>
+                </div>
+                {noRegion && (
+                    <p className="mt-1 text-xs text-red-400">
+                        Mindestens eine Region muss gewählt sein.
+                    </p>
+                )}
+            </div>
             <button
                 type="submit"
-                disabled={busy}
+                disabled={busy || noRegion}
                 className="rounded bg-emerald-600 px-3 py-1.5 text-sm text-white hover:bg-emerald-500 disabled:opacity-50"
             >
                 {t('save')}

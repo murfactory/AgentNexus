@@ -25,12 +25,12 @@ const CodeRegex = /^[a-z0-9-]+$/;
 
 export const CreateCatalogGroupInput = z.object({
     region: RegionSchema,
-    code: z.string().min(1).max(64).regex(CodeRegex),
+    code: z.string().min(1).max(128).regex(CodeRegex),
     name: z.string().min(1).max(255),
     sort_order: z.number().int().min(0).default(0),
 });
 export const UpdateCatalogGroupInput = z.object({
-    code: z.string().min(1).max(64).regex(CodeRegex).optional(),
+    code: z.string().min(1).max(128).regex(CodeRegex).optional(),
     name: z.string().min(1).max(255).optional(),
     sort_order: z.number().int().min(0).optional(),
     is_active: z.boolean().optional(),
@@ -38,13 +38,13 @@ export const UpdateCatalogGroupInput = z.object({
 
 export const CreateCatalogSectionInput = z.object({
     group_id: z.number().int().positive(),
-    code: z.string().min(1).max(64).regex(CodeRegex),
+    code: z.string().min(1).max(128).regex(CodeRegex),
     name: z.string().min(1).max(255),
     sort_order: z.number().int().min(0).default(0),
     default_multiplier: z.number().min(0).max(10).default(0),
 });
 export const UpdateCatalogSectionInput = z.object({
-    code: z.string().min(1).max(64).regex(CodeRegex).optional(),
+    code: z.string().min(1).max(128).regex(CodeRegex).optional(),
     name: z.string().min(1).max(255).optional(),
     sort_order: z.number().int().min(0).optional(),
     default_multiplier: z.number().min(0).max(10).optional(),
@@ -53,7 +53,7 @@ export const UpdateCatalogSectionInput = z.object({
 
 export const CreateCatalogItemInput = z.object({
     section_id: z.number().int().positive(),
-    code: z.string().min(1).max(64).regex(CodeRegex),
+    code: z.string().min(1).max(128).regex(CodeRegex),
     name: z.string().min(1).max(255),
     description: z.string().nullable().optional(),
     multiplier: z.number().min(0).max(10),
@@ -61,7 +61,7 @@ export const CreateCatalogItemInput = z.object({
     sort_order: z.number().int().min(0).default(0),
 });
 export const UpdateCatalogItemInput = z.object({
-    code: z.string().min(1).max(64).regex(CodeRegex).optional(),
+    code: z.string().min(1).max(128).regex(CodeRegex).optional(),
     name: z.string().min(1).max(255).optional(),
     description: z.string().nullable().optional(),
     multiplier: z.number().min(0).max(10).optional(),

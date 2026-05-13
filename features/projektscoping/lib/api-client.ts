@@ -26,8 +26,10 @@ interface ProjectDetailResponse {
 }
 
 export const projectsApi = {
-    list: () =>
-        jsonFetch<{ projects: ProjectListItem[] }>('/api/projektscoping/projects'),
+    list: (filter: 'active' | 'archived' = 'active') =>
+        jsonFetch<{ projects: ProjectListItem[] }>(
+            `/api/projektscoping/projects?status=${filter}`,
+        ),
     create: (input: { name: string; description?: string | null; region: Region }) =>
         jsonFetch<{ project: ProjectListItem }>('/api/projektscoping/projects', {
             method: 'POST',

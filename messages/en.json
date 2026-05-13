@@ -456,7 +456,10 @@
         },
         "list": {
             "empty": "No projects yet.",
+            "emptyArchive": "No archived projects.",
             "updated": "Updated",
+            "tabActive": "Active",
+            "tabArchived": "Archive",
             "status": {
                 "draft": "Draft",
                 "in_review": "In Review",
@@ -469,6 +472,8 @@
             "counterTemplate": "{inScope} of {total} items in scope",
             "archiveButton": "Archive project",
             "archiveConfirm": "Really archive this project?",
+            "unarchiveButton": "Restore project",
+            "unarchiveConfirm": "Really restore this project?",
             "inScope": "In Scope",
             "integration": "Integration",
             "standardWorkflow": "Std. Workflow",

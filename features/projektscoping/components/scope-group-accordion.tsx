@@ -31,20 +31,39 @@ export function ScopeGroupAccordion({
             </button>
             {open && (
                 <div className="border-t border-[#2d3136] px-4 py-3 space-y-4">
-                    {group.sections.map(s => (
-                        <div key={s.id}>
-                            <h3 className="mb-2 text-sm font-medium text-zinc-300">{s.name}</h3>
-                            <div className="divide-y divide-[#22262b]">
-                                {(s.items as ScopedItem[]).map(it => (
+                    {group.sections.map(s => {
+                        // Flatten 1-item sections: render the item directly with the
+                        // section's name. Avoids the "header / nearly-identical-row" doubling
+                        // (e.g. "Quality Management" / "Quality Management") in groups where
+                        // every section is a single feature.
+                        const singleItem = s.items.length === 1
+                            ? (s.items[0] as ScopedItem)
+                            : null;
+                        if (singleItem) {
+                            return (
+                                <div key={s.id} className="divide-y divide-[#22262b]">
                                     <ScopeItemRow
-                                        key={it.id}
-                                        item={it}
-                                        onPatch={p => onItemPatch(it.id, p)}
+                                        item={{ ...singleItem, name: s.name }}
+                                        onPatch={p => onItemPatch(singleItem.id, p)}
                                     />
-                                ))}
+                                </div>
+                            );
+                        }
+                        return (
+                            <div key={s.id}>
+                                <h3 className="mb-2 text-sm font-medium text-zinc-300">{s.name}</h3>
+                                <div className="divide-y divide-[#22262b]">
+                                    {(s.items as ScopedItem[]).map(it => (
+                                        <ScopeItemRow
+                                            key={it.id}
+                                            item={it}
+                                            onPatch={p => onItemPatch(it.id, p)}
+                                        />
+                                    ))}
+                                </div>
                             </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
             )}
         </div>

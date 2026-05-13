@@ -456,7 +456,10 @@
         },
         "list": {
             "empty": "Noch keine Projekte angelegt.",
+            "emptyArchive": "Keine archivierten Projekte.",
             "updated": "Aktualisiert",
+            "tabActive": "Aktive",
+            "tabArchived": "Archiv",
             "status": {
                 "draft": "Entwurf",
                 "in_review": "In Review",
@@ -469,6 +472,8 @@
             "counterTemplate": "{inScope} von {total} Items in Scope",
             "archiveButton": "Projekt archivieren",
             "archiveConfirm": "Projekt wirklich archivieren?",
+            "unarchiveButton": "Projekt wiederherstellen",
+            "unarchiveConfirm": "Projekt wirklich wiederherstellen?",
             "inScope": "In Scope",
             "integration": "Integration",
             "standardWorkflow": "Std. Workflow",

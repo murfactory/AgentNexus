@@ -78,6 +78,12 @@ export function ProjectDetailPage({ projectId }: { projectId: number }) {
         await load();
     }, [projectId, load, t]);
 
+    const onUnarchive = useCallback(async () => {
+        if (!confirm(t('unarchiveConfirm'))) return;
+        await projectsApi.patchHeader(projectId, { status: 'draft' });
+        await load();
+    }, [projectId, load, t]);
+
     const counts = useMemo(() => {
         const all = tree.flatMap(g => g.sections.flatMap(s => s.items));
         return { inScope: all.filter(i => i.state.in_scope).length, total: all.length };
@@ -92,12 +98,21 @@ export function ProjectDetailPage({ projectId }: { projectId: number }) {
             <ProjectHeader project={project} onPatch={onHeaderPatch} />
             <div className="flex items-center gap-3 text-sm text-zinc-400">
                 <span>{t('counterTemplate', { inScope: counts.inScope, total: counts.total })}</span>
-                <button
-                    onClick={onArchive}
-                    className="ml-auto text-xs text-amber-400 hover:underline"
-                >
-                    {t('archiveButton')}
-                </button>
+                {project.status === 'archived' ? (
+                    <button
+                        onClick={onUnarchive}
+                        className="ml-auto text-xs text-emerald-400 hover:underline"
+                    >
+                        {t('unarchiveButton')}
+                    </button>
+                ) : (
+                    <button
+                        onClick={onArchive}
+                        className="ml-auto text-xs text-amber-400 hover:underline"
+                    >
+                        {t('archiveButton')}
+                    </button>
+                )}
             </div>
             <div className="space-y-2">
                 {tree.map(g => (

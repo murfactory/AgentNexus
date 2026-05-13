@@ -4,11 +4,13 @@ import { auth } from '@/auth';
 import { listScopingProjects, createScopingProject } from '@/shared/lib/db/projektscoping-client';
 import { CreateProjectInput } from '@/features/projektscoping/lib/schemas';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
     const denied = await requireTileAccess('projektscoping');
     if (denied) return denied;
 
-    const projects = await listScopingProjects();
+    const status = req.nextUrl.searchParams.get('status');
+    const filter: 'active' | 'archived' = status === 'archived' ? 'archived' : 'active';
+    const projects = await listScopingProjects(filter);
     return NextResponse.json({ projects });
 }
 

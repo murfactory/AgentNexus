@@ -342,14 +342,19 @@ export async function softDeleteCatalogItem(id: number): Promise<void> {
 // SCOPING PROJECTS
 // =============================================
 
-export async function listScopingProjects(): Promise<ScopingProjectListRow[]> {
+export async function listScopingProjects(
+    filter: 'active' | 'archived' = 'active',
+): Promise<ScopingProjectListRow[]> {
     const pool = await getPool();
+    const whereClause = filter === 'archived'
+        ? "sp.status = 'archived'"
+        : "sp.status <> 'archived'";
     const result = await pool.request()
         .query<ScopingProjectListRow>(`
             SELECT sp.*, p.name, p.description
             FROM ScopingProjects sp
             INNER JOIN Projects p ON p.id = sp.project_id
-            WHERE sp.status <> 'archived'
+            WHERE ${whereClause}
             ORDER BY sp.updated_at DESC
         `);
     return result.recordset;

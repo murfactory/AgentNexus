@@ -10,6 +10,9 @@ export interface McpContext {
   allowedCustomerSlugs: string[] | "*";
   hasKnowledgeTile: boolean;
   transport: "mcp" | "rest";
+  /** Raw Entra bearer token forwarded from the request Authorization header.
+   *  Used by DevOps handlers to construct AzureDevOpsService (OBO-style). */
+  adoToken: string;
 }
 
 export class AuthError extends Error {
@@ -55,5 +58,6 @@ export async function authenticateAndBuildContext(
     allowedCustomerSlugs: allowed,
     hasKnowledgeTile,
     transport,
+    adoToken: token,
   };
 }

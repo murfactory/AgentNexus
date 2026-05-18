@@ -18,20 +18,20 @@
 // (session termination) on the same URL, as required by the 2025-03-26
 // Streamable HTTP spec.
 //
-// Auth + rate-limit are wired up-front identically to the plan's intent:
+// Auth is wired up-front identically to the plan's intent:
 //   GET/DELETE: auth required, no per-call rate-limit (those are long-lived
 //     SSE streams / cleanup).
-//   POST: auth required, and `CallToolRequestSchema` handler additionally
-//     asserts rate-limit per userId before dispatch.
+//   POST: auth required, and `CallToolRequestSchema` handler delegates all
+//     gates to dispatchTool: opt-in → tile gate → rate-limit → validate → handler.
 import { NextRequest } from "next/server";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { ListToolsRequestSchema, CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { authenticateAndBuildContext, AuthError, type McpContext } from "@/shared/lib/mcp/auth/context";
-import { assertRateLimit, RateLimitError } from "@/shared/lib/mcp/rate-limit";
-import { dispatchTool } from "@/shared/lib/mcp/handlers";
-import { TOOL_DESCRIPTIONS } from "@/shared/lib/mcp/tool-descriptions";
+import { TOOLS_JSON_SCHEMAS } from "@/shared/lib/mcp/tools";
 import { sseSessions } from "@/shared/lib/mcp/sse-sessions";
+import { dispatchTool } from "@/shared/lib/mcp/dispatch";
+import { mcpError } from "@/shared/lib/mcp/mcp-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,8 +49,10 @@ function authErrorResponse(e: unknown): Response {
  * Creates a fresh MCP `Server` bound to the per-request auth `ctx`.
  *
  * The server exposes two request handlers:
- *   - `tools/list` -> TOOL_DESCRIPTIONS
- *   - `tools/call` -> dispatchTool(name, args, ctx) with rate-limit
+ *   - `tools/list` -> TOOLS (from @/shared/lib/mcp/tools), with inputSchemas
+ *     converted to JSON-schema via z.toJSONSchema for MCP wire compatibility.
+ *   - `tools/call` -> dispatchTool(name, args, ctx) which runs the full
+ *     middleware pipeline: opt-in → tile gate → rate-limit → validate → handler.
  */
 function buildMcpServer(ctx: McpContext): Server {
   const server = new Server(
@@ -59,37 +61,19 @@ function buildMcpServer(ctx: McpContext): Server {
   );
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: TOOL_DESCRIPTIONS as any,
+    tools: TOOLS_JSON_SCHEMAS,
   }));
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    try {
-      assertRateLimit(ctx.userId);
-    } catch (e) {
-      if (e instanceof RateLimitError) {
-        return {
-          content: [{
-            type: "text",
-            text: `Rate-Limit überschritten. Retry in ${Math.ceil(e.retryAfterMs / 1000)}s.`,
-          }],
-          isError: true,
-        };
-      }
-      throw e;
-    }
-
     const { name, arguments: args } = request.params;
-    try {
-      const result = await dispatchTool(name, args ?? {}, ctx);
-      return {
-        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
-      };
-    } catch (e: any) {
-      return {
-        content: [{ type: "text", text: `Error: ${e?.message ?? String(e)}` }],
-        isError: true,
-      };
+
+    const dispatch = await dispatchTool(name, args ?? {}, ctx);
+    if (dispatch.isError) {
+      return mcpError(dispatch.errorCode, dispatch.errorMessage);
     }
+    return {
+      content: [{ type: "text", text: JSON.stringify(dispatch.result, null, 2) }],
+    };
   });
 
   return server;

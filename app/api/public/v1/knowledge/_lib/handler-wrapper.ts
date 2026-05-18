@@ -1,7 +1,8 @@
 // app/api/public/v1/knowledge/_lib/handler-wrapper.ts
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateAndBuildContext, AuthError } from "@/shared/lib/mcp/auth/context";
-import { assertRateLimit, RateLimitError } from "@/shared/lib/mcp/rate-limit";
+import { checkRateLimit } from "@/shared/lib/mcp/rate-limit";
+import { requireMcpEnabled } from "@/shared/lib/mcp/auth/require-mcp-enabled";
 
 export async function handleRestCall<T>(
   req: NextRequest, fn: (ctx: Awaited<ReturnType<typeof authenticateAndBuildContext>>) => Promise<T>,
@@ -13,13 +14,20 @@ export async function handleRestCall<T>(
     return NextResponse.json({ error: "Auth failed" }, { status: 500 });
   }
 
-  try { assertRateLimit(ctx.userId); }
-  catch (e) {
-    if (e instanceof RateLimitError) {
-      return NextResponse.json({ error: "rate_limit_exceeded", retry_after_seconds: Math.ceil(e.retryAfterMs / 1000) },
-        { status: 429, headers: { "Retry-After": String(Math.ceil(e.retryAfterMs / 1000)) } });
-    }
-    throw e;
+  // Opt-in gate: block users without mcp_enabled = true.
+  const optIn = await requireMcpEnabled(ctx);
+  if (!optIn.ok) {
+    return NextResponse.json(optIn.body, { status: optIn.httpStatus });
+  }
+
+  // All V1 REST tools are read operations.
+  const limit = checkRateLimit(ctx.userEmail, "read");
+  if (!limit.ok) {
+    const retrySec = limit.retryAfterSec ?? 1;
+    return NextResponse.json(
+      { error: "rate_limit_exceeded", retry_after_seconds: retrySec },
+      { status: 429, headers: { "Retry-After": String(retrySec) } },
+    );
   }
 
   try {

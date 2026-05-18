@@ -41,3 +41,13 @@ AZURE_OPENAI_API_VERSION=2024-12-01-preview
 # SHAREPOINT_TENANT_ID=[fallback to AUTH_MICROSOFT_ENTRA_ID_TENANT_ID if unset]
 # SHAREPOINT_CLIENT_ID=[app registration id]
 # SHAREPOINT_CLIENT_SECRET=[client secret]
+
+# ───────────────────────────────────────────────────────────────────
+# MCP Server — Rate-Limiting (leaky-bucket, in-memory per instance)
+# Split buckets: read ops (default 60/min) vs write ops (default 20/min).
+# MCP_RATE_LIMIT_PER_MIN is the legacy V1 var; if set and
+#   MCP_READ_RATE_LIMIT_PER_MIN is NOT set, it is used as the read limit.
+# ───────────────────────────────────────────────────────────────────
+MCP_READ_RATE_LIMIT_PER_MIN=60
+MCP_WRITE_RATE_LIMIT_PER_MIN=20
+# MCP_RATE_LIMIT_PER_MIN=60  # deprecated — use MCP_READ_RATE_LIMIT_PER_MIN instead

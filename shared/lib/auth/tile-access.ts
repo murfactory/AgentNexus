@@ -3,6 +3,20 @@ import { auth } from "@/auth";
 import { getUserByEmail, getTileAccessMap } from "@/shared/lib/db/workspace-client";
 
 /**
+ * Non-throwing tile access check by email and tile key.
+ * Admins always have access. Returns false if user is not found.
+ * Used by the MCP route for per-tool tile gating (Bearer-token auth context,
+ * where session cookies are unavailable).
+ */
+export async function hasTileAccess(userEmail: string, tileKey: string): Promise<boolean> {
+    const user = await getUserByEmail(userEmail);
+    if (!user) return false;
+    if (user.role === "admin") return true;
+    const tiles = await getTileAccessMap(user.id);
+    return tiles[tileKey] === true;
+}
+
+/**
  * Route-to-tile mapping: which tile key governs access to which API routes.
  */
 const ROUTE_TILE_MAP: Record<string, string> = {

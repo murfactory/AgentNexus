@@ -1,12 +1,16 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { usePageTitle } from '@/shared/components/page-title';
 import {
-    projectsApi, modificationsApi,
+    projectsApi, catalogApi, modificationsApi,
     type CreateModificationBody, type UpdateModificationBody,
 } from '../lib/api-client';
-import type { Modification, ProjectListItem, ProjectStatus } from '../lib/types';
+import { mergeCatalogWithState } from '../lib/catalog-merge';
+import { computeLicensingTotals } from '../lib/licensing';
+import type {
+    Modification, ProjectListItem, ProjectStatus, ScopingProjectLicense, ScopeTreeNode,
+} from '../lib/types';
 import { ProjectHeader } from './project-header';
 import { ProjectTabs } from './project-tabs';
 import { ModificationsTable } from './modifications-table';
@@ -15,6 +19,9 @@ import { BudgetPanel } from './budget-panel';
 export function ProjectTechnicalPage({ projectId }: { projectId: number }) {
     const t = useTranslations('Projektscoping.technical');
     const [project, setProject] = useState<ProjectListItem | null>(null);
+    const [tree, setTree] = useState<ScopeTreeNode[]>([]);
+    const [sectionAdjustments, setSectionAdjustments] = useState<Map<number, number>>(new Map());
+    const [licenses, setLicenses] = useState<ScopingProjectLicense[]>([]);
     const [modifications, setModifications] = useState<Modification[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -23,7 +30,19 @@ export function ProjectTechnicalPage({ projectId }: { projectId: number }) {
     const load = useCallback(async () => {
         try {
             const detail = await projectsApi.detail(projectId);
+            const flat = await catalogApi.tree(detail.project.region, false, false);
+            const merged = mergeCatalogWithState(
+                { groups: flat.groups, sections: flat.sections, items: flat.items },
+                detail.items,
+            );
+            const adj = new Map<number, number>();
+            for (const s of detail.sections ?? []) {
+                adj.set(s.catalog_section_id, s.adjustment);
+            }
             setProject(detail.project);
+            setTree(merged);
+            setSectionAdjustments(adj);
+            setLicenses(detail.licenses ?? []);
             setModifications(detail.modifications ?? []);
         } finally {
             setLoading(false);
@@ -59,6 +78,22 @@ export function ProjectTechnicalPage({ projectId }: { projectId: number }) {
         try { await projectsApi.patchHeader(projectId, patch); } catch { await load(); }
     }, [projectId, load]);
 
+    const licensingTotals = useMemo(
+        () => computeLicensingTotals(
+            licenses.map(l => ({
+                id: l.id,
+                catalog_unit_price: l.catalog_unit_price,
+                catalog_name: l.catalog_name,
+                custom_name: l.custom_name,
+                unit_price_override: l.unit_price_override,
+                qty: l.qty,
+                billing_cycle: l.billing_cycle,
+            })),
+            project?.region ?? 'US',
+        ),
+        [licenses, project?.region],
+    );
+
     if (loading || !project) {
         return <div className="p-6 text-zinc-400">…</div>;
     }
@@ -81,10 +116,11 @@ export function ProjectTechnicalPage({ projectId }: { projectId: number }) {
             </div>
             <BudgetPanel
                 project={project}
-                tree={[]}
-                sectionAdjustments={new Map()}
+                tree={tree}
+                sectionAdjustments={sectionAdjustments}
                 modifications={modifications}
-                licenses={[]}
+                licenses={licenses}
+                licensingTotals={licensingTotals}
                 disabled={isArchived}
                 onProjectPatch={onHeaderPatch}
             />

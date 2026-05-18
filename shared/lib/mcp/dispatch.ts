@@ -12,6 +12,9 @@
 //
 // Returning a typed DispatchResult instead of throwing keeps the caller code
 // flat: a single `if (dispatch.isError)` covers all failure modes.
+//
+// tile: "*" (wildcard) — used by generic tools like mcp_get_job. Caller passes
+// the tile gate if they have access to AT LEAST ONE of the pilot tiles.
 
 import { TOOLS_BY_NAME } from "./tools";
 import type { McpContext } from "./auth/context";
@@ -19,6 +22,16 @@ import { isMcpEnabled } from "./mcp-user-settings";
 import { hasTileAccess } from "@/shared/lib/auth/tile-access";
 import { checkRateLimit } from "./rate-limit";
 import { McpError } from "./scope/errors";
+
+// Pilot tiles: any user with access to at least one of these passes the wildcard gate.
+const PILOT_TILES = ["knowledge", "workspace", "devops", "resource-planner", "projektplaner"] as const;
+
+async function hasAnyPilotTileAccess(userEmail: string): Promise<boolean> {
+  for (const tile of PILOT_TILES) {
+    if (await hasTileAccess(userEmail, tile)) return true;
+  }
+  return false;
+}
 
 export type DispatchResult =
   | { isError: true; errorCode: string; errorMessage: string }
@@ -54,11 +67,21 @@ export async function dispatchTool(
     };
   }
 
-  if (!(await hasTileAccess(ctx.userEmail, tool.tile))) {
+  // tile: "*" = wildcard — caller must have at least one pilot tile.
+  // Any specific tile key performs a direct access check.
+  const tileAllowed =
+    tool.tile === "*"
+      ? await hasAnyPilotTileAccess(ctx.userEmail)
+      : await hasTileAccess(ctx.userEmail, tool.tile);
+
+  if (!tileAllowed) {
     return {
       isError: true,
       errorCode: "tile_forbidden",
-      errorMessage: `Tile '${tool.tile}' required.`,
+      errorMessage:
+        tool.tile === "*"
+          ? "No MCP pilot tile access found."
+          : `Tile '${tool.tile}' required.`,
     };
   }
 

@@ -8,6 +8,8 @@ import { KNOWLEDGE_TOOLS } from "./knowledge";
 import { WORKSPACE_TOOLS } from "./workspace";
 import { DEVOPS_TOOLS } from "./devops";
 import { RESOURCE_PLANNER_TOOLS } from "./resource-planner";
+import { PROJEKTPLANER_TOOLS } from "./projektplaner";
+import { GENERIC_TOOLS } from "./generic";
 import type { McpToolDef } from "@/shared/lib/mcp/types";
 
 export const TOOLS: McpToolDef[] = [
@@ -15,6 +17,8 @@ export const TOOLS: McpToolDef[] = [
   ...WORKSPACE_TOOLS,
   ...DEVOPS_TOOLS,
   ...RESOURCE_PLANNER_TOOLS,
+  ...PROJEKTPLANER_TOOLS,
+  ...GENERIC_TOOLS,
 ];
 
 export const TOOLS_BY_NAME: Record<string, McpToolDef> =

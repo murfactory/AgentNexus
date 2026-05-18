@@ -15,6 +15,7 @@ export interface BudgetInput {
     };
     tree: ScopeTreeNode[];
     sectionAdjustments: Map<number, number>;   // catalog_section_id → adjustment
+    modificationDays?: number;
 }
 
 export interface BudgetSectionRow {
@@ -70,6 +71,11 @@ export function computeBudget(input: BudgetInput): BudgetResult {
             if (subtotalCost !== null && cost !== null) subtotalCost += cost;
         }
     }
+
+    const modDays = input.modificationDays ?? 0;
+    const modCost = rate === null ? null : modDays * rate;
+    subtotalDays += modDays;
+    if (subtotalCost !== null && modCost !== null) subtotalCost += modCost;
 
     const adminFeeAmt = subtotalCost === null ? null : subtotalCost * project.admin_fee_pct;
     const totalCost = subtotalCost === null ? null : subtotalCost + (adminFeeAmt ?? 0);

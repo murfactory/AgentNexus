@@ -109,6 +109,17 @@ export interface ScopingProjectLicenseRow {
     updated_at: string;
 }
 
+export interface ScopingProjectModificationRow {
+    id: number;
+    scoping_project_id: number;
+    name: string;
+    type: 'modification' | 'integration' | 'customization' | 'configuration';
+    days: number;
+    description: string | null;
+    sort_order: number;
+    updated_at: string;
+}
+
 // =============================================
 // CATALOG — GROUPS
 // =============================================
@@ -456,6 +467,7 @@ export async function getScopingProject(id: number): Promise<{
     items: ScopingProjectItemRow[];
     sections: ScopingProjectSectionRow[];
     licenses: ScopingProjectLicenseRow[];
+    modifications: ScopingProjectModificationRow[];
 } | null> {
     const pool = await getPool();
 
@@ -470,7 +482,7 @@ export async function getScopingProject(id: number): Promise<{
 
     if (!headerResult.recordset[0]) return null;
 
-    const [itemsResult, sectionsResult, licensesResult] = await Promise.all([
+    const [itemsResult, sectionsResult, licensesResult, modificationsResult] = await Promise.all([
         pool.request()
             .input('id', sql.Int, id)
             .query<ScopingProjectItemRow>(`
@@ -496,6 +508,14 @@ export async function getScopingProject(id: number): Promise<{
                 WHERE spl.scoping_project_id = @id
                 ORDER BY spl.sort_order, spl.id
             `),
+        pool.request()
+            .input('id', sql.Int, id)
+            .query<ScopingProjectModificationRow>(`
+                SELECT id, scoping_project_id, name, type, days, description, sort_order, updated_at
+                FROM ScopingProjectModifications
+                WHERE scoping_project_id = @id
+                ORDER BY sort_order, id
+            `),
     ]);
 
     return {
@@ -503,6 +523,7 @@ export async function getScopingProject(id: number): Promise<{
         items: itemsResult.recordset,
         sections: sectionsResult.recordset,
         licenses: licensesResult.recordset,
+        modifications: modificationsResult.recordset,
     };
 }
 
@@ -736,6 +757,94 @@ export async function deleteScopingProjectLicense(projectId: number, lineId: num
         .input('pid', sql.Int, projectId)
         .input('lid', sql.Int, lineId)
         .query(`DELETE FROM ScopingProjectLicenses WHERE id = @lid AND scoping_project_id = @pid`);
+}
+
+// =============================================
+// SCOPING PROJECT MODIFICATIONS
+// =============================================
+
+export async function listScopingProjectModifications(projectId: number): Promise<ScopingProjectModificationRow[]> {
+    const pool = await getPool();
+    const r = await pool.request()
+        .input('pid', sql.Int, projectId)
+        .query<ScopingProjectModificationRow>(`
+            SELECT id, scoping_project_id, name, type, days, description, sort_order, updated_at
+            FROM ScopingProjectModifications
+            WHERE scoping_project_id = @pid
+            ORDER BY sort_order, id
+        `);
+    return r.recordset;
+}
+
+export async function insertScopingProjectModification(
+    projectId: number,
+    input: {
+        name: string;
+        type: 'modification' | 'integration' | 'customization' | 'configuration';
+        days: number;
+        description: string | null;
+    },
+): Promise<number> {
+    const pool = await getPool();
+    const r = await pool.request()
+        .input('pid', sql.Int, projectId)
+        .input('name', sql.NVarChar(200), input.name)
+        .input('type', sql.NVarChar(32), input.type)
+        .input('days', sql.Decimal(8, 2), input.days)
+        .input('description', sql.NVarChar(1000), input.description)
+        .query<{ id: number }>(`
+            INSERT INTO ScopingProjectModifications
+                (scoping_project_id, name, type, days, description, sort_order)
+            OUTPUT INSERTED.id AS id
+            VALUES (@pid, @name, @type, @days, @description,
+                COALESCE((SELECT MAX(sort_order) + 10 FROM ScopingProjectModifications WHERE scoping_project_id = @pid), 0));
+        `);
+    return Number(r.recordset[0].id);
+}
+
+export async function updateScopingProjectModification(
+    projectId: number,
+    modId: number,
+    patch: {
+        name?: string;
+        type?: 'modification' | 'integration' | 'customization' | 'configuration';
+        days?: number;
+        description?: string | null;
+    },
+): Promise<void> {
+    const pool = await getPool();
+    const setClauses: string[] = [];
+    const req = pool.request()
+        .input('pid', sql.Int, projectId)
+        .input('mid', sql.Int, modId);
+
+    if (patch.name !== undefined) { setClauses.push('name = @name'); req.input('name', sql.NVarChar(200), patch.name); }
+    if (patch.type !== undefined) { setClauses.push('type = @type'); req.input('type', sql.NVarChar(32), patch.type); }
+    if (patch.days !== undefined) { setClauses.push('days = @days'); req.input('days', sql.Decimal(8, 2), patch.days); }
+    if (patch.description !== undefined) {
+        if (patch.description === null) {
+            setClauses.push('description = NULL');
+        } else {
+            setClauses.push('description = @description');
+            req.input('description', sql.NVarChar(1000), patch.description);
+        }
+    }
+    if (setClauses.length === 0) return;
+    setClauses.push('updated_at = SYSUTCDATETIME()');
+
+    await req.query(`
+        UPDATE ScopingProjectModifications
+        SET ${setClauses.join(', ')}
+        WHERE id = @mid AND scoping_project_id = @pid
+    `);
+}
+
+export async function deleteScopingProjectModification(projectId: number, modId: number): Promise<void> {
+    const pool = await getPool();
+    await pool.request()
+        .input('pid', sql.Int, projectId)
+        .input('mid', sql.Int, modId)
+        .query(`DELETE FROM ScopingProjectModifications WHERE id = @mid AND scoping_project_id = @pid`);
 }
 
 // =============================================

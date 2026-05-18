@@ -229,6 +229,48 @@ try {
         check('license add prerequisites met', false, 'no detail page');
     }
 
+    // -- 8. Technical tab — add modification + verify subtotal --
+    console.log('\n[8] Technical tab — add modification');
+    if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {
+        await page.goto(detailUrl + '/technical', { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await page.waitForTimeout(2500);
+
+        const addBtn = await page.$('button:has-text("+ Zeile")');
+        if (addBtn) {
+            await addBtn.click();
+            await page.waitForTimeout(1500); // wait for row to appear after API + reload
+
+            const daysInput = await page.$('input[data-mod-days]');
+            if (daysInput) {
+                await daysInput.fill('3');
+                // Tab out / blur to commit; debounce + reload
+                await daysInput.evaluate(el => el.blur());
+                await page.waitForTimeout(2000);
+
+                const bodyText = await page.locator('body').innerText();
+                const totalMatch = bodyText.match(/Total\s*Technical[\s\S]{0,60}?[$€]([\d.,]+)(k?)/i);
+                check('Technical Total appears after modification add', totalMatch !== null,
+                    totalMatch ? totalMatch[0] : 'no Total Technical match');
+
+                if (totalMatch) {
+                    const num = parseFloat(totalMatch[1].replace(',', '.'));
+                    const total = totalMatch[2] === 'k' ? num * 1000 : num;
+                    check('Technical Total > 0', total > 0, `parsed: ${total}`);
+                }
+            } else {
+                check('days input visible after add', false, 'no [data-mod-days] input found');
+            }
+        } else {
+            check('"+ Zeile" button visible on Technical tab', false, 'button not found');
+        }
+
+        // Navigate back to scope tab for the archive step
+        await page.goto(detailUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await page.waitForTimeout(1500);
+    } else {
+        check('technical-tab prerequisites met', false, 'no detail page');
+    }
+
     // -- 6. Cleanup: archive the smoke project --
     console.log('\n[6] Archive smoke project (cleanup)');
     if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {

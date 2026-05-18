@@ -2,6 +2,7 @@ import type {
     ProjectListItem, ScopeItemState, Region, ProjectStatus,
     CatalogGroup, CatalogSection, CatalogItem,
     ScopeLicenseCatalog, ScopingProjectLicense, LicenseBillingCycle,
+    Modification, ModificationType,
 } from './types';
 
 export type CreateLicenseBody =
@@ -54,6 +55,7 @@ interface ProjectDetailResponse {
         adjustment: number;
     }>;
     licenses: ScopingProjectLicense[];
+    modifications: Modification[];
 }
 
 export const projectsApi = {
@@ -199,6 +201,50 @@ export const licensesApi = {
         const r = await fetch(`/api/projektscoping/projects/${projectId}/licenses/${lineId}`, {
             method: 'DELETE',
         });
+        if (!r.ok) throw new Error('delete_failed');
+    },
+};
+
+export type CreateModificationBody = {
+    name: string;
+    type: ModificationType;
+    days: number;
+    description?: string | null;
+};
+
+export type UpdateModificationBody = {
+    name?: string;
+    type?: ModificationType;
+    days?: number;
+    description?: string | null;
+};
+
+export const modificationsApi = {
+    list: async (projectId: number): Promise<{ modifications: Modification[] }> => {
+        const r = await fetch(`/api/projektscoping/projects/${projectId}/modifications`);
+        if (!r.ok) throw new Error('list_failed');
+        return r.json();
+    },
+    create: async (projectId: number, input: CreateModificationBody): Promise<{ modification: Modification }> => {
+        const r = await fetch(`/api/projektscoping/projects/${projectId}/modifications`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(input),
+        });
+        if (!r.ok) throw new Error('create_failed');
+        return r.json();
+    },
+    patch: async (projectId: number, modId: number, patch: UpdateModificationBody): Promise<{ modification: Modification }> => {
+        const r = await fetch(`/api/projektscoping/projects/${projectId}/modifications/${modId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(patch),
+        });
+        if (!r.ok) throw new Error('patch_failed');
+        return r.json();
+    },
+    delete: async (projectId: number, modId: number): Promise<void> => {
+        const r = await fetch(`/api/projektscoping/projects/${projectId}/modifications/${modId}`, { method: 'DELETE' });
         if (!r.ok) throw new Error('delete_failed');
     },
 };

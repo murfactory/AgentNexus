@@ -1,18 +1,22 @@
 'use client';
+import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
-import type { ProjectListItem, ScopeTreeNode, ScopingProjectLicense } from '../lib/types';
+import type { Modification, ProjectListItem, ScopeTreeNode, ScopingProjectLicense } from '../lib/types';
 import type { LicensingTotals } from '../lib/licensing';
 import { computeBudget } from '../lib/budget';
+import { computeModificationsTotals } from '../lib/modifications';
 import { BudgetPanelInputs } from './budget-panel-inputs';
 import { BudgetPanelSections } from './budget-panel-sections';
+import { BudgetPanelTechnical } from './budget-panel-technical';
 import { BudgetPanelLicensing } from './budget-panel-licensing';
 
 interface BudgetPanelProps {
     project: ProjectListItem;
     tree: ScopeTreeNode[];
     sectionAdjustments: Map<number, number>;
+    modifications: Modification[];
     licenses: ScopingProjectLicense[];
-    licensingTotals: LicensingTotals;
+    licensingTotals?: LicensingTotals;
     disabled?: boolean;
     onProjectPatch: (patch: {
         day_rate?: number | null;
@@ -27,12 +31,18 @@ export function BudgetPanel({
     project,
     tree,
     sectionAdjustments,
+    modifications,
     licenses: _licenses,
     licensingTotals,
     disabled,
     onProjectPatch,
 }: BudgetPanelProps) {
     const t = useTranslations('Projektscoping.budget');
+
+    const modificationsTotals = useMemo(
+        () => computeModificationsTotals(modifications, project.day_rate),
+        [modifications, project.day_rate],
+    );
 
     const result = computeBudget({
         project: {
@@ -44,6 +54,7 @@ export function BudgetPanel({
         },
         tree,
         sectionAdjustments,
+        modificationDays: modificationsTotals.total_days,
     });
 
     return (
@@ -62,11 +73,21 @@ export function BudgetPanel({
                 onCommit={onProjectPatch}
             />
             <BudgetPanelSections result={result} region={project.region} />
-            <BudgetPanelLicensing
-                totals={licensingTotals}
-                implementationTotal={result.total_cost}
-                region={project.region}
-            />
+            {modifications.length > 0 && (
+                <BudgetPanelTechnical
+                    totals={modificationsTotals}
+                    adminFeePct={project.admin_fee_pct}
+                    region={project.region}
+                    dayRate={project.day_rate}
+                />
+            )}
+            {licensingTotals && (
+                <BudgetPanelLicensing
+                    totals={licensingTotals}
+                    implementationTotal={result.total_cost}
+                    region={project.region}
+                />
+            )}
         </aside>
     );
 }

@@ -582,6 +582,42 @@
                 "cancel": "Abbrechen",
                 "empty": "Keine Lizenzen verfügbar"
             }
+        },
+        "tabs": {
+            "scope": "Scope",
+            "technical": "Technical"
+        },
+        "technical": {
+            "title": "Technical Modifications",
+            "empty": "Noch keine Modifikationen — füge welche hinzu",
+            "addRow": "+ Zeile",
+            "table": {
+                "name": "Name",
+                "type": "Typ",
+                "days": "Tage",
+                "description": "Beschreibung",
+                "actions": ""
+            },
+            "type": {
+                "modification": "Modification",
+                "integration": "Integration",
+                "customization": "Customization",
+                "configuration": "Configuration"
+            },
+            "delete": "Zeile löschen",
+            "deleteConfirm": "Diese Zeile wirklich löschen?",
+            "defaultName": "Neue Modifikation",
+            "rightPanel": {
+                "title": "Technical",
+                "modifications": "Modifications",
+                "integrations": "Integrations",
+                "customizations": "Customizations",
+                "configurations": "Configurations",
+                "subtotal": "Subtotal",
+                "adminFee": "Admin-Fee {pct}%",
+                "total": "Total Technical",
+                "year1All": "Year-1 Gesamt"
+            }
         }
     }
 }

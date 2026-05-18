@@ -109,3 +109,19 @@ export const UpdateLicenseInput = z.object({
     custom_name: z.string().min(1).max(200).optional(),
     comments: z.string().max(500).nullable().optional(),
 });
+
+export const ModificationType = z.enum(['modification', 'integration', 'customization', 'configuration']);
+
+export const CreateModificationInput = z.object({
+    name: z.string().min(1).max(200),
+    type: ModificationType,
+    days: z.number().min(0).max(9999.99),
+    description: z.string().max(1000).nullable().optional(),
+});
+
+export const UpdateModificationInput = z.object({
+    name: z.string().min(1).max(200).optional(),
+    type: ModificationType.optional(),
+    days: z.number().min(0).max(9999.99).optional(),
+    description: z.string().max(1000).nullable().optional(),
+});

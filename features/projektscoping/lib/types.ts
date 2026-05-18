@@ -77,6 +77,8 @@ export type ScopingProjectLicense = {
     sort_order: number;
 };
 
+export type { Modification, ModificationType } from './modifications';
+
 export interface ScopeItemState {
     in_scope: boolean;
     integration: boolean;

@@ -7,12 +7,13 @@ import type { CreateLicenseBody, UpdateLicenseBody } from '../lib/api-client';
 import { mergeCatalogWithState } from '../lib/catalog-merge';
 import { computeLicensingTotals } from '../lib/licensing';
 import type {
-    CatalogItem, ProjectListItem, ProjectStatus, ScopeItemState, ScopeTreeNode,
+    CatalogItem, Modification, ProjectListItem, ProjectStatus, ScopeItemState, ScopeTreeNode,
     ScopingProjectLicense,
 } from '../lib/types';
 
 type ScopedItem = CatalogItem & { state: ScopeItemState };
 import { ProjectHeader } from './project-header';
+import { ProjectTabs } from './project-tabs';
 import { ScopeGroupAccordion } from './scope-group-accordion';
 import { BudgetPanel } from './budget-panel';
 import { LicenseSection } from './license-section';
@@ -22,6 +23,7 @@ export function ProjectDetailPage({ projectId }: { projectId: number }) {
     const [project, setProject] = useState<ProjectListItem | null>(null);
     const [tree, setTree] = useState<ScopeTreeNode[]>([]);
     const [sectionAdjustments, setSectionAdjustments] = useState<Map<number, number>>(new Map());
+    const [modifications, setModifications] = useState<Modification[]>([]);
     const [licenses, setLicenses] = useState<ScopingProjectLicense[]>([]);
     const [loading, setLoading] = useState(true);
     const [showAllRegions, setShowAllRegions] = useState(false);
@@ -43,6 +45,7 @@ export function ProjectDetailPage({ projectId }: { projectId: number }) {
             setProject(detail.project);
             setTree(merged);
             setSectionAdjustments(adj);
+            setModifications(detail.modifications ?? []);
             setLicenses(detail.licenses ?? []);
         } finally {
             setLoading(false);
@@ -197,6 +200,7 @@ export function ProjectDetailPage({ projectId }: { projectId: number }) {
         <div className="grid grid-cols-1 gap-4 p-6 lg:grid-cols-[1fr_320px]">
             <div className="space-y-4">
                 <ProjectHeader project={project} onPatch={onHeaderPatch} />
+                <ProjectTabs projectId={projectId} />
                 <div className="flex items-center gap-3 text-sm text-zinc-400">
                     <span>{t('counterTemplate', { inScope: counts.inScope, total: counts.total })}</span>
                     <label className="ml-4 flex items-center gap-1.5 text-xs text-zinc-400">
@@ -250,6 +254,7 @@ export function ProjectDetailPage({ projectId }: { projectId: number }) {
                 project={project}
                 tree={tree}
                 sectionAdjustments={sectionAdjustments}
+                modifications={modifications}
                 licenses={licenses}
                 licensingTotals={licensingTotals}
                 disabled={isArchived}

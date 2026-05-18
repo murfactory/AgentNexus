@@ -7,12 +7,14 @@ import { z } from "zod";
 import { KNOWLEDGE_TOOLS } from "./knowledge";
 import { WORKSPACE_TOOLS } from "./workspace";
 import { DEVOPS_TOOLS } from "./devops";
+import { RESOURCE_PLANNER_TOOLS } from "./resource-planner";
 import type { McpToolDef } from "@/shared/lib/mcp/types";
 
 export const TOOLS: McpToolDef[] = [
   ...KNOWLEDGE_TOOLS,
   ...WORKSPACE_TOOLS,
   ...DEVOPS_TOOLS,
+  ...RESOURCE_PLANNER_TOOLS,
 ];
 
 export const TOOLS_BY_NAME: Record<string, McpToolDef> =

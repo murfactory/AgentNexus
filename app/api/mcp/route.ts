@@ -71,9 +71,11 @@ function buildMcpServer(ctx: McpContext): Server {
     if (dispatch.isError) {
       return mcpError(dispatch.errorCode, dispatch.errorMessage);
     }
-    return {
-      content: [{ type: "text", text: JSON.stringify(dispatch.result, null, 2) }],
-    };
+    // Array<...> (not tuple) keeps TS's discriminated-union narrowing happy.
+    const content: Array<{ type: "text"; text: string }> = [
+      { type: "text", text: JSON.stringify(dispatch.result, null, 2) },
+    ];
+    return { content };
   });
 
   return server;

@@ -2,6 +2,7 @@
 import { validateEntraToken } from "./validate-entra-token";
 import { getUserByEmail, getTileAccessMap } from "@/shared/lib/db/workspace-client";
 import { getAllowedCustomerSlugs } from "./scope";
+import { isMcpEnabled } from "@/shared/lib/mcp/mcp-user-settings";
 
 export interface McpContext {
   userId: number;
@@ -13,6 +14,14 @@ export interface McpContext {
   /** Raw Entra bearer token forwarded from the request Authorization header.
    *  Used by DevOps handlers to construct AzureDevOpsService (OBO-style). */
   adoToken: string;
+  /** Cached per-request: whether the user has MCP opt-in enabled.
+   *  Populated by authenticateAndBuildContext — avoids a separate DB call in dispatchTool. */
+  mcpEnabled: boolean;
+  /** Cached per-request: tile-access map for this user.
+   *  Keys are tile keys (e.g. "knowledge", "workspace"); value is true when enabled.
+   *  Admins get all known tiles set to true.
+   *  Populated by authenticateAndBuildContext — avoids per-tool DB roundtrips. */
+  tileAccess: Record<string, boolean>;
 }
 
 export class AuthError extends Error {
@@ -41,7 +50,20 @@ export async function authenticateAndBuildContext(
   const user = await getUserByEmail(email);
   if (!user) throw new AuthError(401, `User ${email} not found in workspace`);
 
-  const tiles = await getTileAccessMap(user.id);
+  // Fetch tile-access map and MCP opt-in status in parallel to minimize DB round-trips.
+  const [tiles, mcpEnabled] = await Promise.all([
+    getTileAccessMap(user.id),
+    isMcpEnabled(email),
+  ]);
+
+  // Admins bypass tile restrictions — give them a synthetic all-true map
+  // for all known pilot tiles so dispatchTool wildcard checks work correctly.
+  const ADMIN_TILES = ["knowledge", "workspace", "devops", "resource-planner", "projektplaner", "diagram-generator", "leads", "projektscoping"] as const;
+  const tileAccess: Record<string, boolean> =
+    user.role === "admin"
+      ? Object.fromEntries(ADMIN_TILES.map((t) => [t, true]))
+      : tiles;
+
   const hasKnowledgeTile = user.role === "admin" || tiles["knowledge"] === true;
   if (!hasKnowledgeTile) {
     throw new AuthError(403, "knowledge tile not enabled for this user");
@@ -59,5 +81,7 @@ export async function authenticateAndBuildContext(
     hasKnowledgeTile,
     transport,
     adoToken: token,
+    mcpEnabled,
+    tileAccess,
   };
 }

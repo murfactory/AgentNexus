@@ -116,6 +116,7 @@ export const KNOWLEDGE_TOOLS: McpToolDef[] = [
     handler: (_input, ctx) => listCustomersHandler(ctx),
     mutationClass: "read",
     tile: "knowledge",
+    extractResultCount: (r) => (r as unknown[]).length,
   },
   {
     name: "get_customer_profile",
@@ -135,6 +136,7 @@ export const KNOWLEDGE_TOOLS: McpToolDef[] = [
       searchHandler(ctx, input as { slug?: string; query: string; topK?: number }),
     mutationClass: "read",
     tile: "knowledge",
+    extractResultCount: (r) => (r as unknown[]).length,
   },
   {
     name: "get_source",
@@ -155,6 +157,10 @@ export const KNOWLEDGE_TOOLS: McpToolDef[] = [
       askHandler(ctx, input as { slug: string; messages: Array<{ role: "user" | "assistant"; content: string }>; threadId?: string }),
     mutationClass: "read",
     tile: "knowledge",
+    auditArgs: (input) => {
+      const i = input as z.infer<typeof AskInput>;
+      return { slug: i.slug, query: i.messages[i.messages.length - 1]?.content };
+    },
   },
   {
     name: "find_symbol",
@@ -165,6 +171,14 @@ export const KNOWLEDGE_TOOLS: McpToolDef[] = [
       findSymbolHandler(ctx, input as { slug: string; name: string; type?: string | string[]; parent?: string; includeObsolete?: boolean; topK?: number }),
     mutationClass: "read",
     tile: "knowledge",
+    auditArgs: (input) => {
+      const i = input as z.infer<typeof FindSymbolInput>;
+      return { slug: i.slug, query: i.name };
+    },
+    extractResultCount: (r) => {
+      const result = r as { results: unknown[] };
+      return result.results.length;
+    },
   },
   {
     name: "list_files",
@@ -175,6 +189,10 @@ export const KNOWLEDGE_TOOLS: McpToolDef[] = [
       listFilesHandler(ctx, input as { slug: string; pattern?: string; objectType?: string; topK?: number }),
     mutationClass: "read",
     tile: "knowledge",
+    extractResultCount: (r) => {
+      const result = r as { files: unknown[] };
+      return result.files.length;
+    },
   },
   {
     name: "read_file",
@@ -195,6 +213,10 @@ export const KNOWLEDGE_TOOLS: McpToolDef[] = [
       searchCodeHandler(ctx, input as { slug: string; query: string; topK?: number }),
     mutationClass: "read",
     tile: "knowledge",
+    extractResultCount: (r) => {
+      const result = r as { hits: unknown[] };
+      return result.hits.length;
+    },
   },
   {
     name: "find_references",
@@ -205,5 +227,13 @@ export const KNOWLEDGE_TOOLS: McpToolDef[] = [
       findReferencesHandler(ctx, input as { slug: string; name: string; topK?: number }),
     mutationClass: "read",
     tile: "knowledge",
+    auditArgs: (input) => {
+      const i = input as z.infer<typeof FindReferencesInput>;
+      return { slug: i.slug, query: i.name };
+    },
+    extractResultCount: (r) => {
+      const result = r as { hits: unknown[] };
+      return result.hits.length;
+    },
   },
 ];

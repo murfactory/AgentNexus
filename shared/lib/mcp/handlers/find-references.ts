@@ -11,7 +11,6 @@
 
 import type { McpContext } from "../auth/context";
 import { indexManager } from "@/shared/lib/azure/index-manager";
-import { withAudit } from "../audit-wrapper";
 import { requireCustomerIndices, escapeOData, clampTopK } from "./_code-helpers";
 
 export type ReferenceKind = "eventsubscriber" | "call" | "text";
@@ -37,58 +36,50 @@ export async function findReferencesHandler(
     ctx: McpContext,
     args: { slug: string; name: string; topK?: number },
 ): Promise<FindReferencesResult> {
-    return withAudit(
-        ctx,
-        "find_references",
-        { slug: args.slug, query: args.name },
-        async () => {
-            const cctx = await requireCustomerIndices(ctx, args.slug);
-            const topK = clampTopK(args.topK, 20, 50);
+    const cctx = await requireCustomerIndices(ctx, args.slug);
+    const topK = clampTopK(args.topK, 20, 50);
 
-            // Fetch one extra from each source so we can distinguish "that's
-            // all there is" from "there's more we didn't return". EventSubscribers
-            // are queried against both customer and BC Standard symbol indices
-            // (a customer subscriber might listen to a BC Standard publisher's
-            // name). Call-site lexical search is customer-chunks only — we
-            // don't ship chunks for BC Standard.
-            const [customerSubs, bcSubs, calls] = await Promise.all([
-                findEventSubscribers(cctx.symbolsIndex, args.name, topK + 1, "customer"),
-                cctx.bcStandardIndex
-                    ? findEventSubscribers(cctx.bcStandardIndex, args.name, topK + 1, "bc_standard")
-                    : Promise.resolve([] as ReferenceHit[]),
-                findCallSites(cctx.chunkIndex, args.name, topK + 1),
-            ]);
-            const subs = [...customerSubs, ...bcSubs];
-            const sourceHasMore =
-                customerSubs.length > topK ||
-                bcSubs.length > topK ||
-                calls.length > topK;
+    // Fetch one extra from each source so we can distinguish "that's
+    // all there is" from "there's more we didn't return". EventSubscribers
+    // are queried against both customer and BC Standard symbol indices
+    // (a customer subscriber might listen to a BC Standard publisher's
+    // name). Call-site lexical search is customer-chunks only — we
+    // don't ship chunks for BC Standard.
+    const [customerSubs, bcSubs, calls] = await Promise.all([
+        findEventSubscribers(cctx.symbolsIndex, args.name, topK + 1, "customer"),
+        cctx.bcStandardIndex
+            ? findEventSubscribers(cctx.bcStandardIndex, args.name, topK + 1, "bc_standard")
+            : Promise.resolve([] as ReferenceHit[]),
+        findCallSites(cctx.chunkIndex, args.name, topK + 1),
+    ]);
+    const subs = [...customerSubs, ...bcSubs];
+    const sourceHasMore =
+        customerSubs.length > topK ||
+        bcSubs.length > topK ||
+        calls.length > topK;
 
-            // Dedupe by (file_path, line_start). Prefer the structured
-            // eventsubscriber result over a lexical hit at the same location.
-            const seen = new Set<string>();
-            const merged: ReferenceHit[] = [];
-            let mergedCappedAtTopK = false;
-            for (const h of [...subs, ...calls]) {
-                const key = `${h.file_path}#${h.line_start ?? 0}`;
-                if (seen.has(key)) continue;
-                seen.add(key);
-                if (merged.length >= topK) {
-                    mergedCappedAtTopK = true;
-                    break;
-                }
-                merged.push(h);
-            }
+    // Dedupe by (file_path, line_start). Prefer the structured
+    // eventsubscriber result over a lexical hit at the same location.
+    const seen = new Set<string>();
+    const merged: ReferenceHit[] = [];
+    let mergedCappedAtTopK = false;
+    for (const h of [...subs, ...calls]) {
+        const key = `${h.file_path}#${h.line_start ?? 0}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (merged.length >= topK) {
+            mergedCappedAtTopK = true;
+            break;
+        }
+        merged.push(h);
+    }
 
-            // Truncated only if we actually hit the result cap (cap at merge
-            // OR the underlying source had an additional page). Dedup alone
-            // is not truncation — the LLM wasn't going to learn anything new
-            // from the duplicate.
-            const truncated = mergedCappedAtTopK || sourceHasMore;
-            return { hits: merged, total: merged.length, truncated };
-        },
-        (r) => r.hits.length,
-    );
+    // Truncated only if we actually hit the result cap (cap at merge
+    // OR the underlying source had an additional page). Dedup alone
+    // is not truncation — the LLM wasn't going to learn anything new
+    // from the duplicate.
+    const truncated = mergedCappedAtTopK || sourceHasMore;
+    return { hits: merged, total: merged.length, truncated };
 }
 
 async function findEventSubscribers(

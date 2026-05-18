@@ -10,7 +10,6 @@
 
 import type { McpContext } from "../auth/context";
 import { indexManager } from "@/shared/lib/azure/index-manager";
-import { withAudit } from "../audit-wrapper";
 import { requireCustomerIndices, escapeOData } from "./_code-helpers";
 
 export interface ReadFileResult {
@@ -35,85 +34,77 @@ export async function readFileHandler(
         lineEnd?: number;
     },
 ): Promise<ReadFileResult> {
-    return withAudit(
-        ctx,
-        "read_file",
-        { slug: args.slug, query: args.path },
-        async () => {
-            const cctx = await requireCustomerIndices(ctx, args.slug);
-            const client = indexManager.getClient(cctx.chunkIndex);
-            const escaped = escapeOData(args.path);
+    const cctx = await requireCustomerIndices(ctx, args.slug);
+    const client = indexManager.getClient(cctx.chunkIndex);
+    const escaped = escapeOData(args.path);
 
-            // Prefer the full_file chunk (single source of truth). Fall back to
-            // concatenated partial chunks if absent.
-            let rawContent = "";
-            try {
-                const full = await client.search("*", {
-                    filter: `metadata_source eq '${escaped}' and metadata_type eq 'full_file'`,
-                    top: 1,
-                    select: ["content_raw", "content"],
-                } as any);
-                for await (const hit of full.results) {
-                    const d: any = hit.document;
-                    rawContent = d.content_raw || d.content || "";
-                    break;
-                }
-            } catch (e: any) {
-                if (e?.statusCode !== 404) throw e;
-            }
+    // Prefer the full_file chunk (single source of truth). Fall back to
+    // concatenated partial chunks if absent.
+    let rawContent = "";
+    try {
+        const full = await client.search("*", {
+            filter: `metadata_source eq '${escaped}' and metadata_type eq 'full_file'`,
+            top: 1,
+            select: ["content_raw", "content"],
+        } as any);
+        for await (const hit of full.results) {
+            const d: any = hit.document;
+            rawContent = d.content_raw || d.content || "";
+            break;
+        }
+    } catch (e: any) {
+        if (e?.statusCode !== 404) throw e;
+    }
 
-            if (!rawContent) {
-                rawContent = await assembleFromChunks(cctx.chunkIndex, escaped);
-            }
+    if (!rawContent) {
+        rawContent = await assembleFromChunks(cctx.chunkIndex, escaped);
+    }
 
-            if (!rawContent) {
-                return {
-                    file_path: args.path,
-                    found: false,
-                    content: "",
-                    line_count: 0,
-                    line_start: 0,
-                    line_end: 0,
-                    truncated: false,
-                };
-            }
+    if (!rawContent) {
+        return {
+            file_path: args.path,
+            found: false,
+            content: "",
+            line_count: 0,
+            line_start: 0,
+            line_end: 0,
+            truncated: false,
+        };
+    }
 
-            const allLines = rawContent.split("\n");
-            const totalLines = allLines.length;
+    const allLines = rawContent.split("\n");
+    const totalLines = allLines.length;
 
-            const start = args.lineStart ? Math.max(1, args.lineStart) : 1;
-            const end = args.lineEnd
-                ? Math.min(totalLines, args.lineEnd)
-                : totalLines;
+    const start = args.lineStart ? Math.max(1, args.lineStart) : 1;
+    const end = args.lineEnd
+        ? Math.min(totalLines, args.lineEnd)
+        : totalLines;
 
-            const sliced = allLines.slice(start - 1, end).join("\n");
-            const truncated = sliced.length > MAX_BYTES;
-            // When truncating, back off to the last newline before MAX_BYTES so
-            // the LLM doesn't see a half-line at the tail. Fall back to a hard
-            // byte cut if no newline fits (pathologically long single line).
-            let content = sliced;
-            let reportedEnd = end;
-            if (truncated) {
-                const hardCut = sliced.slice(0, MAX_BYTES);
-                const lastNl = hardCut.lastIndexOf("\n");
-                content = lastNl > 0 ? hardCut.slice(0, lastNl) : hardCut;
-                // Adjust reported line_end to match what was actually returned.
-                const returnedLines = content.split("\n").length;
-                reportedEnd = start + returnedLines - 1;
-            }
+    const sliced = allLines.slice(start - 1, end).join("\n");
+    const truncated = sliced.length > MAX_BYTES;
+    // When truncating, back off to the last newline before MAX_BYTES so
+    // the LLM doesn't see a half-line at the tail. Fall back to a hard
+    // byte cut if no newline fits (pathologically long single line).
+    let content = sliced;
+    let reportedEnd = end;
+    if (truncated) {
+        const hardCut = sliced.slice(0, MAX_BYTES);
+        const lastNl = hardCut.lastIndexOf("\n");
+        content = lastNl > 0 ? hardCut.slice(0, lastNl) : hardCut;
+        // Adjust reported line_end to match what was actually returned.
+        const returnedLines = content.split("\n").length;
+        reportedEnd = start + returnedLines - 1;
+    }
 
-            return {
-                file_path: args.path,
-                found: true,
-                content,
-                line_count: totalLines,
-                line_start: start,
-                line_end: reportedEnd,
-                truncated,
-            };
-        },
-        (r) => (r.found ? 1 : 0),
-    );
+    return {
+        file_path: args.path,
+        found: true,
+        content,
+        line_count: totalLines,
+        line_start: start,
+        line_end: reportedEnd,
+        truncated,
+    };
 }
 
 async function assembleFromChunks(chunkIndex: string, escapedPath: string): Promise<string> {

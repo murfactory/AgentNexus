@@ -10,7 +10,6 @@
 
 import type { McpContext } from "../auth/context";
 import { indexManager } from "@/shared/lib/azure/index-manager";
-import { withAudit } from "../audit-wrapper";
 import {
     requireCustomerIndices,
     clampTopK,
@@ -53,63 +52,55 @@ export async function listFilesHandler(
         topK?: number;
     },
 ): Promise<ListFilesResult> {
-    return withAudit(
-        ctx,
-        "list_files",
-        { slug: args.slug, query: args.pattern },
-        async () => {
-            const cctx = await requireCustomerIndices(ctx, args.slug);
-            const topK = clampTopK(args.topK, 200, MAX_TOPK);
-            const client = indexManager.getClient(cctx.symbolsIndex);
+    const cctx = await requireCustomerIndices(ctx, args.slug);
+    const topK = clampTopK(args.topK, 200, MAX_TOPK);
+    const client = indexManager.getClient(cctx.symbolsIndex);
 
-            // 1. Facet all known file paths. Count:10000 is the facet cap —
-            // more than any real customer repo. If someone hits this, they
-            // should narrow via pattern/type.
-            let facets: Array<{ value: string; count: number }>;
-            try {
-                const r = await client.search("*", {
-                    top: 0,
-                    facets: ["file_path,count:10000"],
-                });
-                facets = (r.facets?.["file_path"] ?? []) as Array<{
-                    value: string;
-                    count: number;
-                }>;
-            } catch (e: any) {
-                if (e?.statusCode === 404) {
-                    return { files: [], total: 0, truncated: false };
-                }
-                throw e;
-            }
+    // 1. Facet all known file paths. Count:10000 is the facet cap —
+    // more than any real customer repo. If someone hits this, they
+    // should narrow via pattern/type.
+    let facets: Array<{ value: string; count: number }>;
+    try {
+        const r = await client.search("*", {
+            top: 0,
+            facets: ["file_path,count:10000"],
+        });
+        facets = (r.facets?.["file_path"] ?? []) as Array<{
+            value: string;
+            count: number;
+        }>;
+    } catch (e: any) {
+        if (e?.statusCode === 404) {
+            return { files: [], total: 0, truncated: false };
+        }
+        throw e;
+    }
 
-            // 2. Apply glob filter client-side.
-            const regex = args.pattern ? globToRegex(args.pattern) : null;
-            const matchedPaths = facets
-                .map((f) => ({ path: f.value, count: f.count }))
-                .filter((f) => (regex ? regex.test(f.path) : true));
+    // 2. Apply glob filter client-side.
+    const regex = args.pattern ? globToRegex(args.pattern) : null;
+    const matchedPaths = facets
+        .map((f) => ({ path: f.value, count: f.count }))
+        .filter((f) => (regex ? regex.test(f.path) : true));
 
-            // 3. Enrich matched paths with object-level info via ONE query
-            // (`search.in(file_path, ...)`) instead of N per-path queries.
-            // Previously this was 500 concurrent Azure Search calls on a big
-            // repo; now it's always exactly 1.
-            const probed = matchedPaths.slice(0, topK + 1);
-            const enriched = await enrichFilesBulk(cctx.symbolsIndex, probed);
+    // 3. Enrich matched paths with object-level info via ONE query
+    // (`search.in(file_path, ...)`) instead of N per-path queries.
+    // Previously this was 500 concurrent Azure Search calls on a big
+    // repo; now it's always exactly 1.
+    const probed = matchedPaths.slice(0, topK + 1);
+    const enriched = await enrichFilesBulk(cctx.symbolsIndex, probed);
 
-            // 4. Apply objectType filter after enrichment.
-            const withTypeFilter = args.objectType
-                ? enriched.filter(
-                    (e) =>
-                        e.object_type &&
-                        e.object_type.toLowerCase() === args.objectType!.toLowerCase(),
-                )
-                : enriched;
+    // 4. Apply objectType filter after enrichment.
+    const withTypeFilter = args.objectType
+        ? enriched.filter(
+            (e) =>
+                e.object_type &&
+                e.object_type.toLowerCase() === args.objectType!.toLowerCase(),
+        )
+        : enriched;
 
-            const truncated = withTypeFilter.length > topK;
-            const files = truncated ? withTypeFilter.slice(0, topK) : withTypeFilter;
-            return { files, total: files.length, truncated };
-        },
-        (r) => r.files.length,
-    );
+    const truncated = withTypeFilter.length > topK;
+    const files = truncated ? withTypeFilter.slice(0, topK) : withTypeFilter;
+    return { files, total: files.length, truncated };
 }
 
 /**

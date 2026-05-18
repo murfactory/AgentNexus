@@ -53,11 +53,8 @@ const TOOL_REST_MAP: Record<string, { path: string; method: string }> = {
   search: { path: "/api/public/v1/knowledge/search", method: "POST" },
   get_source: { path: "/api/public/v1/knowledge/customers/{slug}/sources/{source}", method: "GET" },
   ask: { path: "/api/public/v1/knowledge/customers/{slug}/ask", method: "POST" },
-  find_symbol: { path: "/api/public/v1/knowledge/customers/{slug}/symbols/{name}", method: "GET" },
-  list_files: { path: "/api/public/v1/knowledge/customers/{slug}/files", method: "GET" },
-  read_file: { path: "/api/public/v1/knowledge/customers/{slug}/source-file", method: "GET" },
-  search_code: { path: "/api/public/v1/knowledge/customers/{slug}/search-code", method: "POST" },
-  find_references: { path: "/api/public/v1/knowledge/customers/{slug}/references/{name}", method: "GET" },
+  // Note: find_symbol, list_files, read_file, search_code, find_references
+  // have NO REST routes under /api/public/v1/knowledge/ — MCP-only tools.
 
   // Workspace
   workspace_list_todos: { path: "/api/public/v1/workspace/todos", method: "GET" },

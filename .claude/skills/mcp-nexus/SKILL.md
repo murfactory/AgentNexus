@@ -175,7 +175,6 @@ Deterministische Symbol-Suche: findet EXAKTE Procedures, Tables, Fields, Events 
 
 - **Mutation class:** `read`
 - **Required tile:** `knowledge`
-- **REST mirror:** `GET /api/public/v1/knowledge/customers/{slug}/symbols/{name}`
 - **Input schema:**
 ```json
 {
@@ -226,7 +225,6 @@ Listet alle bekannten Source-Files im Kunden-Index. Unterstützt Glob-Pattern ('
 
 - **Mutation class:** `read`
 - **Required tile:** `knowledge`
-- **REST mirror:** `GET /api/public/v1/knowledge/customers/{slug}/files`
 - **Input schema:**
 ```json
 {
@@ -264,7 +262,6 @@ Holt den exakten Inhalt einer Datei, optional per Line-Range. Gibt found=false z
 
 - **Mutation class:** `read`
 - **Required tile:** `knowledge`
-- **REST mirror:** `GET /api/public/v1/knowledge/customers/{slug}/source-file`
 - **Input schema:**
 ```json
 {
@@ -305,7 +302,6 @@ Keyword-Suche (ripgrep-Stil) über den indizierten Code. Für 'ich weiß diese Z
 
 - **Mutation class:** `read`
 - **Required tile:** `knowledge`
-- **REST mirror:** `POST /api/public/v1/knowledge/customers/{slug}/search-code`
 - **Input schema:**
 ```json
 {
@@ -340,7 +336,6 @@ Wo wird ein Symbol benutzt? Kombiniert strukturierte EventSubscriber-Treffer (au
 
 - **Mutation class:** `read`
 - **Required tile:** `knowledge`
-- **REST mirror:** `GET /api/public/v1/knowledge/customers/{slug}/references/{name}`
 - **Input schema:**
 ```json
 {

@@ -11,11 +11,11 @@ Total tools: **39**
 | `search` | read | `knowledge` | `POST /api/public/v1/knowledge/search` |  |
 | `get_source` | read | `knowledge` | `GET /api/public/v1/knowledge/customers/{slug}/sources/{source}` |  |
 | `ask` | read | `knowledge` | `POST /api/public/v1/knowledge/customers/{slug}/ask` |  |
-| `find_symbol` | read | `knowledge` | `GET /api/public/v1/knowledge/customers/{slug}/symbols/{name}` |  |
-| `list_files` | read | `knowledge` | `GET /api/public/v1/knowledge/customers/{slug}/files` |  |
-| `read_file` | read | `knowledge` | `GET /api/public/v1/knowledge/customers/{slug}/source-file` |  |
-| `search_code` | read | `knowledge` | `POST /api/public/v1/knowledge/customers/{slug}/search-code` |  |
-| `find_references` | read | `knowledge` | `GET /api/public/v1/knowledge/customers/{slug}/references/{name}` |  |
+| `find_symbol` | read | `knowledge` | — |  |
+| `list_files` | read | `knowledge` | — |  |
+| `read_file` | read | `knowledge` | — |  |
+| `search_code` | read | `knowledge` | — |  |
+| `find_references` | read | `knowledge` | — |  |
 | `workspace_list_todos` | read | `workspace` | `GET /api/public/v1/workspace/todos` |  |
 | `workspace_create_todo` | write | `workspace` | `POST /api/public/v1/workspace/todos` |  |
 | `workspace_update_todo` | write | `workspace` | `PATCH /api/public/v1/workspace/todos/{todoId}` |  |

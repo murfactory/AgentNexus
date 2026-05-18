@@ -2,7 +2,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateAndBuildContext, AuthError } from "@/shared/lib/mcp/auth/context";
 import { checkRateLimit } from "@/shared/lib/mcp/rate-limit";
-import { requireMcpEnabled } from "@/shared/lib/mcp/auth/require-mcp-enabled";
 
 export async function handleRestCall<T>(
   req: NextRequest, fn: (ctx: Awaited<ReturnType<typeof authenticateAndBuildContext>>) => Promise<T>,
@@ -14,10 +13,12 @@ export async function handleRestCall<T>(
     return NextResponse.json({ error: "Auth failed" }, { status: 500 });
   }
 
-  // Opt-in gate: block users without mcp_enabled = true.
-  const optIn = await requireMcpEnabled(ctx);
-  if (!optIn.ok) {
-    return NextResponse.json(optIn.body, { status: optIn.httpStatus });
+  // Opt-in gate: use cached ctx.mcpEnabled (populated by authenticateAndBuildContext).
+  if (!ctx.mcpEnabled) {
+    return NextResponse.json(
+      { error: "MCP access not enabled for this user. Enable it in /settings.", code: "mcp_opt_in_required" },
+      { status: 403 },
+    );
   }
 
   // All V1 REST tools are read operations.

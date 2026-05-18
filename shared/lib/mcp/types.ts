@@ -25,4 +25,20 @@ export interface McpToolDef<TInput = unknown, TOutput = unknown> {
   mutationClass: MutationClass;
   tile: TileKey;
   destructive?: boolean;
+  /**
+   * Optional: map raw input to audit-friendly { slug, query } pair.
+   * Used by dispatchTool when calling withAudit so tools whose query lives
+   * in a non-`query` field (e.g. `name`, or nested in `messages`) still
+   * produce a populated queryHash in the audit log.
+   * When absent, the full parsed input is forwarded as-is (works for any
+   * tool that already has a top-level `query` or `slug` field).
+   */
+  auditArgs?(input: TInput): { slug?: string; query?: string };
+  /**
+   * Optional: extract a result-count for the audit log.
+   * Provide for any tool that returns an array or a wrapper object with a
+   * `results`/`hits`/`files` array so the result_count column is populated.
+   * When absent, result_count is recorded as null.
+   */
+  extractResultCount?(result: TOutput): number | null;
 }

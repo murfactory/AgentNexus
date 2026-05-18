@@ -11,7 +11,6 @@
 
 import type { McpContext } from "../auth/context";
 import { indexManager } from "@/shared/lib/azure/index-manager";
-import { withAudit } from "../audit-wrapper";
 import { requireCustomerIndices, clampTopK } from "./_code-helpers";
 
 export interface SearchCodeHit {
@@ -37,60 +36,52 @@ export async function searchCodeHandler(
     ctx: McpContext,
     args: { slug: string; query: string; topK?: number },
 ): Promise<SearchCodeResult> {
-    return withAudit(
-        ctx,
-        "search_code",
-        { slug: args.slug, query: args.query },
-        async () => {
-            const cctx = await requireCustomerIndices(ctx, args.slug);
-            const topK = clampTopK(args.topK, 10, 50);
-            const client = indexManager.getClient(cctx.chunkIndex);
+    const cctx = await requireCustomerIndices(ctx, args.slug);
+    const topK = clampTopK(args.topK, 10, 50);
+    const client = indexManager.getClient(cctx.chunkIndex);
 
-            let results;
-            try {
-                // Plain keyword search over the `content` field. We avoid
-                // vector search on purpose — for exact code phrase matching we
-                // want lexical, not semantic, similarity.
-                results = await client.search(args.query, {
-                    searchFields: ["content"],
-                    searchMode: "all",
-                    queryType: "simple",
-                    top: topK + 1,
-                    select: [
-                        "content",
-                        "metadata_source",
-                        "metadata_object",
-                        "metadata_type",
-                        "metadata_line_start",
-                        "metadata_line_end",
-                    ],
-                } as any);
-            } catch (e: any) {
-                if (e?.statusCode === 404) {
-                    return { hits: [], total: 0, truncated: false };
-                }
-                throw e;
-            }
+    let results;
+    try {
+        // Plain keyword search over the `content` field. We avoid
+        // vector search on purpose — for exact code phrase matching we
+        // want lexical, not semantic, similarity.
+        results = await client.search(args.query, {
+            searchFields: ["content"],
+            searchMode: "all",
+            queryType: "simple",
+            top: topK + 1,
+            select: [
+                "content",
+                "metadata_source",
+                "metadata_object",
+                "metadata_type",
+                "metadata_line_start",
+                "metadata_line_end",
+            ],
+        } as any);
+    } catch (e: any) {
+        if (e?.statusCode === 404) {
+            return { hits: [], total: 0, truncated: false };
+        }
+        throw e;
+    }
 
-            const hits: SearchCodeHit[] = [];
-            for await (const r of results.results) {
-                if (hits.length >= topK) break;
-                const d: any = r.document;
-                hits.push({
-                    file_path: d.metadata_source ?? "",
-                    line_start: d.metadata_line_start ?? null,
-                    line_end: d.metadata_line_end ?? null,
-                    snippet: buildSnippet(d.content ?? "", args.query),
-                    score: r.score ?? 0,
-                    object: d.metadata_object ?? null,
-                    chunk_type: d.metadata_type ?? null,
-                });
-            }
-            const truncated = hits.length === topK;
-            return { hits, total: hits.length, truncated };
-        },
-        (r) => r.hits.length,
-    );
+    const hits: SearchCodeHit[] = [];
+    for await (const r of results.results) {
+        if (hits.length >= topK) break;
+        const d: any = r.document;
+        hits.push({
+            file_path: d.metadata_source ?? "",
+            line_start: d.metadata_line_start ?? null,
+            line_end: d.metadata_line_end ?? null,
+            snippet: buildSnippet(d.content ?? "", args.query),
+            score: r.score ?? 0,
+            object: d.metadata_object ?? null,
+            chunk_type: d.metadata_type ?? null,
+        });
+    }
+    const truncated = hits.length === topK;
+    return { hits, total: hits.length, truncated };
 }
 
 function buildSnippet(content: string, query: string): string {

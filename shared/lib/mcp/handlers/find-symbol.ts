@@ -7,7 +7,6 @@
 
 import type { McpContext } from "../auth/context";
 import { indexManager } from "@/shared/lib/azure/index-manager";
-import { withAudit } from "../audit-wrapper";
 import { requireCustomerIndices, escapeOData, clampTopK, andFilter } from "./_code-helpers";
 
 export interface FindSymbolHit {
@@ -62,53 +61,45 @@ export async function findSymbolHandler(
         topK?: number;
     },
 ): Promise<FindSymbolResult> {
-    return withAudit(
-        ctx,
-        "find_symbol",
-        { slug: args.slug, query: args.name },
-        async () => {
-            const cctx = await requireCustomerIndices(ctx, args.slug);
-            const topK = clampTopK(args.topK, 20, 50);
+    const cctx = await requireCustomerIndices(ctx, args.slug);
+    const topK = clampTopK(args.topK, 20, 50);
 
-            const filter = andFilter([
-                `symbol_name eq '${escapeOData(args.name)}'`,
-                buildTypeFilter(args.type),
-                args.parent ? `parent_name eq '${escapeOData(args.parent)}'` : undefined,
-                args.includeObsolete
-                    ? undefined
-                    : `(obsolete_state eq null or obsolete_state ne 'Removed')`,
-            ]);
+    const filter = andFilter([
+        `symbol_name eq '${escapeOData(args.name)}'`,
+        buildTypeFilter(args.type),
+        args.parent ? `parent_name eq '${escapeOData(args.parent)}'` : undefined,
+        args.includeObsolete
+            ? undefined
+            : `(obsolete_state eq null or obsolete_state ne 'Removed')`,
+    ]);
 
-            // Query customer and BC Standard indices in parallel. BC
-            // Standard is skipped when the customer has no bc_version set,
-            // or when the target index doesn't exist (404 → empty).
-            const [customerHits, bcHits] = await Promise.all([
-                queryIndex(cctx.symbolsIndex, filter, topK + 1, "customer"),
-                cctx.bcStandardIndex
-                    ? queryIndex(cctx.bcStandardIndex, filter, topK + 1, "bc_standard")
-                    : Promise.resolve([] as FindSymbolHit[]),
-            ]);
+    // Query customer and BC Standard indices in parallel. BC
+    // Standard is skipped when the customer has no bc_version set,
+    // or when the target index doesn't exist (404 → empty).
+    const [customerHits, bcHits] = await Promise.all([
+        queryIndex(cctx.symbolsIndex, filter, topK + 1, "customer"),
+        cctx.bcStandardIndex
+            ? queryIndex(cctx.bcStandardIndex, filter, topK + 1, "bc_standard")
+            : Promise.resolve([] as FindSymbolHit[]),
+    ]);
 
-            // Interleave customer-first (customer customizations almost
-            // always win over standard for the same name), cap to topK.
-            const merged: FindSymbolHit[] = [];
-            for (const h of customerHits) {
-                if (merged.length >= topK) break;
-                merged.push(h);
-            }
-            for (const h of bcHits) {
-                if (merged.length >= topK) break;
-                merged.push(h);
-            }
-            const truncated =
-                customerHits.length > topK ||
-                bcHits.length > topK ||
-                customerHits.length + bcHits.length > topK;
+    // Interleave customer-first (customer customizations almost
+    // always win over standard for the same name), cap to topK.
+    const merged: FindSymbolHit[] = [];
+    for (const h of customerHits) {
+        if (merged.length >= topK) break;
+        merged.push(h);
+    }
+    for (const h of bcHits) {
+        if (merged.length >= topK) break;
+        merged.push(h);
+    }
+    const truncated =
+        customerHits.length > topK ||
+        bcHits.length > topK ||
+        customerHits.length + bcHits.length > topK;
 
-            return { results: merged, total: merged.length, truncated };
-        },
-        (r) => r.results.length,
-    );
+    return { results: merged, total: merged.length, truncated };
 }
 
 async function queryIndex(

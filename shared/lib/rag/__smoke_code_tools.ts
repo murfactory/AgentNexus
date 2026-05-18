@@ -38,6 +38,15 @@ const ctx: McpContext = {
     hasKnowledgeTile: true,
     transport: "rest",
     adoToken: "",
+    mcpEnabled: true,
+    tileAccess: {
+        knowledge: true,
+        workspace: true,
+        devops: true,
+        "resource-planner": true,
+        projektplaner: true,
+        "diagram-generator": true,
+    },
 };
 
 async function section<T>(name: string, fn: () => Promise<T>): Promise<void> {

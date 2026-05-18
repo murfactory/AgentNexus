@@ -4,11 +4,10 @@
 // route (/api/mcp) and — in future — REST wrappers once they are unified.
 //
 // Pipeline per call:
-//   opt-in check → tile gate → rate-limit → Zod-validate → handler
+//   opt-in check → tile gate → rate-limit → Zod-validate → handler → audit
 //
-// Each handler calls withAudit internally with full tool-specific instrumentation.
-// dispatch.ts must NOT wrap handler calls in a second withAudit — that would
-// produce 2 audit rows per call.
+// Audit is centralized HERE (not in individual handlers). withAudit wraps every
+// handler call so all 39 tools produce exactly one audit row per invocation.
 //
 // Returning a typed DispatchResult instead of throwing keeps the caller code
 // flat: a single `if (dispatch.isError)` covers all failure modes.
@@ -18,19 +17,15 @@
 
 import { TOOLS_BY_NAME } from "./tools";
 import type { McpContext } from "./auth/context";
-import { isMcpEnabled } from "./mcp-user-settings";
-import { hasTileAccess } from "@/shared/lib/auth/tile-access";
 import { checkRateLimit } from "./rate-limit";
 import { McpError } from "./scope/errors";
+import { withAudit, type ToolInvocationArgs } from "./audit-wrapper";
 
 // Pilot tiles: any user with access to at least one of these passes the wildcard gate.
 const PILOT_TILES = ["knowledge", "workspace", "devops", "resource-planner", "projektplaner"] as const;
 
-async function hasAnyPilotTileAccess(userEmail: string): Promise<boolean> {
-  for (const tile of PILOT_TILES) {
-    if (await hasTileAccess(userEmail, tile)) return true;
-  }
-  return false;
+function hasAnyPilotTileInContext(tileAccess: Record<string, boolean>): boolean {
+  return PILOT_TILES.some((tile) => tileAccess[tile] === true);
 }
 
 export type DispatchResult =
@@ -42,8 +37,8 @@ export type DispatchResult =
  * tools are per-route uniform).
  *
  * Runs: opt-in check → tile gate → rate-limit → Zod-validate → handler.
- * Audit is handled inside each handler via withAudit (with proper
- * extractResultCount and tool-specific args) — no second wrapper here.
+ * Audit is centralized here via withAudit — handlers must NOT call withAudit
+ * themselves to avoid duplicate rows.
  */
 export async function dispatchTool(
   toolName: string,
@@ -59,7 +54,8 @@ export async function dispatchTool(
     };
   }
 
-  if (!(await isMcpEnabled(ctx.userEmail))) {
+  // Use cached mcpEnabled from context (populated by authenticateAndBuildContext).
+  if (!ctx.mcpEnabled) {
     return {
       isError: true,
       errorCode: "mcp_opt_in_required",
@@ -68,11 +64,11 @@ export async function dispatchTool(
   }
 
   // tile: "*" = wildcard — caller must have at least one pilot tile.
-  // Any specific tile key performs a direct access check.
+  // Any specific tile key is looked up in the cached tileAccess map.
   const tileAllowed =
     tool.tile === "*"
-      ? await hasAnyPilotTileAccess(ctx.userEmail)
-      : await hasTileAccess(ctx.userEmail, tool.tile);
+      ? hasAnyPilotTileInContext(ctx.tileAccess)
+      : ctx.tileAccess[tool.tile] === true;
 
   if (!tileAllowed) {
     return {
@@ -104,7 +100,18 @@ export async function dispatchTool(
   }
 
   try {
-    const result = await tool.handler(parsed.data, ctx);
+    const auditArgs: ToolInvocationArgs = tool.auditArgs
+      ? tool.auditArgs(parsed.data)
+      : (parsed.data as Record<string, unknown>);
+
+    const result = await withAudit(
+      ctx,
+      toolName,
+      auditArgs,
+      () => tool.handler(parsed.data, ctx),
+      tool.extractResultCount,
+      tool.mutationClass,
+    );
     return { isError: false, result };
   } catch (e) {
     if (e instanceof McpError) {

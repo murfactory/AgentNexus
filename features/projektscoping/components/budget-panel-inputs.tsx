@@ -10,6 +10,7 @@ interface InputsState {
     complexity_companies: number;
     complexity_industry: number;
     complexity_entity_type: number;
+    accelerator_discount_pct?: number;
 }
 
 export function BudgetPanelInputs({
@@ -24,6 +25,7 @@ export function BudgetPanelInputs({
     onCommit: (patch: Partial<InputsState>) => void;
 }) {
     const t = useTranslations('Projektscoping.budget');
+    const tAcc = useTranslations('Projektscoping.accelerators');
     const currency = region === 'US' ? 'USD' : 'EUR';
 
     const [dayRate, setDayRate] = useState(initial.day_rate?.toString() ?? '');
@@ -31,6 +33,7 @@ export function BudgetPanelInputs({
     const [companies, setCompanies] = useState(initial.complexity_companies.toString());
     const [industry, setIndustry] = useState(initial.complexity_industry.toString());
     const [entityType, setEntityType] = useState(initial.complexity_entity_type.toString());
+    const [accDiscount, setAccDiscount] = useState(((initial.accelerator_discount_pct ?? 0) * 100).toString());
 
     useEffect(() => {
         const parsed = dayRate === '' ? null : parseFloat(dayRate);
@@ -69,6 +72,15 @@ export function BudgetPanelInputs({
         const timer = setTimeout(() => onCommit({ complexity_entity_type: parsed }), DEBOUNCE_MS);
         return () => clearTimeout(timer);
     }, [entityType, initial.complexity_entity_type, onCommit]);
+
+    useEffect(() => {
+        const parsed = parseFloat(accDiscount);
+        if (isNaN(parsed)) return;
+        const pct = parsed / 100;
+        if (pct === (initial.accelerator_discount_pct ?? 0)) return;
+        const timer = setTimeout(() => onCommit({ accelerator_discount_pct: pct }), DEBOUNCE_MS);
+        return () => clearTimeout(timer);
+    }, [accDiscount, initial.accelerator_discount_pct, onCommit]);
 
     const compositeNum = parseFloat(companies) * parseFloat(industry) * parseFloat(entityType);
     const composite = Number.isFinite(compositeNum) ? compositeNum.toFixed(2) : '—';
@@ -114,6 +126,14 @@ export function BudgetPanelInputs({
                 <span className="text-zinc-400">{t('adminFee')}</span>
                 <div className="flex items-center gap-1">
                     <input type="number" step="0.5" value={adminFee} disabled={disabled} onChange={e => setAdminFee(e.target.value)} className={inputCls} />
+                    <span className="text-xs text-zinc-500">%</span>
+                </div>
+            </div>
+
+            <div className="mt-2 flex items-center justify-between">
+                <span className="text-zinc-400">{tAcc('discount')}</span>
+                <div className="flex items-center gap-1">
+                    <input type="number" step="1" min="0" max="50" value={accDiscount} disabled={disabled} onChange={e => setAccDiscount(e.target.value)} className={inputCls} />
                     <span className="text-xs text-zinc-500">%</span>
                 </div>
             </div>

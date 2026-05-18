@@ -5,20 +5,23 @@ import { fmtCurrency } from '../lib/format';
 interface BudgetPanelGrandTotalProps {
     // Already includes scope + modifications + admin fee (from computeBudget).
     implementationPlusTechnical: number | null;
+    acceleratorsAnnual: number;
     licensingYear1: number;
     region: 'US' | 'DE';
 }
 
 export function BudgetPanelGrandTotal({
     implementationPlusTechnical,
+    acceleratorsAnnual,
     licensingYear1,
     region,
 }: BudgetPanelGrandTotalProps) {
-    const t = useTranslations('Projektscoping.technical.rightPanel');
+    const t = useTranslations('Projektscoping.accelerators.rightPanel');
 
     const impl = implementationPlusTechnical ?? 0;
+    const acc = acceleratorsAnnual;
     const lic = licensingYear1;
-    const total = impl + lic;
+    const total = impl + acc + lic;
 
     if (total <= 0) return null;
 

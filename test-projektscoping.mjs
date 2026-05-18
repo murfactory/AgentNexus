@@ -271,6 +271,40 @@ try {
         check('technical-tab prerequisites met', false, 'no detail page');
     }
 
+    // -- 9. Accelerator pricing — toggle item + verify Right-Panel block --
+    console.log('\n[9] Accelerator pricing');
+    if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {
+        await page.goto(detailUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await page.waitForTimeout(2500);
+
+        // Open the "Enhanced Functionality (RSM Accelerators)" group.
+        // The group name in the catalog is "Enhanced Functionality (RSM Accelerators)".
+        const accGroupBtn = await page.$('button:has-text("RSM Accelerators")');
+        if (accGroupBtn) {
+            await accGroupBtn.click();
+            await page.waitForTimeout(800);
+
+            // Look for an accelerator item that has a $/mo badge (i.e. monthly_price seeded).
+            // If no seed yet, this assertion sees no block and reports SKIP-style failure with explanation.
+            const bodyText = await page.locator('body').innerText();
+            const hasAcceleratorsBlock = /ACCELERATORS[\s\S]{0,200}?(monatlich|\/mo|Jährlich)/i.test(bodyText);
+            const hasAnyBadge = /\$\d+\/mo/.test(bodyText);
+
+            if (hasAnyBadge) {
+                // Accelerator items have prices seeded — we expect the Right-Panel block once toggled in.
+                check('At least one Accelerator badge visible ($X/mo)', hasAnyBadge, 'badge found');
+                check('Accelerators Right-Panel block visible', hasAcceleratorsBlock,
+                    hasAcceleratorsBlock ? 'block rendered' : 'block missing — toggle in-scope first');
+            } else {
+                console.log('  SKIP  no monthly_price seeded yet — Accelerator UI dormant');
+            }
+        } else {
+            check('"RSM Accelerators" group visible in accordion', false, 'group not found');
+        }
+    } else {
+        check('accelerator-tab prerequisites met', false, 'no detail page');
+    }
+
     // -- 6. Cleanup: archive the smoke project --
     console.log('\n[6] Archive smoke project (cleanup)');
     if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {

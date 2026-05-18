@@ -583,6 +583,18 @@
                 "empty": "Keine Lizenzen verfügbar"
             }
         },
+        "accelerators": {
+            "rightPanel": {
+                "title": "Accelerators",
+                "subtotal": "Subtotal monatlich",
+                "discount": "Discount {pct}%",
+                "annual": "Jährlich (×12)",
+                "grandTotal": "Implementation + Technical + Accelerators + Lizenzen",
+                "grandTotalLabel": "Year-1 Gesamt"
+            },
+            "discount": "Accelerator Discount",
+            "monthlySuffix": "/mo"
+        },
         "tabs": {
             "scope": "Scope",
             "technical": "Technical"

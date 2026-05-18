@@ -15,6 +15,7 @@ export const UpdateProjectHeaderInput = z.object({
     status: StatusSchema.optional(),
     day_rate: z.number().min(0).max(100000).nullable().optional(),
     admin_fee_pct: z.number().min(0).max(1).optional(),
+    accelerator_discount_pct: z.number().min(0).max(0.5).optional(),
     complexity_companies: z.number().min(0.01).max(99).optional(),
     complexity_industry: z.number().min(0.01).max(99).optional(),
     complexity_entity_type: z.number().min(0.01).max(99).optional(),

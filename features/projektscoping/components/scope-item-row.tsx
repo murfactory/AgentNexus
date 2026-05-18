@@ -23,6 +23,11 @@ export function ScopeItemRow({
                 {!item.applicable_regions.includes(projectRegion) && (
                     <span className="ml-2 text-xs text-blue-400">{t('otherRegionBadge')}</span>
                 )}
+                {item.is_accelerator && item.monthly_price !== null && item.monthly_price > 0 && (
+                    <span className="ml-2 text-xs text-zinc-500">
+                        ${item.monthly_price.toFixed(0)}/mo
+                    </span>
+                )}
             </span>
             <label className="flex items-center gap-1.5 text-zinc-300">
                 <input

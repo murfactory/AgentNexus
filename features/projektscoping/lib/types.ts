@@ -16,6 +16,7 @@ export interface ProjectListItem {
     complexity_companies: number;
     complexity_industry: number;
     complexity_entity_type: number;
+    accelerator_discount_pct: number;
 }
 
 export interface CatalogGroup {
@@ -49,6 +50,8 @@ export interface CatalogItem {
     is_active: boolean;
     sort_order: number;
     applicable_regions: 'US' | 'DE' | 'US,DE';
+    monthly_price: number | null;
+    is_accelerator: boolean;
 }
 
 export type LicenseBillingCycle = 'monthly' | 'one_time';

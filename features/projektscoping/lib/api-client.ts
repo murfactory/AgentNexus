@@ -77,6 +77,7 @@ export const projectsApi = {
             status?: ProjectStatus;
             day_rate?: number | null;
             admin_fee_pct?: number;
+            accelerator_discount_pct?: number;
             complexity_companies?: number;
             complexity_industry?: number;
             complexity_entity_type?: number;

@@ -38,6 +38,8 @@ export interface ScopeCatalogItemRow {
     is_active: boolean;
     sort_order: number;
     applicable_regions: 'US' | 'DE' | 'US,DE';
+    monthly_price: number | null;
+    is_accelerator: boolean;
     created_at: string;
     updated_at: string;
 }
@@ -55,6 +57,7 @@ export interface ScopingProjectRow {
     complexity_companies: number;
     complexity_industry: number;
     complexity_entity_type: number;
+    accelerator_discount_pct: number;
 }
 
 export interface ScopingProjectListRow extends ScopingProjectRow {
@@ -156,7 +159,7 @@ export async function getCatalogTree(
     const itemsResult = await pool.request()
         .input('region', sql.NVarChar(8), region)
         .query<ScopeCatalogItemRow>(`
-            SELECT i.*
+            SELECT i.id, i.section_id, i.code, i.name, i.description, i.multiplier, i.default_in_scope, i.is_active, i.sort_order, i.applicable_regions, i.monthly_price, i.is_accelerator, i.created_at, i.updated_at
             FROM ScopeCatalogItems i
             INNER JOIN ScopeCatalogSections s ON s.id = i.section_id
             INNER JOIN ScopeCatalogGroups g ON g.id = s.group_id
@@ -537,6 +540,7 @@ export async function updateScopingProjectHeader(
         complexity_companies?: number;
         complexity_industry?: number;
         complexity_entity_type?: number;
+        accelerator_discount_pct?: number;
     },
 ): Promise<void> {
     const pool = await getPool();
@@ -572,6 +576,10 @@ export async function updateScopingProjectHeader(
         if (patch.admin_fee_pct !== undefined) {
             req.input('admin_fee_pct', sql.Decimal(5, 4), patch.admin_fee_pct);
             setClauses.push('admin_fee_pct = @admin_fee_pct');
+        }
+        if (patch.accelerator_discount_pct !== undefined) {
+            req.input('accelerator_discount_pct', sql.Decimal(5, 4), patch.accelerator_discount_pct);
+            setClauses.push('accelerator_discount_pct = @accelerator_discount_pct');
         }
         if (patch.complexity_companies !== undefined) {
             req.input('complexity_companies', sql.Decimal(6, 3), patch.complexity_companies);

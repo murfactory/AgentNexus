@@ -5,10 +5,12 @@
 
 import { z } from "zod";
 import { KNOWLEDGE_TOOLS } from "./knowledge";
+import { WORKSPACE_TOOLS } from "./workspace";
 import type { McpToolDef } from "@/shared/lib/mcp/types";
 
 export const TOOLS: McpToolDef[] = [
   ...KNOWLEDGE_TOOLS,
+  ...WORKSPACE_TOOLS,
 ];
 
 export const TOOLS_BY_NAME: Record<string, McpToolDef> =

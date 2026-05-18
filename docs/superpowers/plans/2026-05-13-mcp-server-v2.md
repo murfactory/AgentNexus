@@ -12,6 +12,53 @@
 
 ---
 
+## ⚠️ Schema Reality (post-execution addendum, 2026-05-18)
+
+The schema assumptions in the original plan code blocks were partially wrong. Below is the actual schema that M0-M6 ended up using. **Before writing any new tool handler, consult this section AND the actual migration files** — do not trust the original code blocks below.
+
+### Tables & IDs
+
+| Plan assumed | Reality | Why it matters |
+|---|---|---|
+| `dbo.Todos` | `dbo.WorkspaceTodos` | Table name |
+| `dbo.Notes` | `dbo.WorkspaceNotes` | Table name |
+| `dbo.WorkPackages` | `dbo.WorkspaceWorkPackages` | Table name. NOTE: its `project_id` is `UNIQUEIDENTIFIER` since migration 029. |
+| `dbo.TimeEntries` | `dbo.WorkspaceTimeEntries` | Table name. Date column is `start_time` (DATETIME2), NOT `entry_date`. |
+| `id UNIQUEIDENTIFIER` (most workspace tables) | `id INT IDENTITY` for `WorkspaceTodos/Notes/WorkPackages/TimeEntries`; `UUID` only for `Projects`, `DiagramSessions`, `McpJobs` | INT IDs need `OUTPUT INSERTED.id` for create + Zod `z.coerce.number().int().positive()` for input |
+| `user_email NVARCHAR` | `user_id NVARCHAR(255)` (Workspace*, holds email-as-string) **OR** `user_id INT FK → WorkspaceUsers(id)` (`ResourceAllocations`, `ProjectTeamMembers`, etc.) | The INT-FK variant requires a JOIN through `WorkspaceUsers.email` for ownership checks. |
+| `ResourceAllocations(customer_id, iso_week)` | `ResourceAllocations(project_id UUID, week_start DATE)` — no customer reference; allocations are project-level | The MCP tool `resource_planner_allocate` was reshaped from `{customerSlug, week}` to `{projectId, week}` (week passed as ISO string, converted to Monday DATE in handler). |
+| `ProjectSnapshots.id UUID` | `ProjectStatusSnapshots.id BIGINT IDENTITY` | `snapshotId` Zod schema = `z.number().int().positive()`, NOT `z.string().uuid()`. |
+| Migration 048 (McpJobs), 050 (audit-log v2) | 050 (McpJobs), 051 (audit-log v2) | Original 048/050 numbers were already taken by projektscoping migrations; bumped. |
+
+### RLS
+
+| Table | RLS active? | Pattern |
+|---|---|---|
+| `WorkspaceTodos`, `WorkspaceNotes`, `WorkspaceTimeEntries` | **Yes** (`fn_user_or_shared_access` or `fn_user_data_access`) | Handler MUST wrap query in `withRlsContext(ctx.userEmail, async (pool) => {...})` from `shared/lib/db/sql-client.ts`. Bare `getPool()` returns empty arrays and rejects INSERTs. |
+| `WorkspaceWorkPackages` | No (related to Projects which has no RLS) | Bare `getPool()` |
+| `Projects`, `Customers` | No (cross-user shared) | Bare `getPool()` |
+| `ResourceAllocations` | No | Bare `getPool()` — ownership enforced in handler via JOIN check |
+| `ProjectStatusSnapshots`, `ProjectPhases`, `ProjectRisks`, `ProjectDecisions` | No | Bare `getPool()` |
+| `DiagramSessions` | No (user_id filter in queries) | Bare `getPool()` |
+| `McpJobs`, `McpUserSettings`, `McpAuditLog` | No | Bare `getPool()` |
+
+**Critical:** `assertOwnership` from `shared/lib/mcp/scope/assert-ownership.ts` uses bare `getPool()` and is RLS-incompatible. For RLS-gated tables, implement ownership inline within `withRlsContext`.
+
+### MCP-Specific Conventions Established
+
+- **`getPool` not `getSqlPool`** — the singleton helper is named `getPool` in `shared/lib/db/sql-client.ts`.
+- **`mssql` BIT columns return `number` (0/1)**, not boolean. Coerce on read with `Boolean(row.flag)` and bind with `sql.Bit` on write.
+- **`McpToolDef.handler` uses method-shorthand syntax** for TypeScript bivariance — allows handlers to declare narrower typed inputs while the registry is typed as `McpToolDef[]`.
+- **Audit is centralized in `dispatchTool`** (PR #299, 2026-05-18). Handler files MUST NOT call `withAudit` directly. Tool defs can declare optional `auditArgs(input)` and `extractResultCount(result)` hooks to preserve forensic data.
+- **`McpContext` carries `mcpEnabled` and `tileAccess`** — pre-loaded by `authenticateAndBuildContext`. Don't call `isMcpEnabled` or `hasTileAccess` in handlers/dispatch — read from ctx.
+- **REST mirrors via `restToolCall(req, "<tool-name>", args)`** from `shared/lib/mcp/rest-helpers.ts`. Next.js 15 dynamic route params are Promises (`{ params }: { params: Promise<{ id: string }> }`).
+
+### Tools Counted
+
+After M6, total tools live = **39** (not 34 as the plan estimated). The Knowledge tile carries 10 (5 original V1 + 5 code-intel added before V2 work). The 5 code-intel knowledge tools have no REST routes and were removed from OpenAPI spec.
+
+---
+
 ## How to use this plan
 
 The plan is divided into **7 milestones (M0–M6)**. Each milestone produces a shippable, reviewable PR. Sequential dependencies: M1–M5 require M0; M6 can be parallelized with M1+ once any feature has tools landed.

@@ -10,6 +10,7 @@ import { DEVOPS_TOOLS } from "./devops";
 import { RESOURCE_PLANNER_TOOLS } from "./resource-planner";
 import { PROJEKTPLANER_TOOLS } from "./projektplaner";
 import { GENERIC_TOOLS } from "./generic";
+import { DIAGRAM_GENERATOR_TOOLS } from "./diagram-generator";
 import type { McpToolDef } from "@/shared/lib/mcp/types";
 
 export const TOOLS: McpToolDef[] = [
@@ -19,6 +20,7 @@ export const TOOLS: McpToolDef[] = [
   ...RESOURCE_PLANNER_TOOLS,
   ...PROJEKTPLANER_TOOLS,
   ...GENERIC_TOOLS,
+  ...DIAGRAM_GENERATOR_TOOLS,
 ];
 
 export const TOOLS_BY_NAME: Record<string, McpToolDef> =

@@ -18,7 +18,10 @@ export interface McpToolDef<TInput = unknown, TOutput = unknown> {
   description: string;
   /** Zod schema for the tool input. Used for validation in dispatchTool. */
   inputSchema: z.ZodSchema<TInput>;
-  handler: (input: TInput, ctx: McpContext) => Promise<TOutput>;
+  // method-shorthand for bivariant parameter typing — allows handler implementations
+  // to declare narrower typed inputs (e.g. ListMyWorkItemsInput) while the registry
+  // array is typed as McpToolDef<unknown, unknown>[].
+  handler(input: TInput, ctx: McpContext): Promise<TOutput>;
   mutationClass: MutationClass;
   tile: TileKey;
   destructive?: boolean;

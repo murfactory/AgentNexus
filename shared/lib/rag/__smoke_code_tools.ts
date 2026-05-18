@@ -37,6 +37,7 @@ const ctx: McpContext = {
     allowedCustomerSlugs: "*",
     hasKnowledgeTile: true,
     transport: "rest",
+    adoToken: "",
 };
 
 async function section<T>(name: string, fn: () => Promise<T>): Promise<void> {

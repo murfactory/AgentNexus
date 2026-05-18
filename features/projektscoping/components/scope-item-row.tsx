@@ -24,7 +24,7 @@ export function ScopeItemRow({
                     <span className="ml-2 text-xs text-blue-400">{t('otherRegionBadge')}</span>
                 )}
                 {item.is_accelerator && item.monthly_price !== null && item.monthly_price > 0 && (
-                    <span className="ml-2 text-xs text-zinc-500">
+                    <span data-accelerator-badge className="ml-2 text-xs text-zinc-500">
                         ${item.monthly_price.toFixed(0)}/mo
                     </span>
                 )}

@@ -9,6 +9,12 @@
             "command": "bash scripts/claude-stop-hook-graphify.sh",
             "timeout": 120,
             "async": true
+          },
+          {
+            "type": "command",
+            "command": "bash scripts/mcp/claude-stop-hook.sh",
+            "timeout": 120,
+            "async": true
           }
         ]
       }

@@ -16,7 +16,9 @@
     "test:ui": "vitest --ui",
     "graph:sync": "node scripts/sync-graph.mjs",
     "graph:hooks": "bash scripts/install-graphify-hooks.sh",
-    "pr": "npm run graph:sync && gh pr create"
+    "pr": "npm run graph:sync && gh pr create",
+    "mcp:generate-docs": "tsx --env-file=scripts/mcp/.env.generate-docs scripts/mcp/generate-docs.ts",
+    "mcp:install-hooks": "node scripts/mcp/install-hooks.js"
   },
   "dependencies": {
     "@ai-sdk/azure": "^3.0.5",

@@ -13,6 +13,10 @@ export interface AuditLogEntry {
   latencyMs: number;
   status: "ok" | "error" | "denied" | "rate_limit";
   errorMessage: string | null;
+  // V2 columns (migration 051) — optional for backward compat
+  mutationClass?: "read" | "write" | null;
+  resourceType?: string | null;
+  resourceIdHash?: string | null;
 }
 
 export async function writeAuditLog(entry: AuditLogEntry): Promise<void> {
@@ -29,13 +33,18 @@ export async function writeAuditLog(entry: AuditLogEntry): Promise<void> {
       .input("latency_ms", sql.Int, entry.latencyMs)
       .input("status", sql.NVarChar, entry.status)
       .input("error_message", sql.NVarChar, entry.errorMessage)
+      .input("mutation_class", sql.VarChar(10), entry.mutationClass ?? null)
+      .input("resource_type", sql.NVarChar(50), entry.resourceType ?? null)
+      .input("resource_id_hash", sql.Char(64), entry.resourceIdHash ?? null)
       .query(`
         INSERT INTO KnowledgeApiAuditLog
           (user_id, user_email, transport, tool_name, customer_slug,
-           query_hash, result_count, latency_ms, status, error_message)
+           query_hash, result_count, latency_ms, status, error_message,
+           mutation_class, resource_type, resource_id_hash)
         VALUES
           (@user_id, @user_email, @transport, @tool_name, @customer_slug,
-           @query_hash, @result_count, @latency_ms, @status, @error_message)
+           @query_hash, @result_count, @latency_ms, @status, @error_message,
+           @mutation_class, @resource_type, @resource_id_hash)
       `);
   } catch (e) {
     // Audit logging must never break the request flow

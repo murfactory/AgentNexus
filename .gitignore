@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!scripts/mcp/.env.generate-docs
 
 # vercel
 .vercel
@@ -49,6 +50,8 @@ scripts/out/
 # sessions in this repo auto-pick up the same auto-graphify behavior.
 .claude/*
 !.claude/settings.json
+!.claude/skills/
+!.claude/skills/**
 
 # graphify build artifacts
 # committed: graph.json, graph.html, GRAPH_REPORT.md, manifest.json (manifest needed for --update across machines)

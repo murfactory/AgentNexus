@@ -9,6 +9,7 @@ import { BudgetPanelInputs } from './budget-panel-inputs';
 import { BudgetPanelSections } from './budget-panel-sections';
 import { BudgetPanelTechnical } from './budget-panel-technical';
 import { BudgetPanelLicensing } from './budget-panel-licensing';
+import { BudgetPanelGrandTotal } from './budget-panel-grand-total';
 
 interface BudgetPanelProps {
     project: ProjectListItem;
@@ -84,10 +85,14 @@ export function BudgetPanel({
             {licensingTotals && (
                 <BudgetPanelLicensing
                     totals={licensingTotals}
-                    implementationTotal={result.total_cost}
                     region={project.region}
                 />
             )}
+            <BudgetPanelGrandTotal
+                implementationPlusTechnical={result.total_cost}
+                licensingYear1={licensingTotals?.year_1_total ?? 0}
+                region={project.region}
+            />
         </aside>
     );
 }

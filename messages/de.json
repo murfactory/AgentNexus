@@ -616,7 +616,9 @@
                 "subtotal": "Subtotal",
                 "adminFee": "Admin-Fee {pct}%",
                 "total": "Total Technical",
-                "year1All": "Year-1 Gesamt"
+                "year1All": "Year-1 Gesamt",
+                "grandTotalLabel": "Year-1 Gesamt",
+                "grandTotal": "Implementation + Technical + Lizenzen"
             }
         }
     }

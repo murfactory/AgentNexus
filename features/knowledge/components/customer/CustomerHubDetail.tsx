@@ -11,7 +11,7 @@ import { CustomerProfileCard } from "./CustomerProfileCard";
 import { CustomerSourcesList } from "./CustomerSourcesList";
 import { CustomerNotesEditor } from "./CustomerNotesEditor";
 import { CustomerQualityScore } from "./CustomerQualityScore";
-import { CustomerChatEmbed } from "./CustomerChatEmbed";
+import { OpenInChatButton } from "./OpenInChatButton";
 import { CustomerIntegrationsCard } from "./CustomerIntegrationsCard";
 import { CustomerSettingsDialog } from "./CustomerSettingsDialog";
 
@@ -168,11 +168,7 @@ export function CustomerHubDetail({ scope }: Props) {
 
         <CustomerQualityScore sources={sources} />
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-            <CustomerChatEmbed customerSlug={detail.slug} customerName={detail.name} />
-          </div>
-        </div>
+        <OpenInChatButton customerSlug={detail.slug} customerName={detail.name} />
 
         <CustomerSettingsDialog
           open={settingsOpen}

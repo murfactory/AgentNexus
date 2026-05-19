@@ -600,7 +600,8 @@
             "technical": "Technical",
             "migration": "Migration",
             "summary": "Summary",
-            "timeline": "Timeline"
+            "timeline": "Timeline",
+            "export": "Export"
         },
         "technical": {
             "title": "Technical Modifications",
@@ -694,6 +695,13 @@
                 "project_management": "Project Management",
                 "managed_app_services": "Managed Application Services"
             }
+        },
+        "export": {
+            "title": "Export as PowerPoint",
+            "description": "Download the scoping deliverable as a .pptx file. Includes title slide, executive summary, scope, timeline, licenses & accelerators, and migration plan.",
+            "button": "Download PPTX",
+            "exporting": "Generating PPTX …",
+            "error": "Export error"
         }
     }
 }

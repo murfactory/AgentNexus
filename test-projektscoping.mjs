@@ -346,6 +346,21 @@ try {
         check('timeline-tab prerequisites', false, 'no detail page');
     }
 
+    // -- 13. Export tab — PPTX download endpoint --
+    console.log('\n[13] Export tab');
+    if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {
+        await page.goto(detailUrl + '/export', { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await page.waitForTimeout(3000);
+        const bodyText = await page.locator('body').innerText();
+        check('Export header visible', /Export\s*als\s*PowerPoint|Export\s*as\s*PowerPoint/i.test(bodyText), 'header check');
+        const btn = await page.$('button[data-export-pptx]');
+        check('PPTX download button visible', btn !== null, 'button check');
+        await page.goto(detailUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await page.waitForTimeout(1500);
+    } else {
+        check('export-tab prerequisites', false, 'no detail page');
+    }
+
     // -- 6. Cleanup: archive the smoke project --
     console.log('\n[6] Archive smoke project (cleanup)');
     if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {

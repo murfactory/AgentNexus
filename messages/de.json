@@ -598,7 +598,8 @@
         "tabs": {
             "scope": "Scope",
             "technical": "Technical",
-            "migration": "Migration"
+            "migration": "Migration",
+            "summary": "Summary"
         },
         "technical": {
             "title": "Technical Modifications",
@@ -651,6 +652,33 @@
             "inScope": "In Scope",
             "outOfScope": "—",
             "summary": "{inScope} von {total} in Scope"
+        },
+        "summary": {
+            "title": "Executive Summary",
+            "emptyHint": "Setze einen Tagessatz auf dem Scope-Tab, um die Summary zu sehen.",
+            "onetime": {
+                "title": "One-Time Services Estimate",
+                "item": "Position",
+                "days": "Tage",
+                "cost": "Kosten",
+                "buckets": {
+                    "implementation_functional": "Implementation – Functional",
+                    "implementation_technical": "Implementation – Technical",
+                    "project_management": "Project Management (≈ 15%)",
+                    "admin_fee": "Admin Fee {pct}%"
+                },
+                "subtotal": "Subtotal",
+                "total": "Total One-Time"
+            },
+            "tco": {
+                "title": "5-Year Total Cost of Ownership",
+                "year": "Jahr",
+                "oneTime": "Einmalig",
+                "recurring": "Wiederkehrend",
+                "yearTotal": "Total",
+                "cumulative": "Kumuliert",
+                "fiveYearTotal": "5-Year Total"
+            }
         }
     }
 }

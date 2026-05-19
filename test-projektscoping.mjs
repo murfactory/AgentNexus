@@ -317,6 +317,20 @@ try {
         check('migration-tab prerequisites', false, 'no detail page');
     }
 
+    // -- 11. Summary tab — One-Time + 5-Year-TCO --
+    console.log('\n[11] Summary tab');
+    if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {
+        await page.goto(detailUrl + '/summary', { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await page.waitForTimeout(3000);
+        const bodyText = await page.locator('body').innerText();
+        check('Executive Summary header visible', /Executive\s*Summary/i.test(bodyText), 'header check');
+        check('5-Year TCO header visible', /5-Year/i.test(bodyText), 'tco section check');
+        await page.goto(detailUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await page.waitForTimeout(1500);
+    } else {
+        check('summary-tab prerequisites', false, 'no detail page');
+    }
+
     // -- 6. Cleanup: archive the smoke project --
     console.log('\n[6] Archive smoke project (cleanup)');
     if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {

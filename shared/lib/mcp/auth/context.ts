@@ -44,7 +44,12 @@ export async function authenticateAndBuildContext(
     throw new AuthError(401, `Invalid token: ${e?.message ?? "unknown"}`);
   }
 
-  const email = claims.email ?? claims.preferred_username;
+  // v2.0 tokens carry email/preferred_username; v1.0 tokens (Azure CLI default)
+  // carry upn/unique_name. Accept all so MCP works from CLI-based clients too.
+  const email = claims.email
+    ?? claims.preferred_username
+    ?? (claims as { upn?: string }).upn
+    ?? (claims as { unique_name?: string }).unique_name;
   if (!email) throw new AuthError(401, "Token has no email claim");
 
   const user = await getUserByEmail(email);

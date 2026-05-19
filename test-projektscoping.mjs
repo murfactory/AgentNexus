@@ -331,6 +331,21 @@ try {
         check('summary-tab prerequisites', false, 'no detail page');
     }
 
+    // -- 12. Timeline tab — Gantt with phases × months --
+    console.log('\n[12] Timeline tab');
+    if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {
+        await page.goto(detailUrl + '/timeline', { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await page.waitForTimeout(3000);
+        const bodyText = await page.locator('body').innerText();
+        check('Timeline header visible', /Projekt-Timeline/i.test(bodyText), 'header check');
+        check('Implementation phase row visible', /Implementation/i.test(bodyText), 'phase row check');
+        check('Month column header visible', /\bM1\b/.test(bodyText), 'M1 visible');
+        await page.goto(detailUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await page.waitForTimeout(1500);
+    } else {
+        check('timeline-tab prerequisites', false, 'no detail page');
+    }
+
     // -- 6. Cleanup: archive the smoke project --
     console.log('\n[6] Archive smoke project (cleanup)');
     if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {

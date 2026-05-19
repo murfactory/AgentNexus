@@ -599,7 +599,8 @@
             "scope": "Scope",
             "technical": "Technical",
             "migration": "Migration",
-            "summary": "Summary"
+            "summary": "Summary",
+            "timeline": "Timeline"
         },
         "technical": {
             "title": "Technical Modifications",
@@ -678,6 +679,20 @@
                 "yearTotal": "Total",
                 "cumulative": "Kumuliert",
                 "fiveYearTotal": "5-Year Total"
+            }
+        },
+        "timeline": {
+            "title": "Projekt-Timeline",
+            "emptyHint": "Setze einen Tagessatz und wähle Scope-Items, um die Timeline zu sehen.",
+            "info": "Bracket: {bracket}-Monate-Klasse · Gesamtdauer: {total} Monate",
+            "phase": {
+                "staffing": "Staffing / Project Activation",
+                "mobilize": "Mobilize / Solution Verification",
+                "implementation": "Implementation",
+                "deployment": "Deployment",
+                "go_live": "Go Live",
+                "project_management": "Project Management",
+                "managed_app_services": "Managed Application Services"
             }
         }
     }

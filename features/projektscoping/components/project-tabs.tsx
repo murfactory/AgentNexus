@@ -6,10 +6,11 @@ import { useTranslations } from 'next-intl';
 export function ProjectTabs({ projectId }: { projectId: number }) {
     const path = usePathname();
     const t = useTranslations('Projektscoping.tabs');
-    const isSummary = path.endsWith('/summary');
-    const isMigration = path.endsWith('/migration') && !isSummary;
-    const isTechnical = path.endsWith('/technical') && !isMigration && !isSummary;
-    const isScope = !isSummary && !isMigration && !isTechnical;
+    const isTimeline = path.endsWith('/timeline');
+    const isSummary = path.endsWith('/summary') && !isTimeline;
+    const isMigration = path.endsWith('/migration') && !isSummary && !isTimeline;
+    const isTechnical = path.endsWith('/technical') && !isMigration && !isSummary && !isTimeline;
+    const isScope = !isSummary && !isMigration && !isTechnical && !isTimeline;
     const cls = (active: boolean) =>
         `border-b-2 px-3 py-2 text-sm transition-colors ${active ? 'border-emerald-400 text-white' : 'border-transparent text-zinc-400 hover:text-zinc-100'}`;
 
@@ -24,6 +25,7 @@ export function ProjectTabs({ projectId }: { projectId: number }) {
             <Link href={`${base}/technical`} className={cls(isTechnical)} role="tab" aria-selected={isTechnical}>{t('technical')}</Link>
             <Link href={`${base}/migration`} className={cls(isMigration)} role="tab" aria-selected={isMigration}>{t('migration')}</Link>
             <Link href={`${base}/summary`} className={cls(isSummary)} role="tab" aria-selected={isSummary}>{t('summary')}</Link>
+            <Link href={`${base}/timeline`} className={cls(isTimeline)} role="tab" aria-selected={isTimeline}>{t('timeline')}</Link>
         </nav>
     );
 }

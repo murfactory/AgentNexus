@@ -9,6 +9,7 @@ import {
     appendMessage,
     touchThread,
     updateThread,
+    listThreadMcpServers,
 } from "@/shared/lib/db/chat-client";
 import {
     buildChatMcpContext,
@@ -16,6 +17,8 @@ import {
     assembleSourceTools,
     assembleFileContext,
 } from "@/features/chat/lib/tool-assembly";
+import { connectChatMcp } from "@/features/chat/lib/external-mcp";
+import type { ConnectedMcp } from "@/features/swarm/lib/mcp-bridge";
 import { getAttachmentBuffer } from "@/shared/lib/azure/blob-attachments";
 import { getVercelAIModel, generateCompletion } from "@/shared/lib/ai/ai-service";
 import { DEFAULT_CHAT_MODEL, DEFAULT_INTENT_MODEL } from "@/shared/config/defaults";
@@ -90,12 +93,24 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     ]);
 
     const mcpCtx = await buildChatMcpContext({ userId: u.id, userEmail: u.email, role: u.role });
-    const [nexusTools, sourceTools, fileCtx] = await Promise.all([
+    const externalServers = await listThreadMcpServers(u.id, threadId);
+    const [nexusTools, sourceTools, fileCtx, externalHandles] = await Promise.all([
         Promise.resolve(assembleNexusTools(mcpCtx)),
         Promise.resolve(assembleSourceTools(mcpCtx, sources)),
         assembleFileContext(u.id, sources),
+        Promise.all(externalServers.map(connectChatMcp)).then((arr) =>
+            arr.filter((h): h is ConnectedMcp => h !== null),
+        ),
     ]);
-    const tools: ToolSet = { ...nexusTools, ...sourceTools };
+    const externalTools: ToolSet = externalHandles.reduce<ToolSet>(
+        (acc, h) => Object.assign(acc, h.tools),
+        {},
+    );
+    const tools: ToolSet = { ...nexusTools, ...sourceTools, ...externalTools };
+    const externalToolSummary = externalHandles.map((h) => ({
+        key: h.connection.name,
+        toolNames: Object.keys(h.tools),
+    }));
 
     // Build AI-SDK messages from history (assistant `parts` are JSON — flatten to plain text for now)
     type AiMsg = { role: "user" | "assistant"; content: any };
@@ -138,7 +153,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     }
 
     const baseSystem = buildSystemPrompt(sources);
-    const systemPrompt = fileCtx.systemAppend ? `${baseSystem}\n${fileCtx.systemAppend}` : baseSystem;
+    const mcpSummary = externalToolSummary.length > 0
+        ? `\nFolgende externen MCP-Server sind in diesem Thread aktiv (Tool-Präfix in Klammern):\n${externalToolSummary.map((s) => `- ${s.key}.* (${s.toolNames.length} Tools)`).join("\n")}`
+        : "";
+    const systemPrompt = `${baseSystem}${fileCtx.systemAppend ? "\n" + fileCtx.systemAppend : ""}${mcpSummary}`;
     const modelId = thread.model || DEFAULT_CHAT_MODEL;
     const aiModel = getVercelAIModel(modelId);
 
@@ -153,6 +171,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const isFirstAssistantMsg = aiMessages.filter((m) => m.role === "assistant").length === 0;
     const encoder = new TextEncoder();
 
+    const closeExternalHandles = async () => {
+        await Promise.all(externalHandles.map((h) => h.close().catch(() => {})));
+    };
+
     const stream = new ReadableStream({
         async start(controller) {
             let fullText = "";
@@ -165,6 +187,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
             } catch (err) {
                 console.error("[chat] stream error", err);
                 controller.error(err);
+                await closeExternalHandles();
                 return;
             }
 
@@ -201,6 +224,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
             } catch (err) {
                 console.error("[chat] failed to persist assistant message", err);
             }
+
+            await closeExternalHandles();
 
             // Fire-and-forget auto-title generation on first assistant message
             if (isFirstAssistantMsg && !thread.title) {

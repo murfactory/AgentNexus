@@ -13,7 +13,10 @@ import {
 import {
     buildChatMcpContext,
     assembleNexusTools,
+    assembleSourceTools,
+    assembleFileContext,
 } from "@/features/chat/lib/tool-assembly";
+import { getAttachmentBuffer } from "@/shared/lib/azure/blob-attachments";
 import { getVercelAIModel, generateCompletion } from "@/shared/lib/ai/ai-service";
 import { DEFAULT_CHAT_MODEL, DEFAULT_INTENT_MODEL } from "@/shared/config/defaults";
 import { streamText, stepCountIs, type ToolSet } from "ai";
@@ -87,10 +90,15 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     ]);
 
     const mcpCtx = await buildChatMcpContext({ userId: u.id, userEmail: u.email, role: u.role });
-    const tools: ToolSet = assembleNexusTools(mcpCtx);
+    const [nexusTools, sourceTools, fileCtx] = await Promise.all([
+        Promise.resolve(assembleNexusTools(mcpCtx)),
+        Promise.resolve(assembleSourceTools(mcpCtx, sources)),
+        assembleFileContext(u.id, sources),
+    ]);
+    const tools: ToolSet = { ...nexusTools, ...sourceTools };
 
     // Build AI-SDK messages from history (assistant `parts` are JSON — flatten to plain text for now)
-    type AiMsg = { role: "user" | "assistant"; content: string };
+    type AiMsg = { role: "user" | "assistant"; content: any };
     const aiMessages: AiMsg[] = [];
     for (const m of history) {
         if (m.role === "tool") continue;
@@ -106,7 +114,31 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         if (m.role === "user" || m.role === "assistant") aiMessages.push({ role: m.role, content });
     }
 
-    const systemPrompt = buildSystemPrompt(sources);
+    // If there are attached images, attach them to the most recent user message
+    // (which is the message we just persisted). We fetch the blob bytes server-side
+    // since the model needs base64/binary, not a private blob URL.
+    if (fileCtx.images.length > 0 && aiMessages.length > 0) {
+        const lastUserIdx = (() => {
+            for (let i = aiMessages.length - 1; i >= 0; i--) if (aiMessages[i].role === "user") return i;
+            return -1;
+        })();
+        if (lastUserIdx >= 0) {
+            const original = aiMessages[lastUserIdx];
+            const parts: any[] = [{ type: "text", text: typeof original.content === "string" ? original.content : "" }];
+            for (const img of fileCtx.images) {
+                try {
+                    const buf = await getAttachmentBuffer(img.blob_url);
+                    parts.push({ type: "image", image: buf, mediaType: img.mime });
+                } catch (err) {
+                    console.warn("[chat] image fetch failed, skipping", img.filename, err);
+                }
+            }
+            aiMessages[lastUserIdx] = { role: "user", content: parts };
+        }
+    }
+
+    const baseSystem = buildSystemPrompt(sources);
+    const systemPrompt = fileCtx.systemAppend ? `${baseSystem}\n${fileCtx.systemAppend}` : baseSystem;
     const modelId = thread.model || DEFAULT_CHAT_MODEL;
     const aiModel = getVercelAIModel(modelId);
 

@@ -9,12 +9,15 @@
 // so the model never sees tools it can't call.
 
 import { tool, zodSchema, type ToolSet } from "ai";
+import { z } from "zod";
 import { TOOLS as NEXUS_TOOLS } from "@/shared/lib/mcp/tools";
 import { dispatchTool } from "@/shared/lib/mcp/dispatch";
 import type { McpContext } from "@/shared/lib/mcp/auth/context";
 import { getTileAccessMap } from "@/shared/lib/db/workspace-client";
 import { isMcpEnabled } from "@/shared/lib/mcp/mcp-user-settings";
 import { getAllowedCustomerSlugs } from "@/shared/lib/mcp/auth/scope";
+import { executeChat } from "@/shared/lib/ai/customer-rag";
+import { getAttachment, type ChatSource } from "@/shared/lib/db/chat-client";
 
 // Same admin synthetic-tile list as authenticateAndBuildContext
 const ADMIN_TILES = [
@@ -78,6 +81,68 @@ export interface ChatAssemblyContext {
  * Wrap every Nexus-MCP tool the user can access into an AI-SDK tool.
  * Tile-gated tools the user doesn't have are filtered out at assembly time.
  */
+function slugifyForToolName(s: string): string {
+    return s.toLowerCase().replace(/[^a-z0-9_]/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "src";
+}
+
+/**
+ * Per attached customer source: a wrapper tool that calls executeChat()
+ * with the customer slug pre-bound. Model picks which source to query.
+ */
+export function assembleSourceTools(ctx: McpContext, sources: ChatSource[]): ToolSet {
+    const tools: ToolSet = {};
+    for (const s of sources) {
+        if (s.source_type !== "customer") continue;
+        const slug = s.source_ref;
+        const safe = slugifyForToolName(slug);
+        const name = `search_customer_${safe}`;
+        tools[name] = tool({
+            description: `Durchsuche das Kundenwissen von ${s.label} (RAG über Customer-Index + globale Patterns). Liefert Antwort + Quellen-Citations zurück.`,
+            inputSchema: zodSchema(z.object({
+                query: z.string().min(1).describe("Suchfrage in natürlicher Sprache"),
+            })),
+            execute: async ({ query }: { query: string }) => {
+                try {
+                    const r = await executeChat({
+                        userEmail: ctx.userEmail,
+                        customerSlug: slug,
+                        messages: [{ role: "user", content: query }],
+                    });
+                    return { content: r.content, sources: r.sources };
+                } catch (err: any) {
+                    return { error: "customer_rag_failed", message: err?.message ?? "Unknown error" };
+                }
+            },
+        });
+    }
+    return tools;
+}
+
+/**
+ * For attached file sources: collect text snippets to inject into the system
+ * prompt and image blobs to send as multimodal user-message content.
+ */
+export async function assembleFileContext(userId: number, sources: ChatSource[]): Promise<{
+    systemAppend: string;
+    images: Array<{ blob_url: string; mime: string; filename: string }>;
+}> {
+    const lines: string[] = [];
+    const images: Array<{ blob_url: string; mime: string; filename: string }> = [];
+    for (const s of sources) {
+        if (s.source_type !== "file") continue;
+        const att = await getAttachment(userId, s.source_ref);
+        if (!att) continue;
+        if (att.mime.startsWith("image/")) {
+            images.push({ blob_url: att.blob_url, mime: att.mime, filename: att.original_filename });
+        } else if (att.extracted_text && att.extracted_text.trim().length > 0) {
+            // Cap per-attachment to keep system prompt size reasonable
+            const text = att.extracted_text.slice(0, 30000);
+            lines.push(`\n## Anhang: ${att.original_filename}\n\n${text}`);
+        }
+    }
+    return { systemAppend: lines.join("\n"), images };
+}
+
 export function assembleNexusTools(ctx: McpContext): ToolSet {
     const tools: ToolSet = {};
     for (const def of NEXUS_TOOLS) {

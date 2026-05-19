@@ -597,7 +597,8 @@
         },
         "tabs": {
             "scope": "Scope",
-            "technical": "Technical"
+            "technical": "Technical",
+            "migration": "Migration"
         },
         "technical": {
             "title": "Technical Modifications",
@@ -632,6 +633,24 @@
                 "grandTotalLabel": "Year-1 Total",
                 "grandTotal": "Implementation + Technical + Licenses"
             }
+        },
+        "migration": {
+            "title": "Migration Plan",
+            "categories": {
+                "setup": "Set-Up Data",
+                "master": "Master Data",
+                "transactional": "Transactional Data",
+                "historical": "Historical Data"
+            },
+            "table": {
+                "name": "Data Element",
+                "status": "Status",
+                "approach": "Approach",
+                "process": "Process"
+            },
+            "inScope": "In Scope",
+            "outOfScope": "—",
+            "summary": "{inScope} of {total} in scope"
         }
     }
 }

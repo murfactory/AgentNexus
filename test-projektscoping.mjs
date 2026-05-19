@@ -301,6 +301,22 @@ try {
         check('accelerator-tab prerequisites met', false, 'no detail page');
     }
 
+    // -- 10. Migration tab — read-only plan derived from scope --
+    console.log('\n[10] Migration tab');
+    if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {
+        await page.goto(detailUrl + '/migration', { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await page.waitForTimeout(2500);
+        const bodyText = await page.locator('body').innerText();
+        check('Migration title visible', /Migration\s*Plan/i.test(bodyText), 'header check');
+        // RVM Package = always_in → should appear as in-scope
+        check('RVM Package shows In Scope', /RVM\s*Package[\s\S]{0,80}?(✓|In Scope|Import)/i.test(bodyText),
+            'always_in entry visible');
+        await page.goto(detailUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await page.waitForTimeout(1500);
+    } else {
+        check('migration-tab prerequisites', false, 'no detail page');
+    }
+
     // -- 6. Cleanup: archive the smoke project --
     console.log('\n[6] Archive smoke project (cleanup)');
     if (detailUrl && /\/projektscoping\/\d+/.test(detailUrl)) {

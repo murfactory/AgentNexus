@@ -703,5 +703,115 @@
             "exporting": "Generating PPTX …",
             "error": "Export error"
         }
+    },
+    "Chat": {
+        "title": "Chat",
+        "newChat": "New chat",
+        "noThreads": "No chats yet",
+        "empty": {
+            "title": "What shall we start with?",
+            "hint": "Tip: use + to attach sources (customer, repo, file) for more context."
+        },
+        "composer": {
+            "placeholder": "Ask me anything …",
+            "send": "Send",
+            "addSource": "Add source",
+            "model": "Model",
+            "mcpToggle": "External MCP servers"
+        },
+        "sources": {
+            "customer": "Customer notebook",
+            "repo": "Code repo",
+            "file": "Upload file",
+            "pickCustomer": "Pick customer",
+            "pickRepo": "Pick repo",
+            "uploadFile": "Choose file",
+            "noCustomers": "No customers available",
+            "noRepos": "No repos available"
+        },
+        "mcp": {
+            "title": "External MCP servers",
+            "nexusAlwaysOn": "Nexus MCP is always on",
+            "noServers": "No external MCP servers configured"
+        },
+        "thread": {
+            "rename": "Rename",
+            "renamePrompt": "New title",
+            "delete": "Delete",
+            "deleteConfirm": "Really delete this chat?",
+            "untitled": "New chat"
+        },
+        "groups": {
+            "today": "Today",
+            "yesterday": "Yesterday",
+            "thisWeek": "This week",
+            "older": "Older"
+        },
+        "openInChat": "Open in chat",
+        "errors": {
+            "loadFailed": "Failed to load",
+            "sendFailed": "Failed to send",
+            "uploadFailed": "File upload failed",
+            "fileTooLarge": "File too large (max 10 MB)",
+            "mimeNotAllowed": "File type not allowed"
+        },
+        "admin": {
+            "mcpServers": {
+                "title": "MCP servers",
+                "description": "External MCP servers users can enable in their chats.",
+                "create": "New MCP server",
+                "edit": "Edit MCP server",
+                "fields": {
+                    "key": "Key (slug)",
+                    "name": "Name",
+                    "transport": "Transport",
+                    "url": "URL",
+                    "authType": "Auth type",
+                    "authSecret": "Auth secret",
+                    "authSecretHint": "Stored in Azure Key Vault. Write-only — the current value is not shown.",
+                    "isEnabled": "Enabled"
+                },
+                "actions": {
+                    "test": "Test connection",
+                    "delete": "Delete",
+                    "save": "Save",
+                    "cancel": "Cancel"
+                },
+                "testResult": {
+                    "ok": "Connected — {count} tools available",
+                    "fail": "Connection failed"
+                }
+            },
+            "repos": {
+                "title": "Known repos",
+                "description": "Code repositories users can pick as a chat source.",
+                "create": "New repo",
+                "edit": "Edit repo",
+                "fields": {
+                    "key": "Key (slug)",
+                    "name": "Name",
+                    "source": "Source",
+                    "owner": "Owner / organisation",
+                    "repoName": "Repo name",
+                    "defaultBranch": "Default branch",
+                    "kind": "Kind",
+                    "isEnabled": "Enabled"
+                },
+                "kinds": {
+                    "customer-app": "Customer app",
+                    "bc-extension": "BC extension"
+                },
+                "actions": {
+                    "verify": "Verify access",
+                    "delete": "Delete",
+                    "save": "Save",
+                    "cancel": "Cancel"
+                },
+                "verifyResult": {
+                    "ok": "Access verified",
+                    "fail": "Access failed"
+                }
+            }
+        }
     }
 }

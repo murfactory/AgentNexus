@@ -36,6 +36,7 @@ export const TILES: readonly TileDefinition[] = [
     { key: "projektplaner",     label: "Projektplaner",            description: "ERP-Projektplan mit 5 Phasen, Status-Erfassung und PPT-Weekly-Report", hasLlm: false },
     { key: "projektscoping",    label: "Neues Projekt",            description: "Pre-Sale-Scoping eines BC/D365-Kundenprojekts (Excel-Ersatz)", hasLlm: false },
     { key: "azure-costs",       label: "Azure Kosten",             description: "Übersicht der Azure-Cloud-Kosten (Services, Resource Groups, 12-Monats-Verlauf)", hasLlm: false },
+    { key: "chat",              label: "Chat",                     description: "Allzweck-Chat mit Quellen-Anhang (Kunde, Repo, Datei) und MCP-Tools", hasLlm: true },
 ] as const;
 
 export type TileKey = typeof TILES[number]["key"];

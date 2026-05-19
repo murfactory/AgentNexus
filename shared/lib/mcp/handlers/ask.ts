@@ -1,6 +1,6 @@
 // shared/lib/mcp/handlers/ask.ts
 import type { McpContext } from "../auth/context";
-import { executeChat } from "@/app/api/chat/route";
+import { executeChat } from "@/shared/lib/ai/customer-rag";
 
 export interface AskMessage { role: "user" | "assistant"; content: string; }
 

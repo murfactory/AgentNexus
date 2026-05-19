@@ -34,6 +34,13 @@ const ROUTE_TILE_MAP: Record<string, string> = {
     "/api/leads": "leads",
     "/api/projektscoping": "projektscoping",
     "/api/projektplaner": "projektplaner",
+    // Chat-Tile — sub-prefixes only, the legacy "/api/chat" endpoint keeps
+    // gating on "knowledge" inline until it is removed in M8.
+    "/api/chat/threads": "chat",
+    "/api/chat/attachments": "chat",
+    "/api/chat/sources": "chat",
+    "/api/chat/mcp-servers": "chat",
+    "/api/admin/chat": "chat",
 };
 
 /**

@@ -703,5 +703,115 @@
             "exporting": "Generiere PPTX …",
             "error": "Fehler beim Export"
         }
+    },
+    "Chat": {
+        "title": "Chat",
+        "newChat": "Neuer Chat",
+        "noThreads": "Noch keine Chats",
+        "empty": {
+            "title": "Womit fangen wir an?",
+            "hint": "Tipp: Füge per + Quellen (Kunde, Repo, Datei) hinzu, um den Kontext zu erweitern."
+        },
+        "composer": {
+            "placeholder": "Frag mich was …",
+            "send": "Senden",
+            "addSource": "Quelle hinzufügen",
+            "model": "Modell",
+            "mcpToggle": "Externe MCP-Server"
+        },
+        "sources": {
+            "customer": "Kundenhub-Notebook",
+            "repo": "Code-Repo",
+            "file": "Datei hochladen",
+            "pickCustomer": "Kunde auswählen",
+            "pickRepo": "Repo auswählen",
+            "uploadFile": "Datei wählen",
+            "noCustomers": "Keine Kunden verfügbar",
+            "noRepos": "Keine Repos verfügbar"
+        },
+        "mcp": {
+            "title": "Externe MCP-Server",
+            "nexusAlwaysOn": "Nexus-MCP ist immer aktiv",
+            "noServers": "Keine externen MCP-Server konfiguriert"
+        },
+        "thread": {
+            "rename": "Umbenennen",
+            "renamePrompt": "Neuer Titel",
+            "delete": "Löschen",
+            "deleteConfirm": "Diesen Chat wirklich löschen?",
+            "untitled": "Neuer Chat"
+        },
+        "groups": {
+            "today": "Heute",
+            "yesterday": "Gestern",
+            "thisWeek": "Diese Woche",
+            "older": "Älter"
+        },
+        "openInChat": "Im Chat öffnen",
+        "errors": {
+            "loadFailed": "Laden fehlgeschlagen",
+            "sendFailed": "Senden fehlgeschlagen",
+            "uploadFailed": "Datei-Upload fehlgeschlagen",
+            "fileTooLarge": "Datei zu groß (max. 10 MB)",
+            "mimeNotAllowed": "Dateityp nicht erlaubt"
+        },
+        "admin": {
+            "mcpServers": {
+                "title": "MCP-Server",
+                "description": "Externe MCP-Server, die User in ihren Chats aktivieren können.",
+                "create": "Neuer MCP-Server",
+                "edit": "MCP-Server bearbeiten",
+                "fields": {
+                    "key": "Key (Slug)",
+                    "name": "Name",
+                    "transport": "Transport",
+                    "url": "URL",
+                    "authType": "Auth-Typ",
+                    "authSecret": "Auth-Secret",
+                    "authSecretHint": "Wird in Azure Key Vault gespeichert. Nur Schreiben — der aktuelle Wert wird nicht angezeigt.",
+                    "isEnabled": "Aktiviert"
+                },
+                "actions": {
+                    "test": "Verbindung testen",
+                    "delete": "Löschen",
+                    "save": "Speichern",
+                    "cancel": "Abbrechen"
+                },
+                "testResult": {
+                    "ok": "Verbunden — {count} Tools verfügbar",
+                    "fail": "Verbindung fehlgeschlagen"
+                }
+            },
+            "repos": {
+                "title": "Bekannte Repos",
+                "description": "Code-Repositories, die User als Source in Chats wählen können.",
+                "create": "Neues Repo",
+                "edit": "Repo bearbeiten",
+                "fields": {
+                    "key": "Key (Slug)",
+                    "name": "Name",
+                    "source": "Quelle",
+                    "owner": "Owner / Organisation",
+                    "repoName": "Repo-Name",
+                    "defaultBranch": "Default-Branch",
+                    "kind": "Typ",
+                    "isEnabled": "Aktiviert"
+                },
+                "kinds": {
+                    "customer-app": "Kunden-App",
+                    "bc-extension": "BC-Extension"
+                },
+                "actions": {
+                    "verify": "Zugriff prüfen",
+                    "delete": "Löschen",
+                    "save": "Speichern",
+                    "cancel": "Abbrechen"
+                },
+                "verifyResult": {
+                    "ok": "Zugriff bestätigt",
+                    "fail": "Zugriff fehlgeschlagen"
+                }
+            }
+        }
     }
 }

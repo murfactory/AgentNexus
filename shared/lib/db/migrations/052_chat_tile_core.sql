@@ -12,8 +12,7 @@ BEGIN
         model NVARCHAR(100) NOT NULL,
         created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
         updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-        last_message_at DATETIME2 NULL,
-        CONSTRAINT FK_ChatThreads_User FOREIGN KEY (user_id) REFERENCES dbo.Users(id) ON DELETE CASCADE
+        last_message_at DATETIME2 NULL
     );
 END;
 
@@ -67,8 +66,7 @@ BEGIN
         original_filename NVARCHAR(255) NOT NULL,
         extracted_text NVARCHAR(MAX) NULL,
         created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-        CONSTRAINT FK_ChatAttachments_Thread FOREIGN KEY (thread_id) REFERENCES dbo.ChatThreads(id) ON DELETE CASCADE,
-        CONSTRAINT FK_ChatAttachments_User FOREIGN KEY (user_id) REFERENCES dbo.Users(id)
+        CONSTRAINT FK_ChatAttachments_Thread FOREIGN KEY (thread_id) REFERENCES dbo.ChatThreads(id) ON DELETE CASCADE
     );
 END;
 
